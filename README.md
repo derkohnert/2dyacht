@@ -35,7 +35,9 @@ npm run check
 npm run deploy
 ```
 
-Beim ersten Deploy öffnet Wrangler gegebenenfalls den Cloudflare-Login im Browser. Danach wird die Worker-URL in der Wrangler-Ausgabe angezeigt. Für automatisierte GitHub-Deployments kann ein Repository Secret `CLOUDFLARE_API_TOKEN` (mit Worker-Deploy-Rechten) und eine Variable `CLOUDFLARE_ACCOUNT_ID` eingerichtet werden; Zugangsdaten gehören nicht ins Repository.
+Beim ersten Deploy öffnet Wrangler gegebenenfalls den Cloudflare-Login im Browser. Danach wird die Worker-URL in der Wrangler-Ausgabe angezeigt.
+
+Alternativ ist unter **Actions → Deploy Cloudflare Worker → Run workflow** ein manueller GitHub-Deploy eingerichtet. Lege dafür in den Repository-Einstellungen das Secret `CLOUDFLARE_API_TOKEN` (mit Worker-Deploy-Rechten) und die Variable `CLOUDFLARE_ACCOUNT_ID` an. Zugangsdaten gehören nicht ins Repository.
 
 ## Projektdateien
 
