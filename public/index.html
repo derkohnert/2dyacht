@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#102e3a" />
+    <meta name="description" content="Manövriere dein kleines Wassertaxi durch fünf charmante Hafenlevel." />
+    <title>Hafen-Taxi — Kleine Fahrten, großer Hafen</title>
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <main class="shell">
+      <header class="topbar">
+        <a class="brand" href="#" aria-label="Hafen-Taxi Startseite"><span class="brand-icon">⚓</span><span>HAFEN<span class="brand-accent">TAXI</span></span></a>
+        <div class="top-note"><span class="live-dot"></span> LEINEN LOS, GANZ IN RUHE</div>
+        <button id="sound-toggle" class="sound-toggle" type="button" aria-label="Ton ein oder aus">♫ <span>TON AN</span></button>
+      </header>
+
+      <section class="game-wrap" aria-label="Hafen-Taxi-Spiel">
+        <div class="game-heading">
+          <div><p class="eyebrow">DEIN KLEINES HAFENABENTEUER</p><h1>Einsteigen, bitte.</h1></div>
+          <p class="heading-aside">Ein bisschen Geduld. Ein bisschen Gefühl.<br />Und alle kommen sicher ans Ziel.</p>
+        </div>
+        <div class="game-frame">
+          <div class="hud">
+            <div class="hud-level"><span class="hud-label">HAFENRUNDE</span><strong id="level-name">Anleger 1</strong><span id="level-count" class="level-count">1 / 5</span></div>
+            <div class="hud-goal"><span class="hud-label">FAHRTAUFTRAG</span><strong id="objective">Lade deine Fahrgäste ein.</strong></div>
+            <div class="hud-stats"><div><span class="hud-label">AN BORD</span><strong id="passengers">0 / 2</strong></div><div><span class="hud-label">ZEIT</span><strong id="timer">00:00</strong></div><button id="pause-button" class="pause-button" type="button" aria-label="Spiel pausieren">Ⅱ</button></div>
+          </div>
+          <div class="canvas-wrap">
+            <canvas id="game" width="960" height="600" aria-label="Hafen-Spielbereich"></canvas>
+            <div id="toast" class="toast" aria-live="polite"></div>
+            <div id="overlay" class="overlay">
+              <div class="overlay-card">
+                <div id="overlay-stamp" class="overlay-stamp">⚓</div>
+                <p id="overlay-kicker" class="eyebrow">WILLKOMMEN IM HAFEN</p>
+                <h2 id="overlay-title">Hafen-Taxi</h2>
+                <p id="overlay-copy">Dein Boot wartet schon. Nimm deine Fahrgäste am markierten Steg auf und bring sie sicher ans andere Ufer.</p>
+                <div class="overlay-controls"><span>↑ / W <small>Vorwärts</small></span><span>← → / A D <small>Lenken</small></span><span>LEERTASTE <small>Bremsen</small></span><span>E <small>Anlegen</small></span></div>
+                <button id="primary-button" class="primary-button" type="button">Leinen los <span>→</span></button>
+                <p class="overlay-foot">GEMÜTLICH FAHREN IST AUCH FAHREN.</p>
+              </div>
+            </div>
+          </div>
+          <div class="game-footer"><span><i class="footer-dot"></i> HAFENWETTER: BESTENS</span><span id="status-message">Fahr langsam in den markierten Anleger.</span><span class="footer-right">E <b>ANLEGEN</b></span></div>
+        </div>
+        <div class="below-row"><span>☼ &nbsp;KEIN STRESS. DAS WASSER LÄUFT NICHT WEG.</span><span>GEMACHT MIT EINER PRISE PIXELZAUBER</span></div>
+      </section>
+      <footer class="site-footer"><span>HAFEN-TAXI <span>·</span> EIN KLEINES SPIEL FÜR ZWISCHENDURCH</span><span>GUTE FAHRT! <span>↗</span></span></footer>
+    </main>
+    <script src="./game.js"></script>
+  </body>
+</html>
