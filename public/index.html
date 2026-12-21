@@ -13,7 +13,10 @@
       <header class="topbar">
         <a class="brand" href="#" aria-label="Hafen-Taxi Startseite"><span class="brand-icon">⚓</span><span>HAFEN<span class="brand-accent">TAXI</span></span></a>
         <div class="top-note"><span class="live-dot"></span> LEINEN LOS, GANZ IN RUHE</div>
-        <button id="sound-toggle" class="sound-toggle" type="button" aria-label="Ton ein oder aus">♫ <span>TON AN</span></button>
+        <div class="top-actions">
+          <button id="fullscreen-button" class="sound-toggle fullscreen-toggle" type="button" aria-label="Spiel im Vollbild öffnen">⛶ <span>VOLLBILD</span></button>
+          <button id="sound-toggle" class="sound-toggle" type="button" aria-label="Ton ein oder aus">♫ <span>TON AN</span></button>
+        </div>
       </header>
 
       <section class="game-wrap" aria-label="Hafen-Taxi-Spiel">
@@ -21,14 +24,25 @@
           <div><p class="eyebrow">DEIN KLEINES HAFENABENTEUER</p><h1>Einsteigen, bitte.</h1></div>
           <p class="heading-aside">Ein bisschen Geduld. Ein bisschen Gefühl.<br />Und alle kommen sicher ans Ziel.</p>
         </div>
-        <div class="game-frame">
+        <div id="game-frame" class="game-frame">
           <div class="hud">
             <div class="hud-level"><span class="hud-label">HAFENRUNDE</span><strong id="level-name">Anleger 1</strong><span id="level-count" class="level-count">1 / 5</span></div>
             <div class="hud-goal"><span class="hud-label">FAHRTAUFTRAG</span><strong id="objective">Lade deine Fahrgäste ein.</strong></div>
-            <div class="hud-stats"><div><span class="hud-label">AN BORD</span><strong id="passengers">0 / 2</strong></div><div><span class="hud-label">ZEIT</span><strong id="timer">00:00</strong></div><button id="pause-button" class="pause-button" type="button" aria-label="Spiel pausieren">Ⅱ</button></div>
+            <div class="hud-stats"><div><span class="hud-label">AN BORD</span><strong id="passengers">0 / 2</strong></div><div><span class="hud-label">ZEIT</span><strong id="timer">00:00</strong></div><button id="fullscreen-hud-button" class="pause-button fullscreen-inline" type="button" aria-label="Vollbild verlassen">⛶</button><button id="pause-button" class="pause-button" type="button" aria-label="Spiel pausieren">Ⅱ</button></div>
           </div>
           <div class="canvas-wrap">
             <canvas id="game" width="960" height="600" aria-label="Hafen-Spielbereich"></canvas>
+            <div class="touch-controls" aria-label="Touch-Steuerung">
+              <div id="joystick" class="joystick" aria-label="Joystick: nach oben oder unten fahren, links oder rechts lenken">
+                <span class="joystick-axis axis-up">▲</span><span class="joystick-axis axis-down">▼</span>
+                <span class="joystick-axis axis-left">◀</span><span class="joystick-axis axis-right">▶</span>
+                <div id="joystick-knob" class="joystick-knob"></div>
+              </div>
+              <div class="touch-actions">
+                <button id="brake-button" class="touch-action brake-action" type="button" aria-label="Bremsen">■ <span>BREMSE</span></button>
+                <button id="dock-button" class="touch-action dock-action" type="button" aria-label="Anlegen oder Passagiere aufnehmen">E <span>ANLEGEN</span></button>
+              </div>
+            </div>
             <div id="toast" class="toast" aria-live="polite"></div>
             <div id="overlay" class="overlay">
               <div class="overlay-card">
@@ -37,6 +51,7 @@
                 <h2 id="overlay-title">Hafen-Taxi</h2>
                 <p id="overlay-copy">Dein Boot wartet schon. Nimm deine Fahrgäste am markierten Steg auf und bring sie sicher ans andere Ufer.</p>
                 <div class="overlay-controls"><span>↑ / W <small>Vorwärts</small></span><span>← → / A D <small>Lenken</small></span><span>LEERTASTE <small>Bremsen</small></span><span>E <small>Anlegen</small></span></div>
+                <p class="touch-instructions">Joystick nach oben/unten zum Fahren, links/rechts zum Lenken. Zum Anlegen die Taste rechts tippen.</p>
                 <button id="primary-button" class="primary-button" type="button">Leinen los <span>→</span></button>
                 <p class="overlay-foot">GEMÜTLICH FAHREN IST AUCH FAHREN.</p>
               </div>

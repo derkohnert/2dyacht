@@ -14,6 +14,8 @@
   const keys = new Set();
   let levelIndex = 0, mode = 'title', time = 0, last = performance.now(), anim = 0, toastTimer = 0, collided = 0;
   let passengerCount = 0, ship = {x:150,y:450,a:-.35,v:0};
+  const joystick = {x:0,y:0,pointerId:null};
+  let brakeHeld = false;
   let soundOn = true, audio = null;
   const level = () => levels[levelIndex];
   function tone(freq, duration=.11, type='square', volume=.035, endFreq=null) {
@@ -54,9 +56,9 @@
     // Decorative sheds and channel markers
     ctx.fillStyle='#d3bb8f';for(const [x,y,c] of [[56,42,'#e3cfaa'],[793,45,'#e2c89d'],[55,525,'#dfc99e'],[824,524,'#dcc39a']]){ctx.fillStyle=c;ctx.fillRect(x,y,54,30);ctx.fillStyle='#aa7958';ctx.beginPath();ctx.moveTo(x-3,y);ctx.lineTo(x+27,y-13);ctx.lineTo(x+58,y);ctx.fill();ctx.fillStyle='#577c79';ctx.fillRect(x+8,y+10,9,11);ctx.fillRect(x+35,y+10,10,20);}
   }
-  function update(dt){anim+=dt;if(mode!=='playing')return;time+=dt/1000;const turn=(keys.has('ArrowLeft')||keys.has('a')? -1:0)+(keys.has('ArrowRight')||keys.has('d')?1:0);const forward=keys.has('ArrowUp')||keys.has('w'),reverse=keys.has('ArrowDown')||keys.has('s'),brake=keys.has(' ');
+  function update(dt){anim+=dt;if(mode!=='playing')return;time+=dt/1000;const keyTurn=(keys.has('ArrowLeft')||keys.has('a')? -1:0)+(keys.has('ArrowRight')||keys.has('d')?1:0);const turn=Math.max(-1,Math.min(1,keyTurn+joystick.x));const keyThrottle=(keys.has('ArrowUp')||keys.has('w')?1:0)-(keys.has('ArrowDown')||keys.has('s')?1:0);const throttle=Math.max(-1,Math.min(1,keyThrottle-joystick.y));const brake=keys.has(' ')||brakeHeld;
     ship.a+=turn*(.0028+Math.min(Math.abs(ship.v),2)*.001)*dt*(ship.v<-.1?-1:1);
-    if(forward)ship.v+=.00095*dt;if(reverse)ship.v-=.00065*dt;if(brake)ship.v*=Math.pow(.001,dt/180);else ship.v*=Math.pow(.985,dt/16);ship.v=Math.max(-1.3,Math.min(2.45,ship.v));
+    if(throttle>0)ship.v+=.00095*dt*throttle;if(throttle<0)ship.v+=.00065*dt*throttle;if(brake)ship.v*=Math.pow(.001,dt/180);else ship.v*=Math.pow(.985,dt/16);ship.v=Math.max(-1.3,Math.min(2.45,ship.v));
     const ox=ship.x,oy=ship.y;ship.x+=Math.cos(ship.a)*ship.v*dt*.057;ship.y+=Math.sin(ship.a)*ship.v*dt*.057;
     let hit=false;if(ship.x<31||ship.x>W-31){ship.x=Math.max(31,Math.min(W-31,ship.x));hit=true;}if(ship.y<31||ship.y>H-31){ship.y=Math.max(31,Math.min(H-31,ship.y));hit=true;}
     for(const b of level().buoys){if(Math.hypot(ship.x-b[0],ship.y-b[1])<20){const dx=ship.x-b[0],dy=ship.y-b[1],len=Math.hypot(dx,dy)||1;ship.x=b[0]+dx/len*21;ship.y=b[1]+dy/len*21;ship.v*=-.28;hit=true;break;}}
@@ -67,8 +69,19 @@
   window.addEventListener('keyup',e=>keys.delete(e.key===' '?' ':e.key.length===1?e.key.toLowerCase():e.key));
   $('#pause-button').addEventListener('click',()=>{if(mode==='playing'){mode='paused';setOverlay('KURZE PAUSE','Einmal durchatmen.','Dein Boot treibt ganz gemütlich im Hafen. Wenn du bereit bist, geht es weiter.','Weiterfahren',()=>{mode='playing';$('#overlay').classList.add('hidden');},'Ⅱ');}else if(mode==='paused'){mode='playing';$('#overlay').classList.add('hidden');}});
   $('#sound-toggle').addEventListener('click',e=>{soundOn=!soundOn;e.currentTarget.innerHTML=(soundOn?'♫':'♪')+' <span>'+(soundOn?'TON AN':'TON AUS')+'</span>';if(soundOn)tone(650,.1);});
-  // Touch controls: press and hold on the canvas halves for throttle and steering.
-  canvas.addEventListener('pointerdown',e=>{if(mode!=='playing')return;canvas.setPointerCapture(e.pointerId);const r=canvas.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*W;keys.add(x<W*.35?'a':x>W*.65?'d':'w');});
-  canvas.addEventListener('pointerup',()=>{keys.delete('a');keys.delete('d');keys.delete('w');});canvas.addEventListener('pointercancel',()=>{keys.delete('a');keys.delete('d');keys.delete('w');});
+  // Analog touch joystick: up/down throttle, left/right steering.
+  const stick=$('#joystick'),knob=$('#joystick-knob');
+  function moveStick(e){if(e.pointerId!==joystick.pointerId)return;const r=stick.getBoundingClientRect(),radius=r.width*.34,dx=e.clientX-(r.left+r.width/2),dy=e.clientY-(r.top+r.height/2),len=Math.hypot(dx,dy),scale=len>radius?radius/len:1;const x=dx*scale,y=dy*scale;joystick.x=x/radius;joystick.y=y/radius;knob.style.transform=`translate(calc(-50% + ${x}px), calc(-50% + ${y}px))`;}
+  function releaseStick(e){if(e.pointerId!==joystick.pointerId)return;joystick.pointerId=null;joystick.x=0;joystick.y=0;stick.classList.remove('active');knob.style.transform='translate(-50%,-50%)';}
+  stick.addEventListener('pointerdown',e=>{if(mode!=='playing')return;e.preventDefault();joystick.pointerId=e.pointerId;stick.setPointerCapture(e.pointerId);stick.classList.add('active');moveStick(e);});
+  stick.addEventListener('pointermove',moveStick);stick.addEventListener('pointerup',releaseStick);stick.addEventListener('pointercancel',releaseStick);stick.addEventListener('lostpointercapture',releaseStick);
+  $('#dock-button').addEventListener('click',interact);
+  const brakeButton=$('#brake-button');brakeButton.addEventListener('pointerdown',e=>{e.preventDefault();brakeHeld=true;brakeButton.setPointerCapture(e.pointerId);});
+  const releaseBrake=()=>{brakeHeld=false;};brakeButton.addEventListener('pointerup',releaseBrake);brakeButton.addEventListener('pointercancel',releaseBrake);brakeButton.addEventListener('lostpointercapture',releaseBrake);
+  const frame=$('#game-frame'),fullscreenButton=$('#fullscreen-button'),fullscreenHudButton=$('#fullscreen-hud-button');
+  function syncFullscreen(){const active=!!document.fullscreenElement||document.body.classList.contains('fullscreen-fallback');fullscreenButton.setAttribute('aria-label',active?'Vollbild verlassen':'Spiel im Vollbild öffnen');fullscreenButton.innerHTML=(active?'⤢':'⛶')+' <span>'+(active?'BEENDEN':'VOLLBILD')+'</span>';fullscreenHudButton.textContent=active?'⤢':'⛶';}
+  async function toggleFullscreen(){const active=!!document.fullscreenElement||document.body.classList.contains('fullscreen-fallback');try{if(active){if(document.fullscreenElement)await document.exitFullscreen();else document.body.classList.remove('fullscreen-fallback');}else if(frame.requestFullscreen){await frame.requestFullscreen();if(screen.orientation?.lock)screen.orientation.lock('landscape').catch(()=>{});}else document.body.classList.add('fullscreen-fallback');}catch(_){document.body.classList.toggle('fullscreen-fallback');}syncFullscreen();}
+  fullscreenButton.addEventListener('click',toggleFullscreen);fullscreenHudButton.addEventListener('click',toggleFullscreen);document.addEventListener('fullscreenchange',syncFullscreen);
+  window.addEventListener('resize',()=>{if(!document.fullscreenElement)document.body.classList.remove('fullscreen-fallback');});
   resetLevel();updateHud();setOverlay('WILLKOMMEN IM HAFEN','Hafen-Taxi','Dein Boot wartet schon. Nimm deine Fahrgäste am markierten Steg auf und bring sie sicher ans andere Ufer.','Leinen los',start,'⚓');requestAnimationFrame(loop);
 })();

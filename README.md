@@ -22,8 +22,9 @@ Wrangler zeigt die lokale URL an (normalerweise `http://localhost:8787`).
 - **E:** am Steg ein- oder aussteigen
 - **Esc** oder die Pause-Schaltfläche: pausieren
 - **Ton-Schaltfläche:** 8-Bit-Soundeffekte an/aus
+- **Vollbild-Schaltfläche:** Spielfläche bildschirmfüllend öffnen und wieder schließen
 
-Fahre zum markierten Steg und bremse vor dem Anlegen. Beim Abholsteg drücke `E`, um alle wartenden Gäste aufzunehmen. Fahre anschließend zum Zielsteg und drücke erneut `E`. Auf Touchscreens kann links, mittig oder rechts auf der Spielfläche gehalten werden, um zu lenken und zu fahren.
+Fahre zum markierten Steg und bremse vor dem Anlegen. Beim Abholsteg drücke `E`, um alle wartenden Gäste aufzunehmen. Fahre anschließend zum Zielsteg und drücke erneut `E`. Auf Handy und Tablet lenkt der virtuelle Joystick links das Boot und regelt mit oben/unten Vorwärts- und Rückwärtsfahrt. Rechts liegen die Brems- und Anlege-Tasten.
 
 ## Cloudflare Workers veröffentlichen
 
