@@ -1,6 +1,6 @@
 # Hafen-Taxi ⚓
 
-Ein kleines, direkt im Browser spielbares Hafen-Manövrier-Spiel. Sammle an einem Steg deine Gäste ein und bring sie sicher zum Zielanleger. Wähle zu Beginn eine von drei Schwierigkeitsstufen mit jeweils 20 Leveln. Bojen und Felsen bilden zunehmend engere Fahrwege; die Kollision berücksichtigt die gedrehte gesamte Bootsform. Spätere Routen führen mit Zwischenstopp von A über B nach C. Kurven hinterlassen animierte, verwirbelte Antriebswellen. Levelwechsel werden von einer diagonalen Wasserwelle begleitet. Ab Level 4 kommt ein größeres, trägeres und schnelleres Boot, ab Level 5 eine Kanone und ab Level 8 ein eigenes Torpedoboot mit Gegnern dazu. Gegner feuern später nach einer sichtbaren Zielwarnung. Das Boot sinkt nach zwei Treffern. Soundeffekte und eine generierte Hintergrundmelodie lassen sich getrennt ein- und ausschalten.
+Ein kleines, direkt im Browser spielbares Hafen-Manövrier-Spiel. Sammle an einem Steg deine Gäste ein und bring sie sicher zum Zielanleger. Wähle zu Beginn eine von drei Schwierigkeitsstufen mit jeweils 20 Leveln. Start, Ziel und optionale Zwischenstopps liegen an wechselnden Uferplätzen. Bojen und Felsen bilden zunehmend engere Fahrwege; die Kollision folgt den sichtbaren Bootskonturen. Spätere Routen führen von A über B nach C. Das Boot rollt ohne Gegenschub lange aus. Sanft anlaufende Propellerstrahlen, Seitenstrahlruder und Bug-/Heckstrahlruder verändern Kurs und Drift. Ab mittlerer Fahrt kommt das Boot ins Gleiten und erhält einen Beschleunigungsschub. Turbo lädt nach einer Pause wieder auf. Ab Level 4 kommt ein größeres, trägeres und schnelleres Boot, ab Level 5 eine Kanone und ab Level 8 Torpedos mit Gegnern dazu. Gegner beginnen frühestens sieben Sekunden nach Rundenstart zu schießen. Kanonenkugeln können Bojen und Felsen wegsprengen. Spätere Level führen einen größeren Torpedo ein. Zwei wechselnde Synthesemelodien und Soundeffekte lassen sich getrennt ein- und ausschalten.
 
 ## Lokal spielen
 
@@ -18,17 +18,19 @@ Wrangler zeigt die lokale URL an (normalerweise `http://localhost:8787`).
 - **W / ↑:** vorwärts
 - **S / ↓:** rückwärts
 - **A / ←, D / →:** lenken
-- **Leertaste halten:** begrenzten Turbo zünden (Tank wird pro Level aufgefüllt)
-- **E:** am Steg ein- oder aussteigen
+- **Q / E:** Seitenstrahlruder zum seitlichen Versetzen
+- **Z / X:** Bug- und Heckstrahlruder der großen Boote
+- **Leertaste halten:** begrenzten Turbo zünden (nach kurzer Abkühlpause lädt er wieder auf)
+- **, oder .:** am Steg ein- oder aussteigen
 - **J / L:** Waffenrichtung links/rechts ausrichten
 - **Enter halten/lösen:** Kanonenkugel laden und mit der gehaltenen Zeit die Schusskraft bestimmen (ab Level 5)
 - **1 / 2:** Kanone bzw. Torpedo wählen (Torpedos ab Level 8, Richtung vorher ausrichten)
 - **Esc** oder die Pause-Schaltfläche: pausieren
 - **Ton-Schaltfläche:** 8-Bit-Soundeffekte an/aus
-- **Musik-Schaltfläche:** synthetische Hintergrundmusik an/aus (standardmäßig aus)
+- **Musik-Schaltfläche:** zwei abwechselnde synthetische Hintergrundmelodien an/aus (standardmäßig aus)
 - **Vollbild-Schaltfläche:** Spielfläche bildschirmfüllend öffnen und wieder schließen
 
-Fahre langsam zum markierten Steg. `E` startet eine einsekündige Ein- oder Aussteigesequenz. Auf Handy und Tablet lenkt der virtuelle Joystick links das Boot und regelt mit oben/unten Vorwärts- und Rückwärtsfahrt. Rechts liegen Turbo, Anlegen, Zielrichtung, Waffenwahl und Feuer. Die Kanone wird durch Halten geladen; Torpedos fliegen mit einem Druck in die eingestellte Richtung. Gegner markieren vor ihrem Schuss sichtbar das Ziel. Das Boot hält zwei Treffer aus.
+Fahre langsam zum markierten Ufersteg. `,` oder `.` startet eine einsekündige Ein- oder Aussteigesequenz. Auf Handy und Tablet lenkt der virtuelle Joystick links das Boot und regelt mit oben/unten Vorwärts- und Rückwärtsfahrt. Rechts liegen Turbo, Querstrahlruder, Anlegen, Zielrichtung, Waffenwahl und Feuer. Die Kanone wird durch Halten geladen; Torpedos fliegen mit einem Druck in die eingestellte Richtung. Gegner markieren vor ihrem Schuss sichtbar das Ziel. Das Boot hält zwei Treffer aus.
 
 ## Cloudflare Workers veröffentlichen
 
