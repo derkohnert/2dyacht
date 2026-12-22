@@ -19,12 +19,12 @@ Wrangler zeigt die lokale URL an (normalerweise `http://localhost:8787`).
 - **S / ↓:** rückwärts
 - **A / ←, D / →:** lenken
 - **Q / E:** Seitenstrahlruder zum seitlichen Versetzen
-- **Z / X:** Bug- und Heckstrahlruder der großen Boote
+- **Y / X:** Bug- und Heckstrahlruder der großen Boote
 - **Leertaste halten:** begrenzten Turbo zünden (nach kurzer Abkühlpause lädt er wieder auf)
 - **, oder .:** am Steg ein- oder aussteigen
 - **J / L:** Waffenrichtung links/rechts ausrichten
 - **Enter halten/lösen:** Kanonenkugel laden und mit der gehaltenen Zeit die Schusskraft bestimmen (ab Level 5)
-- **1 / 2:** Kanone bzw. Torpedo wählen (Torpedos ab Level 8, Richtung vorher ausrichten)
+- **1 / 2:** Kanone bzw. Torpedo wählen (Torpedos ab Level 8, Richtung vorher ausrichten). Nachladen und Waffenwechsel dauern jeweils drei Sekunden.
 - **Esc** oder die Pause-Schaltfläche: pausieren
 - **Ton-Schaltfläche:** 8-Bit-Soundeffekte an/aus
 - **Musik-Schaltfläche:** zwei abwechselnde synthetische Hintergrundmelodien an/aus (standardmäßig aus)
