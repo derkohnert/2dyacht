@@ -28,7 +28,7 @@ function makeCourse(course,difficulty,difficultyName){
   },true);
   return {course,difficulty,n:0,name:title+' · '+difficultyName,count:2,
     mines:[240,720].map((x,i)=>[x,route(x)+(i?1:-1)*73]),start:[96,route(96)],pickup,via,drop,docks,buoys,rocks,...coast,tint,sand,
-    enemies:[],bases:[],currents:[],text:'Am Steg A anlegen und durch die Engstellen über B nach C fahren.'};
+    enemies:[],bases:[],currents:course%2?-1:0,text:'Am Steg A anlegen und durch die Engstellen über B nach C fahren.'};
 }
 
 function drawCoast(ctx,l,grass,anim){

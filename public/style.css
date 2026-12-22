@@ -177,3 +177,18 @@ body.fullscreen-fallback{overflow:hidden}
 @media(max-height:540px){
   .welcome #start-full{margin-top:4px;padding:6px}
 }
+
+#game-frame #load{display:grid;justify-items:center;gap:2px;min-width:78px;background:#082f39;border:1px solid #78dacb70;padding:4px 7px;border-radius:8px;color:#b9fae1}
+#load-label{font:700 10px system-ui;letter-spacing:.07em}
+#game-frame #passengers{font:bold 18px monospace;color:#ffefb5;line-height:1.05}
+#load-slots{display:flex;width:100%;gap:3px}
+#load-slots i{flex:1;background:#416169;border-radius:2px;height:6px}
+#load-slots .full{background:#92edb3}
+#load-slots .missing{background:#ff8259}
+#game-frame #load.urgent{border-color:#ff986c;background:#5e2e2a;color:#ffe4ae}
+@media(max-width:850px),(max-height:520px){
+  #game-frame #load{min-width:54px;padding:3px;gap:1px}
+  #game-frame #passengers{font-size:14px}
+  #load-label{font-size:8px;letter-spacing:0}
+  #load-slots i{height:4px}
+}
