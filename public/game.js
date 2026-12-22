@@ -2129,16 +2129,20 @@
     if(mode!=='playing'){updateHud();return;}
     updateWake(dt);updateHud();
   }
-  const tempo=$('#tempo');
-  const gameSpeed=()=>.75*Number(tempo.value);
+  let tempo=1;
+  const gameSpeed=()=>.75*tempo;
   function showTempo(){
-    const label=Number(tempo.value).toLocaleString('de-DE',{minimumFractionDigits:1,maximumFractionDigits:2})+'×';
-    tempo.nextElementSibling.textContent=label;
-    tempo.setAttribute('aria-valuetext',label);
+    const label=tempo.toLocaleString('de-DE',{minimumFractionDigits:1,maximumFractionDigits:2})+'×';
+    $('#tempo-value').textContent=label;
+    $('#tempo-down').disabled=tempo<=.5;
+    $('#tempo-up').disabled=tempo>=2;
   }
-  tempo.addEventListener('input',showTempo);
-  tempo.addEventListener('pointerup',()=>tempo.blur());
-  tempo.addEventListener('pointercancel',()=>tempo.blur());
+  function changeTempo(delta){
+    tempo=Math.min(2,Math.max(.5,tempo+delta));
+    showTempo();
+  }
+  $('#tempo-down').addEventListener('click',()=>{changeTempo(-.25);$('#tempo-down').blur();});
+  $('#tempo-up').addEventListener('click',()=>{changeTempo(.25);$('#tempo-up').blur();});
   showTempo();
   let sampleAt=0,frames=0,work=0,lastPaint=-Infinity;
   function loop(now){
