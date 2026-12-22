@@ -375,7 +375,7 @@
     if(level().n===19){mode='won';jingle('win');setOverlay('HAFEN-TAXI · FERTIG','Was für eine Fahrt!',`Du hast alle 20 Level auf ${difficultyNames[selectedDifficulty]} gemeistert und ${score} Punkte gesammelt.`,'Nochmal spielen',()=>start(),'✦');return;}beginTransition();levelIndex++;resetLevel();mode='playing';$('#overlay').classList.add('hidden');updateHud();message(`Code für Level ${level().n}: ${levelCode(levels[levelIndex-1])}`);}
   function resetLevel(){
     emptyTripMs=0;
-    highlights=[];repairOffered=false;repairChallenge=null;cargoPlan=null;
+    landed=[];highlights=[];repairOffered=false;repairChallenge=null;cargoPlan=null;
     const l=level();
     freight=l.freight?l.freight.orders.map((order,id)=>({...order,id,status:'waiting'})):[];
     // Restore destructible scenery before placing patrols and charges.
@@ -584,8 +584,9 @@
     last=performance.now();
   }
 
+  function repairDistance(seconds){return seconds<3?seconds*seconds/6:seconds-1.5;}
   function repairPath(seconds){
-    const t=Math.max(0,Math.min(repairDuration,seconds)),r=repairChallenge;
+    const t=repairDistance(Math.max(0,Math.min(repairDuration,seconds))),r=repairChallenge;
     return .5+r.direction*(.22*Math.sin(t*(1.12+r.variation))+.105*Math.sin(t*2.35));
   }
 
@@ -893,6 +894,28 @@
       const paddler=t.kind==='canoe'||t.kind==='swimmer';
       if(paddler&&t.x>42&&t.x<W-42)t.roam=true;
       if(t.roam){
+        if(!t.stuckAnchor)t.stuckAnchor={x:t.x,y:t.y,age:0};
+        const anchor=t.stuckAnchor;
+        if(Math.hypot(t.x-anchor.x,t.y-anchor.y)>10){anchor.x=t.x;anchor.y=t.y;anchor.age=0;}
+        else anchor.age+=step;
+        if(t.escape){
+          const distance=Math.min(t.escape.left,12*step);
+          const x=t.x+Math.cos(t.escape.angle)*distance,y=t.y+Math.sin(t.escape.angle)*distance;
+          if(x>=22&&x<=W-22&&y>=22&&y<=H-22&&clearWater(x,y,18)){t.x=x;t.y=y;t.a=t.escape.angle;t.escape.left-=distance;}
+          else t.escape.left=0;
+          if(t.escape.left<=0){t.escape=null;t.stuckAnchor={x:t.x,y:t.y,age:0};}
+          continue;
+        }
+        if(anchor.age>=3){
+          const start=Math.random()*Math.PI*2;
+          for(let i=0;i<16;i++){
+            const angle=start+i*Math.PI/8, distance=8+Math.random()*8;
+            const x=t.x+Math.cos(angle)*distance,y=t.y+Math.sin(angle)*distance;
+            if(x>=22&&x<=W-22&&y>=22&&y<=H-22&&clearWater(x,y,18)){t.escape={angle,left:distance};break;}
+          }
+          anchor.age=0;
+          if(t.escape)continue;
+        }
         let ax=0,ay=0;
         for(const b of boats){
           if(t===b)continue;
@@ -1382,7 +1405,16 @@
     rounded(-67,-85,134,20,6,'#092932ef');ctx.fillStyle=ctx.strokeStyle;
     ctx.textAlign='center';ctx.font='bold 12px system-ui';ctx.fillText(label,0,-71);ctx.restore();
   }
+  let landed=[];
+  function drawLanded(){
+    for(const entry of landed){
+      const progress=Math.min(1,(anim-entry.at)/3500);
+      if(entry.item && !entry.item.person)drawCrate(entry.x,entry.y,entry.item);
+      else drawPerson(entry.x,entry.y-progress*38,entry.index);
+    }
+  }
   function drawPassengers(){
+    drawLanded();
     if(mode==='sinking'||mode==='sunk')return;
     if(level().freight){drawFreight();return;}
     if(!boarding){
@@ -2045,7 +2077,7 @@
     const b=boarding,kind=b.kind;
     boarding=null;
     if(kind==='freight'){
-      for(const item of b.unload)item.status='delivered';
+      b.unload.forEach((item,i)=>{const [x,y]=freightShorePosition(level().docks[b.dockIndex],freightWaiting(b.dockIndex).length+i);landed.push({x,y,item,index:item.id,at:anim});item.status='delivered';});
       for(const item of b.load)item.status='aboard';
       if(b.unload.length)jingle('unload');
       if(b.load.length)jingle('load');
@@ -2057,6 +2089,7 @@
     }else if(kind==='transfer'){
       routeStage=2;jingle('unload');message('Zwischenstopp B erledigt · weiter zu C.');
     }else{
+      for(let i=0;i<level().count;i++){const [x,y]=personPosition(dockFor(kind),i);landed.push({x,y,index:i,at:anim});}
       jingle('unload');return completeLevel();
     }
     updateHud();
