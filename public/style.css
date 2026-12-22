@@ -546,10 +546,10 @@ body.fullscreen-fallback{overflow:hidden}
 @media (orientation:landscape) and (pointer:coarse) and (max-height:340px){
   #game-frame .hud-level #level-code{display:none}
   #game-frame .hud-goal #objective{-webkit-line-clamp:1}
-  #game-frame .game-footer #screen-button{font-size:0}
-  #game-frame .game-footer #screen-button::before{content:'⛶';font-size:13px}
 }
 
+#game-frame .tempo-tools{display:flex;align-items:center;gap:6px;margin-left:auto}
+#game-frame #screen-button{white-space:nowrap;min-height:32px}
 #game-frame .tempo{
   display:flex;align-items:center;justify-content:center;gap:4px;
 }
@@ -564,6 +564,8 @@ body.fullscreen-fallback{overflow:hidden}
   #game-frame .control-group.drive{padding-inline-start:8px}
 }
 @media (orientation:landscape) and (pointer:coarse) and (max-height:700px){
+  #game-frame .tempo-tools{display:grid;grid-column:1/-1;margin:0;gap:3px}
+  #game-frame #screen-button{min-height:29px}
   #game-frame .arsenal .tempo{
     display:grid;grid-template-columns:1fr auto 1fr;gap:2px;
     grid-column:1/-1;margin:0;padding:2px 0;border:0;
