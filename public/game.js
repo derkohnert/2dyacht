@@ -1200,6 +1200,33 @@
     rounded(x-1,y-1,w+2,6,3,'#072632db');
     rounded(x,y,w*Math.max(0,Math.min(1,value)),4,2,color);
   }
+  function timerLayout(){
+    const occupied=level().docks.map(([x,y])=>[x-55,y-94,110,142]);
+    for(const p of lostPassengers)occupied.push([p.x-26,p.y-45,52,90]);
+    for(const boat of [ship,...enemies.filter(e=>e.alive)]){
+      const size=boat===ship?65:46;
+      occupied.push([boat.x-size,boat.y-size,size*2,size*2]);
+    }
+    return (boat,w,h)=>{
+      const gap=boat===ship?82:69;
+      let best,least=Infinity;
+      const candidates=[[0,-gap-h],[0,gap],[gap+w/2,-h/2],[-gap-w/2,-h/2]];
+      for(const dx of [-w/2-36,w/2+36])candidates.push([dx,-gap-h],[dx,gap]);
+      for(const [dx,dy] of candidates){
+        const x=Math.min(W-w-12,Math.max(12,boat.x+dx-w/2));
+        const y=Math.min(H-h-12,Math.max(12,boat.y+dy));
+        let cost=0;
+        for(const [a,b,u,v] of occupied){
+          cost+=Math.max(0,Math.min(x+w,a+u+6)-Math.max(x,a-6))*
+                Math.max(0,Math.min(y+h,b+v+6)-Math.max(y,b-6));
+        }
+        if(cost<least){least=cost;best=[x,y];}
+        if(!cost)break;
+      }
+      occupied.push([...best,w,h]);
+      return best;
+    };
+  }
   function drawTimers(){
     ctx.save();
     const waits=[];
@@ -1211,9 +1238,9 @@
     if(mode==='victory')waits.push(['Ziel',victoryTime/2100,'#c7ee9a']);
     if(fireHeld)waits.push(['Schusskraft',(time*1000-chargingAt)/1800,'#ffd57f']);
     if(transition)waits.push(['Start',transition.elapsed/transition.duration,'#c7ee9a']);
+    const place=timerLayout();
     if(waits.length){
-      const x=Math.min(W-180,Math.max(14,ship.x-83));
-      let y=ship.y<80+waits.length*19?ship.y+54:ship.y-54-waits.length*19;
+      let [x,y]=place(ship,166,waits.length*19+6);
       rounded(x,y,166,waits.length*19+6,7,'#082b37eb');
       ctx.font='bold 12px system-ui';ctx.textAlign='left';
       for(const [name,value,color] of waits){
@@ -1222,7 +1249,7 @@
       }
     }
     for(const e of enemies)if(e.alive){
-      const x=e.x-24,y=e.y>72?e.y-56:e.y+48;
+      const [x,y]=place(e,48,18);
       bar(x,y,48,1-e.hp/2,'#ff514b');
       if(e.targeting>0)bar(x,y+7,48,1-e.targeting/e.aimDuration,'#ffbd5a');
       else if(e.shotClock>0&&level().n>=11&&time>=7)bar(x,y+7,48,1-e.shotClock/(e.reloadDuration||3000),'#ffdb89');
@@ -1422,7 +1449,7 @@
       message(`Kanone abgefeuert · Kraft ${Math.round(power*100)}%`);}
     else{if(level().n<7||ship.torpedo<1){message('Keine Torpedos mehr in diesem Level.');return;}ship.torpedo--;readyAt=time+3;const side=ship.torpedo%2===0?-1:1,tx=ship.x+Math.cos(ship.a)*(-8)-Math.sin(ship.a)*side*13,ty=ship.y+Math.sin(ship.a)*(-8)+Math.cos(ship.a)*side*13;launchTorpedo(tx,ty,weaponAngle);message('Torpedo läuft!');}updateHud();}
   function launchCannon({x,y,dx,dy,range},power,hostile=false){
-    const speed=(370+power*250)*.7;
+    const speed=(370+power*250)*.7*.6;
     projectiles.push({kind:'cannon',hostile,x,y,vx:dx*speed,vy:dy*speed,travel:0,range,power});
     jingle('cannon');
   }
@@ -1433,18 +1460,59 @@
   }
   function blast(x,y,kind='blast',power=1){effects.push({x,y,kind,life:kind==='debris'?1500:700,power});jingle(kind==='splash'?'splash':'impact');}
   function hitBuilding(base,shot){base.hp-=shot.kind==='torpedo'||shot.power>=.68?2:1;if(base.hp<=0){base.alive=false;score+=250;effects.push({x:base.x+27,y:base.y+8,kind:'debris',life:1600,power:1});message('Feindliches Gebäude zerstört · +250 Punkte');}else{score+=40;message('Gebäude getroffen · noch ein Treffer!');}updateHud();}
-  function hitEnemy(enemy,shot){
-    hurt(enemy,shot.kind==='torpedo'||shot.power>=.68?2:1,shot);
-    score+=enemy.alive?25:150;
-    message(enemy.alive?'Gegnerboot getroffen!':'Gegnerboot versenkt · +150 Punkte');
+  // Both hull types have two health units. Measure the blast from the nearest edge.
+  function hullDistance(hull,x,y){
+    let best=Infinity;
+    for(let i=0;i<hull.length;i++){
+      const [a,b]=hull[i],[c,d]=hull[(i+1)%hull.length],dx=c-a,dy=d-b;
+      const u=Math.max(0,Math.min(1,((x-a)*dx+(y-b)*dy)/(dx*dx+dy*dy)));
+      best=Math.min(best,Math.hypot(x-a-u*dx,y-b-u*dy));
+    }
+    return best;
+  }
+  function directDamage(p,boat,hull,x,y){
+    if(p.kind==='cannon'){
+      // A landing inside the hull is a full hit. The outer four pixels graze it.
+      const centreHit=contact([[x-1,y-1],[x+1,y-1],[x+1,y+1],[x-1,y+1]],hull);
+      return centreHit ? .5 : .25;
+    }
+    // A torpedo touches the hull nose first. Use its course to detect glancing hits.
+    const across=([a,b])=>(a-boat.x)*p.vy-(b-boat.y)*p.vx;
+    const offset=across([x,y]),extent=Math.max(...hull.map(q=>Math.abs(across(q))));
+    const quality=Math.min(1,Math.max(0,(1-Math.abs(offset)/extent)*3));
+    return .4+.4*quality;
+  }
+  function weaponHit(boat,point,amount,credit){
+    if(boat===ship){
+      if(mode!=='playing')return;
+      hurt(ship,amount,point);jingle('hit');
+      effects.push({x:ship.x,y:ship.y,kind:'hit',life:480,power:1});
+      if(ship.energy)message('Getroffen · '+Math.round((2-ship.energy)*50)+' % Rumpfschaden');
+    }else{
+      hurt(boat,amount,point);
+      if(credit){
+        score+=boat.alive?25:150;
+        if(mode==='playing')message(boat.alive?'Gegnerboot getroffen!':'Gegnerboot versenkt · +150 Punkte');
+      }
+    }
     updateHud();
   }
-  function damagePlayer(shot){
-    if(mode!=='playing')return;
-    hurt(ship,1,shot);jingle('hit');
-    effects.push({x:ship.x,y:ship.y,kind:'hit',life:480,power:1});
-    if(ship.energy)message('Getroffen! Noch ein Treffer reicht zum Sinken.');
-    updateHud();
+  function coastImpact(p,x,y,r){
+    const l=level();
+    const nose=[[x-r,y-r],[x+r,y-r],[x+r,y+r],[x-r,y+r]];
+    const first=Math.max(0,Math.floor((x-r)/8)),last=Math.min(119,Math.floor((x+r)/8));
+    for(let i=first;i<=last;i++)for(const offset of [0,120]){
+      if(!contact(nose,l.strips[offset+i]))continue;
+      p.dead=true;
+      blast(x,y,'blast',1.9);
+      effects.push({x,y,kind:'splash',life:700,power:1.55});
+      for(const boat of [ship,...enemies.filter(e=>e.alive)]){
+        const distance=hullDistance(boat===ship?boatHull():enemyHull(boat),x,y);
+        if(distance<80)weaponHit(boat,{x,y},Math.max(.01,.2*(1-distance/80)),!p.hostile);
+      }
+      return true;
+    }
+    return false;
   }
   function updateProjectiles(dt){
     for(const p of projectiles){
@@ -1462,11 +1530,15 @@
       const speed=Math.hypot(p.vx,p.vy),distance=Math.min(p.range-p.travel,speed*step);
       p.x+=p.vx/speed*distance;p.y+=p.vy/speed*distance;p.travel+=distance;
       if(!torpedo&&p.travel<p.range-1e-6)continue;
+      const tip=torpedo?21*p.size/speed:0,r=torpedo?6*p.size:4;
+      const x=p.x+p.vx*tip,y=p.y+p.vy*tip;
+      if(torpedo&&coastImpact(p,x,y,r))continue;
+      const footprint=[[x-r,y-r],[x+r,y-r],[x+r,y+r],[x-r,y+r]];
       if(p.hostile){
-        const tip=torpedo?21*p.size/speed:0,r=torpedo?6*p.size:4;
-        const x=p.x+p.vx*tip,y=p.y+p.vy*tip;
-        if(contact([[x-r,y-r],[x+r,y-r],[x+r,y+r],[x-r,y+r]],boatHull())){
-          damagePlayer({x,y});blast(x,y,'blast',.8);p.dead=true;
+        const hull=boatHull();
+        if(contact(footprint,hull)){
+          weaponHit(ship,{x,y},directDamage(p,ship,hull,x,y),false);
+          blast(x,y,'blast',.8);p.dead=true;
         }else if(!torpedo||p.travel>=p.range||x<14||x>W-14||y<14||y>H-14){
           blast(x,y,'splash',.7);p.dead=true;
         }
@@ -1481,11 +1553,10 @@
       if(!struck&&p.kind==='cannon'){const rockIndex=level().rocks.findIndex(([x,y,r])=>Math.hypot(p.x-x,p.y-y)<r+7);if(rockIndex>=0){const [x,y]=level().rocks.splice(rockIndex,1)[0];effects.push({x,y,kind:'debris',life:1100,power:.8});score+=35;message('Felsen gesprengt · +35 Punkte');jingle('impact');struck=true;}if(!struck){const buoyIndex=level().buoys.findIndex(([x,y])=>Math.hypot(p.x-x,p.y-y)<13);if(buoyIndex>=0){const [x,y]=level().buoys.splice(buoyIndex,1)[0];effects.push({x,y,kind:'splash',life:750,power:.8});score+=20;message('Boje zerstört · +20 Punkte');struck=true;}}}
       if(!struck)for(const enemy of enemies){
         if(!enemy.alive)continue;
-        const radius=torpedo?6*p.size:4;
-        const tip=torpedo?21*p.size/speed:0;
-        const x=p.x+p.vx*tip,y=p.y+p.vy*tip;
-        if(contact([[x-radius,y-radius],[x+radius,y-radius],[x+radius,y+radius],[x-radius,y+radius]],enemyHull(enemy))){
-          hitEnemy(enemy,p);blast(x,y,torpedo?'splash':'blast',Math.max(.65,p.power));struck=true;break;
+        const hull=enemyHull(enemy);
+        if(contact(footprint,hull)){
+          weaponHit(enemy,{x,y},directDamage(p,enemy,hull,x,y),true);
+          blast(x,y,'blast',Math.max(.65,p.power));struck=true;break;
         }
       }
       if(struck||!torpedo||p.travel>=p.range||p.x<14||p.x>W-14||p.y<14||p.y>H-14){
