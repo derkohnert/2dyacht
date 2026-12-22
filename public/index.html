@@ -9,7 +9,7 @@
     <link rel="manifest" href="./manifest.webmanifest" />
     <meta name="description" content="Fahre durch 60 Hafenlevel, zünde Turbo, ziele mit Kanone und Torpedo und weiche gegnerischem Feuer aus." />
     <title>Hafen-Taxi — Kleine Fahrten, großer Hafen</title>
-    <link rel="stylesheet" href="./style.css?v=1.1.5" />
+    <link rel="stylesheet" href="./style.css?v=1.1.6" />
   </head>
   <body>
     <main class="shell">
@@ -107,8 +107,16 @@
             <span id="status-message">Fahr langsam in den markierten Anleger.</span>
             <div id="screen-audio"></div>
             <button type="button" id="screen-button">⛶ Vollbild</button>
-            <small class="version">v1.1.5</small>
+            <small class="version">v1.1.6</small>
           </div>
+          <dialog id="cargo-dialog" aria-labelledby="cargo-title">
+            <header class="repair-header"><span class="repair-eyebrow">FRACHTAUFTRAG</span><button type="button" id="cargo-close" aria-label="Frachtplanung schließen">×</button></header>
+            <h2 id="cargo-title">Ladung auswählen</h2>
+            <p id="cargo-summary"></p>
+            <div class="cargo-capacity"><span id="cargo-capacity-label"></span><meter id="cargo-capacity" min="0" max="6" value="0"></meter></div>
+            <div id="cargo-options"></div>
+            <div class="repair-actions"><button type="button" id="cargo-confirm">Verladen</button></div>
+          </dialog>
           <dialog id="repair-dialog" aria-labelledby="repair-title">
             <header class="repair-header">
               <span class="repair-eyebrow">NOTWERKSTATT</span>
@@ -151,6 +159,7 @@
               <dt>Rettung</dt><dd>Bei starken Stößen können Gäste über Bord gehen. Innerhalb von 30 Sekunden langsam an den Rettungsring heranfahren.</dd>
               <dt>Schaden</dt><dd>Stöße kosten 5 %. Bei 100 % sinkt das Boot.</dd>
               <dt>Goldmünzen</dt><dd>5 pro geschafftem Level. Bei kritischem Rumpfschaden kannst du für 3 Münzen im Reparaturspiel 80 % Rumpfgesundheit erreichen.</dd>
+              <dt>Fracht ab Level 11</dt><dd>Kisten belegen je nach Größe 1, 2 oder 3 Plätze, Fahrgäste je 1 Platz. Wähle am Steg aus, was an Bord soll. Liefere jede Ladung am angegebenen Ziel ab. Bei Platzmangel fahre eine weitere Runde.</dd>
               <dt>TNT</dt><dd>Ab Level 3 und im Parcours Abstand halten! Bei Berührung sinkt das Boot oder das Ruder wird beschädigt. Die Explosion trifft auch die Umgebung.</dd>
               <dt>Ö / Ä</dt><dd>Zielen</dd>
               <dt>1 / 2</dt><dd>Kanone bis 25 % Schaden, Torpedo bis 40 %. Küstenexplosionen treffen auch das eigene Boot mit bis zu 10 %.</dd>
@@ -172,8 +181,8 @@
       </section>
       <footer class="site-footer"><span>HAFEN-TAXI <span>·</span> EIN KLEINES SPIEL FÜR ZWISCHENDURCH</span><span>GUTE FAHRT! <span>↗</span></span></footer>
     </main>
-    <script src="./courses.js?v=1.1.5"></script>
-    <script src="./water.js?v=1.1.5"></script>
-    <script src="./game.js?v=1.1.5"></script>
+    <script src="./courses.js?v=1.1.6"></script>
+    <script src="./water.js?v=1.1.6"></script>
+    <script src="./game.js?v=1.1.6"></script>
   </body>
 </html>
