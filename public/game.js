@@ -198,13 +198,14 @@
       lostPassengers.length?Math.ceil(lostPassengers[0].age/1000):0].join('|');
     if(key===lastHud)return;
     lastHud=key;
+    $('#right-stick .axis-down').hidden=l.n<3;
     for(const [selector,unlock] of [['#bow-button',3],['#stern-button',3],['#aim-left',4],['#aim-right',4],['#weapon-button',7],['#fire-button',4]]){
       const button=$(selector);
       button.disabled=l.n<unlock;
       button.title=button.disabled?'Ab Level '+(unlock+1):button.getAttribute('aria-label');
     }
     weaponHud();
-    $('#level-name').textContent=l.name;$('#level-count').textContent=l.course!==undefined?'Parcours '+(l.course+1)+' / '+courses.length:`${l.n+1} / 20`;$('#level-code').textContent=l.n>0?`CODE FÜR LEVEL ${l.n}: ${levelCode(levels[levelIndex-1])}`:'';updateLoad(l);$('#objective').textContent=lostPassengers.length?'Rettungsring langsam anfahren!':routeStage===0?l.text:l.via&&routeStage===1?'Alle an Bord – weiter zum Zwischenstopp B!':l.via&&routeStage===2?'Zwischenstopp erledigt – weiter zum Ziel C!':'Alle an Bord – zum Zielsteg!';$('#timer').textContent=`${String(Math.floor(time/60)).padStart(2,'0')}:${String(Math.floor(time%60)).padStart(2,'0')}`;$('#score').textContent=String(score).padStart(4,'0');$('#damage-label').textContent=ship.rudderDamage?'RUDER DEFEKT':'SCHADEN';$('#energy-value').textContent=Math.round(100-ship.energy*50)+'%';$('#energy-fill').style.width=`${100-ship.energy*50}%`;$('#turbo-value').textContent=`${Math.ceil(ship.turbo)}%`;$('#turbo-fill').style.width=`${ship.turbo}%`;const cannonUnlocked=l.n>=4,torpedoUnlocked=l.n>=7;$('#weapon-status').textContent=!cannonUnlocked?'KANONE · AB LEVEL 5':weaponMode==='torpedo'&&torpedoUnlocked?`TORPEDO · ${ship.torpedo}`:`KANONE · ${ship.cannon}`;$('#charge-value').textContent=`${Math.round((fireHeld?Math.min(1,(time*1000-chargingAt)/1800):0)*100)}%`;$('#charge-fill').style.width=$('#charge-value').textContent;$('#weapon-button').querySelector('span').textContent=weaponMode==='cannon'?'KANONE':'TORPEDO';$('#fire-button').querySelector('span').textContent=weaponMode==='cannon'?'HALTEN':'TORPEDO';updateUpgradePanel();}
+    $('#level-name').textContent=l.name;$('#level-count').textContent=l.course!==undefined?'Parcours '+(l.course+1)+' / '+courses.length:`${l.n+1} / 20`;$('#level-code').textContent=l.n>0?`CODE FÜR LEVEL ${l.n}: ${levelCode(levels[levelIndex-1])}`:'';updateLoad(l);$('#objective').textContent=lostPassengers.length?'Rettungsring langsam anfahren!':routeStage===0?l.text:l.via&&routeStage===1?'Alle an Bord – weiter zum Zwischenstopp B!':l.via&&routeStage===2?'Zwischenstopp erledigt – weiter zum Ziel C!':'Alle an Bord – zum Zielsteg!';$('#timer').textContent=`${String(Math.floor(time/60)).padStart(2,'0')}:${String(Math.floor(time%60)).padStart(2,'0')}`;$('#score').textContent=String(score).padStart(4,'0');$('#damage-label').textContent=ship.rudderDamage?'RUDER DEFEKT':'SCHADEN';$('#energy-value').textContent=Math.round(100-ship.energy*50)+'%';$('#energy-fill').style.width=`${100-ship.energy*50}%`;$('#turbo-value').textContent=`${Math.ceil(ship.turbo)}%`;$('#turbo-fill').style.width=`${ship.turbo}%`;const cannonUnlocked=l.n>=4,torpedoUnlocked=l.n>=7;$('#weapon-status').textContent=!cannonUnlocked?'KANONE · AB LEVEL 5':weaponMode==='torpedo'&&torpedoUnlocked?`TORPEDO · ${ship.torpedo}`:`KANONE · ${ship.cannon}`;$('#charge-value').textContent=`${Math.round((fireHeld?Math.min(1,(time*1000-chargingAt)/1800):0)*100)}%`;$('#charge-fill').style.width=$('#charge-value').textContent;$('#weapon-button').querySelector('span').textContent=weaponMode==='cannon'?'KANONE':'TORPEDO';$('#fire-button').querySelector('span').textContent='SCHIESSEN';updateUpgradePanel();}
   function beginTransition(){const from=document.createElement('canvas');from.width=canvas.width;from.height=canvas.height;from.getContext('2d').drawImage(canvas,0,0);transition={image:from,elapsed:0,duration:1250};}
   function start(){if(soundOn)enableAudio();const entry=$('#level-code-input').value.trim().toUpperCase();if(picker.value!=='')levelIndex=courseStart+selectedDifficulty*courses.length+Number(picker.value);else if(entry){const match=entry.match(/^HT-([EGP])-(\d{2})$/),d=match?['E','G','P'].indexOf(match[1]):-1,n=match?Number(match[2]):-1;if(d<0||n<1||n>20){$('#code-feedback').textContent='Code nicht erkannt. Beispiel: HT-E-04';$('#code-feedback').classList.add('error');$('#code-feedback').classList.add('visible');return;}selectedDifficulty=d;levelIndex=d*20+n-1;document.querySelectorAll('[data-difficulty]').forEach(b=>b.classList.toggle('selected',Number(b.dataset.difficulty)===d));}
     else levelIndex=selectedDifficulty*20;applyGraphics();beginTransition();$('#level-code-input').value='';$('#code-feedback').textContent='Code nach einem Levelaufstieg notieren und hier eingeben.';$('#code-feedback').classList.remove('error');mode='playing';$('#overlay').classList.add('hidden');time=0;score=0;resetLevel();updateHud();message(level().text);}
@@ -1461,15 +1462,20 @@
     const y=Math.max(-1,Math.min(1,axis(['ArrowDown','s'],['ArrowUp','w'])+joystick.y));
     const magnitude=Math.hypot(x,y),direct=kidsMode&&magnitude>.08;
     const turn=kidsMode?0:x,throttle=kidsMode?(direct?Math.min(1,magnitude):0):-y;
-    const turboRequested=(keys.has(' ')||turboHeld)&&ship.turbo>0;
+    const turboRequested=(keys.has(' ')||turboHeld||rightStick.y<-.52)&&ship.turbo>0;
     const turbo=turboRequested&&throttle>=0,big=level().n>=3,oldAngle=ship.a;
-    const sideInput=(keys.has('q')?-1:0)+(keys.has('e')?1:0),bowInput=(keys.has('y')?-1:0)+(keys.has('x')?1:0);ship.turn=turn;ship.steerPower=turn?Math.min(1.8,(ship.steerPower??0)+dt*.00072):Math.max(0,(ship.steerPower??0)-dt*.0018);ship.sideJet+=(sideInput-ship.sideJet)*Math.min(1,dt/120);ship.bowJet+=((big?bowInput:0)-ship.bowJet)*Math.min(1,dt/120);ship.sternJet+=((big?-bowInput:0)-ship.sternJet)*Math.min(1,dt/120);ship.throttle=throttle;ship.turboing=turbo;
+    const pivot=big&&rightStick.y>.42;
+    const lateral=Math.abs(rightStick.x)>.16?rightStick.x:0;
+    const sideInput=Math.max(-1,Math.min(1,axis(['e'],['q'])+(pivot?0:lateral)));
+    const bowInput=Math.max(-1,Math.min(1,axis(['x'],['y'])+(pivot?lateral:0)));
+    ship.turn=turn;ship.steerPower=turn?Math.min(1.8,(ship.steerPower??0)+dt*.00072):Math.max(0,(ship.steerPower??0)-dt*.0018);ship.sideJet+=(sideInput-ship.sideJet)*Math.min(1,dt/120);ship.bowJet+=((big?bowInput:0)-ship.bowJet)*Math.min(1,dt/120);ship.sternJet+=((big?-bowInput:0)-ship.sternJet)*Math.min(1,dt/120);ship.throttle=throttle;ship.turboing=turbo;
     const steer=turn*(1+ship.steerPower);
     const rudder=(big ? .00145 : .0025)+Math.sign(ship.v)*(big ? .00031 : .00038)*Math.min(Math.abs(ship.v),2);
     const bearing=Math.atan2(y,x)-ship.a;
     const error=Math.atan2(Math.sin(bearing),Math.cos(bearing));
-    const delta=direct?Math.max(-dt*.0045,Math.min(dt*.0045,error)):steer*rudder*dt*.06+(ship.bowJet-ship.sternJet)*.00016*dt;
-    if(delta)turnHull(delta*(ship.rudderDamage?.28:1));
+    const delta=direct?Math.max(-dt*.0045,Math.min(dt*.0045,error)):steer*rudder*dt*.06;
+    const rotation=delta+(ship.bowJet-ship.sternJet)*.00016*dt;
+    if(rotation)turnHull(rotation*(ship.rudderDamage?.28:1));
     weaponAngle+=ship.a-oldAngle;
     const driveTarget=throttle!==0?Math.abs(throttle):(turbo?.68:0),ramp=big?680:290;ship.engineDir=throttle<0?-1:1;ship.thrust+=(driveTarget-ship.thrust)*Math.min(1,dt/ramp);
     if(ship.thrust>.005){ship.v+=ship.engineDir*(big?.00053:.00094)*dt*ship.thrust*(turbo?2.45:ship.engineDir<0?.65:1);if(turbo){ship.turbo=Math.max(0,ship.turbo-30*dt/1000);ship.turboWait=1900;}}if(!turbo&&ship.turbo<100){ship.turboWait=Math.max(0,ship.turboWait-dt);if(ship.turboWait===0)ship.turbo=Math.min(100,ship.turbo+16*dt/1000);}
@@ -1483,7 +1489,7 @@
       const next=previousSpeed+(speed-previousSpeed)*response;
       ship.directSpeed=next;
       ship.v=next*Math.cos(heading);
-      ship.sway=next*Math.sin(heading);
+      ship.sway=next*Math.sin(heading)+ship.sideJet*(ship.rudderDamage?.32:1);
     }else{
       ship.directSpeed=0;
       if(kidsMode&&!turbo&&!sideInput&&!bowInput){
@@ -1501,7 +1507,7 @@
       ship.v*=brake;ship.sway*=brake;ship.thrust*=brake;
     }
     moveHull(moveX,moveY,dt*.057);
-    if(direct)ship.directSpeed=Math.hypot(ship.v,ship.sway);
+    if(direct)ship.directSpeed=Math.min(ship.directSpeed,Math.hypot(ship.v,ship.sway));
     updateEnemies(dt);checkCharges();updateProjectiles(dt);updateRescue(dt);updateTraffic(dt);updateBoarding(dt/gameSpeed());if(mode!=='playing'){updateHud();return;}updateWake(dt);updateHud();
   }
   const tempo=$('#tempo');
@@ -1558,7 +1564,7 @@
   document.querySelectorAll('[data-difficulty]').forEach(button=>button.addEventListener('click',()=>{selectedDifficulty=Number(button.dataset.difficulty);document.querySelectorAll('[data-difficulty]').forEach(b=>b.classList.toggle('selected',b===button));$('#level-code-input').value='';$('#code-feedback').textContent='Code nach einem Levelaufstieg notieren und hier eingeben.';$('#code-feedback').classList.remove('error');}));
   // Analog touch joystick: up/down throttle, left/right steering.
   const stopHolds=[];
-  const stick=$('#joystick'),knob=$('#joystick-knob');
+  const stick=$('#joystick');
   const kidsButton=$('#kids'),normalStickLabel=stick.getAttribute('aria-label');
   let kidsMode=false;
   function setKidsMode(active){
@@ -1574,10 +1580,50 @@
     try{localStorage.setItem('harbor.kids',kidsMode?'1':'0');}catch{}
     message(kidsMode?'Kindermodus an · Rechts fährt nach Osten.':'Normale Steuerung · Links und rechts lenken.');
   });
-  function moveStick(e){if(e.pointerId!==joystick.pointerId)return;const r=stick.getBoundingClientRect(),radius=r.width*.34,dx=e.clientX-(r.left+r.width/2),dy=e.clientY-(r.top+r.height/2),len=Math.hypot(dx,dy),scale=len>radius?radius/len:1;const x=dx*scale,y=dy*scale;joystick.x=x/radius;joystick.y=y/radius;knob.style.transform=`translate(calc(-50% + ${x}px), calc(-50% + ${y}px))`;}
-  function releaseStick(e){if(e.pointerId!==joystick.pointerId)return;joystick.pointerId=null;joystick.x=0;joystick.y=0;stick.classList.remove('active');knob.style.transform='translate(-50%,-50%)';}
-  stick.addEventListener('pointerdown',e=>{if(mode!=='playing')return;e.preventDefault();joystick.pointerId=e.pointerId;stick.setPointerCapture(e.pointerId);stick.classList.add('active');moveStick(e);});
-  stick.addEventListener('pointermove',moveStick);stick.addEventListener('pointerup',releaseStick);stick.addEventListener('pointercancel',releaseStick);stick.addEventListener('lostpointercapture',releaseStick);
+  const rightStick={x:0,y:0,pointerId:null};
+  function bindStick(element,state){
+    const handle=element.querySelector('.joystick-knob');
+    function move(e){
+      if(state.pointerId!==e.pointerId)return;
+      const r=element.getBoundingClientRect(),radius=r.width*.34;
+      const dx=e.clientX-r.left-r.width/2,dy=e.clientY-r.top-r.height/2;
+      const scale=Math.max(radius,Math.hypot(dx,dy));
+      state.x=dx/scale;state.y=dy/scale;
+      handle.style.transform='translate(calc(-50% + '+state.x*radius+'px),calc(-50% + '+state.y*radius+'px))';
+      element.classList.toggle('boost',state===rightStick&&state.y<-.52);
+    }
+    function reset(){
+      const id=state.pointerId;
+      state.pointerId=null;state.x=state.y=0;
+      if(id!==null&&element.hasPointerCapture(id))element.releasePointerCapture(id);
+      element.classList.remove('active','boost');
+      handle.style.transform='translate(-50%,-50%)';
+    }
+    element.addEventListener('pointerdown',e=>{
+      if(mode!=='playing'||state.pointerId!==null)return;
+      e.preventDefault();element.setPointerCapture(e.pointerId);
+      state.pointerId=e.pointerId;element.classList.add('active');move(e);
+    });
+    element.addEventListener('pointermove',move);
+    for(const name of ['pointerup','pointercancel','lostpointercapture']){
+      element.addEventListener(name,e=>{if(state.pointerId===e.pointerId)reset();});
+    }
+    stopHolds.push(reset);
+  }
+  bindStick(stick,joystick);
+  bindStick($('#right-stick'),rightStick);
+  const dualButton=$('#dual');
+  function setDual(active){
+    $('.touch-controls').classList.toggle('dual',active);
+    dualButton.setAttribute('aria-pressed',String(active));
+  }
+  try{setDual(localStorage.getItem('harbor.dual')==='1');}catch{}
+  dualButton.addEventListener('click',()=>{
+    const active=dualButton.getAttribute('aria-pressed')!=='true';
+    releaseControls();setDual(active);dualButton.blur();
+    try{localStorage.setItem('harbor.dual',active?'1':'0');}catch{}
+    message(active?'Rechts: ◀ ▶ seitlich · ▲ Turbo · ↙ ↘ drehen ab Level 4':'Manövertasten aktiv');
+  });
   $('#dock-button').addEventListener('click',interact);
   function bindJetButton(id,key){const button=$(id),down=e=>{e.preventDefault();if(mode!=='playing')return;keys.add(key);button.setPointerCapture(e.pointerId);},up=()=>keys.delete(key);button.addEventListener('pointerdown',down);button.addEventListener('pointerup',up);button.addEventListener('pointercancel',up);button.addEventListener('lostpointercapture',up);}
   bindJetButton('#port-button','q');bindJetButton('#starboard-button','e');bindJetButton('#bow-button','y');bindJetButton('#stern-button','x');
@@ -1624,7 +1670,6 @@
     keys.clear();
     turboHeld=fireHeld=false;
     chargingAt=0;
-    releaseStick({pointerId:joystick.pointerId});
     stopHolds.forEach(stop=>stop());
   }
   $('#keys-button').addEventListener('click',()=>{

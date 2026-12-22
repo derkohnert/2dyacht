@@ -6,7 +6,7 @@
     <meta name="theme-color" content="#102e3a" />
     <meta name="description" content="Fahre durch 60 Hafenlevel, zünde Turbo, ziele mit Kanone und Torpedo und weiche gegnerischem Feuer aus." />
     <title>Hafen-Taxi — Kleine Fahrten, großer Hafen</title>
-    <link rel="stylesheet" href="./style.css?v=1.1.0" />
+    <link rel="stylesheet" href="./style.css?v=1.1.1" />
   </head>
   <body>
     <main class="shell">
@@ -41,6 +41,8 @@
               <span>Torpedo</span><b></b></button>
             <output id="weapon-clock"></output>
             <button type="button" id="kids" aria-pressed="false" title="Direkt in Bildschirmrichtung fahren">Kindermodus</button>
+            <button type="button" id="dual" aria-pressed="false" title="Zwischen Manövertasten und rechtem Joystick wechseln">2 Sticks</button>
+            <button type="button" id="keys-button" aria-label="Tastenbelegung" title="Tastenbelegung" aria-haspopup="dialog">?</button>
             <label class="tempo"><b>Tempo</b><input aria-label="Spielgeschwindigkeit" id="tempo" type="range" min="0.5" max="2" step="0.25" value="1"><span>1,0×</span></label>
           </div>
           <div class="canvas-wrap">
@@ -88,16 +90,21 @@
                 <button id="aim-left" class="touch-action aim-action" type="button" aria-label="Waffenrichtung nach links drehen"><b aria-hidden="true">↶</b><kbd>Ö</kbd><span>ZIELEN</span></button>
                 <button id="aim-right" class="touch-action aim-action" type="button" aria-label="Waffenrichtung nach rechts drehen"><b aria-hidden="true">↷</b><kbd>Ä</kbd><span>ZIELEN</span></button>
                 <button id="weapon-button" class="touch-action weapon-action" type="button" aria-label="Waffe wechseln"><b aria-hidden="true">⇄</b><kbd>1 / 2</kbd><span>WAFFE</span></button>
-                <button id="fire-button" class="touch-action fire-action" type="button" aria-label="Kanone laden und abfeuern"><b aria-hidden="true">●</b><kbd>Enter</kbd><span>HALTEN</span></button>
+                <button id="fire-button" class="touch-action fire-action" type="button" aria-label="Kanone laden und abfeuern"><b aria-hidden="true">●</b><kbd>Enter</kbd><span>SCHIESSEN</span></button>
               </div>
+            </div>
+            <div id="right-stick" class="joystick" aria-label="Seitlich versetzen, oben Turbo, schräg unten drehen">
+              <span class="joystick-axis axis-up">TURBO</span>
+              <span class="joystick-axis axis-left">◀</span><span class="joystick-axis axis-right">▶</span>
+              <span class="joystick-axis axis-down">↶　↷</span>
+              <div class="joystick-knob"></div>
             </div>
           </div>
           <div class="game-footer">
-            <button type="button" id="keys-button" aria-haspopup="dialog">⌨ Tastenbelegung</button>
             <span id="status-message">Fahr langsam in den markierten Anleger.</span>
             <div id="screen-audio"></div>
             <button type="button" id="screen-button">⛶ Vollbild</button>
-            <small class="version">v1.1.0</small>
+            <small class="version">v1.1.1</small>
           </div>
           <dialog id="keys-dialog" aria-labelledby="keys-title">
             <header class="keys-header"><h2 id="keys-title">Tastenbelegung</h2><button type="button" id="close-keys" aria-label="Tastenbelegung schließen" autofocus>×</button></header>
@@ -105,6 +112,7 @@
               <dt>W / S · ↑ / ↓</dt><dd>Vorwärts / rückwärts</dd>
               <dt>A / D · ← / →</dt><dd>Lenken</dd>
               <dt>Kindermodus</dt><dd>Joystick, Pfeile und WASD geben die Fahrtrichtung direkt vor. Rechts ist Osten, oben ist Norden. Loslassen bremst.</dd>
+              <dt>2 Sticks</dt><dd>Links fahren und lenken. Rechts seitlich versetzen, nach oben für Turbo oder ab Level 4 schräg nach unten zum Drehen. Zum Wechseln erneut „2 Sticks“ antippen.</dd>
               <dt>Q / E</dt><dd>Seitlich versetzen</dd>
               <dt>Y / X</dt><dd>Mit Bug und Heck drehen ab Level 4</dd>
               <dt>Leertaste</dt><dd>Turbo halten</dd>
@@ -132,8 +140,8 @@
       </section>
       <footer class="site-footer"><span>HAFEN-TAXI <span>·</span> EIN KLEINES SPIEL FÜR ZWISCHENDURCH</span><span>GUTE FAHRT! <span>↗</span></span></footer>
     </main>
-    <script src="./courses.js?v=1.1.0"></script>
-    <script src="./water.js?v=1.1.0"></script>
-    <script src="./game.js?v=1.1.0"></script>
+    <script src="./courses.js?v=1.1.1"></script>
+    <script src="./water.js?v=1.1.1"></script>
+    <script src="./game.js?v=1.1.1"></script>
   </body>
 </html>

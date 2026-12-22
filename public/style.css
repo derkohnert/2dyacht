@@ -297,3 +297,33 @@ body.fullscreen-fallback{overflow:hidden}
   #game-frame .arsenal output{order:3;flex:1 0 100%;text-align:center}
   #game-frame .arsenal svg{width:22px}
 }
+
+#game-frame .arsenal{flex-wrap:wrap}
+#game-frame #keys-button{width:32px;height:32px;justify-content:center;border-radius:50%;font:bold 17px system-ui}
+#game-frame #dual{min-height:30px;white-space:nowrap}
+#dual[aria-pressed=true]{box-shadow:inset 0 0 0 1px #e6ffc7}
+#game-frame #right-stick,#game-frame .dual .jets,#game-frame .dual #turbo-button{display:none}
+#game-frame .dual .joystick{display:block;position:relative;inset:auto;flex:none;width:clamp(82px,14vw,110px);height:auto;aspect-ratio:1;border:2px solid #a7dacf;border-radius:50%;background:radial-gradient(circle,#234853,#092531);touch-action:none;pointer-events:auto}
+#game-frame .dual #right-stick{display:block;border-color:#ffc686}
+#game-frame .dual #right-stick.boost{background:#916024;box-shadow:0 0 12px #ffc68688}
+.dual .joystick-axis{position:absolute;font:bold 12px/1 system-ui;color:#e3f7ef;pointer-events:none}
+.dual .axis-left,.dual .axis-right{top:50%;transform:translateY(-50%)}
+.dual .axis-left{left:5px}.dual .axis-right{right:5px}
+.dual .axis-up,.dual .axis-down{left:50%;transform:translateX(-50%);white-space:nowrap}
+.dual .axis-up{top:6px}.dual .axis-down{bottom:6px}
+#game-frame #right-stick .axis-up{font:bold 9px system-ui;color:#ffdda0}
+.dual .joystick-knob{position:absolute;left:50%;top:50%;width:38%;height:38%;border-radius:50%;transform:translate(-50%,-50%);background:linear-gradient(145deg,#ffd99e,#d58759);pointer-events:none}
+#game-frame .dual .touch-actions{grid-template-columns:1fr 2fr}
+.dual .drive{grid-template-columns:1fr}
+.dual .weapons{grid-template-columns:repeat(2,minmax(0,1fr))}
+@media(max-width:540px){
+  #game-frame .dual.touch-controls{grid-template-columns:1fr 1fr 1fr}
+  #game-frame .dual .joystick{width:min(100%,104px)}
+  #game-frame .dual #right-stick{grid-column:3;grid-row:1}
+  .dual .weapons{grid-template-columns:repeat(4,minmax(0,1fr))}
+  #game-frame #dual{padding:3px 5px;font-size:10px}
+  #game-frame .arsenal .tempo{margin-left:auto}
+}
+@media(max-height:500px) and (orientation:landscape){
+  #game-frame .dual .joystick{width:74px}
+}
