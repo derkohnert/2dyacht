@@ -155,3 +155,6 @@ body.fullscreen-fallback{overflow:hidden}
   #game-frame .touch-controls{min-height:0;padding-block:4px}
   #game-frame .touch-action{min-height:clamp(32px,9dvh,46px)!important}
 }
+
+#course,#back-menu{display:block;width:100%;margin:10px auto 0;padding:8px 10px;border:1px solid #90cdb888;border-radius:9px;background:#113943;color:#fff4d8;font:600 13px system-ui;cursor:pointer}
+.welcome #back-menu,.welcome.parcours .code-entry,.welcome.parcours #code-feedback{display:none}

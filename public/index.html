@@ -6,7 +6,7 @@
     <meta name="theme-color" content="#102e3a" />
     <meta name="description" content="Fahre durch 60 Hafenlevel, zünde Turbo, ziele mit Kanone und Torpedo und weiche gegnerischem Feuer aus." />
     <title>Hafen-Taxi — Kleine Fahrten, großer Hafen</title>
-    <link rel="stylesheet" href="./style.css?v=1.0.3" />
+    <link rel="stylesheet" href="./style.css?v=1.0.4" />
   </head>
   <body>
     <main class="shell">
@@ -51,13 +51,13 @@
                 <p id="overlay-kicker" class="eyebrow">WILLKOMMEN IM HAFEN</p>
                 <h2 id="overlay-title">Hafen-Taxi</h2>
                 <p id="overlay-copy">Dein Boot wartet schon. Nimm deine Fahrgäste am markierten Steg auf und bring sie sicher ans andere Ufer.</p>
-                <div id="difficulty-picker" class="difficulty-picker"><span class="picker-label">SCHWIERIGKEIT WÄHLEN</span><div><button type="button" data-difficulty="0" class="selected">Entspannt</button><button type="button" data-difficulty="1">Geübt</button><button type="button" data-difficulty="2">Profi</button></div><small>Je 20 Level · Hindernisse und Engstellen nehmen zu</small></div>
+                <div id="difficulty-picker" class="difficulty-picker"><span class="picker-label">SCHWIERIGKEIT WÄHLEN</span><div><button type="button" data-difficulty="0" class="selected">Entspannt</button><button type="button" data-difficulty="1">Geübt</button><button type="button" data-difficulty="2">Profi</button></div><select id="course" aria-label="Kampagne oder Hindernisparcours"><option value="">Hafentour · 20 Level</option></select></div>
                 <label class="code-entry">LEVELCODE EINGEBEN <input id="level-code-input" type="text" inputmode="text" autocomplete="off" placeholder="HT-E-04" maxlength="9" aria-describedby="code-feedback" /></label>
                 <p id="code-feedback" class="code-feedback" aria-live="polite">Code nach einem Levelaufstieg notieren und hier eingeben.</p>
                 <div class="overlay-controls"><span>↑ / W <small>Vorwärts</small></span><span>← → / A D <small>Lenken</small></span><span>Q / E <small>Seitenstrahl</small></span><span>Y / X <small>Bug / Heckstrahl großer Boote</small></span><span>LEERTASTE <small>Turbo mit kurzer Ladepause</small></span><span>, / . <small>Anlegen, 1 Sekunde</small></span><span>Ö / Ä <small>Waffe ausrichten</small></span><span>ENTER halten <small>Kanone laden & feuern</small></span><span>1 / 2 <small>Kanone / Torpedo</small></span></div>
                 <p class="touch-instructions">Joystick fährt und lenkt. Die Tasten darunter zünden Turbo, richten die Waffe und feuern durch Halten.</p>
                 <button id="primary-button" class="primary-button" type="button">Leinen los <span>→</span></button>
-                <p class="overlay-foot">GEMÜTLICH FAHREN IST AUCH FAHREN.</p>
+                <button type="button" id="back-menu">Zur Streckenauswahl</button><p class="overlay-foot">GEMÜTLICH FAHREN IST AUCH FAHREN.</p>
               </div>
             </div>
           </div>
@@ -85,7 +85,7 @@
             <span id="status-message">Fahr langsam in den markierten Anleger.</span>
             <div id="screen-audio"></div>
             <button type="button" id="screen-button">⛶ Vollbild</button>
-            <small class="version">v1.0.3</small>
+            <small class="version">v1.0.4</small>
           </div>
           <dialog id="keys-dialog" aria-labelledby="keys-title">
             <p class="eyebrow">HAFEN-TAXI</p>
@@ -117,6 +117,7 @@
       </section>
       <footer class="site-footer"><span>HAFEN-TAXI <span>·</span> EIN KLEINES SPIEL FÜR ZWISCHENDURCH</span><span>GUTE FAHRT! <span>↗</span></span></footer>
     </main>
-    <script src="./game.js?v=1.0.3"></script>
+    <script src="./courses.js?v=1.0.4"></script>
+    <script src="./game.js?v=1.0.4"></script>
   </body>
 </html>
