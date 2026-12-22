@@ -192,3 +192,10 @@ body.fullscreen-fallback{overflow:hidden}
   #load-label{font-size:8px;letter-spacing:0}
   #load-slots i{height:4px}
 }
+
+.graphics-options{display:none}
+.welcome .graphics-options{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:8px;font:600 12px system-ui;color:#fff4d8;flex-wrap:wrap}
+.graphics-options label{display:flex;align-items:center;gap:6px}
+#graphics{font:inherit;background:#113943;color:inherit;padding:6px;border:1px solid #90cdb888;border-radius:8px;max-width:100%}
+#show-fps{accent-color:#ffc683}
+#fps{position:absolute;top:6px;left:8px;pointer-events:none;background:#082a32df;color:#bcffcd;border-radius:5px;padding:5px 8px;font:600 11px monospace;z-index:2}

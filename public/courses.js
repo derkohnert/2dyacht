@@ -31,7 +31,7 @@ function makeCourse(course,difficulty,difficultyName){
     enemies:[],bases:[],currents:course%2?-1:0,text:'Am Steg A anlegen und durch die Engstellen über B nach C fahren.'};
 }
 
-function drawCoast(ctx,l,grass,anim){
+function drawCoast(ctx,l,grass){
   ctx.save();
   ctx.lineJoin='round';
   for(const {edge,points} of l.shores){
@@ -43,10 +43,6 @@ function drawCoast(ctx,l,grass,anim){
     for(const [width,color] of [[32,'#81eed536'],[16,'#a9ffdb55'],[3,'#285859']]){
       ctx.lineWidth=width;ctx.strokeStyle=color;ctx.stroke();
     }
-    ctx.save();
-    ctx.setLineDash([14,6,3,11]);ctx.lineDashOffset=-anim*.005;
-    ctx.strokeStyle='#edfff1ac';ctx.lineWidth=5;ctx.stroke();
-    ctx.restore();
     ctx.save();ctx.clip();
     ctx.fillStyle=grass||'#8aaf77';ctx.fill();
     ctx.fillStyle=l.tint;ctx.fill();

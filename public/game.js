@@ -39,7 +39,7 @@
     $('#overlay').classList.toggle('parcours',picker.value!=='');
   };
   $('#back-menu').onclick=()=>{
-    releaseControls();mode='title';transition=null;
+    releaseControls();mode='title';transition=null;gpuActive=false;fps.hidden=true;
     setOverlay('WILLKOMMEN IM HAFEN','Hafen-Taxi','Dein Boot wartet schon. Nimm deine Fahrgäste am markierten Steg auf und bring sie sicher ans andere Ufer.','Leinen los',start,'⚓');
   };
   let levelIndex = 0, selectedDifficulty = 0, mode = 'title', time = 0, last = performance.now(), anim = 0, toastTimer = 0;
@@ -187,10 +187,22 @@
     if(dots.childElementCount!==l.count)dots.innerHTML='<i></i>'.repeat(l.count);
     for(let i=0;i<l.count;i++)dots.children[i].className=i<passengerCount?'full':remaining?'missing':'';
   }
-  function updateHud(){weaponHud();const l=level();$('#level-name').textContent=l.name;$('#level-count').textContent=l.course!==undefined?'Parcours '+(l.course+1)+' / '+courses.length:`${l.n+1} / 20`;$('#level-code').textContent=l.n>0?`CODE FÜR LEVEL ${l.n}: ${levelCode(levels[levelIndex-1])}`:'';updateLoad(l);$('#objective').textContent=lostPassengers.length?'Rettungsring langsam anfahren!':routeStage===0?l.text:l.via&&routeStage===1?'Alle an Bord – weiter zum Zwischenstopp B!':l.via&&routeStage===2?'Zwischenstopp erledigt – weiter zum Ziel C!':'Alle an Bord – zum Zielsteg!';$('#timer').textContent=`${String(Math.floor(time/60)).padStart(2,'0')}:${String(Math.floor(time%60)).padStart(2,'0')}`;$('#score').textContent=String(score).padStart(4,'0');$('#damage-label').textContent=ship.rudderDamage?'RUDER DEFEKT':'SCHADEN';$('#energy-value').textContent=Math.round(100-ship.energy*50)+'%';$('#energy-fill').style.width=`${100-ship.energy*50}%`;$('#turbo-value').textContent=`${Math.ceil(ship.turbo)}%`;$('#turbo-fill').style.width=`${ship.turbo}%`;const cannonUnlocked=l.n>=4,torpedoUnlocked=l.n>=7;$('#weapon-status').textContent=!cannonUnlocked?'KANONE · AB LEVEL 5':weaponMode==='torpedo'&&torpedoUnlocked?`TORPEDO · ${ship.torpedo}`:`KANONE · ${ship.cannon}`;$('#charge-value').textContent=`${Math.round((fireHeld?Math.min(1,(time*1000-chargingAt)/1800):0)*100)}%`;$('#charge-fill').style.width=$('#charge-value').textContent;$('#weapon-button').querySelector('span').textContent=weaponMode==='cannon'?'KANONE':'TORPEDO';$('#fire-button').querySelector('span').textContent=weaponMode==='cannon'?'HALTEN':'TORPEDO';updateUpgradePanel();}
+  let lastHud='';
+  function updateHud(){
+    const l=level();
+    if(pendingWeapon&&time>=readyAt)completeSwitch();
+    const key=[levelIndex,mode,score,routeStage,passengerCount,Math.floor(time),
+      ship.energy,ship.rudderDamage,Math.ceil(ship.turbo),weaponMode,ship.cannon,ship.torpedo,
+      !!boarding,fireHeld,Math.ceil(Math.max(0,readyAt-time)*10),Math.ceil(Math.max(0,ship.refillAt-time)),
+      fireHeld?Math.min(100,Math.round((time*1000-chargingAt)/18)):0,
+      lostPassengers.length?Math.ceil(lostPassengers[0].age/1000):0].join('|');
+    if(key===lastHud)return;
+    lastHud=key;
+    weaponHud();
+    $('#level-name').textContent=l.name;$('#level-count').textContent=l.course!==undefined?'Parcours '+(l.course+1)+' / '+courses.length:`${l.n+1} / 20`;$('#level-code').textContent=l.n>0?`CODE FÜR LEVEL ${l.n}: ${levelCode(levels[levelIndex-1])}`:'';updateLoad(l);$('#objective').textContent=lostPassengers.length?'Rettungsring langsam anfahren!':routeStage===0?l.text:l.via&&routeStage===1?'Alle an Bord – weiter zum Zwischenstopp B!':l.via&&routeStage===2?'Zwischenstopp erledigt – weiter zum Ziel C!':'Alle an Bord – zum Zielsteg!';$('#timer').textContent=`${String(Math.floor(time/60)).padStart(2,'0')}:${String(Math.floor(time%60)).padStart(2,'0')}`;$('#score').textContent=String(score).padStart(4,'0');$('#damage-label').textContent=ship.rudderDamage?'RUDER DEFEKT':'SCHADEN';$('#energy-value').textContent=Math.round(100-ship.energy*50)+'%';$('#energy-fill').style.width=`${100-ship.energy*50}%`;$('#turbo-value').textContent=`${Math.ceil(ship.turbo)}%`;$('#turbo-fill').style.width=`${ship.turbo}%`;const cannonUnlocked=l.n>=4,torpedoUnlocked=l.n>=7;$('#weapon-status').textContent=!cannonUnlocked?'KANONE · AB LEVEL 5':weaponMode==='torpedo'&&torpedoUnlocked?`TORPEDO · ${ship.torpedo}`:`KANONE · ${ship.cannon}`;$('#charge-value').textContent=`${Math.round((fireHeld?Math.min(1,(time*1000-chargingAt)/1800):0)*100)}%`;$('#charge-fill').style.width=$('#charge-value').textContent;$('#weapon-button').querySelector('span').textContent=weaponMode==='cannon'?'KANONE':'TORPEDO';$('#fire-button').querySelector('span').textContent=weaponMode==='cannon'?'HALTEN':'TORPEDO';updateUpgradePanel();}
   function beginTransition(){const from=document.createElement('canvas');from.width=canvas.width;from.height=canvas.height;from.getContext('2d').drawImage(canvas,0,0);transition={image:from,elapsed:0,duration:1250};}
   function start(){if(soundOn)enableAudio();const entry=$('#level-code-input').value.trim().toUpperCase();if(picker.value!=='')levelIndex=courseStart+selectedDifficulty*courses.length+Number(picker.value);else if(entry){const match=entry.match(/^HT-([EGP])-(\d{2})$/),d=match?['E','G','P'].indexOf(match[1]):-1,n=match?Number(match[2]):-1;if(d<0||n<1||n>20){$('#code-feedback').textContent='Code nicht erkannt. Beispiel: HT-E-04';$('#code-feedback').classList.add('error');$('#code-feedback').classList.add('visible');return;}selectedDifficulty=d;levelIndex=d*20+n-1;document.querySelectorAll('[data-difficulty]').forEach(b=>b.classList.toggle('selected',Number(b.dataset.difficulty)===d));}
-    else levelIndex=selectedDifficulty*20;beginTransition();$('#level-code-input').value='';$('#code-feedback').textContent='Code nach einem Levelaufstieg notieren und hier eingeben.';$('#code-feedback').classList.remove('error');mode='playing';$('#overlay').classList.add('hidden');time=0;score=0;resetLevel();updateHud();message(level().text);}
+    else levelIndex=selectedDifficulty*20;applyGraphics();beginTransition();$('#level-code-input').value='';$('#code-feedback').textContent='Code nach einem Levelaufstieg notieren und hier eingeben.';$('#code-feedback').classList.remove('error');mode='playing';$('#overlay').classList.add('hidden');time=0;score=0;resetLevel();updateHud();message(level().text);}
   function nextLevel(){
     if(level().course!==undefined){
       mode='won';
@@ -727,7 +739,63 @@
     }
     ctx.restore();
   }
+  const graphics=$('#graphics'),fpsBox=$('#show-fps'),fps=$('#fps');
+  let renderWater=null,gpuActive=false,coastCache=null;
+  try{
+    graphics.value=localStorage.getItem('harbor.graphics')==='gpu'?'gpu':'classic';
+    fpsBox.checked=localStorage.getItem('harbor.fps')==='1';
+  }catch{}
+  function fallback(error){
+    console.warn('Wasser: 2D aktiv',error);
+    gpuActive=false;renderWater=null;
+    graphics.value='classic';
+    graphics.options[1].disabled=true;
+    graphics.options[1].textContent='WebGL 2 nicht verfügbar';
+    message('WebGL 2 nicht verfügbar · Klassische Grafik aktiv');
+  }
+  function applyGraphics(){
+    gpuActive=graphics.value==='gpu';
+    if(gpuActive&&!renderWater){
+      try{renderWater=makeWaterRenderer(W,H,fallback);}catch(error){fallback(error);}
+    }
+    fps.hidden=!fpsBox.checked;
+    fps.textContent='Messung läuft …';
+    sampleAt=performance.now();frames=work=0;
+    try{
+      localStorage.setItem('harbor.graphics',graphics.value);
+      localStorage.setItem('harbor.fps',fpsBox.checked?'1':'0');
+    }catch{}
+  }
+  function cachedCoast(){
+    const l=level(),grass=texture('grass');
+    if(!coastCache||coastCache.l!==l||coastCache.grass!==grass||coastCache.layer.width!==canvas.width){
+      const layer=document.createElement('canvas');
+      layer.width=canvas.width;layer.height=canvas.height;
+      const paint=layer.getContext('2d');
+      paint.scale(canvas.width/W,canvas.height/H);
+      drawCoast(paint,l,grass);
+      coastCache={layer,l,grass};
+    }
+    // Keep only the moving surf out of the cached landscape.
+    if(!gpuActive){
+      ctx.save();
+      ctx.setLineDash([14,6,3,11]);ctx.lineDashOffset=-anim*.005;
+      ctx.strokeStyle='#edfff1ac';ctx.lineWidth=5;
+      for(const {points} of l.shores){
+        ctx.beginPath();for(const [x,y] of points)ctx.lineTo(x,y);ctx.stroke();
+      }
+      ctx.restore();
+    }
+    ctx.drawImage(coastCache.layer,0,0,W,H);
+  }
   function drawWater(){
+    if(gpuActive){
+      try{renderWater(ctx,level(),channel,ship,anim*.001);}catch(error){fallback(error);}
+    }
+    if(!gpuActive)drawClassicWater();
+    drawWaterDetails();
+  }
+  function drawClassicWater(){
     const water=texture('water'),t=anim*.001;
     ctx.save();
     ctx.fillStyle=water||'#26727b';
@@ -757,6 +825,8 @@
       ctx.moveTo(x-3,y+3);ctx.lineTo(x+width*.5,y+2);ctx.stroke();
     }
     ctx.restore();
+  }
+  function drawWaterDetails(){
     // Schools of fish below the wake, clipped by the land drawn afterwards.
     ctx.save();
     ctx.fillStyle='#103b484d';
@@ -768,7 +838,7 @@
     ctx.restore();
     drawCurrent();drawWake();
     drawBowWave();
-    drawCoast(ctx,level(),texture('grass'),anim);
+    cachedCoast();
   }
   function drawDock(x,y,target,label){ctx.save();ctx.translate(x,y);const pulse=(Math.sin(anim/280)+1)/2;ctx.strokeStyle=target?`rgba(232,250,184,${.3+pulse*.45})`:'#91b9ae';ctx.lineWidth=target?2.5:2;ctx.setLineDash(target?[7,6]:[3,5]);ctx.beginPath();ctx.arc(0,0,40+pulse*3,0,Math.PI*2);ctx.stroke();ctx.setLineDash([]);
     ctx.save();
@@ -1150,13 +1220,13 @@
   for(const name of ['cannon','torpedo']){
     $('#pick-'+name).addEventListener('click',e=>{selectWeapon(name);e.currentTarget.blur();});
   }
-  function weaponHud(){
-    if(pendingWeapon&&time>=readyAt){
+  function completeSwitch(){
       weaponMode=pendingWeapon;
       pendingWeapon=null;
       aimVisibleUntil=time*1000+1450;
       tone(540,.1);
-    }
+  }
+  function weaponHud(){
     for(const name of ['cannon','torpedo']){
       const button=$('#pick-'+name),unlock=name==='cannon'?5:8,locked=level().n+1<unlock;
       button.disabled=locked||time<readyAt||mode!=='playing'||!!boarding||fireHeld;
@@ -1409,7 +1479,31 @@
   tempo.addEventListener('pointerup',()=>tempo.blur());
   tempo.addEventListener('pointercancel',()=>tempo.blur());
   showTempo();
-  function loop(now){const dt=Math.min(40,now-last);last=now;engineSound();if(!guide.open){const elapsed=dt*Number(tempo.value),steps=Math.ceil(elapsed/40);for(let i=0;i<steps;i++)update(elapsed/steps);draw();}requestAnimationFrame(loop);}
+  let sampleAt=0,frames=0,work=0,lastPaint=-Infinity;
+  function loop(now){
+    const dt=Math.min(40,now-last);last=now;
+    const active=mode==='playing'||mode==='victory'||mode==='sinking'||transition;
+    if(!active&&now-lastPaint<100){requestAnimationFrame(loop);return;}
+    const begin=performance.now();
+    engineSound();
+    if(!guide.open){
+      const elapsed=dt*Number(tempo.value),steps=Math.ceil(elapsed/40);
+      for(let i=0;i<steps;i++)update(elapsed/steps);
+      draw();lastPaint=now;
+    }
+    if(!fps.hidden){
+      if(!active||guide.open){sampleAt=now;frames=work=0;}
+      else{
+        frames++;work+=performance.now()-begin;
+        const span=now-sampleAt;
+        if(span>=750){
+          fps.textContent=(gpuActive?'WebGL 2':'2D')+' · '+Math.round(frames*1000/span)+' FPS · '+(work/frames).toFixed(1)+' ms/Frame (JS)';
+          sampleAt=now;frames=work=0;
+        }
+      }
+    }
+    requestAnimationFrame(loop);
+  }
   window.addEventListener('keydown',e=>{if(guide.open)return;
     if(e.target.matches?.('button:focus-visible')&&e.key==='Enter')return;
     if(e.key==='Escape'&&document.body.classList.contains('fullscreen-fallback')){toggleFullscreen();return;}if(e.target.tagName==='INPUT'||mode!=='playing')return;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' ','Enter'].includes(e.key))e.preventDefault();const k=e.key===' '?' ':e.key.length===1?e.key.toLowerCase():e.key;keys.add(k);if((k===','||k==='.')&&!e.repeat)interact();if(k==='Enter'&&!e.repeat)beginFire();if(k==='ö'&&!e.repeat)aimBy(-.14);if(k==='ä'&&!e.repeat)aimBy(.14);if(k==='1'&&!e.repeat)selectWeapon('cannon');if(k==='2'&&!e.repeat)selectWeapon('torpedo');if(k==='Escape'&&mode==='playing'){mode='paused';setOverlay('KURZE PAUSE','Einmal durchatmen.','Dein Boot treibt ganz gemütlich im Hafen. Wenn du bereit bist, geht es weiter.','Weiterfahren',()=>{mode='playing';$('#overlay').classList.add('hidden');},'Ⅱ');}});
