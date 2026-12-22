@@ -198,6 +198,11 @@
       lostPassengers.length?Math.ceil(lostPassengers[0].age/1000):0].join('|');
     if(key===lastHud)return;
     lastHud=key;
+    for(const [selector,unlock] of [['#bow-button',3],['#stern-button',3],['#aim-left',4],['#aim-right',4],['#weapon-button',7],['#fire-button',4]]){
+      const button=$(selector);
+      button.disabled=l.n<unlock;
+      button.title=button.disabled?'Ab Level '+(unlock+1):button.getAttribute('aria-label');
+    }
     weaponHud();
     $('#level-name').textContent=l.name;$('#level-count').textContent=l.course!==undefined?'Parcours '+(l.course+1)+' / '+courses.length:`${l.n+1} / 20`;$('#level-code').textContent=l.n>0?`CODE FÜR LEVEL ${l.n}: ${levelCode(levels[levelIndex-1])}`:'';updateLoad(l);$('#objective').textContent=lostPassengers.length?'Rettungsring langsam anfahren!':routeStage===0?l.text:l.via&&routeStage===1?'Alle an Bord – weiter zum Zwischenstopp B!':l.via&&routeStage===2?'Zwischenstopp erledigt – weiter zum Ziel C!':'Alle an Bord – zum Zielsteg!';$('#timer').textContent=`${String(Math.floor(time/60)).padStart(2,'0')}:${String(Math.floor(time%60)).padStart(2,'0')}`;$('#score').textContent=String(score).padStart(4,'0');$('#damage-label').textContent=ship.rudderDamage?'RUDER DEFEKT':'SCHADEN';$('#energy-value').textContent=Math.round(100-ship.energy*50)+'%';$('#energy-fill').style.width=`${100-ship.energy*50}%`;$('#turbo-value').textContent=`${Math.ceil(ship.turbo)}%`;$('#turbo-fill').style.width=`${ship.turbo}%`;const cannonUnlocked=l.n>=4,torpedoUnlocked=l.n>=7;$('#weapon-status').textContent=!cannonUnlocked?'KANONE · AB LEVEL 5':weaponMode==='torpedo'&&torpedoUnlocked?`TORPEDO · ${ship.torpedo}`:`KANONE · ${ship.cannon}`;$('#charge-value').textContent=`${Math.round((fireHeld?Math.min(1,(time*1000-chargingAt)/1800):0)*100)}%`;$('#charge-fill').style.width=$('#charge-value').textContent;$('#weapon-button').querySelector('span').textContent=weaponMode==='cannon'?'KANONE':'TORPEDO';$('#fire-button').querySelector('span').textContent=weaponMode==='cannon'?'HALTEN':'TORPEDO';updateUpgradePanel();}
   function beginTransition(){const from=document.createElement('canvas');from.width=canvas.width;from.height=canvas.height;from.getContext('2d').drawImage(canvas,0,0);transition={image:from,elapsed:0,duration:1250};}
@@ -1595,16 +1600,7 @@
       patterns.water=patterns.grass=patterns.wood=null;
       draw();
     }
-    const bar=controls.offsetHeight;
-    if(!bar)return;
-    const marginX=(width-W*scale)/2,marginY=(height-H*scale)/2;
-    const rise=Math.min(190*scale+marginY,100);
-    const pad=Math.min(198,width*.4,marginX+365*scale-8,bar+rise-4,2*bar-6);
-    const inset=Math.max(8,Math.min(marginX+8,width*.36-pad));
-    stick.style.left=inset+'px';
-    controls.style.paddingLeft=(inset+pad+10)+'px';
-    controls.style.setProperty('--pad',Math.round(pad)+'px');
-    controls.style.setProperty('--rise',Math.round(Math.min(rise,pad*.53))+'px');
+
   }
   const layoutObserver=new ResizeObserver(sizeControls);
   layoutObserver.observe(viewport);
