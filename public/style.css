@@ -56,6 +56,8 @@
 .game-footer button{font:600 12px system-ui;color:#e3efdc;background:#204953;border:1px solid #54747a;border-radius:6px;white-space:nowrap;cursor:pointer;padding:6px 10px}
 .game-footer button:hover{background:#35636a}
 #status-message{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:center}
+.game-footer .version{flex:none;color:#b9d1c9;font:11px monospace;letter-spacing:0}
+@media(max-width:380px){#game-frame .game-footer{gap:3px}#game-frame .game-footer button{padding-inline:4px}#game-frame .version{font-size:9px}}
 #screen-audio:empty{display:none}
 #screen-audio{display:flex;gap:6px}
 #screen-audio button{font-size:13px}
