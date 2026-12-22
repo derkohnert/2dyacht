@@ -310,7 +310,12 @@
     const pickup=level().docks.map((_,i)=>({i,count:freightWaiting(i).length})).filter(d=>d.count&&freightDockActive(d.i));
     return remaining+' offen · '+(deliveries.length?'Liefern '+deliveries.map(d=>dockName(d.i)+' ('+d.count+')').join(', '):'Laden '+pickup.map(d=>dockName(d.i)+' ('+d.count+')').join(', '));
   }
+  let emptyTripMs=0;
+  function emptyTrip(l){
+    return !boarding && !lostPassengers.length && (l.freight ? !freightUsed() : l.count>0 && !passengerCount);
+  }
   function updateLoad(l){
+    $('#load').classList.toggle('empty-trip',mode==='playing' && emptyTripMs>=4000 && emptyTrip(l));
     if(l.freight){
       const used=freightUsed(),remaining=lostPassengers.length?Math.ceil((rescueLimit-lostPassengers[0].age)/1000):0;
       $('#load').classList.toggle('urgent',!!remaining);
@@ -334,7 +339,7 @@
   function updateHud(){
     const l=level();
     if(pendingWeapon&&time>=readyAt&&!boarding&&mode==='playing')completeSwitch();
-    const key=[levelIndex,mode,score,routeStage,passengerCount,Math.floor(time),
+    const key=[levelIndex,mode,emptyTripMs>=4000,score,routeStage,passengerCount,Math.floor(time),
       ship.energy,ship.rudderDamage,Math.ceil(ship.turbo),weaponMode,ship.cannon,ship.torpedo,freight.map(item=>item.status).join(','),
       !!boarding,fireHeld,Math.ceil(Math.max(0,readyAt-time)*10),Math.ceil(Math.max(0,ship.refillAt-time)),
       fireHeld?Math.min(100,Math.round((time*1000-chargingAt)/18)):0,
@@ -368,6 +373,7 @@
     }
     if(level().n===19){mode='won';jingle('win');setOverlay('HAFEN-TAXI · FERTIG','Was für eine Fahrt!',`Du hast alle 20 Level auf ${difficultyNames[selectedDifficulty]} gemeistert und ${score} Punkte gesammelt.`,'Nochmal spielen',()=>start(),'✦');return;}beginTransition();levelIndex++;resetLevel();mode='playing';$('#overlay').classList.add('hidden');updateHud();message(`Code für Level ${level().n}: ${levelCode(levels[levelIndex-1])}`);}
   function resetLevel(){
+    emptyTripMs=0;
     highlights=[];repairOffered=false;repairChallenge=null;cargoPlan=null;
     const l=level();
     freight=l.freight?l.freight.orders.map((order,id)=>({...order,id,status:'waiting'})):[];
@@ -2065,6 +2071,8 @@
       return;
     }
     if(mode!=='playing')return;time+=dt/1000;
+    if(!emptyTrip(level()))emptyTripMs=0;
+    else if(Math.hypot(ship.v,ship.sway)>.12)emptyTripMs+=dt;
     if(ship.refillAt&&time>=ship.refillAt){
       ship.refillAt=0;ship.cannon=6+Math.floor(level().n/2);
       tone(620,.16);message('Kanonenmagazin aufgefüllt.');

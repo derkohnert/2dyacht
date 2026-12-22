@@ -13,7 +13,7 @@
 .welcome .overlay-stamp,.welcome .overlay-controls,.welcome .overlay-foot,.welcome .touch-instructions{display:none!important}
 .welcome #overlay-title{font-size:clamp(30px,4vw,48px);color:#fff3d4;letter-spacing:-1.6px}
 .welcome #overlay-kicker{color:#ffd39e}
-.welcome #primary-button{margin-top:16px;background:linear-gradient(#ffce89,#ff9e59);color:#172e37;border-radius:9px;font-size:15px;width:90%}
+.welcome :is(#primary-button,#start-full){display:block;margin:7px auto 0;background:linear-gradient(#ffce89,#ff9e59);color:#172e37;border-radius:9px;font-size:15px;width:90%}
 .welcome .difficulty-picker button{padding:8px 10px}
 @media (max-width:820px) and (orientation:portrait),(pointer:coarse) and (orientation:portrait){
   #overlay.welcome{position:fixed;inset:0;z-index:10000;justify-content:center;padding:clamp(155px,36dvh,410px) 10px 24px;background:linear-gradient(transparent 25%,#0b3944 55%),var(--harbor) left top/auto 53dvh no-repeat #0b3944}
@@ -167,10 +167,10 @@ body.fullscreen-fallback{overflow:hidden}
 
 #energy-fill{background:linear-gradient(90deg,#ff8775,#ec343d)}
 #start-full{display:none}
-.welcome #start-full{display:block;width:100%;margin-top:7px;padding:9px;border-radius:10px;border:1px solid #8bc9b7;background:#19505b;color:#fff4d8;font-weight:700;cursor:pointer}
+.welcome #start-full{margin-top:16px}
 .game-full,.game-full body{overflow:hidden;overscroll-behavior:none}
 .game-full #game-frame:not(:has(.overlay:not(.hidden))){touch-action:none;overscroll-behavior:none}
-.game-full #start-full{display:none}
+.game-full .welcome #start-full{display:none}
 #game-frame .resource-bars{gap:6px 12px}
 #game-frame .resource-bars label:nth-child(3){padding-left:10px;border-left:1px solid #a2dac54d}
 @media(min-width:1200px) and (min-height:760px){
@@ -181,10 +181,13 @@ body.fullscreen-fallback{overflow:hidden}
   #game-frame .overlay-card p{font-size:14px}
 }
 @media(max-height:540px){
-  .welcome #start-full{margin-top:4px;padding:6px}
+  .welcome :is(#primary-button,#start-full){margin-top:4px;padding:6px}
 }
 
 #game-frame #load{display:grid;justify-items:center;gap:2px;min-width:78px;background:#082f39;border:1px solid #78dacb70;padding:4px 7px;border-radius:8px;color:#b9fae1}
+#game-frame #load.empty-trip{border-color:#ffbf65;background:#663911;animation:empty-trip 1.4s ease-in-out infinite}
+@keyframes empty-trip{50%{box-shadow:0 0 12px 3px #ffae50aa;background:#995017}}
+@media(prefers-reduced-motion:reduce){#game-frame #load.empty-trip{animation:none}}
 #load-label{font:700 10px system-ui;letter-spacing:.07em}
 #game-frame #passengers{font:bold 18px monospace;color:#ffefb5;line-height:1.05}
 #load-slots{display:flex;width:100%;gap:3px}
