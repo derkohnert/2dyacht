@@ -130,9 +130,9 @@
       motor.start();water.start();engine={motor,gain,filter};
     }
     const now=audio.currentTime;
-    engine.motor.frequency.setTargetAtTime(49+load*29+Math.abs(ship.v)*9,now,.14);
+    engine.motor.frequency.setTargetAtTime(ship.turboing?178+load*140+Math.abs(ship.v)*55+12*Math.sin(anim*.023):49+load*29+Math.abs(ship.v)*9,now,.14);
     engine.filter.frequency.setTargetAtTime(720+load*1650,now,.16);
-    engine.gain.gain.setTargetAtTime(load*(ship.turboing ? .052 : .031),now,.08);
+    engine.gain.gain.setTargetAtTime(load*(ship.turboing ? .092 : .031),now,.08);
   }
 
   // Two eight-bar themes, with a different turnaround on the second phrase.
@@ -165,6 +165,12 @@
   function jingle(kind='success'){
     if(!soundOn||!enableAudio())return;
     switch(kind){
+      case 'arrival':
+        [392,494,587,784,988,1175].forEach((n,i)=>{
+          voice(n,.5,'triangle',.085,n,.12*i);
+          voice(n/2,.67,'sine',.055,n/2,.12*i);
+        });
+        spray(2600,.55,.09,.62);break;
       case 'cannon': voice(175,.68,'triangle',.21,36);spray(1250,.55,.42);spray(280,.95,.32,.045);break;
       case 'torpedo':
         voice(148,.23,'triangle',.14,43);spray(850,.25,.24);
@@ -199,7 +205,7 @@
       return;
     }
     const current=level().n+1,next=upgrades.find(u=>u.level>current);if(!next){$('#upgrade-emblem').textContent='✓';$('#upgrade-title').textContent='Alles an Bord';$('#upgrade-copy').textContent='Alle Ausrüstungsstufen sind freigeschaltet. Jetzt zählen Kurs und Trefferquote.';$('#upgrade-when').textContent='ALLE SYSTEME FREI';$('#upgrade-progress').style.width='100%';$('#upgrade-foot').textContent='Kapitänsstufe erreicht';return;}const distance=next.level-current;$('#upgrade-emblem').textContent=next.icon;$('#upgrade-title').textContent=next.title;$('#upgrade-copy').textContent=next.copy;$('#upgrade-when').textContent=distance===1?`ALS NÄCHSTES · LEVEL ${next.level}`:`NOCH ${distance} LEVEL · LEVEL ${next.level}`;$('#upgrade-progress').style.width=`${Math.max(4,Math.min(100,current/next.level*100))}%`;$('#upgrade-foot').textContent=`Level ${next.level} · ${distance===1?'Freischaltung direkt voraus':'Freischaltung in Kürze'}`;}
-  function updateHud(){weaponHud();const l=level();$('#level-name').textContent=l.name;$('#level-count').textContent=l.shores?'Parcours '+(l.course+1)+' / '+courses.length:`${l.n+1} / 20`;$('#level-code').textContent=l.n>0?`CODE FÜR LEVEL ${l.n}: ${levelCode(levels[levelIndex-1])}`:'';$('#passengers').textContent=`${passengerCount} / ${l.count}`;$('#objective').textContent=passengerCount===0?l.text:l.via&&routeStage===1?'Alle an Bord – weiter zum Zwischenstopp B!':l.via&&routeStage===2?'Zwischenstopp erledigt – weiter zum Ziel C!':'Alle an Bord – zum Zielsteg!';$('#timer').textContent=`${String(Math.floor(time/60)).padStart(2,'0')}:${String(Math.floor(time%60)).padStart(2,'0')}`;$('#score').textContent=String(score).padStart(4,'0');$('#energy-value').textContent=`${ship.energy} / 2`;$('#energy-fill').style.width=`${ship.energy*50}%`;$('#turbo-value').textContent=`${Math.ceil(ship.turbo)}%`;$('#turbo-fill').style.width=`${ship.turbo}%`;const cannonUnlocked=l.n>=4,torpedoUnlocked=l.n>=7;$('#weapon-status').textContent=!cannonUnlocked?'KANONE · AB LEVEL 5':weaponMode==='torpedo'&&torpedoUnlocked?`TORPEDO · ${ship.torpedo}`:`KANONE · ${ship.cannon}`;$('#charge-value').textContent=`${Math.round((fireHeld?Math.min(1,(time*1000-chargingAt)/1800):0)*100)}%`;$('#charge-fill').style.width=$('#charge-value').textContent;$('#weapon-button').querySelector('span').textContent=weaponMode==='cannon'?'KANONE':'TORPEDO';$('#fire-button').querySelector('span').textContent=weaponMode==='cannon'?'HALTEN':'TORPEDO';updateUpgradePanel();}
+  function updateHud(){weaponHud();const l=level();$('#level-name').textContent=l.name;$('#level-count').textContent=l.shores?'Parcours '+(l.course+1)+' / '+courses.length:`${l.n+1} / 20`;$('#level-code').textContent=l.n>0?`CODE FÜR LEVEL ${l.n}: ${levelCode(levels[levelIndex-1])}`:'';$('#passengers').textContent=`${passengerCount} / ${l.count}`;$('#objective').textContent=passengerCount===0?l.text:l.via&&routeStage===1?'Alle an Bord – weiter zum Zwischenstopp B!':l.via&&routeStage===2?'Zwischenstopp erledigt – weiter zum Ziel C!':'Alle an Bord – zum Zielsteg!';$('#timer').textContent=`${String(Math.floor(time/60)).padStart(2,'0')}:${String(Math.floor(time%60)).padStart(2,'0')}`;$('#score').textContent=String(score).padStart(4,'0');$('#damage-label').textContent=ship.rudderDamage?'RUDER DEFEKT':'SCHADEN';$('#energy-value').textContent=Math.round(100-ship.energy*50)+'%';$('#energy-fill').style.width=`${100-ship.energy*50}%`;$('#turbo-value').textContent=`${Math.ceil(ship.turbo)}%`;$('#turbo-fill').style.width=`${ship.turbo}%`;const cannonUnlocked=l.n>=4,torpedoUnlocked=l.n>=7;$('#weapon-status').textContent=!cannonUnlocked?'KANONE · AB LEVEL 5':weaponMode==='torpedo'&&torpedoUnlocked?`TORPEDO · ${ship.torpedo}`:`KANONE · ${ship.cannon}`;$('#charge-value').textContent=`${Math.round((fireHeld?Math.min(1,(time*1000-chargingAt)/1800):0)*100)}%`;$('#charge-fill').style.width=$('#charge-value').textContent;$('#weapon-button').querySelector('span').textContent=weaponMode==='cannon'?'KANONE':'TORPEDO';$('#fire-button').querySelector('span').textContent=weaponMode==='cannon'?'HALTEN':'TORPEDO';updateUpgradePanel();}
   function beginTransition(){const from=document.createElement('canvas');from.width=canvas.width;from.height=canvas.height;from.getContext('2d').drawImage(canvas,0,0);transition={image:from,elapsed:0,duration:1250};}
   function start(){if(soundOn)enableAudio();const entry=$('#level-code-input').value.trim().toUpperCase();if(picker.value!=='')levelIndex=courseStart+selectedDifficulty*courses.length+Number(picker.value);else if(entry){const match=entry.match(/^HT-([EGP])-(\d{2})$/),d=match?['E','G','P'].indexOf(match[1]):-1,n=match?Number(match[2]):-1;if(d<0||n<1||n>20){$('#code-feedback').textContent='Code nicht erkannt. Beispiel: HT-E-04';$('#code-feedback').classList.add('error');$('#code-feedback').classList.add('visible');return;}selectedDifficulty=d;levelIndex=d*20+n-1;document.querySelectorAll('[data-difficulty]').forEach(b=>b.classList.toggle('selected',Number(b.dataset.difficulty)===d));}
     else levelIndex=selectedDifficulty*20;beginTransition();$('#level-code-input').value='';$('#code-feedback').textContent='Code nach einem Levelaufstieg notieren und hier eingeben.';$('#code-feedback').classList.remove('error');mode='playing';$('#overlay').classList.add('hidden');time=0;score=0;resetLevel();updateHud();message(level().text);}
@@ -212,7 +218,7 @@
       return;
     }
     if(level().n===19){mode='won';jingle('win');setOverlay('HAFEN-TAXI · FERTIG','Was für eine Fahrt!',`Du hast alle 20 Level auf ${difficultyNames[selectedDifficulty]} gemeistert und ${score} Punkte gesammelt.`,'Nochmal spielen',()=>start(),'✦');return;}beginTransition();levelIndex++;resetLevel();mode='playing';$('#overlay').classList.add('hidden');updateHud();message(`Code für Level ${level().n}: ${levelCode(levels[levelIndex-1])}`);}
-  function resetLevel(){const l=level();time=readyAt=victoryTime=0;pendingWeapon=null;lostPassengers=[];ship={x:l.start[0],y:l.start[1],a:Math.atan2(l.drop[1]-l.start[1],l.drop[0]-l.start[0]),v:0,sway:0,thrust:0,engineDir:1,sideJet:0,bowJet:0,sternJet:0,steerPower:0,planing:false,planingPulse:0,planingCycle:0,turboWait:0,scrapes:0,energy:2,turbo:100,refillAt:0,cannon:6+Math.floor(l.n/2),torpedo:2+Math.floor(l.n/5)};weaponMode='cannon';passengerCount=0;routeStage=0;boarding=null;chargingAt=0;fireHeld=false;enemies=l.enemies.map((e,i)=>({...e,weapon:"cannon",rounds:0,refillAt:0,cannon:ship.cannon,torpedo:ship.torpedo,type:(l.n+i+2)%3}));placeAtDock(l);placeEnemies();weaponAngle=ship.a;projectiles=[];effects=[];wakeTrail=[];aimVisibleUntil=time*1000+2100;updateHud();}
+  function resetLevel(){const l=level();time=readyAt=victoryTime=0;pendingWeapon=null;lostPassengers=[];ship={x:l.start[0],y:l.start[1],a:Math.atan2(l.drop[1]-l.start[1],l.drop[0]-l.start[0]),v:0,sway:0,thrust:0,engineDir:1,sideJet:0,bowJet:0,sternJet:0,steerPower:0,planing:false,planingPulse:0,planingCycle:0,turboWait:0,scrapes:0,energy:2,turbo:100,refillAt:0,cannon:6+Math.floor(l.n/2),torpedo:2+Math.floor(l.n/5)};weaponMode='cannon';passengerCount=0;routeStage=0;boarding=null;chargingAt=0;fireHeld=false;enemies=l.enemies.map((e,i)=>({...e,reloadDuration:e.shotClock,v:0,sway:0,sideJet:0,bowJet:0,sternJet:0,hp:2,weapon:"cannon",rounds:0,refillAt:0,cannon:ship.cannon,torpedo:ship.torpedo,type:(l.n+i+2)%3}));placeAtDock(l);placeEnemies();placeCharges();weaponAngle=ship.a;projectiles=[];effects=[];wakeTrail=[];aimVisibleUntil=time*1000+2100;updateHud();}
   function distance(a,b){return Math.hypot(a[0]-ship.x,a[1]-ship.y);}
   function personPosition(d,i){return [d[0]+(i%4)*12-18,d[1]-43-Math.floor(i/4)*10];}
   function boatSize(){return level().n>=7?{halfL:60,halfB:23}:level().n>=3?{halfL:56,halfB:21}:{halfL:39,halfB:15};}
@@ -304,9 +310,12 @@
     for(const enemy of enemies){
       if(enemy===boat||!enemy.alive||Math.hypot(boat.x-enemy.x,boat.y-enemy.y)>115)continue;
       const hit=contact(hull,enemyHull(enemy));
-      if(hit)return hit;
+      if(hit)return {...hit,other:enemy};
     }
-    if(boat!==ship&&Math.hypot(boat.x-ship.x,boat.y-ship.y)<115)return contact(hull,boatHull());
+    if(boat!==ship&&Math.hypot(boat.x-ship.x,boat.y-ship.y)<115){
+      const hit=contact(hull,boatHull());
+      if(hit)return {...hit,other:ship};
+    }
     return null;
   }
 
@@ -351,7 +360,7 @@
   function moveHull(dx,dy,frameStep){
     const c=Math.cos(ship.a),s=Math.sin(ship.a);
     let vx=c*ship.v-s*ship.sway,vy=s*ship.v+c*ship.sway;
-    let impact=0;
+    let impact=0,other,impactPoint;
     for(let pass=0;pass<4;pass++){
       const x=ship.x,y=ship.y;
       ship.x+=dx;ship.y+=dy;
@@ -366,7 +375,7 @@
       }
       ship.x=x+lo*dx;ship.y=y+lo*dy;
       const {nx,ny}=hit,into=Math.max(0,-vx*nx-vy*ny);
-      impact=Math.max(impact,into);
+      if(into>impact){impact=into;other=hit.other;impactPoint={x:ship.x-nx*45,y:ship.y-ny*45};}
       const tangent=vy*nx-vx*ny;
       // Divert part of steep impacts along the surface. Keep existing drift.
       const sign=Math.abs(tangent)>.015?Math.sign(tangent):Math.sign(-ship.turn||-ship.bowJet||ship.slideSign||1);
@@ -378,27 +387,104 @@
       if(Math.abs(slide)<.0001)break;
     }
     ship.v=c*vx+s*vy;ship.sway=c*vy-s*vx;
-    if(impact>.75&&time-(ship.lastImpact??-2)>1.3){
-      ship.lastImpact=time;
-      jingle('bump');
-      if(impact>1.25&&++ship.scrapes%3===0)damagePlayer();
+    if(impact>.24){
+      bump(ship,impactPoint);
+      if(other)bump(other,ship);
+    }
+  }
+  function hurt(boat,amount,point){
+    const player=boat===ship,key=player?'energy':'hp';
+    if(player?mode!=='playing':!boat.alive)return;
+    boat[key]=Math.max(0,Math.round(((boat[key]??2)-amount)*100)/100);
+    scar(boat,point);
+    if(boat[key]>0)return;
+    if(player){
+      boarding=null;mode='sinking';sinkingElapsed=0;
+      message('Rumpf zerstört · Boot sinkt!');
+    }else{
+      boat.alive=false;boat.sunkAt=time;boat.targeting=0;
+      effects.push({x:boat.x,y:boat.y,kind:'debris',life:1500,power:1});
+    }
+  }
+  function bump(boat,point){
+    if(time-(boat.lastImpact??-2)<1.3)return;
+    boat.lastImpact=time;
+    hurt(boat,.1,point);
+    if(boat===ship||Math.hypot(ship.x-boat.x,ship.y-boat.y)<160)jingle('bump');
+  }
+  let charges=[];
+  function placeCharges(){
+    charges=[];
+    const l=level();
+    if(l.shores){charges=l.mines.map(([x,y])=>({x,y,shape:[x,y]}));return;}
+    if(l.n<2)return;
+    for(let i=0;i<130&&charges.length<1+Math.floor(l.n/7);i++){
+      const x=100+(i*193+l.n*79)%760,y=118+(i*107+l.n*61)%345;
+      if(l.banks.some(([a,b,w,h])=>x>a-32&&x<a+w+32&&y>b-32&&y<b+h+32))continue;
+      if([...l.docks,...l.buoys,...l.rocks].some(([a,b,r])=>Math.hypot(a-x,b-y)<(r||0)+55))continue;
+      if([ship,...enemies,...charges].some(o=>Math.hypot(o.x-x,o.y-y)<145))continue;
+      if(l.docks.some(([a,b])=>Math.hypot(a-x,b-y)<125))continue;
+      charges.push({x,y,shape:[x,y]});
+    }
+  }
+  function checkCharges(){
+    for(const bomb of charges){
+      if(bomb.spent||mode!=='playing')continue;
+      const boats=[ship,...enemies.filter(e=>e.alive)];
+      const {x,y}=bomb;
+      const dist=b=>Math.hypot(b.x-x,b.y-y);
+      const target=boats.find(b=>dist(b)<85&&contact(b===ship?boatHull():enemyHull(b),obstacle(bomb.shape)));
+      if(!target)continue;
+      bomb.spent=true;blast(x,y,'blast',2.8);
+      const sinks=Math.random()<.5;
+      if(!sinks)target.rudderDamage=true;
+      const health=target===ship?ship.energy:target.hp??2;
+      hurt(target,sinks?2:Math.min(.9,health-.02),bomb);
+      for(const b of boats)if(b!==target&&dist(b)<125)hurt(b,.6,bomb);
+      const l=level();
+      for(const base of l.bases)if(base.alive&&dist(base)<125)hitBuilding(base,{power:.55});
+      for(const items of [l.rocks,l.buoys])for(let i=items.length-1;i>=0;i--){
+        if(Math.hypot(items[i][0]-x,items[i][1]-y)<95)items.splice(i,1);
+      }
+      if(target===ship&&!sinks)message('TNT! Ruder beschädigt · Steuerung stark erschwert.');
     }
   }
   function updateWake(dt){for(const p of wakeTrail)p.age+=dt;wakeTrail=wakeTrail.filter(p=>p.age<1700);if(Math.abs(ship.v)<.12&&!ship.turboing&&Math.abs(ship.sideJet)<.06&&Math.abs(ship.bowJet)<.06&&Math.abs(ship.sternJet)<.06)return;const {halfL,halfB}=boatSize(),c=Math.cos(ship.a),s=Math.sin(ship.a),stern=halfL*.88,side=halfB*.53,age=0,common={age,turn:ship.turn??0,speed:Math.abs(ship.v)};if(Math.abs(ship.v)>.12||ship.turboing)wakeTrail.push({x:ship.x-c*stern,y:ship.y-s*stern,kind:'main',...common});if(level().n>=3){for(const sign of [-1,1])if(Math.abs(ship.v)>.12||Math.abs(ship.sideJet)>.06)wakeTrail.push({x:ship.x-c*stern-s*side*sign,y:ship.y-s*stern+c*side*sign,kind:sign<0?'port':'starboard',...common});if(Math.abs(ship.bowJet)>.06)wakeTrail.push({x:ship.x+c*halfL*.74,y:ship.y+s*halfL*.74,kind:'bow',...common});if(Math.abs(ship.sternJet)>.06)wakeTrail.push({x:ship.x-c*halfL*.76,y:ship.y-s*halfL*.76,kind:'stern',...common});}if(wakeTrail.length>300)wakeTrail.splice(0,wakeTrail.length-300);}
   function drawWake(){for(const kind of ['main','port','starboard','bow','stern']){const pts=wakeTrail.filter(p=>p.kind===kind);if(pts.length<2)continue;for(let i=1;i<pts.length;i++){const a=pts[i-1],b=pts[i],fade=Math.max(0,1-b.age/1700),dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy);if(!fade||len<.2)continue;ctx.strokeStyle=kind==='main'?`rgba(205,255,242,${fade*.53})`:`rgba(215,255,247,${fade*.31})`;ctx.lineWidth=(kind==='main'?2.8:1.8)*fade;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.quadraticCurveTo((a.x+b.x)/2-dy*.18,(a.y+b.y)/2+dx*.18,b.x,b.y);ctx.stroke();if(i%4===0){const spin=anim*.006+b.turn*1.6,r=2+Math.min(3,b.speed);ctx.strokeStyle=`rgba(231,255,248,${fade*.54})`;ctx.lineWidth=1.35;ctx.beginPath();ctx.ellipse(b.x,b.y,r*1.55,r*.62,spin,spin*.45,spin*.45+Math.PI*1.48);ctx.stroke();}}}ctx.lineCap='butt';}
   function drawCurrent(field){const ux=field.dx,uy=field.dy,px=-uy,py=ux,phase=anim*.0017*field.strength+field.phase;ctx.save();ctx.beginPath();ctx.ellipse(field.x,field.y,field.w*.5,field.h*.5,0,0,Math.PI*2);ctx.clip();ctx.fillStyle='rgba(97,205,202,.075)';ctx.fillRect(field.x-field.w*.55,field.y-field.h*.55,field.w*1.1,field.h*1.1);for(let lane=-3;lane<=3;lane++){ctx.strokeStyle=lane%2?'rgba(181,247,231,.24)':'rgba(224,255,239,.36)';ctx.lineWidth=lane===0?2:1.3;ctx.beginPath();for(let j=0;j<=16;j++){const t=j/16,along=(t-.5)*field.w*.88,across=lane*field.h*.105+Math.sin(t*7+phase+lane*.8)*4,x=field.x+ux*along+px*across,y=field.y+uy*along+py*across;if(j===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);}ctx.stroke();const at=(phase*.18+lane*.17)%1,along=(at-.5)*field.w*.82,across=lane*field.h*.105+Math.sin(at*7+phase+lane*.8)*4,ax=field.x+ux*along+px*across,ay=field.y+uy*along+py*across;ctx.fillStyle='rgba(230,255,243,.34)';ctx.beginPath();ctx.moveTo(ax+ux*6,ay+uy*6);ctx.lineTo(ax-ux*3+px*4,ay-uy*3+py*4);ctx.lineTo(ax-ux*3-px*4,ay-uy*3-py*4);ctx.closePath();ctx.fill();}ctx.restore();}
-  function beginBoarding(kind){if(boarding)return;boarding={kind,elapsed:0,duration:1000};
-    fireHeld=false;chargingAt=0;ship.turboing=false;
-    ship.thrust=ship.sideJet=ship.bowJet=ship.sternJet=0;
-    if(kind!=='drop')ship.v=ship.sway=0;
-    jingle('success');message(kind==='pickup'?'Fahrgäste steigen ein …':kind==='transfer'?'Zwischenstopp B · Fahrgäste wechseln …':kind==='rescue'?'Schwimmende Fahrgäste werden gerettet …':'Fahrgäste steigen aus …');}
-  function interact(){if(mode!=='playing'||boarding)return;const rescueIndex=lostPassengers.findIndex(p=>p.age<30000&&Math.hypot(ship.x-p.x,ship.y-p.y)<52);if(rescueIndex>=0&&Math.hypot(ship.v,ship.sway)<.9){beginBoarding('rescue');boarding.passengerId=lostPassengers[rescueIndex].id;return;}const l=level(), nearPickup=distance(l.pickup)<63,nearVia=l.via&&distance(l.via)<63,nearDrop=distance(l.drop)<63;
-    if(Math.hypot(ship.v,ship.sway)>.75){message('Ein bisschen langsamer zum Anlegen …');tone(240,.07);return;}
-    if(passengerCount===0&&nearPickup)beginBoarding('pickup');
-    else if(passengerCount>0&&l.via&&routeStage===1&&nearVia)beginBoarding('transfer');
-    else if(passengerCount>0&&nearDrop&&(!l.via||routeStage===2))beginBoarding('drop');
-    else if(nearPickup&&passengerCount===l.count)message('Alle sind schon an Bord – weiter zum Ziel!');
-    else message('Fahre langsam in den leuchtenden Anleger.');updateHud();
+  function dockFor(kind){
+    const l=level();
+    return kind==='pickup'?l.pickup:kind==='transfer'?l.via:l.drop;
+  }
+  function closeToDock(dock){
+    if(distance(dock)>72)return false;
+    const hull=boatHull(),[x,y]=dock;
+    return hull.some(([ax,ay],i)=>{
+      const [bx,by]=hull[(i+1)%hull.length],dx=bx-ax,dy=by-ay;
+      const t=Math.max(0,Math.min(1,((x-ax)*dx+(y-10-ay)*dy)/(dx*dx+dy*dy||1)));
+      return Math.hypot(ax+t*dx-x,ay+t*dy-y+10)<=40;
+    });
+  }
+  function interact(){
+    if(mode!=='playing'||boarding||transition)return;
+    const kind=!passengerCount?'pickup':level().via&&routeStage===1?'transfer':'drop';
+    if(!closeToDock(dockFor(kind)))return message('Fahre näher an den markierten Steg.');
+    if(Math.hypot(ship.v,ship.sway)>.12||Math.abs(ship.turn||0)>.15)return message('Erst fast anhalten und das Ruder loslassen.');
+    boarding={kind,elapsed:0,duration:1000,x:ship.x,y:ship.y,a:ship.a};
+    fireHeld=false;chargingAt=0;
+    message('Eine Sekunde ruhig am Steg bleiben.');
+  }
+  function updateBoarding(dt){
+    if(!boarding||mode!=='playing')return;
+    const b=boarding;
+    if(!b.returning&&(!closeToDock(dockFor(b.kind))||Math.hypot(ship.v,ship.sway)>.12||
+      Math.hypot(ship.x-b.x,ship.y-b.y)>7||Math.abs(ship.a-b.a)>.09)){
+      b.returning=true;
+      jingle('bump');message('Das Boot bewegt sich! Die Gäste trauen sich nicht und kehren um.');
+    }
+    b.elapsed+=dt*(b.returning?-2:1);
+    if(b.returning&&b.elapsed<=0)boarding=null;
+    else if(b.elapsed>=b.duration)finishBoarding();
   }
   function rounded(x,y,w,h,r,fill){ctx.fillStyle=fill;ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fill();}
   function drawBowWave(){
@@ -476,6 +562,15 @@
       ctx.beginPath();ctx.moveTo(x-width,y);
       ctx.quadraticCurveTo(x,y+3*Math.sin(phase*2),x+width,y-1);
       ctx.moveTo(x-3,y+3);ctx.lineTo(x+width*.5,y+2);ctx.stroke();
+    }
+    ctx.restore();
+    // Schools of fish below the wake, clipped by the land drawn afterwards.
+    ctx.save();
+    ctx.fillStyle='#103b484d';
+    for(let i=0;i<7;i++){
+      const x=(time*24+i*17)%1100-90,y=360+48*Math.sin(time*.6+i*.24)+i%3*12;
+      ctx.beginPath();ctx.ellipse(x,y,6,2.1,Math.sin(time*5+i)*.3,0,Math.PI*2);ctx.fill();
+      ctx.beginPath();ctx.moveTo(x-4,y);ctx.lineTo(x-9,y-3);ctx.lineTo(x-9,y+3);ctx.fill();
     }
     ctx.restore();
     drawWake();
@@ -596,7 +691,7 @@
     ctx.fillStyle='#194954';ctx.beginPath();ctx.ellipse(1,5,L,B,0,0,Math.PI*2);ctx.fill();ctx.fillStyle=big?'#2a7780':'#f0a975';ctx.beginPath();if(big){ctx.moveTo(L,0);ctx.lineTo(L*.38,-B);ctx.lineTo(-L*.62,-B*.92);ctx.lineTo(-L,-B*.58);ctx.lineTo(-L,B*.58);ctx.lineTo(-L*.62,B*.92);ctx.lineTo(L*.38,B);ctx.closePath();}else{ctx.moveTo(L,0);ctx.quadraticCurveTo(L*.55,-B*1.12,-L*.55,-B*.9);ctx.lineTo(-L*.78,-B*.5);ctx.lineTo(-L*.78,B*.5);ctx.lineTo(-L*.55,B*.9);ctx.quadraticCurveTo(L*.55,B*1.12,L,0);}ctx.fill();ctx.strokeStyle='#ffe0b6';ctx.lineWidth=big?2.5:1.5;ctx.stroke();
     if(big){ctx.fillStyle='#f3dfb2';ctx.fillRect(-9,-B*.66,22,B*1.32);ctx.fillStyle='#e99a68';ctx.fillRect(-11,-B*.72,25,5);ctx.fillStyle='#5e99a0';ctx.fillRect(-5,-B*.48,6,B*.35);ctx.fillRect(4,-B*.48,6,B*.35);ctx.fillStyle='#f4ddaa';ctx.fillRect(L*.54,-3,6,6);ctx.fillStyle='#154d58';ctx.fillRect(-L*.96,-B*.74,9,7);ctx.fillRect(-L*.96,B*.37,9,7);if(Math.abs(ship.bowJet)>.04)drawPlume(L*.72,0,0,Math.sign(ship.bowJet),Math.abs(ship.bowJet));if(Math.abs(ship.sternJet)>.04)drawPlume(-L*.72,0,0,Math.sign(ship.sternJet),Math.abs(ship.sternJet));}
     else{ctx.fillStyle='#f3dfb2';ctx.fillRect(-7,-B*.55,10,B*1.1);ctx.fillStyle='#587f78';ctx.fillRect(-5,-B*.37,7,B*.74);ctx.fillStyle='#f4ddaa';ctx.beginPath();ctx.arc(L*.53,0,2.4,0,Math.PI*2);ctx.fill();}
-    for(let i=0;i<passengerCount;i++){ctx.fillStyle=['#e5d38d','#c8dbb0','#d3b5d9','#f2ceb3'][i%4];ctx.beginPath();ctx.arc(-8+(i%3)*7,-5+Math.floor(i/3)*8,2.4,0,Math.PI*2);ctx.fill();}drawDamage(ship,ship.a);ctx.restore();}
+    for(let i=0;i<(boarding?0:passengerCount);i++){ctx.fillStyle=['#e5d38d','#c8dbb0','#d3b5d9','#f2ceb3'][i%4];ctx.beginPath();ctx.arc(-8+(i%3)*7,-5+Math.floor(i/3)*8,2.4,0,Math.PI*2);ctx.fill();}drawDamage(ship,ship.a);ctx.restore();}
   function drawPerson(x,y,i){const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.ellipse(x,y+9,5,2,0,0,Math.PI*2);ctx.fill();ctx.fillStyle=['#f0b37f','#ded48f','#c6d9bb','#d4b8db'][i%4];ctx.beginPath();ctx.arc(x,y+bob,4,0,Math.PI*2);ctx.fill();ctx.fillStyle='#533e3a';ctx.beginPath();ctx.arc(x,y-2+bob,2.2,Math.PI,0);ctx.fill();}
   function drawBuilding(x,y,c,base){if(base&&!base.alive)return;ctx.fillStyle='rgba(25,49,41,.3)';ctx.beginPath();ctx.roundRect(x+3,y+4,54,31,4);ctx.fill();const wall=ctx.createLinearGradient(x,y,x,y+30);wall.addColorStop(0,base?'#efd0ae':c);wall.addColorStop(1,'#b89b72');ctx.fillStyle=wall;ctx.beginPath();ctx.roundRect(x,y,54,30,3);ctx.fill();ctx.strokeStyle=base?'#9c4f4a':'#9b805f';ctx.lineWidth=1;ctx.stroke();ctx.save();ctx.beginPath();ctx.moveTo(x-3,y+1);ctx.lineTo(x+27,y-13);ctx.lineTo(x+58,y+1);ctx.closePath();ctx.clip();ctx.fillStyle=texture('wood')||'#aa7958';ctx.fillRect(x-4,y-14,64,17);ctx.restore();ctx.strokeStyle=base?'#873f3d':'#6b4c39';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(x-3,y+1);ctx.lineTo(x+27,y-13);ctx.lineTo(x+58,y+1);ctx.stroke();ctx.fillStyle='#315b60';ctx.fillRect(x+8,y+10,9,11);ctx.fillStyle='#91b6ae';ctx.fillRect(x+9,y+11,3,8);ctx.fillStyle='#7d6046';ctx.fillRect(x+35,y+10,10,20);ctx.fillStyle='#d2ae76';ctx.beginPath();ctx.arc(x+41,y+19,1,0,Math.PI*2);ctx.fill();if(base){ctx.fillStyle='#d54f49';ctx.fillRect(x+22,y+3,12,5);ctx.fillStyle='#fff0d7';ctx.font='6px DM Mono, monospace';ctx.textAlign='center';ctx.fillText('FEIND',x+28,y+9);ctx.fillStyle='#381f22';ctx.fillRect(x+15,y+34,26,3);ctx.fillStyle='#f0a36f';ctx.fillRect(x+15,y+34,26*(base.hp/2),3);}}
   const patrolShapes=[
@@ -607,6 +702,13 @@
   function drawEnemy(enemy){
     const type=enemy.type,angle=enemy.angle??Math.sin(enemy.phase)*.28;
     ctx.save();ctx.translate(enemy.x,enemy.y);ctx.rotate(angle);
+    if(enemy.alive){
+      const dir=enemy.v<0?1:-1;
+      drawPlume(dir*37,0,dir,0,Math.abs(enemy.v)*1.45);
+      for(const [x,power] of [[0,enemy.sideJet],[30,enemy.bowJet],[-30,enemy.sternJet]]){
+        if(Math.abs(power)>.04)drawPlume(x,0,0,-Math.sign(power),Math.abs(power));
+      }
+    }
     if(!enemy.alive){
       const t=Math.min(1,(time-enemy.sunkAt)/2.6);
       submerge(t,44);
@@ -681,6 +783,69 @@
     ctx.restore();
   }
 
+  function bar(x,y,w,value,color){
+    rounded(x-1,y-1,w+2,6,3,'#072632db');
+    rounded(x,y,w*Math.max(0,Math.min(1,value)),4,2,color);
+  }
+  function drawTimers(){
+    ctx.save();
+    const waits=[];
+    if(boarding)waits.push([boarding.returning?'Rückkehr':({pickup:'Einsteigen',transfer:'Umsteigen',drop:'Aussteigen'})[boarding.kind],boarding.elapsed/1000,'#ffdb85']);
+    if(ship.turboWait>0&&!ship.turboing)waits.push(['Turbo',1-ship.turboWait/1900,'#65e6da']);
+    if(readyAt>time)waits.push([pendingWeapon?'Wechsel':'Nachladen',1-(readyAt-time)/3,'#ffd57f']);
+    if(ship.refillAt>time)waits.push(['Magazin',1-(ship.refillAt-time)/10,'#ffa568']);
+    if(mode==='sinking')waits.push(['Bergung',sinkingElapsed/2600,'#ff8773']);
+    if(mode==='victory')waits.push(['Ziel',victoryTime/2100,'#c7ee9a']);
+    if(fireHeld)waits.push(['Schusskraft',(time*1000-chargingAt)/1800,'#ffd57f']);
+    if(transition)waits.push(['Start',transition.elapsed/transition.duration,'#c7ee9a']);
+    if(waits.length){
+      const x=Math.min(W-180,Math.max(14,ship.x-83));
+      let y=ship.y<80+waits.length*19?ship.y+54:ship.y-54-waits.length*19;
+      rounded(x,y,166,waits.length*19+6,7,'#082b37eb');
+      ctx.font='bold 12px system-ui';ctx.textAlign='left';
+      for(const [name,value,color] of waits){
+        ctx.fillStyle='#fff7da';ctx.fillText(name,x+8,y+16);
+        bar(x+82,y+10,75,value,color);y+=19;
+      }
+    }
+    for(const e of enemies)if(e.alive){
+      const x=e.x-24,y=e.y>72?e.y-56:e.y+48;
+      bar(x,y,48,1-e.hp/2,'#ff514b');
+      if(e.targeting>0)bar(x,y+7,48,1-e.targeting/e.aimDuration,'#ffbd5a');
+      else if(e.shotClock>0&&level().n>=11&&time>=7)bar(x,y+7,48,1-e.shotClock/(e.reloadDuration||3000),'#ffdb89');
+      if(e.refillAt>time)bar(x,y+14,48,1-(e.refillAt-time)/10,'#f59657');
+    }
+    ctx.restore();
+  }
+  function drawCharges(){
+    for(const {x,y,spent} of charges){
+      if(spent)continue;
+      ctx.save();ctx.translate(x,y);
+      ctx.strokeStyle='#ffbc70';ctx.lineWidth=1.5;
+      ctx.beginPath();ctx.arc(0,0,16+2*Math.sin(anim*.006),0,Math.PI*2);ctx.stroke();
+      rounded(-13,-10,26,22,5,'#402a25');
+      rounded(-12,-10,24,19,4,'#c83426');
+      rounded(-12,-6,24,12,1,'#ffda88');
+      ctx.fillStyle='#541d12';ctx.textAlign='center';ctx.font='900 10px system-ui';ctx.fillText('TNT',0,4);
+      ctx.restore();
+    }
+  }
+  function drawWildlife(){
+    if(mode!=='playing')return;
+    const t=(time+levelIndex*3)%28;
+    ctx.save();
+    if(t<11)for(let i=0;i<4;i++){
+      const x=t*112-45-i*26,y=135+Math.sin(t*.43)*64+i*16;
+      const wing=5*Math.sin(t*9+i);
+      for(const shadow of [true,false]){
+        ctx.save();ctx.translate(x+(shadow?14:0),y+(shadow?23:0));
+        ctx.lineWidth=2;ctx.strokeStyle=shadow?'#06252e44':'#fffbe5';
+        ctx.beginPath();ctx.moveTo(-2,-9);ctx.quadraticCurveTo(wing,-5,0,0);ctx.quadraticCurveTo(wing,5,-2,9);ctx.stroke();
+        ctx.beginPath();ctx.moveTo(-3,0);ctx.lineTo(4,0);ctx.stroke();ctx.restore();
+      }
+    }
+    ctx.restore();
+  }
   function drawCombat(){
     for(const p of projectiles){
       if(p.kind==='torpedo'){drawTorpedo(p);continue;}
@@ -709,9 +874,10 @@
   }
   function drawTransition(){if(!transition)return;const p=Math.min(1,transition.elapsed/transition.duration),smooth=p*p*(3-2*p),edge=(W+H)*smooth,input=[[0,0],[W,0],[W,H],[0,H]],poly=[];for(let i=0;i<input.length;i++){const a=input[i],b=input[(i+1)%input.length],ina=a[0]+a[1]>=edge,inb=b[0]+b[1]>=edge;if(ina)poly.push(a);if(ina!==inb){const t=(edge-a[0]-a[1])/((b[0]+b[1])-(a[0]+a[1]));poly.push([a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t]);}}if(poly.length){ctx.save();ctx.beginPath();ctx.moveTo(poly[0][0],poly[0][1]);for(let i=1;i<poly.length;i++)ctx.lineTo(poly[i][0],poly[i][1]);ctx.closePath();ctx.clip();ctx.drawImage(transition.image,0,0,W,H);ctx.restore();}const y0=Math.max(0,edge-W),y1=Math.min(H,edge);if(y1>y0){ctx.lineCap='round';for(const [width,color] of [[22,'rgba(61,205,202,.46)'],[10,'rgba(210,255,247,.88)'],[3,'#fff9e6']]){ctx.strokeStyle=color;ctx.lineWidth=width;ctx.beginPath();for(let y=y0;y<=y1;y+=5){const x=edge-y+Math.sin(y*.045+anim*.009)*12;if(y===y0)ctx.moveTo(x,y);else ctx.lineTo(x,y);}ctx.stroke();}ctx.lineCap='butt';}}
   function draw(){drawWater();const l=level();l.currents.forEach(drawCurrent);l.landings.forEach(p=>drawIsland(p.x,p.y,p.w,p.h));l.docks.forEach((d,i)=>{const target=mode!=='victory'&&(passengerCount===0?i===0:l.via?(routeStage===1?i===1:i===2):i===1),label=i===0?'ABHOLEN':l.via&&i===1?'STOPP B':l.via?'ZIEL C':'ZIEL';drawDock(d[0],d[1],target,label);});l.buoys.forEach(([x,y],i)=>drawBuoy(x,y,i));l.rocks.forEach(r=>drawRock(...r));
+    drawCharges();
     const houseSpots=[[56,42,'#e7d8b8'],[793,45,'#dfc99e'],[55,525,'#dfc99e'],[824,524,'#dcc39a']];for(const [x,y,c] of houseSpots)drawBuilding(x,y,c,l.bases.find(b=>b.x===x&&b.y===y));
     for(const enemy of enemies)if(enemy.alive||time-enemy.sunkAt<2.6)drawEnemy(enemy);if(routeStage===0&&!boarding){for(let i=0;i<l.count;i++){const [x,y]=personPosition(l.pickup,i);drawPerson(x,y,i);}}
-    drawAim();drawShip();if(boarding){const p=Math.min(1,boarding.elapsed/boarding.duration),dock=boarding.kind==='pickup'?l.pickup:boarding.kind==='transfer'?l.via:l.drop;for(let i=0;i<l.count;i++){const stagger=i*.09,t=Math.max(0,Math.min(1,(p-stagger)/(1-stagger))),ease=t*t*(3-2*t),shore=personPosition(dock,i),aboard=[ship.x+Math.cos(ship.a)*(-8+i*5),ship.y+Math.sin(ship.a)*(-8+i*5)],from=boarding.kind==='pickup'?shore:boarding.kind==='transfer'?(p<.5?aboard:shore):aboard,to=boarding.kind==='pickup'?aboard:boarding.kind==='transfer'?(p<.5?shore:aboard):shore,phase=boarding.kind==='transfer'?Math.min(1,Math.abs(p-.5)*2):ease,smooth=phase*phase*(3-2*phase);drawPerson(from[0]+(to[0]-from[0])*smooth,from[1]+(to[1]-from[1])*smooth,i);}}drawCombat();if(mode==='victory')drawVictory();drawTransition();
+    drawAim();drawShip();if(boarding){const p=Math.min(1,boarding.elapsed/boarding.duration),dock=boarding.kind==='pickup'?l.pickup:boarding.kind==='transfer'?l.via:l.drop;for(let i=0;i<l.count;i++){const stagger=i*.09,t=Math.max(0,Math.min(1,(p-stagger)/(1-stagger))),ease=t*t*(3-2*t),shore=personPosition(dock,i),aboard=[ship.x+Math.cos(ship.a)*(-8+i*5),ship.y+Math.sin(ship.a)*(-8+i*5)],from=boarding.kind==='pickup'?shore:boarding.kind==='transfer'?(p<.5?aboard:shore):aboard,to=boarding.kind==='pickup'?aboard:boarding.kind==='transfer'?(p<.5?shore:aboard):shore,phase=boarding.kind==='transfer'?(p<.5?p*2:p*2-1):ease,smooth=phase*phase*(3-2*phase);drawPerson(from[0]+(to[0]-from[0])*smooth,from[1]+(to[1]-from[1])*smooth,i);}}drawCombat();drawWildlife();if(mode==='victory')drawVictory();drawTransition();drawTimers();
   }
   let readyAt=0,pendingWeapon=null,victoryTime=0;
   function selectWeapon(name){
@@ -793,8 +959,19 @@
   }
   function blast(x,y,kind='blast',power=1){effects.push({x,y,kind,life:kind==='debris'?1500:700,power});jingle(kind==='splash'?'splash':'impact');}
   function hitBuilding(base,shot){base.hp-=shot.kind==='torpedo'||shot.power>=.68?2:1;if(base.hp<=0){base.alive=false;score+=250;effects.push({x:base.x+27,y:base.y+8,kind:'debris',life:1600,power:1});message('Feindliches Gebäude zerstört · +250 Punkte');}else{score+=40;message('Gebäude getroffen · noch ein Treffer!');}updateHud();}
-  function hitEnemy(enemy,shot){scar(enemy,shot);enemy.hp=(enemy.hp??2)-(shot.kind==='torpedo'||shot.power>=.68?2:1);if(enemy.hp<=0){enemy.alive=false;enemy.sunkAt=time;enemy.targeting=0;score+=150;effects.push({x:enemy.x,y:enemy.y,kind:'debris',life:1500,power:1});message('Gegnerboot versenkt · +150 Punkte');}else{score+=25;message('Gegnerboot getroffen!');}updateHud();}
-  function damagePlayer(shot){if(mode!=='playing')return;scar(ship,shot);ship.energy=Math.max(0,ship.energy-1);jingle('hit');effects.push({x:ship.x,y:ship.y,kind:'hit',life:480,power:1});if(ship.energy===0){mode='sinking';sinkingElapsed=0;message('Kritischer Treffer · Boot sinkt!');}else message('Getroffen! Noch ein Treffer reicht zum Sinken.');updateHud();}
+  function hitEnemy(enemy,shot){
+    hurt(enemy,shot.kind==='torpedo'||shot.power>=.68?2:1,shot);
+    score+=enemy.alive?25:150;
+    message(enemy.alive?'Gegnerboot getroffen!':'Gegnerboot versenkt · +150 Punkte');
+    updateHud();
+  }
+  function damagePlayer(shot){
+    if(mode!=='playing')return;
+    hurt(ship,1,shot);jingle('hit');
+    effects.push({x:ship.x,y:ship.y,kind:'hit',life:480,power:1});
+    if(ship.energy)message('Getroffen! Noch ein Treffer reicht zum Sinken.');
+    updateHud();
+  }
   function updateProjectiles(dt){
     for(const p of projectiles){
       const torpedo=p.kind==='torpedo';
@@ -863,15 +1040,35 @@
 
   function updateEnemies(dt){for(const enemy of enemies){if(!enemy.alive)continue;
       const {x,y,angle=Math.sin(enemy.phase)*.28}=enemy;
-      if(enemy.targeting<=0){
-        enemy.phase+=dt*.0007;
-        enemy.x+=Math.cos(enemy.phase)*dt*.018;
-        enemy.y+=Math.sin(enemy.phase*.71)*dt*.025;
+      enemy.phase+=dt*.0007;
+      const aiming=enemy.targeting>0,avoiding=time<(enemy.avoidUntil||0);
+      const target=avoiding?enemy.escape:aiming?Math.atan2(enemy.aimY-y,enemy.aimX-x):enemy.phase;
+      const error=Math.atan2(Math.sin(target-angle),Math.cos(target-angle));
+      const turn=Math.max(-1,Math.min(1,error*3)),response=Math.min(1,dt/120);
+      const control=enemy.rudderDamage?.28:1;
+      enemy.bowJet+=(turn-enemy.bowJet)*response;
+      enemy.sternJet+=(-turn-enemy.sternJet)*response;
+      enemy.sideJet+=((avoiding?enemy.slide:0)-enemy.sideJet)*response;
+      enemy.angle=angle+control*dt*(turn*.00062+(enemy.bowJet-enemy.sternJet)*.00016);
+      enemy.v+=((avoiding?-.35:aiming?0:.62)-enemy.v)*dt/420;
+      enemy.sway+=(enemy.sideJet*.48*control-enemy.sway)*dt/230;
+      const c=Math.cos(enemy.angle),s=Math.sin(enemy.angle);
+      enemy.x+=(c*enemy.v-s*enemy.sway)*dt*.057;
+      enemy.y+=(s*enemy.v+c*enemy.sway)*dt*.057;
+      const hit=collisionInfo(enemy);
+      if(hit){
+        Object.assign(enemy,{x,y,angle});
+        if(Math.hypot(enemy.v,enemy.sway)>.24){
+          bump(enemy,{x:x-hit.nx*40,y:y-hit.ny*40});
+          if(hit.other)bump(hit.other,enemy);
+          if(!enemy.alive)continue;
+        }
+        enemy.v=enemy.sway=0;
+        enemy.escape=Math.atan2(hit.ny,hit.nx);
+        enemy.slide=Math.sign(c*hit.ny-s*hit.nx);
+        enemy.avoidUntil=time+1.6;
+        enemy.phase=enemy.escape-1;
       }
-      const target=enemy.targeting>0?Math.atan2(enemy.aimY-y,enemy.aimX-x):Math.sin(enemy.phase)*.28;
-      const delta=Math.atan2(Math.sin(target-angle),Math.cos(target-angle));
-      enemy.angle=angle+Math.sign(delta)*Math.min(Math.abs(delta),dt*.005);
-      if(collisionInfo(enemy))Object.assign(enemy,{x,y,angle});
       const n=level().n;
       if(n<11||time<7)continue;
       if(enemy.refillAt&&time>=enemy.refillAt){
@@ -881,7 +1078,7 @@
       if(enemy.shotClock>0)continue;
       const next=n>=13&&enemy.torpedo&&enemy.rounds>=2?'torpedo':'cannon';
       if(next!==enemy.weapon){
-        enemy.weapon=next;enemy.shotClock=3000;continue;
+        enemy.weapon=next;enemy.reloadDuration=enemy.shotClock=3000;continue;
       }
       const torpedo=next==='torpedo';
       if(!enemy[next])continue;
@@ -890,14 +1087,14 @@
         if(distance>(torpedo?(n>=14?650:520):630))continue;
         enemy.aimX=ship.x;enemy.aimY=ship.y;
         enemy.power=Math.max(0,Math.min(1,(distance-54)/576));
-        enemy.targeting=900+(torpedo?0:1800*enemy.power);
+        enemy.aimDuration=enemy.targeting=900+(torpedo?0:1800*enemy.power);
         jingle('alarm');message(torpedo?'Torpedo im Anflug – ausweichen!':'Gegner nimmt dich ins Visier!');
         continue;
       }
       enemy.targeting-=dt;
       if(enemy.targeting>0)continue;
       const a=Math.atan2(enemy.aimY-enemy.y,enemy.aimX-enemy.x),dx=Math.cos(a),dy=Math.sin(a);
-      enemy[next]--;enemy.shotClock=3000;
+      enemy[next]--;enemy.reloadDuration=enemy.shotClock=3000;
       if(torpedo){
         launchTorpedo(enemy.x,enemy.y,a,true);enemy.rounds=0;
       }else{
@@ -910,7 +1107,7 @@
   }
 
   function finishBoarding(){const kind=boarding.kind,id=boarding.passengerId;boarding=null;if(kind==='pickup'){passengerCount=level().count;routeStage=1;jingle('success');message(`${passengerCount} Fahrgäste an Bord. Ab zum ${level().via?'Zwischenstopp B':'Zielsteg'}!`);}else if(kind==='transfer'){routeStage=2;jingle('success');message('Zwischenstopp B erledigt · weiter zu C.');}else if(kind==='rescue'){lostPassengers=lostPassengers.filter(p=>p.id!==id||p.age>=30000);passengerCount++;message('Fahrgast gerettet · wieder an Bord!');jingle('success');}else{passengerCount=0;mode='victory';victoryTime=0;releaseControls();
-      projectiles=[];effects=[];jingle('win');
+      projectiles=[];effects=[];jingle('arrival');
       message('Alle sicher angekommen!');updateHud();$('#objective').textContent='Fahrt abgeschlossen';return;}updateHud();}
   function update(dt){anim+=dt;if(transition){transition.elapsed+=dt;if(transition.elapsed>=transition.duration)transition=null;else return;}
     if(mode==='sinking'){sinkingElapsed+=dt;for(const fx of effects)fx.life-=dt;effects=effects.filter(f=>f.life>0);if(sinkingElapsed>=2600){mode='sunk';setOverlay('SCHIFF GESUNKEN','Noch eine Runde?',`Der Hafen ist gefährlich. Du sammelst ${score} Punkte. Repariert und neu gestartet geht es weiter.`,'Level neu starten',()=>{beginTransition();$('#overlay').classList.add('hidden');mode='playing';time=0;resetLevel();message('Boot repariert. Pass auf die Zielmarkierung auf!');},'⚓');}return;}
@@ -925,27 +1122,25 @@
       ship.refillAt=0;ship.cannon=6+Math.floor(level().n/2);
       tone(620,.16);message('Kanonenmagazin aufgefüllt.');
     }
-    if(boarding){
-      boarding.elapsed+=dt;
-      if(boarding.kind==='drop')coast(dt,2400);
-      if(boarding.elapsed>=boarding.duration)finishBoarding();
-      if(mode==='playing')updateProjectiles(dt);
-      updateHud();return;
-    }
     const keyTurn=(keys.has('ArrowLeft')||keys.has('a')? -1:0)+(keys.has('ArrowRight')||keys.has('d')?1:0),turn=Math.max(-1,Math.min(1,keyTurn+joystick.x));const keyThrottle=(keys.has('ArrowUp')||keys.has('w')?1:0)-(keys.has('ArrowDown')||keys.has('s')?1:0),throttle=Math.max(-1,Math.min(1,keyThrottle-joystick.y)),turboRequested=(keys.has(' ')||turboHeld)&&ship.turbo>0,turbo=turboRequested&&throttle>=0,big=level().n>=3,oldAngle=ship.a;
     const sideInput=(keys.has('q')?-1:0)+(keys.has('e')?1:0),bowInput=(keys.has('y')?-1:0)+(keys.has('x')?1:0);ship.turn=turn;ship.steerPower=turn?Math.min(1.8,(ship.steerPower??0)+dt*.00072):Math.max(0,(ship.steerPower??0)-dt*.0018);ship.sideJet+=(sideInput-ship.sideJet)*Math.min(1,dt/120);ship.bowJet+=((big?bowInput:0)-ship.bowJet)*Math.min(1,dt/120);ship.sternJet+=((big?-bowInput:0)-ship.sternJet)*Math.min(1,dt/120);ship.throttle=throttle;ship.turboing=turbo;
     const steer=turn*(1+ship.steerPower);
     const rudder=(big ? .00145 : .0025)+Math.sign(ship.v)*(big ? .00031 : .00038)*Math.min(Math.abs(ship.v),2);
     const delta=steer*rudder*dt*.06+(ship.bowJet-ship.sternJet)*.00016*dt;
-    if(delta)turnHull(delta);
+    if(delta)turnHull(delta*(ship.rudderDamage?.28:1));
     weaponAngle+=ship.a-oldAngle;
     const driveTarget=throttle!==0?Math.abs(throttle):(turbo?.68:0),ramp=big?680:290;ship.engineDir=throttle<0?-1:1;ship.thrust+=(driveTarget-ship.thrust)*Math.min(1,dt/ramp);
     if(ship.thrust>.005){ship.v+=ship.engineDir*(big?.00053:.00094)*dt*ship.thrust*(turbo?2.45:ship.engineDir<0?.65:1);if(turbo){ship.turbo=Math.max(0,ship.turbo-30*dt/1000);ship.turboWait=1900;}}if(!turbo&&ship.turbo<100){ship.turboWait=Math.max(0,ship.turboWait-dt);if(ship.turboWait===0)ship.turbo=Math.min(100,ship.turbo+16*dt/1000);}
-    ship.sway+=(ship.sideJet*(big?.00072:.00062)+(ship.bowJet+ship.sternJet)*.00031)*dt;ship.sway*=Math.pow(.9968,dt/16);ship.v*=Math.pow(big?.9987:.9974,dt/16);
+    ship.sway+=(ship.rudderDamage?.32:1)*(ship.sideJet*(big?.00072:.00062)+(ship.bowJet+ship.sternJet)*.00031)*dt;ship.sway*=Math.pow(.9968,dt/16);ship.v*=Math.pow(big?.9987:.9974,dt/16);
     const planingNow=Math.abs(ship.v)>1.45;if(planingNow&&!ship.planing){ship.planing=true;ship.planingPulse=460;ship.planingCycle=1800;ship.v+=Math.sign(ship.v)*.62;}else if(!planingNow){ship.planing=false;ship.planingCycle=0;}if(planingNow&&ship.planing){ship.planingCycle-=dt;if(ship.planingCycle<=0){ship.v+=Math.sign(ship.v)*.14;ship.planingCycle=1850+(Math.sin(anim*.004)+1)*650;ship.planingPulse=180;}}if(ship.planingPulse>0)ship.planingPulse=Math.max(0,ship.planingPulse-dt);
     const topSpeed=big?3.72:2.8;ship.v=Math.max(-1.55,Math.min((turbo?4.25:topSpeed)+(ship.planing?.48:0),ship.v));let moveX=(Math.cos(ship.a)*ship.v-Math.sin(ship.a)*ship.sway)*dt*.057,moveY=(Math.sin(ship.a)*ship.v+Math.cos(ship.a)*ship.sway)*dt*.057;for(const current of level().currents){const u=(ship.x-current.x)/(current.w*.5),v=(ship.y-current.y)/(current.h*.5),q=u*u+v*v;if(q<1){const weight=(1-q)*(1-q),flow=current.strength*weight*dt*.0024;moveX+=current.dx*flow;moveY+=current.dy*flow;}}
+    // Ease to a stop when the controls are released alongside a dock.
+    if(!throttle&&!turbo&&!sideInput&&!bowInput&&level().docks.some(d=>distance(d)<100)){
+      const brake=Math.exp(-dt/460);
+      ship.v*=brake;ship.sway*=brake;ship.thrust*=brake;
+    }
     moveHull(moveX,moveY,dt*.057);
-    updateEnemies(dt);updateProjectiles(dt);if(mode!=='playing'){updateHud();return;}updateWake(dt);updateHud();
+    updateEnemies(dt);checkCharges();updateProjectiles(dt);updateBoarding(dt/Number(tempo.value));if(mode!=='playing'){updateHud();return;}updateWake(dt);updateHud();
   }
   const tempo=$('#tempo');
   function showTempo(){tempo.nextElementSibling.textContent=Number(tempo.value).toFixed(1).replace('.',',')+'×';}
@@ -987,6 +1182,7 @@
   const compactScreen=matchMedia('(pointer:coarse) and (orientation:landscape)');
   function syncFullscreen(){
     const active=!!document.fullscreenElement||document.body.classList.contains('fullscreen-fallback');
+    document.documentElement.classList.toggle('game-full',active);
     const label=active?'Vollbild verlassen':'Vollbild öffnen';
     fullscreenHudButton.setAttribute('aria-label',label);
     fullscreenButton.setAttribute('aria-label',label);
@@ -1001,6 +1197,21 @@
   compactScreen.addEventListener('change',syncFullscreen);
   syncFullscreen();
   async function toggleFullscreen(){const active=!!document.fullscreenElement||document.body.classList.contains('fullscreen-fallback');try{if(active){if(document.fullscreenElement)await document.exitFullscreen();else document.body.classList.remove('fullscreen-fallback');}else if(frame.requestFullscreen){await frame.requestFullscreen();if(matchMedia('(pointer:coarse)').matches&&screen.orientation?.lock)screen.orientation.lock('landscape').catch(()=>{});}else document.body.classList.add('fullscreen-fallback');}catch(_){document.body.classList.toggle('fullscreen-fallback',!active&&!document.fullscreenElement);}syncFullscreen();}
+  $('#start-full').onclick=()=>{
+    if(!document.fullscreenElement&&!document.body.classList.contains('fullscreen-fallback'))toggleFullscreen();
+    start();
+  };
+  const full=()=>document.documentElement.classList.contains('game-full');
+  for(const name of ['wheel','gesturestart','gesturechange','touchmove']){
+    document.addEventListener(name,e=>{
+      if(!full())return;
+      if(e.target.closest?.('.overlay')&&!e.ctrlKey&&!name.startsWith('gesture')&&!(e.touches?.length>1))return;
+      e.preventDefault();
+    },{passive:false});
+  }
+  window.addEventListener('keydown',e=>{
+    if(full()&&((e.ctrlKey||e.metaKey)&&['+','-','=','0'].includes(e.key)||['PageDown','PageUp','Home','End'].includes(e.key)))e.preventDefault();
+  });
   fullscreenButton.addEventListener('click',toggleFullscreen);fullscreenHudButton.addEventListener('click',toggleFullscreen);document.addEventListener('fullscreenchange',syncFullscreen);
   const guide=$('#keys-dialog'), controls=$('.touch-controls'), viewport=$('.canvas-wrap');
   function releaseControls(){

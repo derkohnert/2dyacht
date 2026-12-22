@@ -158,3 +158,22 @@ body.fullscreen-fallback{overflow:hidden}
 
 #course,#back-menu{display:block;width:100%;margin:10px auto 0;padding:8px 10px;border:1px solid #90cdb888;border-radius:9px;background:#113943;color:#fff4d8;font:600 13px system-ui;cursor:pointer}
 .welcome #back-menu,.welcome.parcours .code-entry,.welcome.parcours #code-feedback{display:none}
+
+#energy-fill{background:linear-gradient(90deg,#ff8775,#ec343d)}
+#start-full{display:none}
+.welcome #start-full{display:block;width:100%;margin-top:7px;padding:9px;border-radius:10px;border:1px solid #8bc9b7;background:#19505b;color:#fff4d8;font-weight:700;cursor:pointer}
+.game-full,.game-full body{overflow:hidden;overscroll-behavior:none}
+.game-full #game-frame:not(:has(.overlay:not(.hidden))){touch-action:none;overscroll-behavior:none}
+.game-full #start-full{display:none}
+#game-frame .resource-bars{gap:6px 12px}
+#game-frame .resource-bars label:nth-child(3){padding-left:10px;border-left:1px solid #a2dac54d}
+@media(min-width:1200px) and (min-height:760px){
+  #game-frame .hud strong{font-size:15px}
+  #game-frame .hud-label,#game-frame .resource-bars label,#game-frame .resource-bars label b,#game-frame .level-code{font-size:10px}
+  #game-frame .meter{height:7px}
+  #game-frame .game-footer,#game-frame .arsenal button{font-size:13px}
+  #game-frame .overlay-card p{font-size:14px}
+}
+@media(max-height:540px){
+  .welcome #start-full{margin-top:4px;padding:6px}
+}

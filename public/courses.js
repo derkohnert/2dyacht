@@ -40,7 +40,7 @@ function makeCourse(course,difficulty,difficultyName){
     return {edge,points};
   });
   return {course,difficulty,n:0,name:title+' · '+difficultyName,count:2,
-    start:[96,route(96)],pickup,via,drop,docks,buoys,rocks,shores,strips,tint,sand,
+    mines:[240,720].map((x,i)=>[x,route(x)+(i?1:-1)*73]),start:[96,route(96)],pickup,via,drop,docks,buoys,rocks,shores,strips,tint,sand,
     landings:[],enemies:[],bases:[],currents:[],text:'Am Steg A anlegen und durch die Engstellen über B nach C fahren.'};
 }
 

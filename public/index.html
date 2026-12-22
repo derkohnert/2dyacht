@@ -6,7 +6,7 @@
     <meta name="theme-color" content="#102e3a" />
     <meta name="description" content="Fahre durch 60 Hafenlevel, zünde Turbo, ziele mit Kanone und Torpedo und weiche gegnerischem Feuer aus." />
     <title>Hafen-Taxi — Kleine Fahrten, großer Hafen</title>
-    <link rel="stylesheet" href="./style.css?v=1.0.4" />
+    <link rel="stylesheet" href="./style.css?v=1.0.5" />
   </head>
   <body>
     <main class="shell">
@@ -29,7 +29,7 @@
         <div id="game-frame" class="game-frame">
           <div class="hud">
             <div class="hud-level"><span class="hud-label">HAFENRUNDE</span><strong id="level-name">Anleger 1</strong><span id="level-count" class="level-count">1 / 20</span><span id="level-code" class="level-code"></span></div>
-            <div class="hud-goal"><span class="hud-label">FAHRTAUFTRAG</span><strong id="objective">Lade deine Fahrgäste ein.</strong><div class="resource-bars"><label>ENERGIE <b id="energy-value">2 / 2</b><span class="meter"><i id="energy-fill"></i></span></label><label>TURBO <b id="turbo-value">100%</b><span class="meter turbo-meter"><i id="turbo-fill"></i></span></label><label>LADUNG <b id="charge-value">0%</b><span class="meter charge-meter"><i id="charge-fill"></i></span></label><strong id="weapon-status">KANONE · GESPERRT</strong></div></div>
+            <div class="hud-goal"><span class="hud-label">FAHRTAUFTRAG</span><strong id="objective">Lade deine Fahrgäste ein.</strong><div class="resource-bars"><label><span id="damage-label">SCHADEN</span> <b id="energy-value">0%</b><span class="meter"><i id="energy-fill"></i></span></label><label>TURBO <b id="turbo-value">100%</b><span class="meter turbo-meter"><i id="turbo-fill"></i></span></label><label>KANONE <b id="charge-value">0%</b><span class="meter charge-meter"><i id="charge-fill"></i></span></label><strong id="weapon-status">KANONE · GESPERRT</strong></div></div>
             <div class="hud-stats"><div><span class="hud-label">AN BORD</span><strong id="passengers">0 / 2</strong></div><div><span class="hud-label">PUNKTE</span><strong id="score">0000</strong></div><div><span class="hud-label">ZEIT</span><strong id="timer">00:00</strong></div><button id="fullscreen-hud-button" class="pause-button fullscreen-inline" type="button" aria-label="Vollbild verlassen">⛶</button><button id="pause-button" class="pause-button" type="button" aria-label="Spiel pausieren">Ⅱ</button></div>
           </div>
           <div class="arsenal" role="group" aria-label="Waffenwahl">
@@ -54,10 +54,10 @@
                 <div id="difficulty-picker" class="difficulty-picker"><span class="picker-label">SCHWIERIGKEIT WÄHLEN</span><div><button type="button" data-difficulty="0" class="selected">Entspannt</button><button type="button" data-difficulty="1">Geübt</button><button type="button" data-difficulty="2">Profi</button></div><select id="course" aria-label="Kampagne oder Hindernisparcours"><option value="">Hafentour · 20 Level</option></select></div>
                 <label class="code-entry">LEVELCODE EINGEBEN <input id="level-code-input" type="text" inputmode="text" autocomplete="off" placeholder="HT-E-04" maxlength="9" aria-describedby="code-feedback" /></label>
                 <p id="code-feedback" class="code-feedback" aria-live="polite">Code nach einem Levelaufstieg notieren und hier eingeben.</p>
-                <div class="overlay-controls"><span>↑ / W <small>Vorwärts</small></span><span>← → / A D <small>Lenken</small></span><span>Q / E <small>Seitenstrahl</small></span><span>Y / X <small>Bug / Heckstrahl großer Boote</small></span><span>LEERTASTE <small>Turbo mit kurzer Ladepause</small></span><span>, / . <small>Anlegen, 1 Sekunde</small></span><span>Ö / Ä <small>Waffe ausrichten</small></span><span>ENTER halten <small>Kanone laden & feuern</small></span><span>1 / 2 <small>Kanone / Torpedo</small></span></div>
+                <div class="overlay-controls"><span>↑ / W <small>Vorwärts</small></span><span>← → / A D <small>Lenken</small></span><span>Q / E <small>Seitenstrahl</small></span><span>Y / X <small>Bug / Heckstrahl großer Boote</small></span><span>LEERTASTE <small>Turbo mit kurzer Ladepause</small></span><span>, / . <small>Am Steg 1 s stillhalten</small></span><span>Ö / Ä <small>Waffe ausrichten</small></span><span>ENTER halten <small>Kanone laden & feuern</small></span><span>1 / 2 <small>Kanone / Torpedo</small></span></div>
                 <p class="touch-instructions">Joystick fährt und lenkt. Die Tasten darunter zünden Turbo, richten die Waffe und feuern durch Halten.</p>
                 <button id="primary-button" class="primary-button" type="button">Leinen los <span>→</span></button>
-                <button type="button" id="back-menu">Zur Streckenauswahl</button><p class="overlay-foot">GEMÜTLICH FAHREN IST AUCH FAHREN.</p>
+                <button type="button" id="start-full">⛶ Im Vollbild starten</button><button type="button" id="back-menu">Zur Streckenauswahl</button><p class="overlay-foot">GEMÜTLICH FAHREN IST AUCH FAHREN.</p>
               </div>
             </div>
           </div>
@@ -85,7 +85,7 @@
             <span id="status-message">Fahr langsam in den markierten Anleger.</span>
             <div id="screen-audio"></div>
             <button type="button" id="screen-button">⛶ Vollbild</button>
-            <small class="version">v1.0.4</small>
+            <small class="version">v1.0.5</small>
           </div>
           <dialog id="keys-dialog" aria-labelledby="keys-title">
             <p class="eyebrow">HAFEN-TAXI</p>
@@ -96,7 +96,9 @@
               <dt>Q / E</dt><dd>Seitlich versetzen</dd>
               <dt>Y / X</dt><dd>Mit Bug und Heck drehen ab Level 4</dd>
               <dt>Leertaste</dt><dd>Turbo halten</dd>
-              <dt>, oder .</dt><dd>Am Steg anlegen</dd>
+              <dt>, oder .</dt><dd>Dicht am Steg fast anhalten und nach dem Tastendruck 1 Sekunde ruhig bleiben. Bei Bewegung kehren die Gäste um.</dd>
+              <dt>Schaden</dt><dd>Stöße kosten 5 %. Bei 100 % sinkt das Boot.</dd>
+              <dt>TNT</dt><dd>Ab Level 3 und im Parcours Abstand halten! Bei Berührung sinkt das Boot oder das Ruder wird beschädigt. Die Explosion trifft auch die Umgebung.</dd>
               <dt>Ö / Ä</dt><dd>Zielen</dd>
               <dt>1 / 2</dt><dd>Kanone / Torpedo</dd>
               <dt>Enter</dt><dd>Kanone laden und loslassen oder Torpedo starten</dd>
@@ -117,7 +119,7 @@
       </section>
       <footer class="site-footer"><span>HAFEN-TAXI <span>·</span> EIN KLEINES SPIEL FÜR ZWISCHENDURCH</span><span>GUTE FAHRT! <span>↗</span></span></footer>
     </main>
-    <script src="./courses.js?v=1.0.4"></script>
-    <script src="./game.js?v=1.0.4"></script>
+    <script src="./courses.js?v=1.0.5"></script>
+    <script src="./game.js?v=1.0.5"></script>
   </body>
 </html>
