@@ -38,3 +38,81 @@
 @media(max-width:900px){.game-layout{grid-template-columns:minmax(0,1fr) 180px;gap:10px}.progression-panel{padding:16px 13px}}
 @media(max-width:700px){.game-layout{display:flex;flex-direction:column;gap:10px}.game-frame,.progression-panel{width:100%}.progression-panel{min-height:0;padding:13px 15px;display:grid;grid-template-columns:42px 1fr;column-gap:12px;align-items:center}.progression-panel .eyebrow{grid-column:1/-1;margin:0 0 8px}.upgrade-emblem{grid-column:1;grid-row:2/5;margin:0}.progression-panel>.hud-label,.progression-panel h2,.progression-panel>p:not(.eyebrow):not(.hud-label):not(.upgrade-foot){grid-column:2}.progression-panel>.hud-label{align-self:end}.progression-panel h2{margin:2px 0 3px;font-size:16px}.progression-panel>p:not(.eyebrow):not(.hud-label):not(.upgrade-foot){font-size:10px}.upgrade-unlock{grid-column:1/-1;margin-top:10px}.upgrade-foot{grid-column:1/-1;margin-top:6px}.resource-bars{gap:7px}.meter{width:70px}.hud{grid-template-columns:1fr auto}.hud-goal{grid-row:2}.hud-stats{grid-row:1}}
 .resource-bars{flex-wrap:wrap;gap:6px 10px}#weapon-status{flex-basis:100%}.charge-meter i{background:linear-gradient(90deg,#ed9a65,#f4df9b)}@media(max-width:700px){.hud-stats{gap:7px}.hud-stats>div{min-width:30px}.hud-level strong{display:block;max-width:125px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}}
+.game-footer{height:44px;gap:8px;flex:none}
+.game-footer button{font:600 12px system-ui;color:#e3efdc;background:#204953;border:1px solid #54747a;border-radius:6px;white-space:nowrap;cursor:pointer;padding:6px 10px}
+.game-footer button:hover{background:#35636a}
+#status-message{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:center}
+#screen-audio:empty{display:none}
+#screen-audio{display:flex;gap:6px}
+#screen-audio button{font-size:13px}
+#screen-audio button[aria-pressed="false"]{opacity:.68}
+@media(max-width:740px){
+  #screen-audio button{padding:4px 8px}
+  #screen-audio button span{display:none}
+  .game-footer:has(#screen-audio:not(:empty)) #status-message{display:none}
+}
+#keys-dialog{width:min(440px,94vw);max-height:90dvh;padding:24px;border:1px solid #578084;border-radius:14px;background:#133743;color:#fff4dc;overflow:auto;touch-action:pan-y}
+#keys-dialog::backdrop{background:#031c28b8;backdrop-filter:blur(5px)}
+#keys-dialog h2{margin:0}
+#keys-dialog dl{display:grid;grid-template-columns:auto 1fr;font-size:14px}
+#keys-dialog :is(dt,dd){margin:0;padding:9px 0;border-bottom:1px solid #ffffff16}
+#keys-dialog dt{color:#d1e5b6;font:bold 13px monospace;padding-right:18px}
+#keys-dialog form{text-align:center}
+.overlay{overflow-y:auto;display:flex;align-items:flex-start;touch-action:pan-y;z-index:4}
+.overlay-card{margin:auto;flex:none}
+.overlay.hidden{visibility:hidden}
+body.fullscreen-fallback{overflow:hidden}
+#game-frame:fullscreen .canvas-wrap,.fullscreen-fallback #game-frame .canvas-wrap{
+  display:block;position:relative;min-height:0;flex:1 1 0;background:radial-gradient(ellipse,#184752,#071d28)
+}
+#game-frame:fullscreen #game,.fullscreen-fallback #game-frame #game{
+  position:absolute;inset:0;width:100%;height:100%;object-fit:contain;aspect-ratio:auto
+}
+@media (min-width:901px) and (pointer:fine){
+  #game-frame:fullscreen .hud,.fullscreen-fallback #game-frame .hud{grid-template-columns:1fr 2fr auto;gap:24px;padding:10px 2vw}
+  .game-frame .hud-goal{grid-template-columns:1fr}
+  .game-frame #weapon-status{flex-basis:auto;font-size:10px!important}
+  .game-frame .hud-label,.game-frame .meter+strong{font-size:10px}
+  .game-frame .game-footer{font-size:11px}
+}
+@media (pointer:coarse){
+  #game-frame .touch-controls{--pad:152px;--rise:54px;position:relative;overflow:visible;display:flex;flex-flow:row nowrap;justify-content:flex-end;min-height:96px;height:auto;flex:none;padding:6px 8px 6px calc(var(--pad) + 18px);background:#102f3a}
+  #game-frame .joystick{position:absolute;left:8px;top:calc(-1 * var(--rise));width:var(--pad);height:var(--pad);background:radial-gradient(circle,#092c3744 42%,#c9ffea40 43%,#12384466 45%);border:2px solid #dbfff4aa;box-shadow:inset 0 0 22px #082a3780,0 3px 12px #06243244}
+  #game-frame .joystick-knob{opacity:.78;width:38%;height:38%}
+  #game-frame .joystick-axis{font-size:16px;color:#edfff3;text-shadow:0 1px 4px #042532}
+  #game-frame .touch-actions{width:100%;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
+  #game-frame .touch-action{min-height:40px!important;border-radius:8px}
+  #game-frame .game-footer{height:36px;padding:0 6px}
+  .game-footer button{font-size:11px;padding:5px 7px}
+  #game-frame:has(.overlay:not(.hidden)) .touch-controls{display:none}
+}
+@media (pointer:coarse) and (orientation:portrait){
+  #game-frame:not(:fullscreen) .canvas-wrap{min-height:0}
+  .game-layout{display:flex;flex-direction:column}
+  .game-frame,.progression-panel{width:100%}
+}
+@media (pointer:coarse) and (max-width:540px){
+  #game-frame .touch-actions{grid-template-columns:repeat(3,minmax(0,1fr))}
+  #game-frame .touch-action{font-size:11px!important;min-height:35px!important}
+  #game-frame .touch-action:last-child{grid-column:span 3}
+}
+@media (pointer:coarse) and (orientation:landscape){
+  .shell{max-width:none;padding:0}
+  .game-wrap{padding:0}
+  .game-heading,.below-row,.site-footer{display:none}
+  .game-layout{display:block}
+  #game-frame{display:flex;flex-direction:column;width:100%;height:100dvh;border-radius:0}
+  #game-frame .canvas-wrap{position:relative;flex:1 1 0;min-height:0;overflow:hidden}
+  #game-frame #game{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+  #game-frame .hud{display:grid;grid-template-columns:1fr 2fr auto;gap:6px;padding:4px 8px;min-height:0;max-height:none;flex:none}
+  #game-frame .hud-goal{grid-area:1/2;grid-template-columns:1fr;border:0;padding:0}
+  #game-frame .hud-stats{grid-area:1/3;gap:6px}
+  #game-frame .hud-level{grid-template-columns:1fr}
+  #game-frame .hud strong{font-size:10px}
+  #game-frame .hud-label,#game-frame .hud-stats>div:nth-child(2){display:none}
+  #game-frame .meter{width:55px}
+  #game-frame .touch-actions{grid-template-columns:repeat(5,minmax(0,1fr))}
+  #game-frame .touch-action:last-child{grid-column:auto}
+  #game-frame .touch-controls{min-height:0;padding-block:4px}
+  #game-frame .touch-action{min-height:clamp(32px,9dvh,46px)!important}
+}

@@ -6,7 +6,7 @@
     <meta name="theme-color" content="#102e3a" />
     <meta name="description" content="Fahre durch 60 Hafenlevel, zünde Turbo, ziele mit Kanone und Torpedo und weiche gegnerischem Feuer aus." />
     <title>Hafen-Taxi — Kleine Fahrten, großer Hafen</title>
-    <link rel="stylesheet" href="./style.css?v=6" />
+    <link rel="stylesheet" href="./style.css?v=8" />
   </head>
   <body>
     <main class="shell">
@@ -70,7 +70,29 @@
               <button id="fire-button" class="touch-action fire-action" type="button" aria-label="Kanone laden und abfeuern">● <span>HALTEN</span></button>
             </div>
           </div>
-          <div class="game-footer"><span><i class="footer-dot"></i> HAFENWETTER: BESTENS</span><span id="status-message">Fahr langsam in den markierten Anleger.</span><span class="footer-right">, / . <b>ANLEGEN</b></span></div>
+          <div class="game-footer">
+            <button type="button" id="keys-button" aria-haspopup="dialog">⌨ Tastenbelegung</button>
+            <span id="status-message">Fahr langsam in den markierten Anleger.</span>
+            <div id="screen-audio"></div>
+            <button type="button" id="screen-button">⛶ Vollbild</button>
+          </div>
+          <dialog id="keys-dialog" aria-labelledby="keys-title">
+            <p class="eyebrow">HAFEN-TAXI</p>
+            <h2 id="keys-title">Tastenbelegung</h2>
+            <dl>
+              <dt>W / S · ↑ / ↓</dt><dd>Vorwärts / rückwärts</dd>
+              <dt>A / D · ← / →</dt><dd>Lenken</dd>
+              <dt>Q / E</dt><dd>Seitlich versetzen</dd>
+              <dt>Z / X</dt><dd>Mit Bug und Heck drehen ab Level 4</dd>
+              <dt>Leertaste</dt><dd>Turbo halten</dd>
+              <dt>, oder .</dt><dd>Am Steg anlegen</dd>
+              <dt>J / L</dt><dd>Zielen</dd>
+              <dt>1 / 2</dt><dd>Kanone / Torpedo</dd>
+              <dt>Enter</dt><dd>Kanone laden und loslassen oder Torpedo starten</dd>
+              <dt>Esc</dt><dd>Pause oder Vollbild verlassen</dd>
+            </dl>
+            <form method="dialog"><button class="primary-button">Schließen</button></form>
+          </dialog>
         </div>
         <aside class="progression-panel" aria-live="polite" aria-label="Kommende Neuerung">
           <p class="eyebrow">AUSBLICK</p><div id="upgrade-emblem" class="upgrade-emblem">✦</div>
@@ -84,6 +106,6 @@
       </section>
       <footer class="site-footer"><span>HAFEN-TAXI <span>·</span> EIN KLEINES SPIEL FÜR ZWISCHENDURCH</span><span>GUTE FAHRT! <span>↗</span></span></footer>
     </main>
-    <script src="./game.js?v=7"></script>
+    <script src="./game.js?v=8"></script>
   </body>
 </html>
