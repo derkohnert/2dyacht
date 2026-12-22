@@ -327,3 +327,9 @@ body.fullscreen-fallback{overflow:hidden}
 @media(max-height:500px) and (orientation:landscape){
   #game-frame .dual .joystick{width:74px}
 }
+
+/* Keep repeated taps on game controls from selecting labels or opening callouts. */
+.shell,.shell *{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.shell button,.shell select{touch-action:manipulation}
+.shell .touch-action,.shell .joystick{touch-action:none}
+.shell #level-code-input{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
