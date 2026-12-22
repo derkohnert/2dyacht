@@ -6,7 +6,7 @@
     <meta name="theme-color" content="#102e3a" />
     <meta name="description" content="Fahre durch 60 Hafenlevel, zünde Turbo, ziele mit Kanone und Torpedo und weiche gegnerischem Feuer aus." />
     <title>Hafen-Taxi — Kleine Fahrten, großer Hafen</title>
-    <link rel="stylesheet" href="./style.css?v=1.0.2" />
+    <link rel="stylesheet" href="./style.css?v=1.0.3" />
   </head>
   <body>
     <main class="shell">
@@ -40,6 +40,7 @@
               <svg viewBox="0 0 40 22" aria-hidden="true"><path d="M2 3l9 4h19q6 0 9 4-3 4-9 4H11l-9 4 2-8z"/><path stroke="#163740" stroke-width="2" d="M12 7v8m17-8v8"/></svg>
               <span>Torpedo</span><b></b></button>
             <output id="weapon-clock"></output>
+            <label class="tempo"><b>Tempo</b><input aria-label="Spielgeschwindigkeit" id="tempo" type="range" min="0.5" max="1.5" step="0.1" value="1"><span>1,0×</span></label>
           </div>
           <div class="canvas-wrap">
             <canvas id="game" width="960" height="600" aria-label="Hafen-Spielbereich"></canvas>
@@ -84,7 +85,7 @@
             <span id="status-message">Fahr langsam in den markierten Anleger.</span>
             <div id="screen-audio"></div>
             <button type="button" id="screen-button">⛶ Vollbild</button>
-            <small class="version">v1.0.2</small>
+            <small class="version">v1.0.3</small>
           </div>
           <dialog id="keys-dialog" aria-labelledby="keys-title">
             <p class="eyebrow">HAFEN-TAXI</p>
@@ -116,6 +117,6 @@
       </section>
       <footer class="site-footer"><span>HAFEN-TAXI <span>·</span> EIN KLEINES SPIEL FÜR ZWISCHENDURCH</span><span>GUTE FAHRT! <span>↗</span></span></footer>
     </main>
-    <script src="./game.js?v=1.0.2"></script>
+    <script src="./game.js?v=1.0.3"></script>
   </body>
 </html>

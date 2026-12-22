@@ -21,6 +21,9 @@
 }
 #game-frame #weapon-status{display:none}
 .arsenal{display:flex;align-items:center;justify-content:center;gap:8px;flex:none;padding:5px;background:#102e38;border-bottom:1px solid #44616a}
+.tempo{display:flex;align-items:center;gap:4px;color:#dcf4df;font:12px monospace}
+.tempo input{width:clamp(58px,10vw,128px);accent-color:#bee6ad;touch-action:none;margin:0}
+@media(max-width:640px),(max-height:520px){.tempo b{display:none}.tempo{font-size:10px}.arsenal{flex-wrap:wrap}.arsenal output:empty{display:none}}
 .arsenal button{display:flex;align-items:center;gap:7px;background:#1f414c;color:#c8dbda;font:600 12px system-ui;padding:4px 10px;border:1px solid #476370;border-radius:7px;cursor:pointer;touch-action:manipulation;user-select:none;-webkit-user-select:none}
 .arsenal button[aria-pressed=true]{background:#d7eaba;color:#153a40;border-color:#eaffcd}
 .arsenal button:disabled{opacity:.64;cursor:default}
