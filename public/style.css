@@ -1,6 +1,12 @@
+:root{--harbor:url('./assets/klaus.png')}
+:root.classic{--harbor:url('./assets/harbor-title.png')}
+.captain,.welcome #overlay-kicker{display:none}
+.welcome .captain{display:flex;align-items:center;justify-content:center;gap:6px;color:#ffd39e;font:700 18px system-ui;cursor:text}
+#captain-name{font:inherit;color:inherit;background:transparent;border:0;border-bottom:1px dashed currentColor;padding:2px;width:7ch;field-sizing:content;min-width:5ch;max-width:52%;text-align:center}
+@supports (field-sizing:content){#captain-name{width:auto}}
 :root{color-scheme:dark;--ink:#f6f1e7;--muted:#a9b8b2;--line:#31505a;--sea:#1e6570;--mint:#b6dfba;--coral:#f3a978;--navy:#102e3a}
 #overlay.welcome{
-  background:linear-gradient(90deg,transparent 35%,#0726354d 70%,#07263580),url('./assets/harbor-title.png') left center/cover no-repeat #12404a;
+  background:linear-gradient(90deg,transparent 35%,#0726354d 70%,#07263580),var(--harbor) left center/cover no-repeat #12404a;
   backdrop-filter:none;padding:14px;justify-content:flex-end
 }
 .welcome .overlay-card{margin:auto 2% auto 0;width:min(42%,390px);padding:22px 16px;border:1px solid #ffebc477;border-radius:18px;background:linear-gradient(155deg,#173e48f5,#0c2836fa);box-shadow:0 12px 40px #03222a77}
@@ -10,7 +16,7 @@
 .welcome #primary-button{margin-top:16px;background:linear-gradient(#ffce89,#ff9e59);color:#172e37;border-radius:9px;font-size:15px;width:90%}
 .welcome .difficulty-picker button{padding:8px 10px}
 @media (max-width:820px) and (orientation:portrait),(pointer:coarse) and (orientation:portrait){
-  #overlay.welcome{position:fixed;inset:0;z-index:10000;justify-content:center;padding:clamp(155px,36dvh,410px) 10px 24px;background:linear-gradient(transparent 25%,#0b3944 55%),url('./assets/harbor-title.png') left top/auto 53dvh no-repeat #0b3944}
+  #overlay.welcome{position:fixed;inset:0;z-index:10000;justify-content:center;padding:clamp(155px,36dvh,410px) 10px 24px;background:linear-gradient(transparent 25%,#0b3944 55%),var(--harbor) left top/auto 53dvh no-repeat #0b3944}
   .welcome .overlay-card{margin:0 auto auto;width:min(100%,400px)}
 }
 @media (orientation:landscape) and (max-height:600px){
