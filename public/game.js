@@ -347,6 +347,7 @@
     if(key===lastHud)return;
     lastHud=key;
     $('#right-stick .axis-down').hidden=l.n<3;
+    $('#right-stick').setAttribute('aria-label',l.n>=3?'Drehen links oder rechts, seitlich versetzen schräg unten, oben Turbo':'Seitlich versetzen links oder rechts, oben Turbo');
     for(const [selector,unlock] of [['#bow-button',3],['#stern-button',3],['#aim-left',4],['#aim-right',4],['#weapon-button',7],['#fire-button',4]]){
       const button=$(selector);
       button.disabled=l.n<unlock;
@@ -2084,7 +2085,7 @@
     const turn=kidsMode?0:x,throttle=kidsMode?(direct?Math.min(1,magnitude):0):-y;
     const turboRequested=(keys.has(' ')||turboHeld||rightStick.y<-.52)&&ship.turbo>0;
     const turbo=turboRequested&&throttle>=0,big=level().n>=3,oldAngle=ship.a;
-    const pivot=big&&rightStick.y>.42;
+    const pivot=big&&rightStick.y<=.42;
     const lateral=Math.abs(rightStick.x)>.16?rightStick.x:0;
     const sideInput=Math.max(-1,Math.min(1,axis(['e'],['q'])+(pivot?0:lateral)));
     const bowInput=Math.max(-1,Math.min(1,axis(['x'],['y'])+(pivot?lateral:0)));

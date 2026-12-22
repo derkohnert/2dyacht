@@ -574,3 +574,12 @@ body.fullscreen-fallback{overflow:hidden}
   #game-frame #tempo-value{min-width:3.5ch;font-size:10px}
   #game-frame .control-group.drive{align-self:start;padding:3px}
 }
+
+@media (orientation:landscape) and (pointer:coarse) and (max-height:700px){
+  #game-frame .control-group.weapons{row-gap:10px;padding-bottom:12px}
+  #game-frame .dual #right-stick{margin-top:10px}
+}
+@media (orientation:portrait) and (pointer:coarse){
+  #game-frame #screen-audio{margin-left:max(12px,env(safe-area-inset-left));gap:8px}
+  #game-frame #screen-audio button{min-width:48px;padding-inline:12px}
+}
