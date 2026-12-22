@@ -1456,18 +1456,43 @@
       ship.refillAt=0;ship.cannon=6+Math.floor(level().n/2);
       tone(620,.16);message('Kanonenmagazin aufgefüllt.');
     }
-    const keyTurn=(keys.has('ArrowLeft')||keys.has('a')? -1:0)+(keys.has('ArrowRight')||keys.has('d')?1:0),turn=Math.max(-1,Math.min(1,keyTurn+joystick.x));const keyThrottle=(keys.has('ArrowUp')||keys.has('w')?1:0)-(keys.has('ArrowDown')||keys.has('s')?1:0),throttle=Math.max(-1,Math.min(1,keyThrottle-joystick.y)),turboRequested=(keys.has(' ')||turboHeld)&&ship.turbo>0,turbo=turboRequested&&throttle>=0,big=level().n>=3,oldAngle=ship.a;
+    const axis=(positive,negative)=>Number(positive.some(k=>keys.has(k)))-Number(negative.some(k=>keys.has(k)));
+    const x=Math.max(-1,Math.min(1,axis(['ArrowRight','d'],['ArrowLeft','a'])+joystick.x));
+    const y=Math.max(-1,Math.min(1,axis(['ArrowDown','s'],['ArrowUp','w'])+joystick.y));
+    const magnitude=Math.hypot(x,y),direct=kidsMode&&magnitude>.08;
+    const turn=kidsMode?0:x,throttle=kidsMode?(direct?Math.min(1,magnitude):0):-y;
+    const turboRequested=(keys.has(' ')||turboHeld)&&ship.turbo>0;
+    const turbo=turboRequested&&throttle>=0,big=level().n>=3,oldAngle=ship.a;
     const sideInput=(keys.has('q')?-1:0)+(keys.has('e')?1:0),bowInput=(keys.has('y')?-1:0)+(keys.has('x')?1:0);ship.turn=turn;ship.steerPower=turn?Math.min(1.8,(ship.steerPower??0)+dt*.00072):Math.max(0,(ship.steerPower??0)-dt*.0018);ship.sideJet+=(sideInput-ship.sideJet)*Math.min(1,dt/120);ship.bowJet+=((big?bowInput:0)-ship.bowJet)*Math.min(1,dt/120);ship.sternJet+=((big?-bowInput:0)-ship.sternJet)*Math.min(1,dt/120);ship.throttle=throttle;ship.turboing=turbo;
     const steer=turn*(1+ship.steerPower);
     const rudder=(big ? .00145 : .0025)+Math.sign(ship.v)*(big ? .00031 : .00038)*Math.min(Math.abs(ship.v),2);
-    const delta=steer*rudder*dt*.06+(ship.bowJet-ship.sternJet)*.00016*dt;
+    const bearing=Math.atan2(y,x)-ship.a;
+    const error=Math.atan2(Math.sin(bearing),Math.cos(bearing));
+    const delta=direct?Math.max(-dt*.0045,Math.min(dt*.0045,error)):steer*rudder*dt*.06+(ship.bowJet-ship.sternJet)*.00016*dt;
     if(delta)turnHull(delta*(ship.rudderDamage?.28:1));
     weaponAngle+=ship.a-oldAngle;
     const driveTarget=throttle!==0?Math.abs(throttle):(turbo?.68:0),ramp=big?680:290;ship.engineDir=throttle<0?-1:1;ship.thrust+=(driveTarget-ship.thrust)*Math.min(1,dt/ramp);
     if(ship.thrust>.005){ship.v+=ship.engineDir*(big?.00053:.00094)*dt*ship.thrust*(turbo?2.45:ship.engineDir<0?.65:1);if(turbo){ship.turbo=Math.max(0,ship.turbo-30*dt/1000);ship.turboWait=1900;}}if(!turbo&&ship.turbo<100){ship.turboWait=Math.max(0,ship.turboWait-dt);if(ship.turboWait===0)ship.turbo=Math.min(100,ship.turbo+16*dt/1000);}
     ship.sway+=(ship.rudderDamage?.32:1)*(ship.sideJet*(big?.00072:.00062)+(ship.bowJet+ship.sternJet)*.00031)*dt;ship.sway*=Math.pow(.9968,dt/16);ship.v*=Math.pow(big?.9987:.9974,dt/16);
-    const planingNow=Math.abs(ship.v)>1.45;if(planingNow&&!ship.planing){ship.planing=true;ship.planingPulse=460;ship.planingCycle=1800;ship.v+=Math.sign(ship.v)*.62;}else if(!planingNow){ship.planing=false;ship.planingCycle=0;}if(planingNow&&ship.planing){ship.planingCycle-=dt;if(ship.planingCycle<=0){ship.v+=Math.sign(ship.v)*.14;ship.planingCycle=1850+(Math.sin(anim*.004)+1)*650;ship.planingPulse=180;}}if(ship.planingPulse>0)ship.planingPulse=Math.max(0,ship.planingPulse-dt);
-    const topSpeed=big?3.72:2.8;ship.v=Math.max(-1.55,Math.min((turbo?4.25:topSpeed)+(ship.planing?.48:0),ship.v));let moveX=(Math.cos(ship.a)*ship.v-Math.sin(ship.a)*ship.sway)*dt*.057,moveY=(Math.sin(ship.a)*ship.v+Math.cos(ship.a)*ship.sway)*dt*.057;
+    if(direct){
+      // Project the requested compass heading onto the rotating hull axes.
+      const speed=(turbo?4.25:big?3.72:2.8)*throttle;
+      const response=1-Math.exp(-dt/(ship.rudderDamage?950:160));
+      const heading=Math.atan2(y,x)-ship.a;
+      const previousSpeed=ship.directSpeed??0;
+      const next=previousSpeed+(speed-previousSpeed)*response;
+      ship.directSpeed=next;
+      ship.v=next*Math.cos(heading);
+      ship.sway=next*Math.sin(heading);
+    }else{
+      ship.directSpeed=0;
+      if(kidsMode&&!turbo&&!sideInput&&!bowInput){
+        const brake=Math.exp(-dt/105);
+        ship.v*=brake;ship.sway*=brake;ship.thrust*=brake;
+      }
+    }
+    const planingNow=!direct&&Math.abs(ship.v)>1.45;if(planingNow&&!ship.planing){ship.planing=true;ship.planingPulse=460;ship.planingCycle=1800;ship.v+=Math.sign(ship.v)*.62;}else if(!planingNow){ship.planing=false;ship.planingCycle=0;}if(planingNow&&ship.planing){ship.planingCycle-=dt;if(ship.planingCycle<=0){ship.v+=Math.sign(ship.v)*.14;ship.planingCycle=1850+(Math.sin(anim*.004)+1)*650;ship.planingPulse=180;}}if(ship.planingPulse>0)ship.planingPulse=Math.max(0,ship.planingPulse-dt);
+    const topSpeed=big?3.72:2.8;if(!direct)ship.v=Math.max(-1.55,Math.min((turbo?4.25:topSpeed)+(ship.planing?.48:0),ship.v));let moveX=(Math.cos(ship.a)*ship.v-Math.sin(ship.a)*ship.sway)*dt*.057,moveY=(Math.sin(ship.a)*ship.v+Math.cos(ship.a)*ship.sway)*dt*.057;
     const drift=currentAt(ship.x,ship.y);
     moveX+=drift.x*dt/1000;moveY+=drift.y*dt/1000;
     // Ease to a stop when the controls are released alongside a dock.
@@ -1476,10 +1501,16 @@
       ship.v*=brake;ship.sway*=brake;ship.thrust*=brake;
     }
     moveHull(moveX,moveY,dt*.057);
-    updateEnemies(dt);checkCharges();updateProjectiles(dt);updateRescue(dt);updateTraffic(dt);updateBoarding(dt/Number(tempo.value));if(mode!=='playing'){updateHud();return;}updateWake(dt);updateHud();
+    if(direct)ship.directSpeed=Math.hypot(ship.v,ship.sway);
+    updateEnemies(dt);checkCharges();updateProjectiles(dt);updateRescue(dt);updateTraffic(dt);updateBoarding(dt/gameSpeed());if(mode!=='playing'){updateHud();return;}updateWake(dt);updateHud();
   }
   const tempo=$('#tempo');
-  function showTempo(){tempo.nextElementSibling.textContent=Number(tempo.value).toFixed(1).replace('.',',')+'×';}
+  const gameSpeed=()=>.75*Number(tempo.value);
+  function showTempo(){
+    const label=Number(tempo.value).toLocaleString('de-DE',{minimumFractionDigits:1,maximumFractionDigits:2})+'×';
+    tempo.nextElementSibling.textContent=label;
+    tempo.setAttribute('aria-valuetext',label);
+  }
   tempo.addEventListener('input',showTempo);
   tempo.addEventListener('pointerup',()=>tempo.blur());
   tempo.addEventListener('pointercancel',()=>tempo.blur());
@@ -1492,7 +1523,7 @@
     const begin=performance.now();
     engineSound();
     if(!guide.open){
-      const elapsed=dt*Number(tempo.value),steps=Math.ceil(elapsed/40);
+      const elapsed=dt*gameSpeed(),steps=Math.ceil(elapsed/40);
       for(let i=0;i<steps;i++)update(elapsed/steps);
       draw();lastPaint=now;
     }
@@ -1528,6 +1559,21 @@
   // Analog touch joystick: up/down throttle, left/right steering.
   const stopHolds=[];
   const stick=$('#joystick'),knob=$('#joystick-knob');
+  const kidsButton=$('#kids'),normalStickLabel=stick.getAttribute('aria-label');
+  let kidsMode=false;
+  function setKidsMode(active){
+    kidsMode=active;
+    kidsButton.setAttribute('aria-pressed',String(active));
+    stick.setAttribute('aria-label',active?'Direkt fahren: oben Norden, rechts Osten, unten Süden, links Westen':normalStickLabel);
+    stick.classList.toggle('compass',active);
+    stick.querySelectorAll('.joystick-axis').forEach((el,i)=>el.textContent=(active?['N','S','W','O']:['▲','▼','◀','▶'])[i]);
+  }
+  try{setKidsMode(localStorage.getItem('harbor.kids')==='1');}catch{}
+  kidsButton.addEventListener('click',()=>{
+    releaseControls();setKidsMode(!kidsMode);kidsButton.blur();
+    try{localStorage.setItem('harbor.kids',kidsMode?'1':'0');}catch{}
+    message(kidsMode?'Kindermodus an · Rechts fährt nach Osten.':'Normale Steuerung · Links und rechts lenken.');
+  });
   function moveStick(e){if(e.pointerId!==joystick.pointerId)return;const r=stick.getBoundingClientRect(),radius=r.width*.34,dx=e.clientX-(r.left+r.width/2),dy=e.clientY-(r.top+r.height/2),len=Math.hypot(dx,dy),scale=len>radius?radius/len:1;const x=dx*scale,y=dy*scale;joystick.x=x/radius;joystick.y=y/radius;knob.style.transform=`translate(calc(-50% + ${x}px), calc(-50% + ${y}px))`;}
   function releaseStick(e){if(e.pointerId!==joystick.pointerId)return;joystick.pointerId=null;joystick.x=0;joystick.y=0;stick.classList.remove('active');knob.style.transform='translate(-50%,-50%)';}
   stick.addEventListener('pointerdown',e=>{if(mode!=='playing')return;e.preventDefault();joystick.pointerId=e.pointerId;stick.setPointerCapture(e.pointerId);stick.classList.add('active');moveStick(e);});
@@ -1565,7 +1611,7 @@
   for(const name of ['wheel','gesturestart','gesturechange','touchmove']){
     document.addEventListener(name,e=>{
       if(!full())return;
-      if(e.target.closest?.('.overlay')&&!e.ctrlKey&&!name.startsWith('gesture')&&!(e.touches?.length>1))return;
+      if(e.target.closest?.('.overlay,#keys-dialog')&&!e.ctrlKey&&!name.startsWith('gesture')&&!(e.touches?.length>1))return;
       e.preventDefault();
     },{passive:false});
   }
@@ -1583,8 +1629,9 @@
   }
   $('#keys-button').addEventListener('click',()=>{
     releaseControls();
-    guide.showModal();
+    guide.showModal();guide.scrollTop=0;
   });
+  $('#close-keys').addEventListener('click',()=>guide.close());
   guide.addEventListener('close',()=>{last=performance.now();$('#keys-button').blur();});
   window.addEventListener('blur',releaseControls);
   document.addEventListener('visibilitychange',()=>{if(document.hidden){releaseControls();engineSound();}});

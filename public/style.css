@@ -277,3 +277,23 @@ body.fullscreen-fallback{overflow:hidden}
   #game-frame #screen-audio button span{display:none}
   #game-frame .game-footer button{font-size:10px;padding:5px 4px}
 }
+
+#keys-dialog{padding:0 20px 18px;overscroll-behavior:contain}
+.keys-header{position:sticky;top:0;display:flex;align-items:center;justify-content:space-between;gap:6px;padding:8px 0;background:#133743;border-bottom:1px solid #578084;z-index:1}
+#keys-dialog h2{font-size:clamp(16px,4vw,22px)}
+#close-keys{flex:none;width:44px;height:44px;font:28px/1 system-ui;border:1px solid #88b6b2;border-radius:50%;background:#204953;color:#fff4dc;cursor:pointer}
+#game-frame #kids{margin-left:auto;justify-content:center;min-height:30px}
+#game-frame #kids[aria-pressed=true]{background:#ffda8b;border-color:#ffe9ba;color:#173c44}
+#game-frame #kids+.tempo{margin-left:0}
+#game-frame .tempo span{min-width:5ch;text-align:right}
+#game-frame .joystick.compass{border-color:#ffda8b}
+#game-frame .compass .axis-up{color:#ffda8b}
+@media(max-width:600px){
+  #game-frame #kids{font-size:10px;padding:4px}
+  #game-frame .arsenal{flex-wrap:wrap;gap:3px}
+  #game-frame .tempo input{width:60px}
+}
+@media(max-width:430px){
+  #game-frame .arsenal output{order:3;flex:1 0 100%;text-align:center}
+  #game-frame .arsenal svg{width:22px}
+}
