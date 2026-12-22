@@ -50,6 +50,24 @@
   let levelIndex = 0, selectedDifficulty = 0, mode = 'title', time = 0, last = performance.now(), anim = 0, toastTimer = 0;
   let passengerCount = 0, routeStage=0, lostPassengers=[], ship = {x:150,y:450,a:-.35,v:0,sway:0,energy:2,turbo:100,cannon:3,torpedo:2};
   const joystick = {x:0,y:0,pointerId:null};
+  const coinReward=5,repairCost=3,repairDuration=10,repairRequired=.75;
+  let coins=0,repairOffered=false,repairChallenge=null;
+  try{
+    const saved=Number(localStorage.getItem('harbor.coins'));
+    if(Number.isSafeInteger(saved)&&saved>=0)coins=saved;
+  }catch{}
+  const repairDialog=$('#repair-dialog');
+  const repairCanvas=$('#repair-track'),repairContext=repairCanvas.getContext('2d');
+  const repairStick={x:0,y:0,pointerId:null};
+  function showCoins(){
+    $('#coin-count').textContent=coins.toLocaleString('de-DE');
+    $('#repair-coins').textContent=coins.toLocaleString('de-DE');
+  }
+  function changeCoins(delta){
+    coins=Math.max(0,Math.min(Number.MAX_SAFE_INTEGER,coins+delta));
+    try{localStorage.setItem('harbor.coins',String(coins));}catch{}
+    showCoins();
+  }
   let turboHeld=false,fireHeld=false,chargingAt=0,weaponMode='cannon',weaponAngle=0,score=0,boarding=null,transition=null,sinkingElapsed=0,enemies=[],projectiles=[],effects=[],wakeTrail=[];
   let soundOn = true, musicOn = false, audio = null, musicTimer = null, musicStep=0,aimVisibleUntil=0;
   const level = () => levels[levelIndex];
@@ -298,7 +316,7 @@
     }
     if(level().n===19){mode='won';jingle('win');setOverlay('HAFEN-TAXI · FERTIG','Was für eine Fahrt!',`Du hast alle 20 Level auf ${difficultyNames[selectedDifficulty]} gemeistert und ${score} Punkte gesammelt.`,'Nochmal spielen',()=>start(),'✦');return;}beginTransition();levelIndex++;resetLevel();mode='playing';$('#overlay').classList.add('hidden');updateHud();message(`Code für Level ${level().n}: ${levelCode(levels[levelIndex-1])}`);}
   function resetLevel(){
-    highlights=[];
+    highlights=[];repairOffered=false;repairChallenge=null;
     const l=level();
     // Restore destructible scenery before placing patrols and charges.
     l.initial??={rocks:l.rocks.slice(),buoys:l.buoys.slice(),bases:l.bases.map(b=>({...b}))};
@@ -458,15 +476,148 @@
     if(player?mode!=='playing':!boat.alive)return;
     boat[key]=Math.max(0,Math.round(((boat[key]??2)-amount)*100)/100);
     scar(boat,point);
+    if(player&&boat[key]<=.4&&!repairOffered&&coins>=repairCost){
+      offerRepair();return;
+    }
     if(boat[key]>0)return;
     if(player){
-      boarding=null;mode='sinking';sinkingElapsed=0;
-      message('Rumpf zerstört · Boot sinkt!');
+      sinkPlayer();
     }else{
       boat.alive=false;boat.sunkAt=time;boat.targeting=0;
       effects.push({x:boat.x,y:boat.y,kind:'debris',life:1500,power:1});
     }
   }
+  function sinkPlayer(){
+    boarding=null;mode='sinking';sinkingElapsed=0;
+    message('Rumpf zerstört · Boot sinkt!');
+  }
+
+  function offerRepair(){
+    repairOffered=true;
+    mode='repair-offer';
+    boarding=null;
+    releaseControls();
+    showCoins();
+    $('#repair-title').textContent='Rumpf in Gefahr!';
+    $('#repair-copy').textContent='Setze '+repairCost+' Goldmünzen ein. Halte den Marker 10 Sekunden lang möglichst genau in der wandernden Spur. Ab 75 % Genauigkeit erhält dein Boot 80 % Rumpfgesundheit. Der Einsatz wird auch bei einem Fehlschlag verbraucht.';
+    $('#repair-challenge').hidden=true;
+    $('#repair-accept').hidden=false;
+    $('#repair-accept').textContent=repairCost+' Münzen einsetzen';
+    $('#repair-decline').hidden=false;
+    repairDialog.showModal();
+    jingle('alarm');
+    updateHud();
+  }
+
+  function beginRepair(){
+    if(mode!=='repair-offer'||coins<repairCost)return;
+    changeCoins(-repairCost);
+    releaseControls();
+    repairChallenge={elapsed:0,correct:0,position:.5,direction:Math.random()<.5?-1:1,variation:Math.random()*.32};
+    mode='repair-play';
+    $('#repair-title').textContent='Folge der Spur';
+    $('#repair-copy').textContent='Steuere den Marker nach oben und unten. Für die Reparatur brauchst du mindestens 75 % Genauigkeit.';
+    $('#repair-challenge').hidden=false;
+    $('#repair-accept').hidden=true;
+    $('#repair-decline').hidden=true;
+    drawRepair();
+    last=performance.now();
+  }
+
+  function repairPath(seconds){
+    const t=Math.max(0,Math.min(repairDuration,seconds)),r=repairChallenge;
+    return .5+r.direction*(.22*Math.sin(t*(1.12+r.variation))+.105*Math.sin(t*2.35));
+  }
+
+  function drawRepair(){
+    const r=repairChallenge,c=repairContext,w=repairCanvas.width,h=repairCanvas.height;
+    const markerX=156,scrollSpeed=160,tolerance=.105;
+    const target=repairPath(r.elapsed),aligned=Math.abs(r.position-target)<=tolerance;
+    c.fillStyle='#0a2632';c.fillRect(0,0,w,h);
+    c.strokeStyle='#224451';c.lineWidth=1;
+    for(let i=1;i<6;i++){
+      c.beginPath();c.moveTo(0,h*i/6);c.lineTo(w,h*i/6);c.stroke();
+    }
+    const offset=r.elapsed*scrollSpeed%40;
+    for(let x=-offset;x<w;x+=40){
+      c.beginPath();c.moveTo(x,0);c.lineTo(x,h);c.stroke();
+    }
+    const pathEnd=Math.min(w,markerX+(repairDuration-r.elapsed)*scrollSpeed);
+    const trace=(offsetY)=>{
+      c.beginPath();
+      for(let x=0;x<=pathEnd;x+=4){
+        const y=(repairPath(r.elapsed+(x-markerX)/scrollSpeed)+offsetY)*h;
+        if(x===0)c.moveTo(x,y);else c.lineTo(x,y);
+      }
+    };
+    c.lineJoin='round';c.lineCap='round';
+    trace(0);c.strokeStyle='#265d5d';c.lineWidth=tolerance*h*2;c.stroke();
+    for(const edge of [-tolerance,tolerance]){
+      trace(edge);c.strokeStyle='#74e9c7';c.lineWidth=2;c.stroke();
+    }
+    trace(0);c.setLineDash([6,7]);c.strokeStyle='#c1ffe4';c.lineWidth=1.5;c.stroke();c.setLineDash([]);
+    c.strokeStyle='#e2f6ec88';c.lineWidth=1;
+    c.beginPath();c.moveTo(markerX,0);c.lineTo(markerX,h);c.stroke();
+    c.beginPath();c.arc(markerX,r.position*h,10,0,Math.PI*2);
+    c.fillStyle=aligned?'#ffe08e':'#ff916f';c.fill();
+    c.strokeStyle='#fff4dc';c.lineWidth=3;c.stroke();
+    $('#repair-time').textContent=Math.max(0,repairDuration-r.elapsed).toFixed(1).replace('.',',')+' s';
+    $('#repair-accuracy').textContent=Math.floor(r.elapsed?r.correct/r.elapsed*100+1e-7:0)+' %';
+    $('#repair-progress').value=r.elapsed;
+  }
+
+  function updateRepair(realSeconds){
+    if(mode!=='repair-play')return;
+    const r=repairChallenge;
+    let remaining=Math.min(.25,realSeconds,repairDuration-r.elapsed);
+    const up=keys.has('ArrowUp')||keys.has('w'),down=keys.has('ArrowDown')||keys.has('s');
+    const direction=Math.max(-1,Math.min(1,Number(down)-Number(up)+repairStick.y));
+    while(remaining>1e-8){
+      const step=Math.min(remaining,1/120);
+      r.position=Math.max(.06,Math.min(.94,r.position+direction*step*.92));
+      r.elapsed+=step;
+      if(Math.abs(r.position-repairPath(r.elapsed))<=.105)r.correct+=step;
+      remaining-=step;
+    }
+    drawRepair();
+    if(r.elapsed>=repairDuration-1e-7)finishRepair();
+  }
+
+  function finishRepair(){
+    const r=repairChallenge,accuracy=r.correct/repairDuration;
+    const won=accuracy>=repairRequired-1e-7;
+    mode='repair-result';
+    releaseControls();
+    if(won){
+      ship.energy=1.6;
+      ship.rudderDamage=false;
+      ship.scars=ship.scars?.slice(-1)||[];
+      repairOffered=false;
+      jingle('success');
+    }else jingle('bump');
+    $('#repair-title').textContent=won?'Reparatur gelungen!':'Reparatur fehlgeschlagen';
+    $('#repair-copy').textContent=Math.floor(accuracy*100+1e-5)+' % Genauigkeit. '+(won?'Das Boot hat wieder 80 % Rumpfgesundheit.':ship.energy?'Dein Boot bleibt beschädigt.':'Das Boot kann nicht mehr gerettet werden.');
+    $('#repair-accept').textContent=ship.energy?'Weiterfahren':'Weiter';
+    $('#repair-accept').hidden=false;
+    updateHud();
+  }
+
+  function resumeAfterRepair(){
+    if(mode!=='repair-offer'&&mode!=='repair-result')return;
+    releaseControls();
+    repairDialog.close();
+    repairChallenge=null;
+    if(ship.energy<=0)sinkPlayer();
+    else{
+      ship.v=ship.sway=ship.thrust=ship.directSpeed=0;
+      ship.sideJet=ship.bowJet=ship.sternJet=0;
+      ship.turboing=false;ship.planing=false;ship.steerPower=0;
+      mode='playing';
+    }
+    last=performance.now();
+    updateHud();
+  }
+
   function bump(boat,point,impact=.6){
     if(time-(boat.lastImpact??-2)<1.3)return;
     boat.lastImpact=time;
@@ -1435,9 +1586,11 @@
     ctx.restore();
     ctx.save();
     ctx.globalAlpha=Math.min(1,t*6,(1-t)*5);
-    rounded(W/2-132,52,264,46,23,'#10353def');
+    rounded(W/2-132,52,264,62,20,'#10353def');
     ctx.textAlign='center';ctx.font='bold 19px system-ui';ctx.fillStyle='#ffeaac';
-    ctx.fillText('★  Ziel erreicht!  ★',W/2,82);ctx.restore();
+    ctx.fillText('★  Ziel erreicht!  ★',W/2,77);
+    ctx.font='bold 14px system-ui';ctx.fillText('+'+coinReward+' Goldmünzen',W/2,99);
+    ctx.restore();
   }
   function aimBy(delta){if(level().n<4)return;weaponAngle+=delta;aimVisibleUntil=time*1000+1450;updateHud();}
   function beginFire(){if(transition||pendingWeapon||time<readyAt||mode!=='playing'||boarding||level().n<4)return;if(weaponMode==='torpedo'){fireWeapon(0);return;}if(ship.cannon<1){message('Magazin leer – Nachschub unterwegs.');return;}if(!fireHeld){fireHeld=true;chargingAt=time*1000;tone(170,.08,'sine',.018,240);}}
@@ -1516,6 +1669,7 @@
   }
   function updateProjectiles(dt){
     for(const p of projectiles){
+      if(mode==='repair-offer')break;
       const torpedo=p.kind==='torpedo';
       let step=dt/1000;
       if(torpedo){
@@ -1583,7 +1737,7 @@
     }
   }
 
-  function updateEnemies(dt){for(const enemy of enemies){if(!enemy.alive)continue;
+  function updateEnemies(dt){for(const enemy of enemies){if(mode==='repair-offer')break;if(!enemy.alive)continue;
       const {x,y,angle=Math.sin(enemy.phase)*.28}=enemy;
       enemy.phase+=dt*.0007;
       const aiming=enemy.targeting>0,avoiding=time<(enemy.avoidUntil||0);
@@ -1655,7 +1809,10 @@
 
   function finishBoarding(){const kind=boarding.kind;boarding=null;if(kind==='pickup'){passengerCount=level().count;routeStage=1;jingle('success');message(`${passengerCount} Fahrgäste an Bord. Ab zum ${level().via?'Zwischenstopp B':'Zielsteg'}!`);}else if(kind==='transfer'){routeStage=2;jingle('success');message('Zwischenstopp B erledigt · weiter zu C.');}else{passengerCount=0;mode='victory';victoryTime=0;releaseControls();
       projectiles=[];effects=[];jingle('arrival');
-      message('Alle sicher angekommen!');updateHud();$('#objective').textContent='Fahrt abgeschlossen';return;}updateHud();}
+      changeCoins(coinReward);
+      const wallet=$('#coin-wallet');
+      wallet.classList.remove('coin-award');void wallet.offsetWidth;wallet.classList.add('coin-award');
+      message('Alle sicher angekommen! · +'+coinReward+' Goldmünzen');updateHud();$('#objective').textContent='Fahrt abgeschlossen';return;}updateHud();}
   function update(dt){anim+=dt;if(transition){transition.elapsed+=dt;if(transition.elapsed>=transition.duration){
       transition=null;introduceFeatures();
     }else return;}
@@ -1722,7 +1879,14 @@
     }
     moveHull(moveX,moveY,dt*.057);
     if(direct)ship.directSpeed=Math.min(ship.directSpeed,Math.hypot(ship.v,ship.sway));
-    updateEnemies(dt);checkCharges();updateProjectiles(dt);updateRescue(dt);updateTraffic(dt);updateBoarding(dt/gameSpeed());if(mode!=='playing'){updateHud();return;}updateWake(dt);updateHud();
+    if(mode==='playing')updateEnemies(dt);
+    if(mode==='playing')checkCharges();
+    if(mode==='playing')updateProjectiles(dt);
+    if(mode==='playing')updateRescue(dt);
+    if(mode==='playing')updateTraffic(dt);
+    if(mode==='playing')updateBoarding(dt/gameSpeed());
+    if(mode!=='playing'){updateHud();return;}
+    updateWake(dt);updateHud();
   }
   const tempo=$('#tempo');
   const gameSpeed=()=>.75*Number(tempo.value);
@@ -1737,7 +1901,13 @@
   showTempo();
   let sampleAt=0,frames=0,work=0,lastPaint=-Infinity;
   function loop(now){
-    const dt=Math.min(40,now-last);last=now;
+    const realDelta=Math.max(0,now-last);
+    const dt=Math.min(40,realDelta);last=now;
+    if(mode==='repair-play'){
+      engineSound();
+      if(!document.hidden)updateRepair(realDelta/1000);
+      requestAnimationFrame(loop);return;
+    }
     const active=mode==='playing'||mode==='victory'||mode==='sinking'||transition;
     if(!active&&now-lastPaint<100){requestAnimationFrame(loop);return;}
     const begin=performance.now();
@@ -1760,7 +1930,15 @@
     }
     requestAnimationFrame(loop);
   }
-  window.addEventListener('keydown',e=>{if(guide.open)return;
+  window.addEventListener('keydown',e=>{
+    if(mode==='repair-play'){
+      const key=e.key.length===1?e.key.toLowerCase():e.key;
+      if(['ArrowUp','ArrowDown','w','s'].includes(key)){
+        e.preventDefault();keys.add(key);
+      }
+      return;
+    }
+    if(repairDialog.open||guide.open)return;
     if(e.target.matches?.('button:focus-visible')&&e.key==='Enter')return;
     if(e.key==='Escape'&&document.body.classList.contains('fullscreen-fallback')){toggleFullscreen();return;}if(e.target.tagName==='INPUT'||mode!=='playing')return;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' ','Enter'].includes(e.key))e.preventDefault();const k=e.key===' '?' ':e.key.length===1?e.key.toLowerCase():e.key;keys.add(k);if((k===','||k==='.')&&!e.repeat)interact();if(k==='Enter'&&!e.repeat)beginFire();if(k==='ö'&&!e.repeat)aimBy(-.14);if(k==='ä'&&!e.repeat)aimBy(.14);if(k==='1'&&!e.repeat)selectWeapon('cannon');if(k==='2'&&!e.repeat)selectWeapon('torpedo');if(k==='Escape'&&mode==='playing'){mode='paused';setOverlay('KURZE PAUSE','Einmal durchatmen.','Dein Boot treibt ganz gemütlich im Hafen. Wenn du bereit bist, geht es weiter.','Weiterfahren',()=>{mode='playing';$('#overlay').classList.add('hidden');},'Ⅱ');}});
   window.addEventListener('keyup',e=>{const k=e.key===' '?' ':e.key.length===1?e.key.toLowerCase():e.key;keys.delete(k);if(k==='Enter')releaseFire();});
@@ -1795,7 +1973,7 @@
     message(kidsMode?'Kindermodus an · Rechts fährt nach Osten.':'Normale Steuerung · Links und rechts lenken.');
   });
   const rightStick={x:0,y:0,pointerId:null};
-  function bindStick(element,state){
+  function bindStick(element,state,activeMode='playing'){
     const handle=element.querySelector('.joystick-knob');
     function move(e){
       if(state.pointerId!==e.pointerId)return;
@@ -1814,7 +1992,7 @@
       handle.style.transform='translate(-50%,-50%)';
     }
     element.addEventListener('pointerdown',e=>{
-      if(mode!=='playing'||state.pointerId!==null)return;
+      if(mode!==activeMode||state.pointerId!==null)return;
       e.preventDefault();element.setPointerCapture(e.pointerId);
       state.pointerId=e.pointerId;element.classList.add('active');move(e);
     });
@@ -1826,6 +2004,13 @@
   }
   bindStick(stick,joystick);
   bindStick($('#right-stick'),rightStick);
+  bindStick($('#repair-stick'),repairStick,'repair-play');
+  $('#repair-accept').addEventListener('click',()=>{
+    if(mode==='repair-offer')beginRepair();
+    else if(mode==='repair-result')resumeAfterRepair();
+  });
+  $('#repair-decline').addEventListener('click',resumeAfterRepair);
+  repairDialog.addEventListener('cancel',e=>e.preventDefault());
   const dualButton=$('#dual');
   function setDual(active){
     $('.touch-controls').classList.toggle('dual',active);
@@ -1871,7 +2056,7 @@
   for(const name of ['wheel','gesturestart','gesturechange','touchmove']){
     document.addEventListener(name,e=>{
       if(!full())return;
-      if(e.target.closest?.('.overlay,#keys-dialog')&&!e.ctrlKey&&!name.startsWith('gesture')&&!(e.touches?.length>1))return;
+      if(e.target.closest?.('.overlay,#keys-dialog,#repair-dialog:not(:has(#repair-stick.active))')&&!e.ctrlKey&&!name.startsWith('gesture')&&!(e.touches?.length>1))return;
       e.preventDefault();
     },{passive:false});
   }
@@ -1912,5 +2097,5 @@
   layoutObserver.observe(viewport);
   layoutObserver.observe(controls);
   window.addEventListener('resize',sizeControls);
-  resetLevel();updateHud();setOverlay('WILLKOMMEN IM HAFEN','Hafen-Taxi','Dein Boot wartet schon. Nimm deine Fahrgäste am markierten Steg auf und bring sie sicher ans andere Ufer.','Leinen los',start,'⚓');initIntro();requestAnimationFrame(loop);
+  showCoins();resetLevel();updateHud();setOverlay('WILLKOMMEN IM HAFEN','Hafen-Taxi','Dein Boot wartet schon. Nimm deine Fahrgäste am markierten Steg auf und bring sie sicher ans andere Ufer.','Leinen los',start,'⚓');initIntro();requestAnimationFrame(loop);
 })();

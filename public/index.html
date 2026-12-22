@@ -9,7 +9,7 @@
     <link rel="manifest" href="./manifest.webmanifest" />
     <meta name="description" content="Fahre durch 60 Hafenlevel, zünde Turbo, ziele mit Kanone und Torpedo und weiche gegnerischem Feuer aus." />
     <title>Hafen-Taxi — Kleine Fahrten, großer Hafen</title>
-    <link rel="stylesheet" href="./style.css?v=1.1.4" />
+    <link rel="stylesheet" href="./style.css?v=1.1.5" />
   </head>
   <body>
     <main class="shell">
@@ -33,7 +33,7 @@
           <div class="hud">
             <div class="hud-level"><span class="hud-label">HAFENRUNDE</span><strong id="level-name">Anleger 1</strong><span id="level-count" class="level-count">1 / 20</span><span id="level-code" class="level-code"></span></div>
             <div class="hud-goal"><span class="hud-label">FAHRTAUFTRAG</span><strong id="objective">Lade deine Fahrgäste ein.</strong><div class="resource-bars"><label><span id="damage-label">SCHADEN</span> <b id="energy-value">0%</b><span class="meter"><i id="energy-fill"></i></span></label><label>TURBO <b id="turbo-value">100%</b><span class="meter turbo-meter"><i id="turbo-fill"></i></span></label><label>KANONE <b id="charge-value">0%</b><span class="meter charge-meter"><i id="charge-fill"></i></span></label><strong id="weapon-status">KANONE · GESPERRT</strong></div></div>
-            <div class="hud-stats"><div id="load"><span id="load-label">AN BORD</span><strong id="passengers">0 / 2</strong><span id="load-slots" aria-hidden="true"></span></div><div><span class="hud-label">PUNKTE</span><strong id="score">0000</strong></div><div><span class="hud-label">ZEIT</span><strong id="timer">00:00</strong></div><button id="fullscreen-hud-button" class="pause-button fullscreen-inline" type="button" aria-label="Vollbild verlassen">⛶</button><button id="pause-button" class="pause-button" type="button" aria-label="Spiel pausieren">Ⅱ</button></div>
+            <div class="hud-stats"><div id="load"><span id="load-label">AN BORD</span><strong id="passengers">0 / 2</strong><span id="load-slots" aria-hidden="true"></span></div><div><span class="hud-label">PUNKTE</span><strong id="score">0000</strong></div><div><span class="hud-label">ZEIT</span><strong id="timer">00:00</strong></div><div id="coin-wallet" aria-label="Goldmünzen"><i class="gold-coin" aria-hidden="true">★</i><strong id="coin-count">0</strong></div><button id="fullscreen-hud-button" class="pause-button fullscreen-inline" type="button" aria-label="Vollbild verlassen">⛶</button><button id="pause-button" class="pause-button" type="button" aria-label="Spiel pausieren">Ⅱ</button></div>
           </div>
           <div class="arsenal" role="group" aria-label="Waffenwahl">
             <button type="button" id="pick-cannon" aria-label="Kanone, Taste 1"><kbd>1</kbd>
@@ -107,8 +107,36 @@
             <span id="status-message">Fahr langsam in den markierten Anleger.</span>
             <div id="screen-audio"></div>
             <button type="button" id="screen-button">⛶ Vollbild</button>
-            <small class="version">v1.1.4</small>
+            <small class="version">v1.1.5</small>
           </div>
+          <dialog id="repair-dialog" aria-labelledby="repair-title">
+            <header class="repair-header">
+              <span class="repair-eyebrow">NOTWERKSTATT</span>
+              <span class="repair-wallet"><i class="gold-coin" aria-hidden="true">★</i><b id="repair-coins">0</b></span>
+            </header>
+            <h2 id="repair-title">Rumpf in Gefahr!</h2>
+            <p id="repair-copy"></p>
+            <div id="repair-challenge" hidden>
+              <div class="repair-stats">
+                <span>RESTZEIT <b id="repair-time">10,0 s</b></span>
+                <span>GENAUIGKEIT <b id="repair-accuracy">0 %</b></span>
+              </div>
+              <progress id="repair-progress" max="10" value="0" aria-label="Fortschritt Reparaturspiel"></progress>
+              <canvas id="repair-track" width="640" height="240" aria-label="Geschicklichkeitsspiel, Marker im wandernden Pfad halten"></canvas>
+              <div class="repair-steering">
+                <div id="repair-stick" class="joystick" aria-label="Reparatur-Joystick, nach oben oder unten bewegen">
+                  <span class="joystick-axis axis-up">▲</span>
+                  <span class="joystick-axis axis-down">▼</span>
+                  <div class="joystick-knob"></div>
+                </div>
+                <span>Joystick oder ↑ / ↓ · W / S<br><small>Halte den Punkt in der leuchtenden Spur.</small></span>
+              </div>
+            </div>
+            <div class="repair-actions">
+              <button type="button" class="primary-button" id="repair-accept">Reparatur versuchen</button>
+              <button type="button" id="repair-decline">Ablehnen</button>
+            </div>
+          </dialog>
           <dialog id="keys-dialog" aria-labelledby="keys-title">
             <header class="keys-header"><h2 id="keys-title">Tastenbelegung</h2><button type="button" id="close-keys" aria-label="Tastenbelegung schließen" autofocus>×</button></header>
             <dl>
@@ -122,6 +150,7 @@
               <dt>, oder .</dt><dd>Parallel und dicht mittig am Steg fast anhalten und nach dem Tastendruck 1 Sekunde ruhig bleiben. Bei Bewegung kehren die Gäste um.</dd>
               <dt>Rettung</dt><dd>Bei starken Stößen können Gäste über Bord gehen. Innerhalb von 30 Sekunden langsam an den Rettungsring heranfahren.</dd>
               <dt>Schaden</dt><dd>Stöße kosten 5 %. Bei 100 % sinkt das Boot.</dd>
+              <dt>Goldmünzen</dt><dd>5 pro geschafftem Level. Bei kritischem Rumpfschaden kannst du für 3 Münzen im Reparaturspiel 80 % Rumpfgesundheit erreichen.</dd>
               <dt>TNT</dt><dd>Ab Level 3 und im Parcours Abstand halten! Bei Berührung sinkt das Boot oder das Ruder wird beschädigt. Die Explosion trifft auch die Umgebung.</dd>
               <dt>Ö / Ä</dt><dd>Zielen</dd>
               <dt>1 / 2</dt><dd>Kanone bis 25 % Schaden, Torpedo bis 40 %. Küstenexplosionen treffen auch das eigene Boot mit bis zu 10 %.</dd>
@@ -143,8 +172,8 @@
       </section>
       <footer class="site-footer"><span>HAFEN-TAXI <span>·</span> EIN KLEINES SPIEL FÜR ZWISCHENDURCH</span><span>GUTE FAHRT! <span>↗</span></span></footer>
     </main>
-    <script src="./courses.js?v=1.1.4"></script>
-    <script src="./water.js?v=1.1.4"></script>
-    <script src="./game.js?v=1.1.4"></script>
+    <script src="./courses.js?v=1.1.5"></script>
+    <script src="./water.js?v=1.1.5"></script>
+    <script src="./game.js?v=1.1.5"></script>
   </body>
 </html>
