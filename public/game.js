@@ -127,20 +127,31 @@
     bus.gain.setTargetAtTime(0,audio.currentTime,.018);
     setTimeout(()=>bus.disconnect(),140);
   }
+  function sonar(bus){
+    if(!soundOn||!enableAudio())return;
+    const target=bus||audio.destination;
+    // A clear ping, a brief upper partial and two softer returns.
+    voice(990,.68,'sine',.105,975,0,target);
+    voice(1980,.14,'sine',.018,1950,0,target);
+    voice(982,.53,'sine',.038,970,.29,target);
+    voice(978,.45,'sine',.016,966,.55,target);
+  }
   function openingSound(departure){
     fadeOpening();
     if(!soundOn||!enableAudio())return;
     const bus=openingBus=audio.createGain();
     bus.connect(audio.destination);
+    const leadIn=departure&&introPlayed?0:1;
+    if(leadIn)sonar(bus);
     const note=(key,start,length,volume,type='sine')=>{
       const hz=pitch(key);
-      voice(hz,length,type,volume,hz,start,bus);
+      voice(hz,length,type,volume,hz,leadIn+start,bus);
     };
     if(departure){
       // A low two-tone harbor horn followed by a rising brass call.
       for(const key of [50,57])note(key,0,.76,.065,'triangle');
       [62,66,69,74].forEach((key,i)=>note(key,.28+i*.15,i===3?.85:.35,.068,'triangle'));
-      spray(2200,1.35,.105,.18,bus);
+      spray(2200,1.35,.105,leadIn+.18,bus);
       return;
     }
     // Four bars of bells, bass and rolling surf. Last bell ends at 6.5 s.
@@ -153,7 +164,7 @@
     [50,47,43,50].forEach((root,i)=>{
       note(root,i*1.5,1.5,.053);
       note(root+7,i*1.5+.75,.87,.032);
-      spray(1600,1.65,.057,i*1.5,bus);
+      spray(1600,1.65,.057,leadIn+i*1.5,bus);
     });
   }
   function tryIntro(){
@@ -252,7 +263,7 @@
   let lastHud='';
   function updateHud(){
     const l=level();
-    if(pendingWeapon&&time>=readyAt)completeSwitch();
+    if(pendingWeapon&&time>=readyAt&&!boarding&&mode==='playing')completeSwitch();
     const key=[levelIndex,mode,score,routeStage,passengerCount,Math.floor(time),
       ship.energy,ship.rudderDamage,Math.ceil(ship.turbo),weaponMode,ship.cannon,ship.torpedo,
       !!boarding,fireHeld,Math.ceil(Math.max(0,readyAt-time)*10),Math.ceil(Math.max(0,ship.refillAt-time)),
@@ -275,6 +286,7 @@
       firstDeparture=false;
       openingSound(true);
     }
+    introduced.clear();
     applyGraphics();beginTransition();$('#level-code-input').value='';$('#code-feedback').textContent='Code nach einem Levelaufstieg notieren und hier eingeben.';$('#code-feedback').classList.remove('error');mode='playing';$('#overlay').classList.add('hidden');time=0;score=0;resetLevel();updateHud();message(level().text);}
   function nextLevel(){
     if(level().course!==undefined){
@@ -286,6 +298,7 @@
     }
     if(level().n===19){mode='won';jingle('win');setOverlay('HAFEN-TAXI · FERTIG','Was für eine Fahrt!',`Du hast alle 20 Level auf ${difficultyNames[selectedDifficulty]} gemeistert und ${score} Punkte gesammelt.`,'Nochmal spielen',()=>start(),'✦');return;}beginTransition();levelIndex++;resetLevel();mode='playing';$('#overlay').classList.add('hidden');updateHud();message(`Code für Level ${level().n}: ${levelCode(levels[levelIndex-1])}`);}
   function resetLevel(){
+    highlights=[];
     const l=level();
     // Restore destructible scenery before placing patrols and charges.
     l.initial??={rocks:l.rocks.slice(),buoys:l.buoys.slice(),bases:l.bases.map(b=>({...b}))};
@@ -1272,12 +1285,71 @@
     ctx.setLineDash([]);ctx.beginPath();ctx.arc(tx,ty,9,0,Math.PI*2);ctx.stroke();
     ctx.fillStyle=ctx.strokeStyle;ctx.fillRect(tx-2,ty-2,4,4);ctx.restore();
   }
+  const introduced=new Set();
+  let highlights=[],highlightStart=0;
+  function pulseControls(selector){
+    for(const element of document.querySelectorAll(selector)){
+      element.animate?.([
+        {boxShadow:'0 0 0 0 transparent'},
+        {boxShadow:'0 0 14px 3px #79ffe6, inset 0 0 0 2px #fff8cc',offset:.38},
+        {boxShadow:'0 0 0 0 transparent'}
+      ],{duration:1550,easing:'ease-in-out'});
+    }
+  }
+  function introduceFeatures(){
+    const l=level(),labels=[],selectors=[];
+    const ring=(object,radius)=>highlights.push({object,radius});
+    function first(feature,available,label,selector,show){
+      if(!available||introduced.has(feature))return;
+      introduced.add(feature);
+      labels.push(label);
+      if(selector)selectors.push(selector);
+      show?.();
+    }
+    const patrol=()=>enemies.forEach(e=>ring(e,52));
+    first('reefs',l.n>=1,'Felsriffe','',()=>l.rocks.forEach(([x,y,r])=>ring({x,y},r+5)));
+    first('tnt',charges.length,'TNT','',()=>charges.forEach(b=>ring(b,23)));
+    first('jets',l.n>=3,'Bug- und Heckstrahl','#bow-button,#stern-button,#right-stick',()=>ring(ship,62));
+    first('gun',l.n>=4,'Deckkanone','#pick-cannon,#aim-left,#aim-right,#fire-button',()=>{
+      l.bases.forEach(b=>ring({x:b.x+27,y:b.y+14},34));
+    });
+    first('torpedoes',l.n>=7,'Torpedos und Gegner','#pick-torpedo,#weapon-button',()=>{
+      sonar();ring(ship,68);patrol();
+    });
+    first('current',l.currents&&channelLength,'Strömung','',()=>{
+      for(const f of [.25,.5,.75])ring(sampleChannel(channelLength*f),32);
+    });
+    first('via',l.via,'Zwischenstopp B','',()=>ring({x:l.via[0],y:l.via[1]-20},47));
+    first('fire',l.n>=11,'Gegnerisches Feuer','',patrol);
+    first('enemyTorpedo',l.n>=13,'Feindtorpedos','',patrol);
+    first('heavy',l.n>=14,'Schwerer Torpedo','#pick-torpedo,#weapon-button');
+    first('waves',l.n>=15,'Angriffswellen','',patrol);
+    if(!labels.length)return;
+    highlightStart=performance.now();
+    if(selectors.length)pulseControls(selectors.join(','));
+    message('Neu · '+(labels.length>3?labels.slice(-3):labels).join(' · '));
+  }
+  function drawHighlights(){
+    if(!highlights.length||mode!=='playing'||transition)return;
+    const t=(performance.now()-highlightStart)/1550;
+    if(t>=1){highlights=[];return;}
+    ctx.save();ctx.globalAlpha=Math.sin(t*Math.PI);
+    ctx.strokeStyle='#adfff0';ctx.lineWidth=3;
+    ctx.shadowColor='#12ffde';ctx.shadowBlur=9;
+    const marked=new Set();
+    for(const {object,radius} of highlights){
+      if(marked.has(object))continue;
+      marked.add(object);
+      ctx.beginPath();ctx.arc(object.x,object.y,radius+12*t,0,Math.PI*2);ctx.stroke();
+    }
+    ctx.restore();
+  }
   function drawTransition(){if(!transition)return;const p=Math.min(1,transition.elapsed/transition.duration),smooth=p*p*(3-2*p),edge=(W+H)*smooth,input=[[0,0],[W,0],[W,H],[0,H]],poly=[];for(let i=0;i<input.length;i++){const a=input[i],b=input[(i+1)%input.length],ina=a[0]+a[1]>=edge,inb=b[0]+b[1]>=edge;if(ina)poly.push(a);if(ina!==inb){const t=(edge-a[0]-a[1])/((b[0]+b[1])-(a[0]+a[1]));poly.push([a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t]);}}if(poly.length){ctx.save();ctx.beginPath();ctx.moveTo(poly[0][0],poly[0][1]);for(let i=1;i<poly.length;i++)ctx.lineTo(poly[i][0],poly[i][1]);ctx.closePath();ctx.clip();ctx.drawImage(transition.image,0,0,W,H);ctx.restore();}const y0=Math.max(0,edge-W),y1=Math.min(H,edge);if(y1>y0){ctx.lineCap='round';for(const [width,color] of [[22,'rgba(61,205,202,.46)'],[10,'rgba(210,255,247,.88)'],[3,'#fff9e6']]){ctx.strokeStyle=color;ctx.lineWidth=width;ctx.beginPath();for(let y=y0;y<=y1;y+=5){const x=edge-y+Math.sin(y*.045+anim*.009)*12;if(y===y0)ctx.moveTo(x,y);else ctx.lineTo(x,y);}ctx.stroke();}ctx.lineCap='butt';}}
   function draw(){drawWater();const l=level();drawTraffic();l.docks.forEach((d,i)=>{const target=mode!=='victory'&&!lostPassengers.length&&(routeStage===0?i===0:l.via?(routeStage===1?i===1:i===2):i===1),label=i===0?'ABHOLEN':l.via&&i===1?'STOPP B':l.via?'ZIEL C':'ZIEL';drawDock(d[0],d[1],target,label);});l.buoys.forEach(([x,y],i)=>drawBuoy(x,y,i));l.rocks.forEach(r=>drawRock(...r));
     drawCharges();
     const houseSpots=[[56,42,'#e7d8b8'],[793,45,'#dfc99e'],[55,525,'#dfc99e'],[824,524,'#dcc39a']];for(const [x,y,c] of houseSpots)drawBuilding(x,y,c,l.bases.find(b=>b.x===x&&b.y===y));
     for(const enemy of enemies)if(enemy.alive||time-enemy.sunkAt<2.6)drawEnemy(enemy);if(routeStage===0&&!boarding){for(let i=0;i<l.count;i++){const [x,y]=personPosition(l.pickup,i);drawPerson(x,y,i);}}
-    drawAim();drawShip();drawPassengers();drawDockGuide();drawRescue();drawCombat();drawWildlife();if(mode==='victory')drawVictory();drawTransition();drawTimers();
+    drawAim();drawShip();drawPassengers();drawDockGuide();drawRescue();drawCombat();drawWildlife();drawHighlights();if(mode==='victory')drawVictory();drawTransition();drawTimers();
   }
   let readyAt=0,pendingWeapon=null,victoryTime=0;
   function selectWeapon(name){
@@ -1297,7 +1369,9 @@
       weaponMode=pendingWeapon;
       pendingWeapon=null;
       aimVisibleUntil=time*1000+1450;
-      tone(540,.1);
+      if(weaponMode==='torpedo'){
+        if(ship.torpedo>0)sonar();
+      }else tone(540,.1);
   }
   function weaponHud(){
     for(const name of ['cannon','torpedo']){
@@ -1511,7 +1585,9 @@
   function finishBoarding(){const kind=boarding.kind;boarding=null;if(kind==='pickup'){passengerCount=level().count;routeStage=1;jingle('success');message(`${passengerCount} Fahrgäste an Bord. Ab zum ${level().via?'Zwischenstopp B':'Zielsteg'}!`);}else if(kind==='transfer'){routeStage=2;jingle('success');message('Zwischenstopp B erledigt · weiter zu C.');}else{passengerCount=0;mode='victory';victoryTime=0;releaseControls();
       projectiles=[];effects=[];jingle('arrival');
       message('Alle sicher angekommen!');updateHud();$('#objective').textContent='Fahrt abgeschlossen';return;}updateHud();}
-  function update(dt){anim+=dt;if(transition){transition.elapsed+=dt;if(transition.elapsed>=transition.duration)transition=null;else return;}
+  function update(dt){anim+=dt;if(transition){transition.elapsed+=dt;if(transition.elapsed>=transition.duration){
+      transition=null;introduceFeatures();
+    }else return;}
     if(mode==='sinking'){sinkingElapsed+=dt;for(const fx of effects)fx.life-=dt;effects=effects.filter(f=>f.life>0);if(sinkingElapsed>=2600){mode='sunk';setOverlay('SCHIFF GESUNKEN','Noch eine Runde?',`Der Hafen ist gefährlich. Du sammelst ${score} Punkte. Repariert und neu gestartet geht es weiter.`,'Level neu starten',()=>{beginTransition();$('#overlay').classList.add('hidden');mode='playing';time=0;resetLevel();message('Boot repariert. Pass auf die Zielmarkierung auf!');},'⚓');}return;}
     if(mode==='victory'){
       victoryTime+=dt;
