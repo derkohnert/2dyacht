@@ -15,6 +15,24 @@
   const difficultyNames=['Entspannt','Geübt','Profi'];
   const mapNames=['Schilfbucht','Leuchtturmkurs','Alte Schleuse','Windungsfahrt','Fährkanal','Möwenriff','Werftpassage','Abendroute','Inselbogen','Hafenlabyrinth','Nordarm','Südliche Rinne','Kranbecken','Grüne Lagune','Steinbogen','Lotsenweg','Kapitänskurve','Reedekanal','Außenhafen','Heimathafen'];
   const levels=[];
+  const missions=[
+    ['Frühmarkt','Kühlkiste','Frischer Fisch','Fischhändler',0,'dusk'],
+    ['Café am Kai','Kuchenkiste','Hochzeitstorte','Konditorin',3,'day'],
+    ['Lichterfest','Polsterkiste','Glaslaternen','Glasbläser',5,'night'],
+    ['Brunnenbau','Werkzeugkiste','Brunnenpumpe','Monteurin',7,'dusk']
+  ];
+  function missionFreight(id,via){
+    const [,box,goods,guest]=missions[id],end=via?2:0;
+    const orders=[
+      {label:box,from:0,to:1,size:2},
+      {label:goods,from:1,to:end,size:2,requires:[0]},
+      {label:guest,person:true,from:0,to:id===3?1:(via?2:1),size:1}
+    ];
+    if(id===3)orders[1].requires.push(2);
+    if(id===2)orders.push({label:'Festgast',person:true,from:end,to:1,size:1,requires:[1]});
+    if(id===1)orders.push({label:'Kaffeebohnen',from:1,to:end,size:2});
+    return {capacity:id===1?4:3,orders};
+  }
   function freightOrders(n,difficulty,hasVia){
     if(n<10)return null;
     const mixed=n!==10&&n%3!==1,orders=[];
@@ -44,8 +62,8 @@
     const start=[pickup[0],pickup[1]+42];
     const text=n===0?'Nimm die Fahrgäste auf und fahre durch die Bojentore.':
       'Nimm die Fahrgäste auf und umfahre die felsigen Landzungen.';
-    const freight=freightOrders(n,difficulty,!!layout.via);
-    return {name,count,start,...layout,bases,enemies,currents,difficulty,n,freight,text:freight?(freight.orders.some(item=>item.person)?'Bringe Kisten und Fahrgäste zu ihren Zielen. Plane den Laderaum!':'Bringe alle Kisten zu ihren Zielen. Plane den Laderaum!'):text};
+    const freight=n>=10&&n%2===0?missionFreight(((n-10)/2)%4,!!layout.via):freightOrders(n,difficulty,!!layout.via);
+    return {name,count,start,...layout,bases,enemies,currents,difficulty,n,freight,text:freight?.orders[0].label?freight.orders[0].label+' nach B bringen, um die Sonderladung zu übernehmen.':freight?(freight.orders.some(item=>item.person)?'Bringe Kisten und Fahrgäste zu ihren Zielen. Plane den Laderaum!':'Bringe alle Kisten zu ihren Zielen. Plane den Laderaum!'):text};
   }
   for(let d=0;d<3;d++)for(let n=0;n<20;n++)levels.push(makeLevel(d,n));
   const keys = new Set();
@@ -55,7 +73,40 @@
   for(const [d,name] of difficultyNames.entries()){
     courses.forEach((_,i)=>levels.push(makeCourse(i,d,name)));
   }
+  const missionStart=levels.length;
+  for(let d=0;d<3;d++)missions.forEach(([name,box,goods,,n,light],id)=>{
+    const l=makeLevel(d,n);
+    const layout=harborLayout([11,13,15,17][id],d,()=>.15+.18*id);
+    levels.push({...l,...layout,start:[layout.pickup[0],layout.pickup[1]+42],
+      name,mission:id,light,freight:missionFreight(id,!!layout.via),
+      text:box+(id===3?' und Monteurin':'')+' nach B bringen und dort die Sonderladung übernehmen.'});
+  });
+  const destination=$('#destinations');
+  function group(title,entries){
+    const heading=document.createElement('h3');
+    heading.textContent=title;destination.append(heading);
+    for(const [value,name,detail] of entries){
+      const button=document.createElement('button');
+      button.type='button';button.textContent=name;
+      if(detail){const small=document.createElement('small');small.textContent=detail;button.append(small);}
+      button.onclick=()=>{
+        picker.value=value;picker.onchange();destination.close();
+      };
+      destination.append(button);
+    }
+  }
+  missions.forEach(([name],i)=>picker.add(new Option(name,'m'+i)));
+  mapNames.forEach((name,i)=>picker.add(new Option((i+1)+' · '+name,'l'+i)));
+  group('Hafentour',[['','Ab Level 1 starten','20 Level · alternativ mit Levelcode']]);
+  group('Sonderfahrten',missions.map(([name,box,goods,guest],i)=>['m'+i,name,box+' → '+goods+' · '+guest]));
+  ['Erste Fahrten','Manöver und Gefechte','Fracht und Handel','Außenhafen'].forEach((name,i)=>{
+    const start=i*5;
+    group(name,mapNames.slice(start,start+5).map((label,j)=>['l'+(start+j),(start+j+1)+' · '+label]));
+  });
+  group('Hindernisparcours',courses.map(([name],i)=>[String(i),name]));
+  $('#go-to').onclick=()=>destination.showModal();
   picker.onchange=()=>{
+    $('#go-to').textContent=picker.value===''?'Gehe zu …':'Gehe zu · '+picker.selectedOptions[0].textContent;
     $('#level-code-input').value='';
     $('#overlay').classList.toggle('parcours',picker.value!=='');
   };
@@ -297,7 +348,13 @@
   function freightOnboard(){return freight.filter(item=>item.status==='aboard');}
   function freightUsed(items=freightOnboard()){return items.reduce((sum,item)=>sum+item.size,0);}
   function dockName(index){return String.fromCharCode(65+index);}
-  function freightWaiting(index){return freight.filter(item=>item.status==='waiting'&&item.from===index);}
+  function freightWaiting(index){
+    return freight.filter(item=>item.status==='waiting'&&item.from===index&&
+      (!item.requires||item.requires.every(id=>{
+        const prior=freight[id];
+        return prior.status==='delivered'||(prior.status==='aboard'&&prior.to===index);
+      })));
+  }
   function freightOutgoing(index){return freightOnboard().filter(item=>item.to===index);}
   function freeAtDock(index){return level().freight.capacity-freightUsed()+freightUsed(freightOutgoing(index));}
   function freightDockActive(index){
@@ -306,6 +363,10 @@
   function freightObjective(){
     const remaining=freight.filter(item=>item.status!=='delivered').length;
     if(!remaining)return 'Fahrt abgeschlossen';
+    if(freight[0]?.label){
+      const next=freightOnboard()[0]||level().docks.flatMap((_,i)=>freightWaiting(i))[0];
+      if(next)return next.label+' · '+(next.status==='aboard'?'nach '+dockName(next.to):dockName(next.from)+' → '+dockName(next.to))+' · '+remaining+' offen';
+    }
     const deliveries=level().docks.map((_,i)=>({i,count:freightOutgoing(i).length})).filter(d=>d.count);
     const pickup=level().docks.map((_,i)=>({i,count:freightWaiting(i).length})).filter(d=>d.count&&freightDockActive(d.i));
     return remaining+' offen · '+(deliveries.length?'Liefern '+deliveries.map(d=>dockName(d.i)+' ('+d.count+')').join(', '):'Laden '+pickup.map(d=>dockName(d.i)+' ('+d.count+')').join(', '));
@@ -354,9 +415,9 @@
       button.title=button.disabled?'Ab Level '+(unlock+1):button.getAttribute('aria-label');
     }
     weaponHud();
-    $('#level-name').textContent=l.name;$('#level-count').textContent=l.course!==undefined?'Parcours '+(l.course+1)+' / '+courses.length:`${l.n+1} / 20`;$('#level-code').textContent=l.n>0?`CODE FÜR LEVEL ${l.n}: ${levelCode(levels[levelIndex-1])}`:'';updateLoad(l);$('#objective').textContent=lostPassengers.length?(l.freight?'Verlorene Ladung langsam anfahren!':'Rettungsring langsam anfahren!'):l.freight?freightObjective():routeStage===0?l.text:l.via&&routeStage===1?'Alle an Bord – weiter zum Zwischenstopp B!':l.via&&routeStage===2?'Zwischenstopp erledigt – weiter zum Ziel C!':'Alle an Bord – zum Zielsteg!';$('#timer').textContent=`${String(Math.floor(time/60)).padStart(2,'0')}:${String(Math.floor(time%60)).padStart(2,'0')}`;$('#score').textContent=String(score).padStart(4,'0');$('#damage-label').textContent=ship.rudderDamage?'RUDER DEFEKT':'SCHADEN';$('#energy-value').textContent=Math.round(100-ship.energy*50)+'%';$('#energy-fill').style.width=`${100-ship.energy*50}%`;$('#turbo-value').textContent=`${Math.ceil(ship.turbo)}%`;$('#turbo-fill').style.width=`${ship.turbo}%`;const cannonUnlocked=l.n>=4,torpedoUnlocked=l.n>=7;$('#weapon-status').textContent=!cannonUnlocked?'KANONE · AB LEVEL 5':weaponMode==='torpedo'&&torpedoUnlocked?`TORPEDO · ${ship.torpedo}`:`KANONE · ${ship.cannon}`;$('#charge-value').textContent=`${Math.round((fireHeld?Math.min(1,(time*1000-chargingAt)/1800):0)*100)}%`;$('#charge-fill').style.width=$('#charge-value').textContent;$('#weapon-button').querySelector('span').textContent=weaponMode==='cannon'?'KANONE':'TORPEDO';$('#fire-button').querySelector('span').textContent='SCHIESSEN';updateUpgradePanel();}
+    $('#level-name').textContent=l.name;$('#level-count').textContent=l.mission!==undefined?'Sonderfahrt '+(l.mission+1):l.course!==undefined?'Parcours '+(l.course+1)+' / '+courses.length:`${l.n+1} / 20`;$('#level-code').textContent=l.mission===undefined&&l.n>0?`CODE FÜR LEVEL ${l.n}: ${levelCode(levels[levelIndex-1])}`:'';updateLoad(l);$('#objective').textContent=lostPassengers.length?(l.freight?'Verlorene Ladung langsam anfahren!':'Rettungsring langsam anfahren!'):l.freight?freightObjective():routeStage===0?l.text:l.via&&routeStage===1?'Alle an Bord – weiter zum Zwischenstopp B!':l.via&&routeStage===2?'Zwischenstopp erledigt – weiter zum Ziel C!':'Alle an Bord – zum Zielsteg!';$('#timer').textContent=`${String(Math.floor(time/60)).padStart(2,'0')}:${String(Math.floor(time%60)).padStart(2,'0')}`;$('#score').textContent=String(score).padStart(4,'0');$('#damage-label').textContent=ship.rudderDamage?'RUDER DEFEKT':'SCHADEN';$('#energy-value').textContent=Math.round(100-ship.energy*50)+'%';$('#energy-fill').style.width=`${100-ship.energy*50}%`;$('#turbo-value').textContent=`${Math.ceil(ship.turbo)}%`;$('#turbo-fill').style.width=`${ship.turbo}%`;const cannonUnlocked=l.n>=4,torpedoUnlocked=l.n>=7;$('#weapon-status').textContent=!cannonUnlocked?'KANONE · AB LEVEL 5':weaponMode==='torpedo'&&torpedoUnlocked?`TORPEDO · ${ship.torpedo}`:`KANONE · ${ship.cannon}`;$('#charge-value').textContent=`${Math.round((fireHeld?Math.min(1,(time*1000-chargingAt)/1800):0)*100)}%`;$('#charge-fill').style.width=$('#charge-value').textContent;$('#weapon-button').querySelector('span').textContent=weaponMode==='cannon'?'KANONE':'TORPEDO';$('#fire-button').querySelector('span').textContent='SCHIESSEN';updateUpgradePanel();}
   function beginTransition(){const from=document.createElement('canvas');from.width=canvas.width;from.height=canvas.height;from.getContext('2d').drawImage(canvas,0,0);transition={image:from,elapsed:0,duration:1250};}
-  function start(){if(soundOn)enableAudio();const entry=$('#level-code-input').value.trim().toUpperCase();if(picker.value!=='')levelIndex=courseStart+selectedDifficulty*courses.length+Number(picker.value);else if(entry){const match=entry.match(/^HT-([EGP])-(\d{2})$/),d=match?['E','G','P'].indexOf(match[1]):-1,n=match?Number(match[2]):-1;if(d<0||n<1||n>20){$('#code-feedback').textContent='Code nicht erkannt. Beispiel: HT-E-04';$('#code-feedback').classList.add('error');$('#code-feedback').classList.add('visible');return;}selectedDifficulty=d;levelIndex=d*20+n-1;document.querySelectorAll('[data-difficulty]').forEach(b=>b.classList.toggle('selected',Number(b.dataset.difficulty)===d));}
+  function start(){if(soundOn)enableAudio();const entry=$('#level-code-input').value.trim().toUpperCase();if(picker.value.startsWith('m'))levelIndex=missionStart+selectedDifficulty*missions.length+Number(picker.value.slice(1));else if(picker.value.startsWith('l'))levelIndex=selectedDifficulty*20+Number(picker.value.slice(1));else if(picker.value!=='')levelIndex=courseStart+selectedDifficulty*courses.length+Number(picker.value);else if(entry){const match=entry.match(/^HT-([EGP])-(\d{2})$/),d=match?['E','G','P'].indexOf(match[1]):-1,n=match?Number(match[2]):-1;if(d<0||n<1||n>20){$('#code-feedback').textContent='Code nicht erkannt. Beispiel: HT-E-04';$('#code-feedback').classList.add('error');$('#code-feedback').classList.add('visible');return;}selectedDifficulty=d;levelIndex=d*20+n-1;document.querySelectorAll('[data-difficulty]').forEach(b=>b.classList.toggle('selected',Number(b.dataset.difficulty)===d));}
     else levelIndex=selectedDifficulty*20;
     if(firstDeparture){
       firstDeparture=false;
@@ -365,6 +426,11 @@
     introduced.clear();
     applyGraphics();beginTransition();$('#level-code-input').value='';$('#code-feedback').textContent='Code nach einem Levelaufstieg notieren und hier eingeben.';$('#code-feedback').classList.remove('error');mode='playing';$('#overlay').classList.add('hidden');time=0;score=0;resetLevel();updateHud();message(level().text);}
   function nextLevel(){
+    if(level().mission!==undefined){
+      mode='won';jingle('win');
+      setOverlay('SONDERFAHRT GESCHAFFT',level().name,'Alle Aufträge erledigt · '+score+' Punkte','Erneut fahren',start,'✦');
+      return;
+    }
     if(level().course!==undefined){
       mode='won';
       setOverlay('PARCOURS GESCHAFFT',courses[level().course][0],
@@ -535,6 +601,7 @@
     const player=boat===ship,key=player?'energy':'hp';
     if(player?mode!=='playing':!boat.alive)return;
     boat[key]=Math.max(0,Math.round(((boat[key]??2)-amount)*100)/100);
+    if(player)boat.panicUntil=time+3.5;
     scar(boat,point);
     if(player&&boat[key]<=.4&&!repairOffered&&coins>=repairCost){
       offerRepair();return;
@@ -891,6 +958,17 @@
     const step=dt/1000;
     for(const t of traffic){
       t.age+=step;
+      if(t.kind==='canoe'||t.kind==='swimmer'){
+        for(const b of vessels){
+          const dx=t.x-b.x,dy=t.y-b.y,d=Math.hypot(dx,dy),radius=b===ship?boatSize().halfL*.7+12:40;
+          if(d<radius){
+            const angle=d>.1?Math.atan2(dy,dx):b.a+Math.PI/2;
+            const distance=Math.min(radius-d,45*step);
+            const x=t.x+Math.cos(angle)*distance,y=t.y+Math.sin(angle)*distance;
+            if(clearWater(x,y,10)){t.x=x;t.y=y;t.a=angle;t.roam=true;}
+          }
+        }
+      }
       const paddler=t.kind==='canoe'||t.kind==='swimmer';
       if(paddler&&t.x>42&&t.x<W-42)t.roam=true;
       if(t.roam){
@@ -1045,6 +1123,8 @@
     if(Math.hypot(ship.v,ship.sway)>.12||Math.abs(ship.turn||0)>.15)return message('Erst fast anhalten und das Ruder loslassen.');
     const unload=freightOutgoing(index),waiting=freightWaiting(index);
     if(!waiting.some(item=>item.size<=freeAtDock(index))){
+      const locked=freight.find(item=>item.status==='waiting'&&item.from===index&&item.requires&&!waiting.includes(item));
+      if(!unload.length&&locked)return message('Zuerst '+locked.requires.map(id=>freight[id].label).join(' und ')+' liefern.');
       if(unload.length)return startFreightBoarding(index,[],unload);
       return message(waiting.length?'Zu wenig Laderaum. Liefere zuerst Ladung an ihren Zielsteg.':'An diesem Steg gibt es aktuell nichts zu verladen.');
     }
@@ -1053,6 +1133,11 @@
     mode='cargo-plan';
     $('#cargo-title').textContent='Steg '+dockName(index)+' · Ladung auswählen';
     $('#cargo-summary').textContent=unload.length?unload.length+' Lieferung(en) werden hier entladen. Wähle anschließend neue Ladung.':'Wähle die Ladung und beachte ihre Ziele sowie den verfügbaren Platz.';
+    const dependency=freight.find(item=>item.requires&&item.status==='waiting');
+    if(dependency){
+      const needed=dependency.requires.map(id=>freight[id]).filter(o=>o.status!=='delivered');
+      if(needed.length)$('#cargo-summary').textContent=needed.map(o=>o.label).join(' und ')+' nach '+dockName(dependency.from)+' bringen. Dort kannst du anschließend '+dependency.label+' laden.';
+    }
     const list=$('#cargo-options');
     list.replaceChildren();
     for(const item of waiting){
@@ -1063,7 +1148,7 @@
       const symbol=document.createElement('span');symbol.className='cargo-symbol '+(item.person?'cargo-person':'cargo-box size-'+item.size);
       symbol.textContent=item.person?'●':'▧';
       const name=document.createElement('span');
-      name.textContent=(item.person?'Fahrgast':['','Kleine Kiste','Mittlere Kiste','Große Kiste'][item.size])+' → '+dockName(item.to);
+      name.textContent=(item.label||(item.person?'Fahrgast':['','Kleine Kiste','Mittlere Kiste','Große Kiste'][item.size]))+' → '+dockName(item.to);
       const size=document.createElement('b');size.textContent=item.size+(item.size===1?' Platz':' Plätze');
       label.append(input,symbol,name,size);list.append(label);
       input.addEventListener('change',()=>{
@@ -1073,6 +1158,7 @@
     }
     updateCargoPlan();
     $('#cargo-dialog').showModal();
+    list.querySelector('input:not(:disabled)')?.focus();
   }
   function updateCargoPlan(){
     const plan=cargoPlan,capacity=level().freight.capacity,free=freeAtDock(plan.index);
@@ -1098,6 +1184,13 @@
     closeCargoPlan();
     startFreightBoarding(plan.index,load,plan.unload);
   }
+  $('#cargo-dialog').addEventListener('keydown',e=>{
+    if(!['ArrowUp','ArrowDown'].includes(e.key))return;
+    const inputs=[...document.querySelectorAll('#cargo-options input:not(:disabled)')];
+    if(!inputs.length)return;
+    e.preventDefault();const i=inputs.indexOf(document.activeElement);
+    inputs[(i+(e.key==='ArrowDown'?1:-1)+inputs.length)%inputs.length].focus();
+  });
   $('#cargo-confirm').addEventListener('click',confirmCargoPlan);
   $('#cargo-close').addEventListener('click',closeCargoPlan);
   $('#cargo-dialog').addEventListener('cancel',e=>{e.preventDefault();closeCargoPlan();});
@@ -1302,7 +1395,7 @@
     if(!boat.scars)return;
     const hull=boat===ship?localHull():patrolShapes[boat.type];
     for(const mark of boat.scars){
-      const age=time-mark.at,heat=Math.max(0,1-age/2);
+      const age=time-mark.at,heat=Math.max(0,1-age/(boat===ship && boat.energy>1?5:15));
       ctx.save();
       ctx.beginPath();
       for(const [x,y] of hull)ctx.lineTo(x,y);
@@ -1315,23 +1408,24 @@
         ctx.rotate(Math.PI/4);
         ctx.strokeStyle=i%2?'#1a1514':'#563529';ctx.lineWidth=1.5;
         ctx.beginPath();ctx.moveTo(2,0);ctx.lineTo(7,i%3-2);ctx.lineTo(10+i%4,1);ctx.stroke();
-        ctx.fillStyle=i%2?'#ffa543':'#e35020';ctx.fillRect(4+i%3,-1,1.8,1.2);
+        if(heat>0){ctx.fillStyle=i%2?'#ffa543':'#e35020';ctx.fillRect(4+i%3,-1,1.8,1.2);}
       }
       ctx.restore();
+      if(heat<=0)continue;
       ctx.save();ctx.translate(mark.x,mark.y);ctx.rotate(-angle);
       const opacity=ctx.globalAlpha;
       for(let i=0;i<9;i++){
         const t=(age*.72+i/9)%1;
         if(t>age*.72)continue;
         const x=t*(10+4*Math.sin(i*1.7)),y=-5-t*33,r=3+t*7;
-        ctx.globalAlpha=opacity*.64*(1-t);
+        ctx.globalAlpha=opacity*.64*(1-t)*heat;
         const smoke=ctx.createRadialGradient(x,y,0,x,y,r);
         smoke.addColorStop(0,'#292929');smoke.addColorStop(.55,'#484544');smoke.addColorStop(1,'#70686000');
         ctx.fillStyle=smoke;ctx.fillRect(x-r,y-r,2*r,2*r);
       }
       ctx.globalAlpha=opacity;
       for(let i=-1;i<=1;i++){
-        const height=(6+heat*7+Math.sin(age*17+i*3)*2)*(i? .7:1);
+        const height=(6+heat*7+Math.sin(age*17+i*3)*2)*(i? .7:1)*heat;
         ctx.fillStyle=i?'#fc5c1f':'#ffce55';
         ctx.beginPath();ctx.moveTo(i*3-2,1);
         ctx.quadraticCurveTo(i*3-4,-3,i*4+Math.sin(age*12)*2,-height);
@@ -1418,7 +1512,7 @@
     if(mode==='sinking'||mode==='sunk')return;
     if(level().freight){drawFreight();return;}
     if(!boarding){
-      for(let i=0;i<passengerCount;i++)drawPerson(...seat(i),i);
+      for(let i=0;i<passengerCount;i++)drawPerson(...seat(i),i,true);
       return;
     }
     const b=boarding,dock=dockFor(b.kind),p=Math.max(0,Math.min(1,b.elapsed/b.duration));
@@ -1456,7 +1550,7 @@
     ctx.restore();
   }
   function drawFreightItem(x,y,item){
-    if(item.person)drawPerson(x,y,item.id);else drawCrate(x,y,item);
+    if(item.person)drawPerson(x,y,item.id,freightOnboard().includes(item));else drawCrate(x,y,item);
     ctx.save();
     ctx.font='bold 8px monospace';ctx.textAlign='center';
     ctx.fillStyle='#092a34';ctx.fillRect(x-5,y-12,10,9);
@@ -1511,7 +1605,8 @@
     b.unload.forEach((item,i)=>transfer(item,freightShorePosition(dock,waiting[b.dockIndex].length+i),deck.get(item.id),1-unloading));
     b.load.forEach(item=>transfer(item,freightShorePosition(dock,waiting[b.dockIndex].indexOf(item)),future.get(item.id),loading));
   }
-  function drawPerson(x,y,i){const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.ellipse(x,y+9,5,2,0,0,Math.PI*2);ctx.fill();ctx.fillStyle=['#f0b37f','#ded48f','#c6d9bb','#d4b8db'][i%4];ctx.beginPath();ctx.arc(x,y+bob,4,0,Math.PI*2);ctx.fill();ctx.fillStyle='#533e3a';ctx.beginPath();ctx.arc(x,y-2+bob,2.2,Math.PI,0);ctx.fill();}
+  function drawPerson(x,y,i,panic=false){if(panic&&time<(ship.panicUntil||0)){ctx.strokeStyle="#ffe4b9";ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x-3,y+1);ctx.lineTo(x-8,y-5+Math.sin(anim/65+i)*4);ctx.moveTo(x+3,y+1);ctx.lineTo(x+8,y-5-Math.sin(anim/65+i)*4);ctx.stroke();}
+const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.ellipse(x,y+9,5,2,0,0,Math.PI*2);ctx.fill();ctx.fillStyle=['#f0b37f','#ded48f','#c6d9bb','#d4b8db'][i%4];ctx.beginPath();ctx.arc(x,y+bob,4,0,Math.PI*2);ctx.fill();ctx.fillStyle='#533e3a';ctx.beginPath();ctx.arc(x,y-2+bob,2.2,Math.PI,0);ctx.fill();}
   function drawBuilding(x,y,c,base){if(base&&!base.alive)return;ctx.fillStyle='rgba(25,49,41,.3)';ctx.beginPath();ctx.roundRect(x+3,y+4,54,31,4);ctx.fill();const wall=ctx.createLinearGradient(x,y,x,y+30);wall.addColorStop(0,base?'#efd0ae':c);wall.addColorStop(1,'#b89b72');ctx.fillStyle=wall;ctx.beginPath();ctx.roundRect(x,y,54,30,3);ctx.fill();ctx.strokeStyle=base?'#9c4f4a':'#9b805f';ctx.lineWidth=1;ctx.stroke();ctx.save();ctx.beginPath();ctx.moveTo(x-3,y+1);ctx.lineTo(x+27,y-13);ctx.lineTo(x+58,y+1);ctx.closePath();ctx.clip();ctx.fillStyle=texture('wood')||'#aa7958';ctx.fillRect(x-4,y-14,64,17);ctx.restore();ctx.strokeStyle=base?'#873f3d':'#6b4c39';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(x-3,y+1);ctx.lineTo(x+27,y-13);ctx.lineTo(x+58,y+1);ctx.stroke();ctx.fillStyle='#315b60';ctx.fillRect(x+8,y+10,9,11);ctx.fillStyle='#91b6ae';ctx.fillRect(x+9,y+11,3,8);ctx.fillStyle='#7d6046';ctx.fillRect(x+35,y+10,10,20);ctx.fillStyle='#d2ae76';ctx.beginPath();ctx.arc(x+41,y+19,1,0,Math.PI*2);ctx.fill();if(base){ctx.fillStyle='#d54f49';ctx.fillRect(x+22,y+3,12,5);ctx.fillStyle='#fff0d7';ctx.font='6px DM Mono, monospace';ctx.textAlign='center';ctx.fillText('FEIND',x+28,y+9);ctx.fillStyle='#381f22';ctx.fillRect(x+15,y+34,26,3);ctx.fillStyle='#f0a36f';ctx.fillRect(x+15,y+34,26*(base.hp/2),3);}}
   const patrolShapes=[
     [[43,0],[25,-10],[-30,-12],[-41,-7],[-44,0],[-41,7],[-30,12],[25,10]],
@@ -1779,11 +1874,113 @@
     ctx.restore();
   }
   function drawTransition(){if(!transition)return;const p=Math.min(1,transition.elapsed/transition.duration),smooth=p*p*(3-2*p),edge=(W+H)*smooth,input=[[0,0],[W,0],[W,H],[0,H]],poly=[];for(let i=0;i<input.length;i++){const a=input[i],b=input[(i+1)%input.length],ina=a[0]+a[1]>=edge,inb=b[0]+b[1]>=edge;if(ina)poly.push(a);if(ina!==inb){const t=(edge-a[0]-a[1])/((b[0]+b[1])-(a[0]+a[1]));poly.push([a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t]);}}if(poly.length){ctx.save();ctx.beginPath();ctx.moveTo(poly[0][0],poly[0][1]);for(let i=1;i<poly.length;i++)ctx.lineTo(poly[i][0],poly[i][1]);ctx.closePath();ctx.clip();ctx.drawImage(transition.image,0,0,W,H);ctx.restore();}const y0=Math.max(0,edge-W),y1=Math.min(H,edge);if(y1>y0){ctx.lineCap='round';for(const [width,color] of [[22,'rgba(61,205,202,.46)'],[10,'rgba(210,255,247,.88)'],[3,'#fff9e6']]){ctx.strokeStyle=color;ctx.lineWidth=width;ctx.beginPath();for(let y=y0;y<=y1;y+=5){const x=edge-y+Math.sin(y*.045+anim*.009)*12;if(y===y0)ctx.moveTo(x,y);else ctx.lineTo(x,y);}ctx.stroke();}ctx.lineCap='butt';}}
-  function draw(){drawWater();const l=level();drawTraffic();l.docks.forEach((d,i)=>{const target=mode!=='victory'&&!lostPassengers.length&&(l.freight?freightDockActive(i):routeStage===0?i===0:l.via?(routeStage===1?i===1:i===2):i===1),label=l.freight?freightDockLabel(i):i===0?'ABHOLEN':l.via&&i===1?'STOPP B':l.via?'ZIEL C':'ZIEL';drawDock(d[0],d[1],target,label);});l.buoys.forEach(([x,y],i)=>drawBuoy(x,y,i));l.rocks.forEach(r=>drawRock(...r));
+  let zoomMode=0,cameraX=W/2,cameraY=H/2;
+  const zoomButton=$('#zoom-button'),zoomFactor=1.8;
+  zoomButton.setAttribute('aria-pressed','false');
+  let zoomExplained=false;
+  try{zoomExplained=localStorage.getItem('hafen-taxi-zoom-explained')==='1';}catch{}
+  zoomButton.addEventListener('click',()=>{
+    if(!zoomExplained){
+      window.alert('Lupe: Das Spielfeld wird vergrößert und folgt deinem Schiff.\n\nEin weiterer Tipp hält den Ausschnitt fest. Er verschiebt sich erst, wenn das Schiff nahe an den Rand kommt.\n\nBeim dritten Tipp siehst du wieder das ganze Spielfeld.');
+      zoomExplained=true;
+      try{localStorage.setItem('hafen-taxi-zoom-explained','1');}catch{}
+    }
+    zoomMode=(zoomMode+1)%3;
+    if(zoomMode===1){cameraX=ship.x;cameraY=ship.y;}
+    const labels=['Spielfeld vergrößern','Ausschnitt folgt dem Schiff','Ausschnitt bewegt sich am Rand'];
+    zoomButton.setAttribute('aria-label',labels[zoomMode]);zoomButton.title=labels[zoomMode];
+    zoomButton.setAttribute('aria-pressed',String(zoomMode!==0));
+    zoomButton.textContent=zoomMode===2?'🔍²':'🔍';
+    updateCamera();
+  });
+  function updateCamera(){
+    if(!zoomMode){canvas.style.transform='';return;}
+    const halfW=W/(2*zoomFactor),halfH=H/(2*zoomFactor);
+    if(zoomMode===1){cameraX=ship.x;cameraY=ship.y;}
+    else{
+      const marginX=halfW*.65,marginY=halfH*.65;
+      cameraX=Math.max(ship.x-marginX,Math.min(ship.x+marginX,cameraX));
+      cameraY=Math.max(ship.y-marginY,Math.min(ship.y+marginY,cameraY));
+    }
+    cameraX=Math.max(halfW,Math.min(W-halfW,cameraX));cameraY=Math.max(halfH,Math.min(H-halfH,cameraY));
+    canvas.style.transform='scale('+zoomFactor+') translate('+((W/2-cameraX)/W*100)+'%, '+((H/2-cameraY)/H*100)+'%)';
+  }
+  function harborLight(l){
+    if(l.light)return l.light;
+    if(l.course!==undefined)return 'day';
+    const number=l.n+1;
+    if([2,10,14,18].includes(number))return 'dusk';
+    return [12,16,19,20].includes(number)?'night':'day';
+  }
+
+  // Reuse soft halos so the little lamps only need a sprite draw per frame.
+  const halos=new Map();
+  function harborLamp(x,y,color,radius,phase,shimmer=false){
+    if(!halos.has(color)){
+      const tile=document.createElement('canvas');
+      tile.width=tile.height=64;
+      const c=tile.getContext('2d'),g=c.createRadialGradient(32,32,0,32,32,32);
+      g.addColorStop(0,'#fffce4');g.addColorStop(.09,color);
+      g.addColorStop(.28,color+'66');g.addColorStop(1,color+'00');
+      c.fillStyle=g;c.fillRect(0,0,64,64);halos.set(color,tile);
+    }
+    const t=anim*.001;
+    ctx.globalAlpha=phase===null?1:.79+.21*Math.sin(t*(.8+.45*Math.cos(phase))+phase);
+    ctx.drawImage(halos.get(color),x-radius,y-radius,radius*2,radius*2);
+    ctx.fillStyle='#fff9dc';ctx.fillRect(x-1,y-1,2,2);
+    if(shimmer){
+      ctx.fillStyle=color;
+      for(let j=1;j<=9;j++){
+        const wave=Math.sin(t*1.9+j*2.7+x);
+        ctx.globalAlpha=.44*(1-j/10);
+        ctx.fillRect(x-2+wave*2,y+4+j*2.8,5+wave*2,1.3);
+      }
+    }
+    ctx.globalAlpha=1;
+  }
+
+  function drawHarborLights(l,houses,light){
+    if(light==='day')return;
+    ctx.save();
+    ctx.fillStyle=light==='night'?'#080f3055':'#47234233';
+    ctx.fillRect(0,0,W,H);
+    ctx.globalCompositeOperation='lighter';
+    for(const [x,y] of houses){
+      if(l.bases.some(b=>b.x===x&&b.y===y&&!b.alive))continue;
+      harborLamp(x+12,y+15,'#ffb148',24,null);
+      ctx.fillStyle='#ffcf79';
+      for(const dx of [9,13])for(const dy of [11,16])ctx.fillRect(x+dx,y+dy,3,4);
+      for(let i=0;i<9;i++)harborLamp(x+3+i*6,y+2,i%3?'#ffc365':'#ff9951',8,i%2?null:x+i*2);
+      harborLamp(x+45,y+22,'#ffb852',14,x);
+    }
+    for(const [x,y] of l.docks){
+      for(let i=-4;i<=4;i++)harborLamp(x+i*9,y-59,'#ffbf57',10,i%3?null:x+i);
+      for(const dx of [-33,-12,12,33])harborLamp(x+dx,y-12,'#ffc471',15,x+dx,true);
+    }
+    l.buoys.forEach(([x,y],i)=>harborLamp(x,y-4,i%2?'#64ffd5':'#ff7154',14,i*3,true));
+    for(const b of traffic)if(!['canoe','swimmer'].includes(b.kind))harborLamp(b.x,b.y,'#ffde91',11,null);
+    ctx.restore();
+  }
+
+  function draw(){
+    updateCamera();drawWater();
+    const l=level(),light=harborLight(l);
+    if(light!=='day'){
+      ctx.save();
+      const sky=ctx.createLinearGradient(0,0,W*.35,H);
+      const night=light==='night';
+      sky.addColorStop(0,night?'#15295588':'#ff98586b');
+      sky.addColorStop(.48,night?'#081b44a8':'#693d7259');
+      sky.addColorStop(1,night?'#040e2eb8':'#12295894');
+      ctx.fillStyle=sky;ctx.fillRect(0,0,W,H);ctx.restore();
+    }
+    drawTraffic();l.docks.forEach((d,i)=>{const target=mode!=='victory'&&!lostPassengers.length&&(l.freight?freightDockActive(i):routeStage===0?i===0:l.via?(routeStage===1?i===1:i===2):i===1),label=l.freight?freightDockLabel(i):i===0?'ABHOLEN':l.via&&i===1?'STOPP B':l.via?'ZIEL C':'ZIEL';drawDock(d[0],d[1],target,label);});l.buoys.forEach(([x,y],i)=>drawBuoy(x,y,i));l.rocks.forEach(r=>drawRock(...r));
     drawCharges();
     const houseSpots=[[56,42,'#e7d8b8'],[793,45,'#dfc99e'],[55,525,'#dfc99e'],[824,524,'#dcc39a']];for(const [x,y,c] of houseSpots)drawBuilding(x,y,c,l.bases.find(b=>b.x===x&&b.y===y));
+    drawVillage(ctx,l,ship,traffic,anim,light);
+    drawHarborLights(l,houseSpots,light);
     for(const enemy of enemies)if(enemy.alive||time-enemy.sunkAt<2.6)drawEnemy(enemy);if(!l.freight&&routeStage===0&&!boarding){for(let i=0;i<l.count;i++){const [x,y]=personPosition(l.pickup,i);drawPerson(x,y,i);}}
-    drawAim();drawShip();drawPassengers();drawDockGuide();drawRescue();drawCombat();drawWildlife();drawHighlights();if(mode==='victory')drawVictory();drawTransition();drawTimers();
+    drawAim();drawShip();drawPassengers();if(time<(ship.panicUntil||0)&&(passengerCount||freightOnboard().some(item=>item.person))){ctx.save();ctx.font="bold 12px system-ui";ctx.textAlign="center";ctx.fillStyle="#fff2bd";ctx.strokeStyle="#17313a";ctx.lineWidth=3;const cry=["Achtung!","Hilfe!","Oh nein!"][Math.floor((ship.panicUntil||0)*2)%3];ctx.strokeText(cry,ship.x,ship.y-42);ctx.fillText(cry,ship.x,ship.y-42);ctx.restore();}drawDockGuide();drawRescue();drawCombat();drawWildlife();drawHighlights();if(mode==='victory')drawVictory();drawTransition();drawTimers();
   }
   let readyAt=0,pendingWeapon=null,victoryTime=0;
   function selectWeapon(name){
@@ -1898,7 +2095,14 @@
       effects.push({x:ship.x,y:ship.y,kind:'hit',life:480,power:1});
       if(ship.energy)message('Getroffen · '+Math.round((2-ship.energy)*50)+' % Rumpfschaden');
     }else{
+      const wasStopped=boat.targeting>0||Math.hypot(boat.v,boat.sway)<.15;
       hurt(boat,amount,point);
+      if(boat.alive&&wasStopped){
+        boat.targeting=0;
+        boat.hitEscapeUntil=time+4;
+        boat.hitEscapeAngle=Math.atan2(boat.y-ship.y,boat.x-ship.x);
+        boat.shotClock=Math.max(boat.shotClock,4000);
+      }
       if(credit){
         score+=boat.alive?25:150;
         if(mode==='playing')message(boat.alive?'Gegnerboot getroffen!':'Gegnerboot versenkt · +150 Punkte');
@@ -1996,8 +2200,9 @@
   function updateEnemies(dt){for(const enemy of enemies){if(mode==='repair-offer')break;if(!enemy.alive)continue;
       const {x,y,angle=Math.sin(enemy.phase)*.28}=enemy;
       enemy.phase+=dt*.0007;
+      const escaping=time<(enemy.hitEscapeUntil||0);
       const aiming=enemy.targeting>0,avoiding=time<(enemy.avoidUntil||0);
-      const target=avoiding?enemy.escape:aiming?Math.atan2(enemy.aimY-y,enemy.aimX-x):enemy.phase;
+      const target=avoiding?enemy.escape:escaping?enemy.hitEscapeAngle:aiming?Math.atan2(enemy.aimY-y,enemy.aimX-x):enemy.phase;
       const error=Math.atan2(Math.sin(target-angle),Math.cos(target-angle));
       const turn=Math.max(-1,Math.min(1,error*3)),response=Math.min(1,dt/120);
       const control=enemy.rudderDamage?.28:1;
@@ -2005,7 +2210,7 @@
       enemy.sternJet+=(-turn-enemy.sternJet)*response;
       enemy.sideJet+=((avoiding?enemy.slide:0)-enemy.sideJet)*response;
       enemy.angle=angle+control*dt*(turn*.00062+(enemy.bowJet-enemy.sternJet)*.00016);
-      enemy.v+=((avoiding?-.35:aiming?0:.62)-enemy.v)*dt/420;
+      enemy.v+=((avoiding?-.35:escaping?.85:aiming?0:.62)-enemy.v)*dt/420;
       enemy.sway+=(enemy.sideJet*.48*control-enemy.sway)*dt/230;
       const c=Math.cos(enemy.angle),s=Math.sin(enemy.angle);
       const drift=currentAt(enemy.x,enemy.y);
@@ -2027,7 +2232,7 @@
         enemy.phase=enemy.escape-1;
       }
       const n=level().n;
-      if(n<11||time<7)continue;
+      if(escaping||n<11||time<7)continue;
       if(enemy.refillAt&&time>=enemy.refillAt){
         enemy.cannon=6+Math.floor(n/2);enemy.refillAt=0;
       }
@@ -2225,10 +2430,42 @@
       }
       return;
     }
-    if(repairDialog.open||guide.open||$('#cargo-dialog').open)return;
+    if(repairDialog.open||guide.open||$('#cargo-dialog').open||$('#restart-dialog').open)return;
+    if(e.key.toLowerCase()==='p'&&!e.repeat&&e.target.tagName!=='INPUT'&&(mode==='playing'||mode==='paused')){e.preventDefault();$('#pause-button').click();return;}
     if(e.target.matches?.('button:focus-visible')&&e.key==='Enter')return;
     if(e.key==='Escape'&&document.body.classList.contains('fullscreen-fallback')){toggleFullscreen();return;}if(e.target.tagName==='INPUT'||mode!=='playing')return;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' ','Enter'].includes(e.key))e.preventDefault();const k=e.key===' '?' ':e.key.length===1?e.key.toLowerCase():e.key;keys.add(k);if((k===','||k==='.')&&!e.repeat)interact();if(k==='Enter'&&!e.repeat)beginFire();if(k==='ö'&&!e.repeat)aimBy(-.14);if(k==='ä'&&!e.repeat)aimBy(.14);if(k==='1'&&!e.repeat)selectWeapon('cannon');if(k==='2'&&!e.repeat)selectWeapon('torpedo');if(k==='Escape'&&mode==='playing'){mode='paused';setOverlay('KURZE PAUSE','Einmal durchatmen.','Dein Boot treibt ganz gemütlich im Hafen. Wenn du bereit bist, geht es weiter.','Weiterfahren',()=>{mode='playing';$('#overlay').classList.add('hidden');},'Ⅱ');}});
   window.addEventListener('keyup',e=>{const k=e.key===' '?' ':e.key.length===1?e.key.toLowerCase():e.key;keys.delete(k);if(k==='Enter')releaseFire();});
+  const restartDialog=$('#restart-dialog');
+  let restartPreviousMode=null;
+  function closeRestart(){
+    restartDialog.close();
+    if(restartPreviousMode==='playing')mode='playing';
+    restartPreviousMode=null;
+    last=performance.now();
+  }
+  $('#restart-button').addEventListener('click',()=>{
+    if(mode==='title'||document.fullscreenElement||document.body.classList.contains('fullscreen-fallback'))return;
+    releaseControls();
+    restartPreviousMode=mode;
+    if(mode==='playing')mode='paused';
+    restartDialog.showModal();
+  });
+  $('#restart-cancel').addEventListener('click',closeRestart);
+  restartDialog.addEventListener('cancel',e=>{e.preventDefault();closeRestart();});
+  $('#restart-level').addEventListener('click',()=>{
+    closeRestart();
+    transition=null;
+    mode='playing';
+    resetLevel();updateHud();
+    $('#overlay').classList.add('hidden');
+    last=performance.now();
+    message(level().text);
+  });
+  $('#restart-game').addEventListener('click',()=>{
+    closeRestart();
+    $('#back-menu').click();
+    last=performance.now();
+  });
   $('#pause-button').addEventListener('click',()=>{if(mode==='playing'){mode='paused';setOverlay('KURZE PAUSE','Einmal durchatmen.','Dein Boot treibt ganz gemütlich im Hafen. Wenn du bereit bist, geht es weiter.','Weiterfahren',()=>{mode='playing';$('#overlay').classList.add('hidden');},'Ⅱ');}else if(mode==='paused'){mode='playing';$('#overlay').classList.add('hidden');}});
   $('#sound-toggle').addEventListener('click',e=>{soundOn=!soundOn;e.currentTarget.setAttribute("aria-pressed",String(soundOn));e.currentTarget.innerHTML=(soundOn?'♫':'♪')+' <span>'+(soundOn?'TON AN':'TON AUS')+'</span>';if(!soundOn)fadeOpening();else if(firstDeparture&&!introPlayed){enableAudio();tryIntro();}else tone(650,.1);});
   $('#music-toggle').addEventListener('click',e=>{
@@ -2344,7 +2581,7 @@
   for(const name of ['wheel','gesturestart','gesturechange','touchmove']){
     document.addEventListener(name,e=>{
       if(!full())return;
-      if(e.target.closest?.('.overlay,#keys-dialog,#cargo-dialog,#repair-dialog:not(:has(#repair-stick.active))')&&!e.ctrlKey&&!name.startsWith('gesture')&&!(e.touches?.length>1))return;
+      if(e.target.closest?.('.overlay,#destinations,#keys-dialog,#cargo-dialog,#repair-dialog:not(:has(#repair-stick.active))')&&!e.ctrlKey&&!name.startsWith('gesture')&&!(e.touches?.length>1))return;
       e.preventDefault();
     },{passive:false});
   }

@@ -9,7 +9,7 @@
     <link rel="manifest" href="./manifest.webmanifest" />
     <meta name="description" content="Fahre durch 60 Hafenlevel, zünde Turbo, ziele mit Kanone und Torpedo und weiche gegnerischem Feuer aus." />
     <title>Hafen-Taxi — Kleine Fahrten, großer Hafen</title>
-    <link rel="stylesheet" href="./style.css?v=1.1.12" />
+    <link rel="stylesheet" href="./style.css?v=1.2.1" />
   </head>
   <body>
     <main class="shell">
@@ -51,7 +51,17 @@
               <button type="button" id="screen-button">⛶ Vollbild</button>
             </div>
           </div>
+          <dialog id="restart-dialog" aria-labelledby="restart-title">
+            <h2 id="restart-title">Was möchtest du neu starten?</h2>
+            <button type="button" id="restart-level">Level neu starten</button>
+            <button type="button" id="restart-game">Zur Startseite</button>
+            <button type="button" id="restart-cancel">Abbrechen</button>
+          </dialog>
+          <dialog id="destinations" aria-labelledby="dest-title">
+            <form method="dialog"><h2 id="dest-title">Gehe zu</h2><button aria-label="Schließen">×</button></form>
+          </dialog>
           <div class="canvas-wrap">
+            <button id="zoom-button" type="button" aria-label="Spielfeld vergrößern" title="Spielfeld vergrößern">🔍</button>
             <canvas id="game" width="960" height="600" aria-label="Hafen-Spielbereich"></canvas>
             <output id="fps" hidden></output>
             <div id="toast" class="toast" aria-live="polite"></div>
@@ -63,7 +73,7 @@
                 <script src="./captain.js"></script>
                 <h2 id="overlay-title">Hafen-Taxi</h2>
                 <p id="overlay-copy">Dein Boot wartet schon. Nimm deine Fahrgäste am markierten Steg auf und bring sie sicher ans andere Ufer.</p>
-                <div id="difficulty-picker" class="difficulty-picker"><span class="picker-label">SCHWIERIGKEIT WÄHLEN</span><div><button type="button" data-difficulty="0" class="selected">Entspannt</button><button type="button" data-difficulty="1">Geübt</button><button type="button" data-difficulty="2">Profi</button></div><select id="course" aria-label="Kampagne oder Hindernisparcours"><option value="">Hafentour · 20 Level</option></select></div>
+                <div id="difficulty-picker" class="difficulty-picker"><span class="picker-label">SCHWIERIGKEIT WÄHLEN</span><div><button type="button" data-difficulty="0" class="selected">Entspannt</button><button type="button" data-difficulty="1">Geübt</button><button type="button" data-difficulty="2">Profi</button></div><button type="button" id="go-to">Gehe zu …</button><select id="course" aria-label="Kampagne oder Hindernisparcours"><option value="">Hafentour · 20 Level</option></select></div>
                 <div class="graphics-options">
                   <label>Grafik <select id="graphics"><option value="classic">Klassisch · 2D</option><option value="gpu">Wasser · WebGL 2</option></select></label>
                   <label><input id="show-fps" type="checkbox"> FPS</label>
@@ -112,6 +122,7 @@
           <div class="game-footer">
             <span id="status-message">Fahr langsam in den markierten Anleger.</span>
             <div id="screen-audio"></div>
+            <button type="button" id="restart-button">↻ Neustart</button>
             <small class="version">v1.1.8</small>
           </div>
           <dialog id="cargo-dialog" aria-labelledby="cargo-title">
@@ -188,6 +199,7 @@
     </main>
     <script src="./courses.js?v=1.1.6"></script>
     <script src="./water.js?v=1.1.6"></script>
-    <script src="./game.js?v=1.1.13"></script>
+    <script src="./village.js"></script>
+    <script src="./game.js?v=1.2.2"></script>
   </body>
 </html>
