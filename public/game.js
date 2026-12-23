@@ -1009,31 +1009,32 @@
   function drawCurrent(){
     const dir=level().currents;
     if(selectedDifficulty===2){
-      ctx.save();ctx.lineCap='round';ctx.lineWidth=1.2;
-      ctx.strokeStyle='rgba(194,248,235,.25)';
+      ctx.save();ctx.lineCap='round';ctx.lineJoin='round';
+      ctx.lineWidth=1.7;ctx.strokeStyle='rgba(220,255,247,.66)';
+      ctx.shadowColor='#164f67';ctx.shadowBlur=2;
       const dx=Math.cos(proCurrentAngle),dy=Math.sin(proCurrentAngle);
-      for(let row=0;row<5;row++)for(let col=0;col<8;col++){
-        const x=(col*130+((time*4*dx+row*29)%130)+130)%1040-40;
-        const y=(row*125+((time*4*dy+col*17)%125)+125)%650-25;
-        if(x<12||x>W-12||y<12||y>H-12||onLand(level(),x,y,4))continue;
-        ctx.beginPath();ctx.moveTo(x-dx*8,y-dy*8);
-        ctx.lineTo(x+dx*8,y+dy*8);
-        ctx.moveTo(x+dx*8,y+dy*8);
-        ctx.lineTo(x+dx*4-dy*2.5,y+dy*4+dx*2.5);
-        ctx.stroke();
+      const spacing=96,shiftX=(time*7*dx)%spacing,shiftY=(time*7*dy)%(2*spacing);
+      for(let row=-3;row<=9;row++)for(let col=-2;col<=11;col++){
+        const x=col*spacing+shiftX+(row%2)*spacing*.5;
+        const y=row*spacing+shiftY;
+        if(x<16||x>W-16||y<16||y>H-16||onLand(level(),x,y,15))continue;
+        ctx.save();ctx.translate(x,y);ctx.rotate(proCurrentAngle);
+        const pulse=.72+.28*Math.sin(time*.7+col*1.6+row*.8);
+        ctx.globalAlpha=pulse;
+        ctx.beginPath();ctx.moveTo(-16,0);
+        ctx.quadraticCurveTo(-7,-2,9,0);
+        ctx.lineTo(3,-4);ctx.moveTo(9,0);ctx.lineTo(3,4);
+        ctx.moveTo(-13,6);ctx.quadraticCurveTo(-5,4,0,6);
+        ctx.stroke();ctx.restore();
       }
       ctx.restore();
     }
     if(!dir||!channelLength)return;
     ctx.save();ctx.lineCap='round';
-    ctx.beginPath();for(const p of channel)ctx.lineTo(p.x,p.y);
-    for(const width of [144,100,54]){
-      ctx.lineWidth=width;ctx.strokeStyle='#89fada0a';ctx.stroke();
-    }
     for(let i=-1;i<=1;i++)for(let s=(time*19+i*21+80)%80;s<channelLength;s+=80){
       const p=pose(dir>0?s:channelLength-s,dir);
       ctx.save();ctx.translate(p.x,p.y);ctx.rotate(p.a);ctx.translate(0,i*38+3*Math.sin(s*.04));
-      ctx.strokeStyle=i?'#b4fbe84a':'#d6fff680';ctx.lineWidth=1.5;
+      ctx.strokeStyle=i?'#b4fbe87b':'#d6fff6b8';ctx.lineWidth=1.8;
       ctx.beginPath();ctx.moveTo(-14,0);ctx.lineTo(8,0);ctx.lineTo(3,-3);ctx.moveTo(8,0);ctx.lineTo(3,3);ctx.stroke();ctx.restore();
     }
     ctx.restore();
@@ -1478,17 +1479,8 @@
       drawPromenade(paint,l);
       coastCache={layer,l,grass};
     }
-    // Keep only the moving surf out of the cached landscape.
-    if(!gpuActive){
-      ctx.save();
-      ctx.setLineDash([14,6,3,11]);ctx.lineDashOffset=-anim*.005;
-      ctx.strokeStyle='#edfff1ac';ctx.lineWidth=5;
-      for(const {points} of l.shores){
-        ctx.beginPath();for(const [x,y] of points)ctx.lineTo(x,y);ctx.stroke();
-      }
-      ctx.restore();
-    }
     ctx.drawImage(coastCache.layer,0,0,W,H);
+    drawShoreWaves(ctx,l,anim*.001);
   }
   function drawWater(){
     if(gpuActive){
@@ -2818,7 +2810,7 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
   const activeTouchControls=new Map();
   document.addEventListener('pointerdown',e=>{
     if(e.pointerType!=='touch')return;
-    const control=e.target.closest?.('.joystick,.touch-action');
+    const control=e.target.closest?.('.touch-action');
     if(!control)return;
     if(activeTouchControls.has(control)){
       activeTouchControls.delete(control);
@@ -2836,9 +2828,11 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
   }
   function bindStick(element,state,activeMode='playing'){
     const handle=element.querySelector('.joystick-knob');
+    let press=null,lastTap=-Infinity;
     function move(e){
       if(state.pointerId!==e.pointerId)return;
       const r=element.getBoundingClientRect(),radius=r.width*.34;
+      if(press&&Math.hypot(e.clientX-press.x,e.clientY-press.y)>14)press.moved=true;
       const dx=e.clientX-r.left-r.width/2,dy=e.clientY-r.top-r.height/2;
       const scale=Math.max(radius,Math.hypot(dx,dy));
       state.x=dx/scale;state.y=dy/scale;
@@ -2848,18 +2842,35 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
     function reset(){
       const id=state.pointerId;
       state.pointerId=null;state.x=state.y=0;
+      press=null;lastTap=-Infinity;
       if(id!==null&&element.hasPointerCapture(id))element.releasePointerCapture(id);
       element.classList.remove('active','boost');
       handle.style.transform='translate(-50%,-50%)';
     }
     element.addEventListener('pointerdown',e=>{
-      if(mode!==activeMode||state.pointerId!==null)return;
-      e.preventDefault();element.setPointerCapture(e.pointerId);
+      if(mode!==activeMode)return;
+      e.preventDefault();
+      const now=performance.now();
+      if(state.pointerId!==null){
+        // A new contact can recover even when the previous touch-end was lost.
+        reset();lastTap=now;return;
+      }
+      if(now-lastTap<=360){
+        reset();return;
+      }
+      element.setPointerCapture(e.pointerId);
+      press={at:now,x:e.clientX,y:e.clientY,moved:false};
       state.pointerId=e.pointerId;element.classList.add('active');move(e);
     });
     element.addEventListener('pointermove',move);
     for(const name of ['pointerup','pointercancel','lostpointercapture']){
-      element.addEventListener(name,e=>{if(state.pointerId===e.pointerId)reset();});
+      element.addEventListener(name,e=>{
+        if(state.pointerId!==e.pointerId)return;
+        const now=performance.now();
+        const tap=name==='pointerup'&&press&&!press.moved&&now-press.at<=300;
+        reset();
+        if(tap)lastTap=now;
+      });
     }
     stopHolds.push(reset);
   }

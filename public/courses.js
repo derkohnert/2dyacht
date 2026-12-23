@@ -31,30 +31,140 @@ function makeCourse(course,difficulty,difficultyName){
     enemies:[],bases:[],currents:course%2?-1:0,text:'Am Steg A anlegen und durch die Engstellen über B nach C fahren.'};
 }
 
+function shoreNoise(x,seed){
+  const n=Math.sin(x*127.1+seed*311.7)*43758.5453;
+  return n-Math.floor(n);
+}
+
+function shoreProfile(l,edge,x){
+  const seed=l.n*7+(l.course??0)*23+edge*.013+l.difficulty*3;
+  const relief=Math.sin(x*.018+seed)+.5*Math.cos(x*.042-seed);
+  const rocky=relief>.45;
+  return {
+    seed,
+    rocky,
+    width:rocky?4+5*shoreNoise(x,seed):8+9*(1-relief)+5*shoreNoise(x,seed),
+    shelf:rocky?8+shoreNoise(x,seed)*8:16+12*(1-relief)
+  };
+}
+
 function drawCoast(ctx,l,grass){
   ctx.save();
   ctx.lineJoin='round';
   for(const {edge,points} of l.shores){
+    const landward=edge?1:-1;
+    const profiles=points.map(([x])=>shoreProfile(l,edge,x));
+    // Soft, uneven shallows follow the actual collision coastline.
+    for(let i=1;i<points.length;i++){
+      const [x0,y0]=points[i-1],[x1,y1]=points[i];
+      const a=profiles[i-1],b=profiles[i],y=(y0+y1)/2;
+      const fade=ctx.createLinearGradient(0,y,0,y-landward*(a.shelf+b.shelf)/2);
+      fade.addColorStop(0,b.rocky?'#8ebda43d':'#80d6ad85');
+      fade.addColorStop(1,'#82d7af00');
+      ctx.fillStyle=fade;
+      ctx.beginPath();ctx.moveTo(x0,y0);ctx.lineTo(x1,y1);
+      ctx.lineTo(x1,y1-landward*b.shelf);ctx.lineTo(x0,y0-landward*a.shelf);
+      ctx.closePath();ctx.fill();
+    }
     ctx.beginPath();
     ctx.moveTo(0,edge);
     for(const [x,y] of points)ctx.lineTo(x,y);
     ctx.lineTo(960,edge);
     ctx.closePath();
-    for(const [width,color] of [[32,'#81eed536'],[16,'#a9ffdb55'],[3,'#285859']]){
-      ctx.lineWidth=width;ctx.strokeStyle=color;ctx.stroke();
-    }
     ctx.save();ctx.clip();
-    ctx.fillStyle=grass||'#8aaf77';ctx.fill();
-    ctx.fillStyle=l.tint;ctx.fill();
-    ctx.lineWidth=24;ctx.strokeStyle='#34432255';ctx.stroke();
-    ctx.lineWidth=15;ctx.strokeStyle=l.sand;ctx.stroke();
-    for(const [x,y] of points){
-      const cy=y+Math.sign(edge-y)*(21+13*(1+Math.sin(x*.073)));
-      const r=3+2*Math.cos(x*.21);
-      ctx.fillStyle='#153c3366';ctx.beginPath();ctx.arc(x,cy+2,r+1,0,Math.PI*2);ctx.fill();
-      ctx.fillStyle=x%24?'#466b3e':'#8caa58';ctx.beginPath();ctx.arc(x,cy,r,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle=grass||'#8aaf77';ctx.fillRect(0,0,960,600);
+    ctx.fillStyle=l.tint;ctx.fillRect(0,0,960,600);
+    for(let i=1;i<points.length;i++){
+      const [x0,y0]=points[i-1],[x1,y1]=points[i];
+      const a=profiles[i-1],b=profiles[i],y=(y0+y1)/2;
+      const fade=ctx.createLinearGradient(0,y,0,y+landward*(a.width+b.width)/2);
+      fade.addColorStop(0,b.rocky?'#665b48':'#9d8760');
+      fade.addColorStop(.24,b.rocky?'#918b78':l.sand);
+      fade.addColorStop(.68,b.rocky?'#a699766e':'#e3cf9dbe');
+      fade.addColorStop(1,'#b7b48800');
+      ctx.fillStyle=fade;
+      ctx.beginPath();ctx.moveTo(x0,y0);ctx.lineTo(x1,y1);
+      ctx.lineTo(x1,y1+landward*b.width);ctx.lineTo(x0,y0+landward*a.width);
+      ctx.closePath();ctx.fill();
+    }
+    // Pebbles, exposed boulders and irregular clumps of dune grass.
+    for(let i=0;i<points.length;i++){
+      const [x,y]=points[i],profile=profiles[i],seed=profile.seed;
+      const scatter=shoreNoise(i+12,seed);
+      for(let j=0;j<(profile.rocky?3:2);j++){
+        const px=x+shoreNoise(i*5+j,seed)*8-4;
+        const py=y+landward*(1+shoreNoise(i*8+j+70,seed)*profile.width*.85);
+        const r=(profile.rocky?2.5:1.1)+shoreNoise(i*6+j+21,seed)*(profile.rocky?3:1.5);
+        ctx.fillStyle='#3c44386b';ctx.beginPath();ctx.ellipse(px+1,py+1,r,r*.65,.3,0,Math.PI*2);ctx.fill();
+        ctx.fillStyle=profile.rocky?['#85847b','#aca38a','#686f64'][j]:['#b39d77','#e1d0a6'][j];
+        ctx.beginPath();ctx.ellipse(px,py,r,r*.58,-.35,0,Math.PI*2);ctx.fill();
+      }
+      if(scatter<.64){
+        const px=x+(scatter-.32)*12,py=y+landward*(profile.width+3+scatter*17);
+        const r=1.5+scatter*5;
+        ctx.fillStyle='#153c3349';ctx.beginPath();ctx.ellipse(px+2,py+2,r+1,r*.7,0,0,Math.PI*2);ctx.fill();
+        ctx.fillStyle=scatter<.28?'#466b3e':'#91a45b';ctx.beginPath();ctx.ellipse(px,py,r,r*.74,-.4,0,Math.PI*2);ctx.fill();
+        ctx.strokeStyle='#b8be7477';ctx.lineWidth=.8;
+        for(let j=-1;j<=1;j++){
+          ctx.beginPath();ctx.moveTo(px,py+2);ctx.quadraticCurveTo(px+j*2,py-2,px+j*4,py-5);ctx.stroke();
+        }
+      }
     }
     ctx.restore();
+  }
+  ctx.restore();
+}
+
+function drawShoreWaves(ctx,l,seconds){
+  ctx.save();
+  ctx.lineCap='round';ctx.lineJoin='round';
+  for(const {edge,points} of l.shores){
+    const landward=edge?1:-1;
+    for(let i=3;i<points.length-3;i+=4){
+      const [x,y]=points[i];
+      if((!edge&&l.docks.some(d=>Math.abs(d[0]-x)<46))||
+        (l.lock&&Math.abs(x-480)<135))continue;
+      const profile=shoreProfile(l,edge,x),seed=profile.seed;
+      const strength=shoreNoise(i+45,seed);
+      if(strength<.23)continue;
+      const phase=(seconds/(2.6+strength*2)+shoreNoise(i,seed))%1;
+      const run=Math.sin(Math.PI*phase);
+      const reach=(1-phase)*(profile.rocky?19:25)-1.5;
+      const width=1+Math.floor(strength*2);
+      const alpha=run*(profile.rocky?.65:.48);
+      ctx.strokeStyle='rgba(221,255,248,'+alpha+')';
+      ctx.lineWidth=.9+strength*1.5;
+      const crest=[];
+      for(let j=-width;j<=width;j++){
+        const [u,v]=points[i+j],curl=(1-Math.abs(j)/(width+1))*3;
+        crest.push([u,v-landward*(reach+curl)]);
+      }
+      ctx.beginPath();ctx.moveTo(...crest[0]);
+      for(let j=1;j<crest.length-1;j++){
+        const [u,v]=crest[j],[nx,ny]=crest[j+1];
+        ctx.quadraticCurveTo(u,v,(u+nx)/2,(v+ny)/2);
+      }
+      ctx.lineTo(...crest.at(-1));
+      ctx.stroke();
+      if(phase>.74){
+        const splash=Math.sin((phase-.74)/.26*Math.PI);
+        ctx.fillStyle='rgba(233,255,248,'+(.72*splash)+')';
+        for(let j=0;j<4;j++){
+          const dx=(shoreNoise(i*7+j,seed)-.5)*18;
+          const dy=(shoreNoise(i*4+j+9,seed)-.5)*9+splash*3;
+          ctx.beginPath();ctx.ellipse(x+dx,y+landward*(dy+1),1.1+strength,.8,0,0,Math.PI*2);ctx.fill();
+        }
+        if(profile.rocky){
+          ctx.strokeStyle='rgba(240,255,251,'+(.65*splash)+')';
+          ctx.lineWidth=1.2;
+          for(let j=-1;j<=1;j++){
+            ctx.beginPath();ctx.moveTo(x+j*4,y);
+            ctx.quadraticCurveTo(x+j*6,y+landward*4*splash,x+j*9,y+landward*8*splash);
+            ctx.stroke();
+          }
+        }
+      }
+    }
   }
   ctx.restore();
 }

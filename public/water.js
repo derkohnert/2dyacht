@@ -44,14 +44,14 @@ function makeWaterRenderer(width,height,onLoss){
       vec3 sea=mix(vec3(.035,.29,.39),vec3(.11,.54,.56),.55+ripple.y*.65-uv.y*.27);
       sea=mix(sea,vec3(.27,.72,.62),shelf*.69);
       sea+=vec3(.18,.28,.29)*(.28+1.4*n.y)+gloss*vec3(.85,.83,.68);
-      float surf=smoothstep(.45,.95,map.b+.18*crest+.33*ripple.x);
+      float surf=smoothstep(.40,.98,map.b)*smoothstep(.15,.83,crest+.45*ripple.x);
       vec2 dir=vec2(cos(boat.z),sin(boat.z));
       vec2 rel=pixel-boat.xy;
       float aft=-dot(rel,dir);
       float side=abs(dot(rel,vec2(-dir.y,dir.x)));
       float wake=(1.-smoothstep(1.,9.,abs(side-9.-aft*.26+ripple.y*9.)))
         *smoothstep(0.,28.,aft)*(1.-smoothstep(28.,144.,aft))*boat.w;
-      float foam=clamp(surf*.67+wake*(.65+ripple.x),0.,1.);
+      float foam=clamp(surf*.34+wake*(.65+ripple.x),0.,1.);
       color=vec4(mix(sea,vec3(.88,1.,.96),foam),1.);
     }`);
   gl.linkProgram(program);
@@ -87,11 +87,17 @@ function makeWaterRenderer(width,height,onLoss){
       gradient.addColorStop(0,rgb+'.7)');gradient.addColorStop(1,rgb+'0)');
       c.fillStyle=gradient;c.fillRect(p.x-93,p.y-93,186,186);
     }
-    c.globalCompositeOperation='lighter';c.lineJoin='round';
+    c.globalCompositeOperation='lighter';
     for(const bank of level.shores){
-      c.beginPath();for(const [x,y] of bank.points)c.lineTo(x,y);
-      for(const size of [100,72,48,32,24,16,10,6]){
-        c.lineWidth=size;c.strokeStyle='#0000ff20';c.stroke();
+      for(const [x,y] of bank.points){
+        const profile=shoreProfile(level,bank.edge,x);
+        const radius=profile.shelf*1.35;
+        const gradient=c.createRadialGradient(x,y,0,x,y,radius);
+        gradient.addColorStop(0,profile.rocky?'#0000ff34':'#0000ff49');
+        gradient.addColorStop(.35,'#0000ff24');
+        gradient.addColorStop(1,'#0000ff00');
+        c.fillStyle=gradient;
+        c.fillRect(x-radius,y-radius,radius*2,radius*2);
       }
     }
     gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,map);

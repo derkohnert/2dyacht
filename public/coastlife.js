@@ -100,18 +100,38 @@ function resetCoastLife(l){
   }
 }
 
+function promenadePoint(l,edge,x,y){
+  if(l.lock&&Math.abs(x-480)<145)return null;
+  const sign=edge?1:-1;
+  const nearDock=!edge&&l.docks.some(d=>Math.abs(d[0]-x)<112);
+  const nearTown=l.village.some(p=>p.kind<7&&p.kind!==4&&Math.abs(p.x-x)<48&&
+    sign*(p.y-y)>4&&sign*(p.y-y)<65);
+  if(!nearDock&&!nearTown)return null;
+  const shift=24+7*Math.sin(x*.023+edge)+5*Math.cos(x*.011);
+  return [x,Math.max(7,Math.min(593,y+sign*shift))];
+}
+
 function drawPromenade(c,l){
   c.save();
   for(const {edge,points} of l.shores){
     const sign=edge?1:-1;
     c.beginPath();
-    for(const [x,y] of points)c.lineTo(x,y+sign*13);
-    for(const [width,color] of [[7,'#725945'],[5,'#d7c49c']]){
+    let walking=false;
+    for(const [x,y] of points){
+      const p=promenadePoint(l,edge,x,y);
+      if(!p){walking=false;continue;}
+      if(walking)c.lineTo(...p);else c.moveTo(...p);
+      walking=true;
+    }
+    c.lineCap='round';c.lineJoin='round';
+    for(const [width,color] of [[7,'#826e55'],[5,'#c7b293']]){
       c.lineWidth=width;c.strokeStyle=color;c.stroke();
     }
     for(const [x,y] of points){
       if(x%40||l.docks.some(d=>!edge&&Math.abs(d[0]-x)<46))continue;
-      const v=y+sign*19;
+      const p=promenadePoint(l,edge,x,y);
+      if(!p)continue;
+      const v=p[1]+sign*6;
       c.fillStyle='#553b2f';c.fillRect(x-4,v,9,3);
       c.fillStyle='#c38652';c.fillRect(x-4,v,9,1);
       c.fillStyle='#344534';c.fillRect(x+7,v-4,2,6);
@@ -158,7 +178,8 @@ function drawCoastLife(c,l,light,time,anim){
     for(const {edge,points} of l.shores){
       for(const [x,y] of points){
         if(x%40||l.docks.some(d=>!edge&&Math.abs(d[0]-x)<46))continue;
-        lamp(x+8,y+(edge?19:-19)-4,6,'#ffe095');
+        const p=promenadePoint(l,edge,x,y);
+        if(p)lamp(x+8,p[1]+(edge?6:-6)-4,6,'#ffe095');
       }
     }
   }
