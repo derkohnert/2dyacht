@@ -997,6 +997,59 @@
     }
     ctx.restore();
   }
+  function trafficIncident(t,step){
+    if(t.kind!=='ski'&&t.kind!=='canoe')return false;
+    if(t.rescue){
+      const r=t.rescue,drift=currentAt(r.x,r.y);
+      r.elapsed+=step;
+      // The paddler swims back to the canoe; the towboat retrieves its skier.
+      const dx=t.x-r.x,dy=t.y-r.y,d=Math.hypot(dx,dy);
+      const speed=t.kind==='ski'?19:9,heading=Math.atan2(dy,dx);
+      for(const offset of [0,.5,-.5,1.1,-1.1,1.8,-1.8]){
+        const x=r.x+(Math.cos(heading+offset)*Math.min(speed,d/step)+drift.x)*step;
+        const y=r.y+(Math.sin(heading+offset)*Math.min(speed,d/step)+drift.y)*step;
+        if(clearWater(x,y,5)){r.x=x;r.y=y;break;}
+      }
+      if(t.kind==='ski'&&d>12){
+        const back=-t.dir*Math.min(12*step,d-12),p=pose(t.s+back,t.dir);
+        if(clearWater(p.x,p.y,16)){t.s+=back;Object.assign(t,p);}
+      }else if(t.kind==='canoe'){
+        const flow=currentAt(t.x,t.y),x=t.x+flow.x*step,y=t.y+flow.y*step;
+        if(clearWater(x,y,18)){t.x=x;t.y=y;}
+      }
+      t.drive=Math.max(0,(t.drive??0)-step*2);
+      if(r.elapsed>3&&Math.hypot(t.x-r.x,t.y-r.y)<10){
+        if(t.kind==='ski')t.tow={x:r.x,y:r.y,a:t.a};
+        t.rescue=null;t.nextIncident=t.age+22+Math.random()*25;
+      }
+      return true;
+    }
+    if(t.nextIncident===undefined)t.nextIncident=5+Math.random()*24;
+    const position=t.kind==='ski'?t.tow:t;
+    if(t.age<t.nextIncident||!position||position.x<55||position.x>W-55||
+       t.x<55||t.x>W-55||!clearWater(position.x,position.y,12))return false;
+    const sideX=position.x-Math.sin(t.a)*11,sideY=position.y+Math.cos(t.a)*11;
+    const beside=clearWater(sideX,sideY,6);
+    t.rescue={x:beside?sideX:position.x,y:beside?sideY:position.y,elapsed:0};
+    blast(position.x,position.y,'splash',.9);
+    return true;
+  }
+  function trafficWake(t,step){
+    const p=t.wakePosition;
+    t.wakePosition={x:t.x,y:t.y};
+    if(!p||t.rescue)return;
+    const speed=Math.hypot(t.x-p.x,t.y-p.y)/Math.max(.001,step);
+    if(speed<2)return;
+    t.wakeClock=(t.wakeClock??0)+step;
+    if(t.wakeClock<.075)return;
+    t.wakeClock=0;
+    const add=(x,y,a,power,width)=>{
+      wakeTrail.push({x,y,kind:'traffic',age:0,speed:power,turn:a,width});
+    };
+    const power=Math.min(3,speed/28);
+    add(t.x-Math.cos(t.a)*12,t.y-Math.sin(t.a)*12,t.a,power,t.kind==='canoe'||t.kind==='swimmer'?3:7);
+    if(t.tow)add(t.tow.x-Math.cos(t.tow.a)*8,t.tow.y-Math.sin(t.tow.a)*8,t.tow.a,power*.7,4);
+  }
   function updateTraffic(dt){
     if(!channelLength||mode!=='playing')return;
     if(time>=nextArrival){
@@ -1012,6 +1065,8 @@
     const step=dt/1000;
     for(const t of traffic){
       t.age+=step;
+      trafficWake(t,step);
+      if(trafficIncident(t,step))continue;
       if(t.kind==='canoe'||t.kind==='swimmer'){
         for(const b of vessels){
           const dx=t.x-b.x,dy=t.y-b.y,d=Math.hypot(dx,dy),radius=b===ship?boatSize().halfL*.7+12:40;
@@ -1074,8 +1129,22 @@
       });
       t.drive=(t.drive??1)+((blocked?0:1)-(t.drive??1))*Math.min(1,step*6);
       t.s+=t.dir*t.speed*t.drive*step;
-      Object.assign(t,pose(t.s,t.dir));
-      if(t.kind==='banana'||t.kind==='ski')t.tow=pose(t.s-70*t.dir,t.dir);
+      const target=pose(t.s,t.dir),drift=currentAt(t.x,t.y);
+      t.offsetX=((t.offsetX??0)+drift.x*step)*Math.exp(-step*.65);
+      t.offsetY=((t.offsetY??0)+drift.y*step)*Math.exp(-step*.65);
+      const x=target.x+t.offsetX,y=target.y+t.offsetY;
+      if(clearWater(x,y,16))Object.assign(t,{x,y,a:target.a});
+      else {t.offsetX=t.offsetY=0;Object.assign(t,target);}
+      if(t.kind==='banana'||t.kind==='ski'){
+        const q=pose(t.s-70*t.dir,t.dir);
+        const d=currentAt(q.x,q.y);
+        const tx=q.x+t.offsetX+d.x*.8,ty=q.y+t.offsetY+d.y*.8;
+        if(!t.tow)t.tow={...q};
+        const k=Math.min(1,step*3);
+        const nx=t.tow.x+(tx-t.tow.x)*k,ny=t.tow.y+(ty-t.tow.y)*k;
+        if(clearWater(nx,ny,9))Object.assign(t.tow,{x:nx,y:ny,a:Math.atan2(t.y-ny,t.x-nx)});
+        else Object.assign(t.tow,q);
+      }
     }
     traffic=traffic.filter(t=>t.x>-110&&t.x<W+110);
   }
@@ -1089,10 +1158,28 @@
     const line=(x,y,u,v,color,width)=>{
       ctx.strokeStyle=color;ctx.lineWidth=width;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(u,v);ctx.stroke();
     };
+    for(const p of wakeTrail){
+      if(p.kind!=='traffic')continue;
+      const progress=p.age/1700,fade=(1-progress)*.55;
+      ctx.save();ctx.translate(p.x,p.y);ctx.rotate(p.turn);
+      ctx.strokeStyle='rgba(215,255,247,'+fade+')';
+      ctx.lineWidth=1.1*(1-progress)+.3;
+      ctx.beginPath();
+      ctx.moveTo(-2-p.speed*progress,-p.width*(1+progress));
+      ctx.quadraticCurveTo(4,0,-2-p.speed*progress,p.width*(1+progress));
+      ctx.stroke();ctx.restore();
+    }
     for(const t of traffic){
       ctx.save();ctx.lineCap='round';
       const swing=Math.sin(t.age*(t.scared?9:5));
-      if(t.tow){
+      if(t.rescue){
+        const r=t.rescue;
+        oval(r.x,r.y,9,7,'#c8fff24d');
+        oval(r.x,r.y,5,5,'#ffb03d');
+        rider(r.x,r.y,'#ef654a');
+        for(const side of [-1,1])line(r.x,r.y+side*2,r.x+swing*5,r.y+side*8,'#ffc593',2);
+      }
+      if(t.tow&&!t.rescue){
         const q=t.tow;
         line(t.x,t.y,q.x,q.y,'#ffecbc',1);
         ctx.save();ctx.translate(q.x,q.y);ctx.rotate(q.a);
@@ -1118,15 +1205,14 @@
         rider(-2,0,'#289fd7');
         for(const side of [-1,1])line(-1,side*4,-3+side*swing*5,side*12,'#ffc593',2);
       }else if(t.kind==='canoe'){
+        if(t.rescue)ctx.rotate(Math.PI*.12);
         oval(0,1,18,5,'#6d3925');oval(0,0,18,4.5,'#ffb439');oval(0,0,12,3,'#753f20');
+        if(!t.rescue){
         line(-5*swing,-12,5*swing,12,'#ebd1a2',1.5);
         for(const side of [-1,1])oval(side*5*swing,side*12,2,4,'#ee762c');
         rider(0,0,'#37ae99');
-      }else{
-        for(const side of [-1,1]){
-          line(-10,side*5,-10-26*t.drive,side*(5+(6+swing)*t.drive),'#cbfff683',2);
-          line(-14,side*2,-28,side*4,'#ffffffaa',2);
         }
+      }else{
         oval(0,2,17,8,'#103b4666');oval(0,0,18,7.5,'#fbfff4');
         oval(0,0,16,5.5,t.kind==='sport'?'#23adc4':'#f28246');
         rounded(-11,-4,13,8,2,'#204352');rider(-5,0,'#e5d061');
