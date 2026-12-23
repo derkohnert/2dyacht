@@ -576,8 +576,12 @@ body.fullscreen-fallback{overflow:hidden}
 }
 
 @media (orientation:landscape) and (pointer:coarse) and (max-height:700px){
-  #game-frame .control-group.weapons{row-gap:10px;padding-bottom:12px}
-  #game-frame .dual #right-stick{margin-top:10px}
+  #game-frame .control-group.weapons{row-gap:16px;padding-bottom:20px}
+  #game-frame .dual #right-stick{margin-top:16px}
+}
+@media (orientation:portrait) and (pointer:coarse){
+  #game-frame .control-group.weapons{row-gap:16px}
+  #game-frame .dual #right-stick{margin-bottom:12px}
 }
 @media (orientation:portrait) and (pointer:coarse){
   #game-frame #screen-audio{margin-left:max(12px,env(safe-area-inset-left));gap:8px}
