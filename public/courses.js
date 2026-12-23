@@ -40,12 +40,49 @@ function shoreProfile(l,edge,x){
   const seed=l.n*7+(l.course??0)*23+edge*.013+l.difficulty*3;
   const relief=Math.sin(x*.018+seed)+.5*Math.cos(x*.042-seed);
   const rocky=relief>.45;
+  const rockMix=Math.max(0,Math.min(1,(relief-.12)/.65));
+  const variation=(1+Math.sin(x*.075+seed*3))/2;
   return {
     seed,
     rocky,
-    width:rocky?4+5*shoreNoise(x,seed):8+9*(1-relief)+5*shoreNoise(x,seed),
-    shelf:rocky?8+shoreNoise(x,seed)*8:16+12*(1-relief)
+    rockMix,
+    width:(1-rockMix)*(12+8*(1-relief)+4*variation)+rockMix*(6+4*variation),
+    shelf:(1-rockMix)*(17+12*(1-relief))+rockMix*(10+6*variation)
   };
+}
+
+function drawShoreBlend(ctx,l,edge,points,profiles){
+  // Rasterize a continuous gradient across the whole bank. Adjacent columns
+  // share interpolated shoreline heights and widths, so there are no tile seams.
+  const layer=document.createElement('canvas');
+  layer.width=960;layer.height=600;
+  const paint=layer.getContext('2d'),image=paint.createImageData(960,600),data=image.data;
+  const sand=l.sand.match(/[0-9a-f]{2}/gi).map(v=>parseInt(v,16));
+  const sign=edge?1:-1;
+  const mix=(a,b,t)=>a+(b-a)*t;
+  const smooth=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t);};
+  for(let x=0;x<960;x++){
+    const i=Math.floor(x/8),t=(x+.5-i*8)/8;
+    const a=profiles[i],b=profiles[i+1];
+    const shore=mix(points[i][1],points[i+1][1],t);
+    const width=mix(a.width,b.width,t),shelf=mix(a.shelf,b.shelf,t),rock=mix(a.rockMix,b.rockMix,t);
+    const dry=sand.map((v,j)=>mix(v,[151,143,125][j],rock));
+    const wet=[139,119,87].map((v,j)=>mix(v,[102,99,87][j],rock));
+    for(let y=Math.max(0,Math.floor(shore-Math.max(width,shelf)));y<Math.min(600,Math.ceil(shore+Math.max(width,shelf)));y++){
+      const depth=(y+.5-shore)*sign;
+      const p=(y*960+x)*4;
+      if(depth<0){
+        const opacity=(1-smooth(-depth/shelf))*mix(112,52,rock);
+        data[p]=mix(128,142,rock);data[p+1]=mix(214,189,rock);data[p+2]=mix(173,164,rock);data[p+3]=opacity;
+      }else{
+        const u=depth/width,color=smooth(u/.38);
+        for(let j=0;j<3;j++)data[p+j]=mix(wet[j],dry[j],color);
+        data[p+3]=255*(1-smooth((u-.35)/.65));
+      }
+    }
+  }
+  paint.putImageData(image,0,0);
+  ctx.drawImage(layer,0,0);
 }
 
 function drawCoast(ctx,l,grass){
@@ -54,18 +91,6 @@ function drawCoast(ctx,l,grass){
   for(const {edge,points} of l.shores){
     const landward=edge?1:-1;
     const profiles=points.map(([x])=>shoreProfile(l,edge,x));
-    // Soft, uneven shallows follow the actual collision coastline.
-    for(let i=1;i<points.length;i++){
-      const [x0,y0]=points[i-1],[x1,y1]=points[i];
-      const a=profiles[i-1],b=profiles[i],y=(y0+y1)/2;
-      const fade=ctx.createLinearGradient(0,y,0,y-landward*(a.shelf+b.shelf)/2);
-      fade.addColorStop(0,b.rocky?'#8ebda43d':'#80d6ad85');
-      fade.addColorStop(1,'#82d7af00');
-      ctx.fillStyle=fade;
-      ctx.beginPath();ctx.moveTo(x0,y0);ctx.lineTo(x1,y1);
-      ctx.lineTo(x1,y1-landward*b.shelf);ctx.lineTo(x0,y0-landward*a.shelf);
-      ctx.closePath();ctx.fill();
-    }
     ctx.beginPath();
     ctx.moveTo(0,edge);
     for(const [x,y] of points)ctx.lineTo(x,y);
@@ -74,19 +99,9 @@ function drawCoast(ctx,l,grass){
     ctx.save();ctx.clip();
     ctx.fillStyle=grass||'#8aaf77';ctx.fillRect(0,0,960,600);
     ctx.fillStyle=l.tint;ctx.fillRect(0,0,960,600);
-    for(let i=1;i<points.length;i++){
-      const [x0,y0]=points[i-1],[x1,y1]=points[i];
-      const a=profiles[i-1],b=profiles[i],y=(y0+y1)/2;
-      const fade=ctx.createLinearGradient(0,y,0,y+landward*(a.width+b.width)/2);
-      fade.addColorStop(0,b.rocky?'#665b48':'#9d8760');
-      fade.addColorStop(.24,b.rocky?'#918b78':l.sand);
-      fade.addColorStop(.68,b.rocky?'#a699766e':'#e3cf9dbe');
-      fade.addColorStop(1,'#b7b48800');
-      ctx.fillStyle=fade;
-      ctx.beginPath();ctx.moveTo(x0,y0);ctx.lineTo(x1,y1);
-      ctx.lineTo(x1,y1+landward*b.width);ctx.lineTo(x0,y0+landward*a.width);
-      ctx.closePath();ctx.fill();
-    }
+    ctx.restore();
+    drawShoreBlend(ctx,l,edge,points,profiles);
+    ctx.save();ctx.clip();
     // Pebbles, exposed boulders and irregular clumps of dune grass.
     for(let i=0;i<points.length;i++){
       const [x,y]=points[i],profile=profiles[i],seed=profile.seed;

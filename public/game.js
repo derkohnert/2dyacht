@@ -1008,24 +1008,35 @@
   }
   function drawCurrent(){
     const dir=level().currents;
+    function ripple(x,y,angle,alpha,length){
+      if(alpha<=0)return;
+      ctx.save();ctx.translate(x,y);ctx.rotate(angle);
+      ctx.globalAlpha=alpha;
+      const fade=ctx.createLinearGradient(-length,0,length,0);
+      fade.addColorStop(0,'#dbfff500');fade.addColorStop(.28,'#dbfff59e');
+      fade.addColorStop(.65,'#dbfff5c9');fade.addColorStop(1,'#dbfff500');
+      ctx.strokeStyle=fade;ctx.lineWidth=1.6;
+      ctx.beginPath();
+      ctx.moveTo(-length,0);
+      ctx.bezierCurveTo(-length*.45,-5,length*.25,4,length,0);
+      ctx.moveTo(-length*.65,5);
+      ctx.bezierCurveTo(-length*.15,1,length*.45,9,length*.85,5);
+      ctx.stroke();ctx.restore();
+    }
     if(selectedDifficulty===2){
       ctx.save();ctx.lineCap='round';ctx.lineJoin='round';
-      ctx.lineWidth=1.7;ctx.strokeStyle='rgba(220,255,247,.66)';
-      ctx.shadowColor='#164f67';ctx.shadowBlur=2;
       const dx=Math.cos(proCurrentAngle),dy=Math.sin(proCurrentAngle);
       const spacing=96,shiftX=(time*7*dx)%spacing,shiftY=(time*7*dy)%(2*spacing);
       for(let row=-3;row<=9;row++)for(let col=-2;col<=11;col++){
         const x=col*spacing+shiftX+(row%2)*spacing*.5;
         const y=row*spacing+shiftY;
-        if(x<16||x>W-16||y<16||y>H-16||onLand(level(),x,y,15))continue;
-        ctx.save();ctx.translate(x,y);ctx.rotate(proCurrentAngle);
-        const pulse=.72+.28*Math.sin(time*.7+col*1.6+row*.8);
-        ctx.globalAlpha=pulse;
-        ctx.beginPath();ctx.moveTo(-16,0);
-        ctx.quadraticCurveTo(-7,-2,9,0);
-        ctx.lineTo(3,-4);ctx.moveTo(9,0);ctx.lineTo(3,4);
-        ctx.moveTo(-13,6);ctx.quadraticCurveTo(-5,4,0,6);
-        ctx.stroke();ctx.restore();
+        if(x<0||x>=W||y<0||y>=H)continue;
+        const i=Math.floor(x/8),t=(x-i*8)/8;
+        const coast=level().shores.map(b=>b.points[i][1]+(b.points[i+1][1]-b.points[i][1])*t);
+        const distance=Math.min(x,W-x,y-coast[0],coast[1]-y);
+        const edgeFade=Math.max(0,Math.min(1,distance/30));
+        const pulse=.5+.5*Math.sin(time*.8+x*.031+y*.018);
+        ripple(x,y,proCurrentAngle,edgeFade*pulse,21);
       }
       ctx.restore();
     }
@@ -1033,9 +1044,10 @@
     ctx.save();ctx.lineCap='round';
     for(let i=-1;i<=1;i++)for(let s=(time*19+i*21+80)%80;s<channelLength;s+=80){
       const p=pose(dir>0?s:channelLength-s,dir);
-      ctx.save();ctx.translate(p.x,p.y);ctx.rotate(p.a);ctx.translate(0,i*38+3*Math.sin(s*.04));
-      ctx.strokeStyle=i?'#b4fbe87b':'#d6fff6b8';ctx.lineWidth=1.8;
-      ctx.beginPath();ctx.moveTo(-14,0);ctx.lineTo(8,0);ctx.lineTo(3,-3);ctx.moveTo(8,0);ctx.lineTo(3,3);ctx.stroke();ctx.restore();
+      const side=i*38+3*Math.sin(s*.04);
+      const x=p.x-Math.sin(p.a)*side,y=p.y+Math.cos(p.a)*side;
+      const fade=Math.max(0,Math.min(1,s/35,(channelLength-s)/35));
+      ripple(x,y,p.a,fade*(.48+.38*Math.sin(time*.8+s*.026)),18);
     }
     ctx.restore();
   }
