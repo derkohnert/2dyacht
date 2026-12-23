@@ -180,8 +180,61 @@
     noise.connect(filter).connect(gain).connect(bus);
     noise.start(t);noise.stop(t+duration);
   }
+  let nightBus=null,nextCall=0,nightStep=0;
+  function stopNight(){
+    if(nightBus){
+      nightBus.gain.setTargetAtTime(0,audio.currentTime,.015);
+      nightBus=null;
+    }
+    nextCall=0;
+    nightStep=0;
+  }
+  function nightSounds(){
+    if(!soundOn||mode!=='playing'||guide.open||transition||document.hidden||
+       audio.state!=='running'||harborLight(level())!=='night'){
+      if(nightBus)stopNight();
+      return;
+    }
+    const now=audio.currentTime;
+    if(!nightBus){
+      nightBus=audio.createGain();
+      nightBus.connect(audio.destination);
+      nextCall=now+2;
+    }
+    if(now<nextCall)return;
+    const l=level(),step=nightStep++%4;
+    if(step===0){
+      const pitch=360+Math.random()*65;
+      for(const [delay,length,scale] of [[0,.45,1],[.55,.18,.94],[.82,.8,.89]]){
+        const t=now+delay,f=pitch*scale,osc=audio.createOscillator(),gain=audio.createGain();
+        osc.frequency.setValueAtTime(f*.86,t);
+        osc.frequency.linearRampToValueAtTime(f,t+length*.23);
+        osc.frequency.linearRampToValueAtTime(f*.81,t+length);
+        gain.gain.setValueAtTime(0,t);
+        gain.gain.linearRampToValueAtTime(.043,t+length*.22);
+        gain.gain.linearRampToValueAtTime(0,t+length);
+        osc.connect(gain).connect(nightBus);
+        osc.start(t);osc.stop(t+length);
+      }
+    }else if(step===2&&l.mission===2){
+      // Glass lanterns at the festival.
+      [1046,1568,1318].forEach((f,i)=>{
+        voice(f,1.3,'sine',.018,f,i*.32,nightBus);
+        voice(f*2.7,.35,'sine',.004,f*2.7,i*.32,nightBus);
+      });
+    }else if(step===2&&l.n>=18){
+      for(const f of [110,164,220])voice(f,1.9,'sine',.022,f*.98,0,nightBus);
+    }else{
+      const f=3500+Math.random()*700;
+      for(let i=0;i<3;i++)for(let j=0;j<4;j++)
+        voice(f,.055,'sine',.005,f*1.07,i*.55+j*.074,nightBus);
+      spray(850,1.7,.026,.1,nightBus);
+    }
+    nextCall=now+4+Math.random()*4;
+  }
   function engineSound(){
     if(!audio)return;
+    nightSounds();
     const active=soundOn&&mode==='playing'&&!guide.open&&!transition&&!boarding&&!document.hidden;
     const load=active?Math.min(1,ship.thrust+.45*Math.abs(ship.sideJet)+.35*Math.abs(ship.bowJet)):0;
     if(!engine){
@@ -440,6 +493,7 @@
     }
     if(level().n===19){mode='won';jingle('win');setOverlay('HAFEN-TAXI · FERTIG','Was für eine Fahrt!',`Du hast alle 20 Level auf ${difficultyNames[selectedDifficulty]} gemeistert und ${score} Punkte gesammelt.`,'Nochmal spielen',()=>start(),'✦');return;}beginTransition();levelIndex++;resetLevel();mode='playing';$('#overlay').classList.add('hidden');updateHud();message(`Code für Level ${level().n}: ${levelCode(levels[levelIndex-1])}`);}
   function resetLevel(){
+    stopNight();
     emptyTripMs=0;
     landed=[];highlights=[];repairOffered=false;repairChallenge=null;cargoPlan=null;
     const l=level();
