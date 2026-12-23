@@ -503,6 +503,7 @@
     l.rocks=l.initial.rocks.slice();
     l.buoys=l.initial.buoys.slice();
     l.bases=l.initial.bases.map(b=>({...b}));
+    resetLandDamage(l);
     time=readyAt=victoryTime=0;pendingWeapon=null;lostPassengers=[];ship={x:l.start[0],y:l.start[1],a:Math.atan2(l.drop[1]-l.start[1],l.drop[0]-l.start[0]),v:0,sway:0,thrust:0,engineDir:1,sideJet:0,bowJet:0,sternJet:0,steerPower:0,planing:false,planingPulse:0,planingCycle:0,turboWait:0,scrapes:0,energy:2,turbo:100,refillAt:0,cannon:6+Math.floor(l.n/2),torpedo:2+Math.floor(l.n/5)};weaponMode='cannon';passengerCount=0;routeStage=0;boarding=null;chargingAt=0;fireHeld=false;enemies=l.enemies.map((e,i)=>({...e,reloadDuration:e.shotClock,v:0,sway:0,sideJet:0,bowJet:0,sternJet:0,hp:2,weapon:"cannon",rounds:0,refillAt:0,cannon:ship.cannon,torpedo:ship.torpedo,type:(l.n+i+2)%3}));placeAtDock(l);placeEnemies();placeCharges();resetTraffic();weaponAngle=ship.a;projectiles=[];effects=[];wakeTrail=[];aimVisibleUntil=time*1000+2100;updateHud();}
   function distance(a,b){return Math.hypot(a[0]-ship.x,a[1]-ship.y);}
   function personPosition(d,i){return [d[0]+(i%4)*12-18,d[1]-43-Math.floor(i/4)*10];}
@@ -1640,11 +1641,25 @@
     ctx.textAlign='center';ctx.font='bold 12px system-ui';ctx.fillText(label,0,-71);ctx.restore();
   }
   let landed=[];
+  function fleeingPosition(x,y){
+    const l=level();
+    return shoreFlight(l,x,y,time,W,H,(u,v)=>onLand(l,u,v));
+  }
+  function drawShorePerson(x,y,i){
+    const p=fleeingPosition(x,y);
+    if(p.running){
+      const swing=Math.sin(anim*.017+i)*5;
+      ctx.strokeStyle='#4d4036';ctx.lineWidth=2;ctx.beginPath();
+      ctx.moveTo(p.x,p.y+2);ctx.lineTo(p.x+swing,p.y+8);
+      ctx.moveTo(p.x,p.y+2);ctx.lineTo(p.x-swing,p.y+8);ctx.stroke();
+    }
+    drawPerson(p.x,p.y,i);
+  }
   function drawLanded(){
     for(const entry of landed){
       const progress=Math.min(1,(anim-entry.at)/3500);
       if(entry.item && !entry.item.person)drawCrate(entry.x,entry.y,entry.item);
-      else drawPerson(entry.x,entry.y-progress*38,entry.index);
+      else drawShorePerson(entry.x,entry.y-progress*38,entry.index);
     }
   }
   function drawPassengers(){
@@ -1671,7 +1686,8 @@
     for(let i=0;i<level().count;i++){
       const t=Math.max(0,Math.min(1,(walk-i*.044)/(1-(level().count-1)*.044)));
       const phase=b.kind==='pickup'?t:b.kind==='drop'?1-t:Math.abs(2*t-1);
-      const path=[personPosition(dock,i),[bx,hinge],[bx,end],seat(i)];
+      const shore=fleeingPosition(...personPosition(dock,i));
+      const path=[[shore.x,shore.y],[bx,hinge],[bx,end],seat(i)];
       const j=Math.min(2,Math.floor(phase*3)),u=phase*3-j;
       const [x,y]=path[j],[ex,ey]=path[j+1];
       drawPerson(x+(ex-x)*u,y+(ey-y)*u,i);
@@ -1716,7 +1732,11 @@
     const waiting=level().docks.map((_,i)=>freightWaiting(i));
     waiting.forEach((items,i)=>items.forEach((item,index)=>{
       if(b?.load.includes(item))return;
-      drawFreightItem(...freightShorePosition(level().docks[i],index),item);
+      const shore=freightShorePosition(level().docks[i],index);
+      if(item.person){
+        const p=fleeingPosition(...shore);
+        drawFreightItem(p.x,p.y,item);
+      }else drawFreightItem(...shore,item);
     }));
     for(const item of aboard){
       if(b?.unload.includes(item))continue;
@@ -1734,6 +1754,7 @@
     const future=freightDeckPositions(aboard.filter(item=>!b.unload.includes(item)).concat(b.load));
     const travel=Math.max(0,Math.min(1,(p-.18)/.7));
     const transfer=(item,shore,position,t)=>{
+      if(item.person){const p=fleeingPosition(...shore);shore=[p.x,p.y];}
       const path=[shore,[bx,hinge],[bx,end],position],j=Math.min(2,Math.floor(t*3)),u=t*3-j;
       const [x,y]=path[j],[xx,yy]=path[j+1];
       drawFreightItem(x+(xx-x)*u,y+(yy-y)*u,item);
@@ -2085,8 +2106,8 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
     ctx.fillStyle=light==='night'?'#080f3055':'#47234233';
     ctx.fillRect(0,0,W,H);
     ctx.globalCompositeOperation='lighter';
-    for(const [x,y] of houses){
-      if(l.bases.some(b=>b.x===x&&b.y===y&&!b.alive))continue;
+    for(const {x,y,damage=0} of houses){
+      if(damage>=.7||l.bases.some(b=>b.x===x&&b.y===y&&!b.alive))continue;
       harborLamp(x+12,y+15,'#ffb148',24,null);
       ctx.fillStyle='#ffcf79';
       for(const dx of [9,13])for(const dy of [11,16])ctx.fillRect(x+dx,y+dy,3,4);
@@ -2116,10 +2137,17 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
     }
     drawTraffic();l.docks.forEach((d,i)=>{const target=mode!=='victory'&&!lostPassengers.length&&(l.freight?freightDockActive(i):routeStage===0?i===0:l.via?(routeStage===1?i===1:i===2):i===1),label=l.freight?freightDockLabel(i):i===0?'ABHOLEN':l.via&&i===1?'STOPP B':l.via?'ZIEL C':'ZIEL';drawDock(d[0],d[1],target,label);});l.buoys.forEach(([x,y],i)=>drawBuoy(x,y,i));l.rocks.forEach(r=>drawRock(...r));
     drawCharges();
-    const houseSpots=[[56,42,'#e7d8b8'],[793,45,'#dfc99e'],[55,525,'#dfc99e'],[824,524,'#dcc39a']];for(const [x,y,c] of houseSpots)drawBuilding(x,y,c,l.bases.find(b=>b.x===x&&b.y===y));
-    drawVillage(ctx,l,ship,traffic,anim,light);
-    drawHarborLights(l,houseSpots,light);
-    for(const enemy of enemies)if(enemy.alive||time-enemy.sunkAt<2.6)drawEnemy(enemy);if(!l.freight&&routeStage===0&&!boarding){for(let i=0;i<l.count;i++){const [x,y]=personPosition(l.pickup,i);drawPerson(x,y,i);}}
+    drawLandScars(ctx,l);
+    for(const h of l.houses){
+      const base=l.bases.find(b=>b.x===h.x&&b.y===h.y);
+      const damage=Math.max(h.damage??0,base?1-base.hp/2:0);
+      if(damage<1)drawBuilding(h.x,h.y,h.color,base);
+      if(damage>0)drawLandRubble(ctx,h.x+27,h.y+9,26,19,damage);
+    }
+    drawVillage(ctx,l,ship,traffic,anim,light,time,fleeingPosition);
+    drawHarborLights(l,l.houses,light);
+    drawLandFires(ctx,l,time,anim);
+    for(const enemy of enemies)if(enemy.alive||time-enemy.sunkAt<2.6)drawEnemy(enemy);if(!l.freight&&routeStage===0&&!boarding){for(let i=0;i<l.count;i++){const [x,y]=personPosition(l.pickup,i);drawShorePerson(x,y,i);}}
     drawAim();drawShip();drawPassengers();if(time<(ship.panicUntil||0)&&(passengerCount||freightOnboard().some(item=>item.person))){ctx.save();ctx.font="bold 12px system-ui";ctx.textAlign="center";ctx.fillStyle="#fff2bd";ctx.strokeStyle="#17313a";ctx.lineWidth=3;const cry=["Achtung!","Hilfe!","Oh nein!"][Math.floor((ship.panicUntil||0)*2)%3];ctx.strokeText(cry,ship.x,ship.y-42);ctx.fillText(cry,ship.x,ship.y-42);ctx.restore();}drawDockGuide();drawRescue();drawCombat();drawWildlife();drawHighlights();if(mode==='victory')drawVictory();drawTransition();drawTimers();
   }
   let readyAt=0,pendingWeapon=null,victoryTime=0;
@@ -2205,7 +2233,45 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
     jingle('torpedo');
   }
   function blast(x,y,kind='blast',power=1){effects.push({x,y,kind,life:kind==='debris'?1500:700,power});jingle(kind==='splash'?'splash':'impact');}
-  function hitBuilding(base,shot){base.hp-=shot.kind==='torpedo'||shot.power>=.68?2:1;if(base.hp<=0){base.alive=false;score+=250;effects.push({x:base.x+27,y:base.y+8,kind:'debris',life:1600,power:1});message('Feindliches Gebäude zerstört · +250 Punkte');}else{score+=40;message('Gebäude getroffen · noch ein Treffer!');}updateHud();}
+  function hitBuilding(base,shot){
+    if(!base.alive)return;
+    base.hp=Math.max(0,base.hp-(shot.kind==='torpedo'||shot.power>=.68?2:1));
+    if(base.hp<=0){
+      base.alive=false;
+      effects.push({x:base.x+27,y:base.y+8,kind:'debris',life:1600,power:1});
+      if(!shot.hostile){score+=250;message('Feindliches Gebäude zerstört · +250 Punkte');}
+    }else if(!shot.hostile){score+=40;message('Gebäude getroffen · noch ein Treffer!');}
+    updateHud();
+  }
+  function cannonLandImpact(p,x,y){
+    const l=level(),targets=landTargets(l);
+    if(!onLand(l,x,y)&&!targets.some(t=>targetDistance(t,x,y)<=3))return false;
+    const radius=30+32*p.power;
+    const impact={x,y,radius,at:time,dangerUntil:time+12};
+    l.landImpacts.push(impact);
+    if(l.landImpacts.length>48)l.landImpacts.shift();
+    blast(x,y,'blast',1.25+p.power*.85);
+    effects.push({x,y,kind:'debris',life:1600,power:1+p.power*.6});
+    for(const t of targets){
+      const {object,base}=t,d=targetDistance(t,x,y);
+      if(d>=radius||object.damage>=1||(base&&!base.alive))continue;
+      const direct=d<=4;
+      const damage=direct?.65+.75*p.power:(.35+.4*p.power)*(1-d/radius);
+      const previous=object.damage??0;
+      object.damage=Math.min(1,previous+damage);
+      if(base&&base.alive&&(damage>=.28||object.damage>=1)){
+        hitBuilding(base,{...p,power:object.damage>=1?.68:0});
+        object.damage=Math.max(object.damage,1-base.hp/2);
+      }
+      if(object.damage>=1&&previous<1)object.destroyedAt=time;
+      const flammable=object.kind!==3;
+      if(flammable&&Math.random()<(direct?.38+.3*p.power:.18*damage)){
+        object.burnUntil=Math.max(object.burnUntil??0,time+16+Math.random()*14);
+        impact.dangerUntil=Math.max(impact.dangerUntil,object.burnUntil+2);
+      }
+    }
+    return true;
+  }
   // Both hull types have two health units. Measure the blast from the nearest edge.
   function hullDistance(hull,x,y){
     let best=Infinity;
@@ -2288,6 +2354,7 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
       const x=p.x+p.vx*tip,y=p.y+p.vy*tip;
       if(torpedo&&coastImpact(p,x,y,r))continue;
       const footprint=[[x-r,y-r],[x+r,y-r],[x+r,y+r],[x-r,y+r]];
+      if(!torpedo&&cannonLandImpact(p,x,y)){p.dead=true;continue;}
       if(p.hostile){
         const hull=boatHull();
         if(contact(footprint,hull)){
