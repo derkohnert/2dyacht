@@ -602,7 +602,14 @@ body.fullscreen-fallback{overflow:hidden}
 #zoom-button{display:none}
 @media (pointer:coarse){#game-frame #zoom-button{display:block;position:absolute;z-index:5;right:10px;top:10px;min-width:44px;min-height:44px;border:1px solid #a4d5c9;border-radius:10px;background:#123d4be8;color:#fff;font-size:21px;touch-action:manipulation}#game-frame #zoom-button[aria-pressed="true"]{background:#a55720}}
 #difficulty-picker #course{display:none}
-#difficulty-picker #go-to{display:block;width:100%;margin-top:9px;border-radius:9px;border:1px solid #90cdb888;background:#19505b;color:#fff4d8;font:700 14px system-ui;cursor:pointer}
+#go-to{display:none}
+.welcome #go-to{display:block;width:90%;margin:8px auto 0;border-radius:9px;background:#a9e3d3;color:#12333c;font-size:15px}
+#overlay.welcome{overflow-y:auto;align-items:safe center}
+@media (max-height:600px) and (orientation:landscape){
+  .welcome #go-to,.welcome #start-full,.welcome #primary-button{padding:6px;margin-top:4px}
+  .welcome #overlay-title{font-size:23px}
+  .welcome .code-feedback{display:none}
+}
 #destinations{width:min(540px,94vw);max-height:86dvh;overflow:auto;overscroll-behavior:contain;background:#102e3a;color:#fff4d8;border:1px solid #75b9ad;border-radius:16px;padding:0 16px 18px}
 #destinations::backdrop{background:#041a22ce}
 #destinations[open]{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}

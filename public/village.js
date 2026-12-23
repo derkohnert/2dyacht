@@ -26,9 +26,11 @@ function resetLandDamage(l){
 
 function landTargets(l){
   return [
-    ...l.houses.map(h=>({object:h,x:h.x+27,y:h.y+9,rx:30,ry:22,
-      base:l.bases.find(b=>b.x===h.x&&b.y===h.y)})),
-    ...l.village.map(p=>({object:p,x:p.x,y:p.y,rx:[22,30,18,24,30,25,33][p.kind],ry:p.kind===1?25:19}))
+    ...l.houses.map(h=>{
+      const base=l.bases.find(b=>b.x===h.x&&b.y===h.y);
+      return {object:h,x:h.x+27,y:h.y+9,rx:base?30:20,ry:base?22:15,base};
+    }),
+    ...l.village.map(p=>({object:p,x:p.x,y:p.y-(p.kind>=7?18:0),rx:[15,20,12,16,21,17,33,10,29][p.kind],ry:p.kind>=7?28:p.kind===6?19:14}))
   ];
 }
 
@@ -96,9 +98,11 @@ function drawLandScars(c,l){
 
 function drawLandFires(c,l,time,anim){
   for(const {object,x,y} of landTargets(l)){
-    if(!(object.burnUntil>time))continue;
-    const intensity=Math.min(1,(object.burnUntil-time)/4),phase=anim*.006;
+    const burning=object.burnUntil>time;
+    if(!burning&&!(object.smokeUntil>time))continue;
+    const intensity=burning?1:Math.min(.7,(object.smokeUntil-time)/5),phase=anim*.006;
     c.save();c.globalAlpha=intensity;
+    if(burning){
     const glow=c.createRadialGradient(x,y,1,x,y,30);
     glow.addColorStop(0,'#ffb34799');glow.addColorStop(1,'#ff571800');
     c.fillStyle=glow;c.beginPath();c.arc(x,y,30,0,Math.PI*2);c.fill();
@@ -107,6 +111,7 @@ function drawLandFires(c,l,time,anim){
       c.fillStyle=i%2?'#ff8b23':'#ffd05d';c.beginPath();c.moveTo(u-5,v);
       c.quadraticCurveTo(u-7,v-height*.6,u+Math.sin(phase+i)*5,v-height);
       c.quadraticCurveTo(u+7,v-height*.35,u+5,v);c.closePath();c.fill();
+    }
     }
     for(let i=0;i<7;i++){
       const p=(phase*.13+i/7)%1;
@@ -126,7 +131,9 @@ function drawVillage(c,l,ship,traffic,anim,light,time,flee){
   for(const plot of l.village){
     const {x,y,kind,damage=0}=plot;
     if(damage>=1){drawLandRubble(c,x,y,30,20,damage);continue;}
+    if(kind>=7)continue;
     c.save();c.translate(x,y);
+    if(kind!==6)c.scale(.68,.68);
     oval(2,4,32,14,'#41332544');
     if(kind===6){
       oval(0,0,33,19,'#d7c6a4');
@@ -154,7 +161,11 @@ function drawVillage(c,l,ship,traffic,anim,light,time,flee){
       const w=[17,26,13,0,0,21][kind],h=kind===1?25:16;
       rect(-w,12-h,w*2,h,['#edbd8a','#c87853','#e8ddbd','','','#9dc6bd'][kind]);
       for(let u=-w+4;u<w-4;u+=9)for(let v=15-h;v<8;v+=9){
-        rect(u-1,v-1,6,7,'#694f44');rect(u,v,4,5,pane);
+        rect(u-1,v-1,6,7,'#694f44');
+        if(dark&&Math.sin(x+u*5+v)>-.65){
+          c.shadowBlur=3+Math.sin(t*1.6+x+u);c.shadowColor='#ffad48';
+          rect(u,v,4,5,Math.cos(x+v+u)>0?'#ffd180':pane);c.shadowBlur=0;
+        }else rect(u,v,4,5,'#365361');
       }
       rect(-3,3,6,9,'#674139');
       rect(w-7,4-h,4,9,'#914d3a');
