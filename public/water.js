@@ -34,6 +34,53 @@ function makeDepthField(level){
   }};
 }
 
+const swellSpacing=99;
+function swellLine(x,t){
+  return t*8.5-x*.24+10*Math.sin(x*.018+t*.23)+4*Math.cos(x*.035-t*.28);
+}
+
+function drawSwell(c,depth,t,strength,night){
+  const offset=(t*8.5)%swellSpacing;
+  c.save();
+  c.lineJoin='round';
+  for(let row=-1;row<=9;row++){
+    const crest=[];
+    let visible=false;
+    for(let x=0;x<=960;x+=4){
+      const y=row*swellSpacing+offset+swellLine(x,t)-t*8.5;
+      const height=depth.at(x,y)*strength;
+      if(height>.02)visible=true;
+      const curl=.64+.24*Math.cos(x*.043+y*.013)+.12*Math.sin(x*.19-t*.46);
+      crest.push({x,y,height,curl});
+    }
+    if(!visible)continue;
+    // Broad shaded face, a translucent lip and a broken cap of foam.
+    for(const [top,bottom,color] of [[-12,22,'#073b5b28'],[-12,14,'#06345244'],
+      [-14,-3,'#4fc3cb59'],[-15,-8,'#a5e9df87'],[-15,-11,'#e1fff4ce']]){
+      c.fillStyle=color;
+      c.globalAlpha=night?.61:1;
+      let start=0;
+      while(start<crest.length){
+        while(start<crest.length&&crest[start].height<=.02)start++;
+        if(start===crest.length)break;
+        let end=start;
+        c.beginPath();
+        while(end<crest.length&&crest[end].height>.02){
+          const p=crest[end++];
+          c.lineTo(p.x,p.y+top*p.height*p.curl);
+        }
+        for(let i=end-1;i>=start;i--){
+          const p=crest[i];
+          c.lineTo(p.x,p.y+bottom*p.height*p.curl);
+        }
+        c.closePath();c.fill();
+        start=end;
+      }
+    }
+  }
+  c.restore();
+}
+
 // Only the water pass uses WebGL. The game canvas keeps its 2D context.
 function makeWaterRenderer(width,height,onLoss){
   const surface=document.createElement('canvas');
@@ -75,22 +122,20 @@ function makeWaterRenderer(width,height,onLoss){
       vec2 b=texture(noiseMap,p*vec2(.00072,.0016)+a*.004+t*vec2(-.005,.004)).rg-.5;
       vec2 ripple=a*.68+b*.32;
       float deep=texture(depthMap,(pixel*.25+.5)/vec2(241.,151.)).a*swell;
-      float phase=p.y*.127+p.x*.039-t*1.52+1.25*sin(p.x*.026+t*.34)+.65*a.x;
+      float phase=p.y*.085+p.x*.027-t*.65+1.25*sin(p.x*.026+t*.34)+.65*a.x;
       float crest=sin(phase);
       float group=sin(p.x*.032+p.y*.016-t*.57)+.64*cos(p.y*.059-t*.48+p.x*.011);
       float shelf=smoothstep(.02,.94,map.b);
       vec3 sea=mix(vec3(.125,.52,.57),vec3(.055,.327,.455),deep);
       sea=mix(sea,vec3(.28,.71,.64),shelf*.65);
-      sea+=vec3(.55,.89,1.)*(ripple.y*.072+crest*(.016+.037*deep)+.014*group);
-      float breaker=smoothstep(.80-.57*deep,1.52-.5*deep,group+.21*b.x);
-      float surf=smoothstep(.971-.04*deep,.999,crest)*breaker*(.82+.34*b.y);
+      sea+=vec3(.55,.89,1.)*(ripple.y*.058+crest*.014+.01*group);
       vec2 dir=vec2(cos(boat.z),sin(boat.z));
       vec2 rel=pixel-boat.xy;
       float aft=-dot(rel,dir);
       float side=abs(dot(rel,vec2(-dir.y,dir.x)));
       float wake=(1.-smoothstep(1.,9.,abs(side-9.-aft*.26+ripple.y*9.)))
         *smoothstep(0.,28.,aft)*(1.-smoothstep(28.,144.,aft))*boat.w;
-      float foam=clamp(surf*(.48+.38*deep)*mix(1.,.52,night)+wake*(.48+.28*ripple.x),0.,1.);
+      float foam=clamp(wake*(.48+.28*ripple.x)*mix(1.,.72,night),0.,1.);
       color=vec4(mix(sea,vec3(.88,1.,.96),foam),1.);
     }`);
   gl.linkProgram(program);

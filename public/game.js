@@ -1100,8 +1100,7 @@
         const coast=level().shores.map(b=>b.points[i][1]+(b.points[i+1][1]-b.points[i][1])*t);
         const distance=Math.min(x,W-x,y-coast[0],coast[1]-y);
         const edgeFade=Math.max(0,Math.min(1,distance/30));
-        const pulse=.5+.5*Math.sin(time*.8+x*.031+y*.018);
-        ripple(x,y,proCurrentAngle,edgeFade*pulse,21);
+        ripple(x,y,proCurrentAngle,edgeFade*.39,21);
       }
       ctx.restore();
     }
@@ -1112,7 +1111,7 @@
       const side=i*38+3*Math.sin(s*.04);
       const x=p.x-Math.sin(p.a)*side,y=p.y+Math.cos(p.a)*side;
       const fade=Math.max(0,Math.min(1,s/35,(channelLength-s)/35));
-      ripple(x,y,p.a,fade*(.48+.38*Math.sin(time*.8+s*.026)),18);
+      ripple(x,y,p.a,fade*.5,18);
     }
     ctx.restore();
   }
@@ -1567,6 +1566,7 @@
       try{renderWater(ctx,level(),channel,ship,anim*.001,harborLight(level())==='night',swellStrength());}catch(error){fallback(error);}
     }
     if(!gpuActive)drawClassicWater();
+    if(swellStrength())drawSwell(ctx,level().depth,anim*.001,swellStrength(),harborLight(level())==='night');
     drawWaterDetails();
   }
   function drawClassicWater(){
@@ -1587,34 +1587,8 @@
       ctx.save();
       ctx.globalAlpha=.58*swellStrength();
       ctx.drawImage(level().depth.layer,-2,-2,W+4,H+4);
-      ctx.strokeStyle='#e2fff9';ctx.lineCap='round';
-      for(let i=0;i<100;i++){
-        const phase=(t*.24+i*.618)%1,x=i*193.3%W,y=i*117.6%H+phase*47-24;
-        const wave=level().depth.at(x,y)*swellStrength()*Math.sin(phase*Math.PI);
-        if(wave<.06)continue;
-        ctx.globalAlpha=wave*.68;ctx.lineWidth=1+wave;
-        ctx.beginPath();ctx.moveTo(x-25*wave,y+3);
-        ctx.quadraticCurveTo(x,y-5,x+25*wave,y-3);ctx.stroke();
-      }
       ctx.restore();
     }
-    if(harborLight(level())==='night')return;
-    ctx.save();
-    ctx.lineCap='round';
-    ctx.strokeStyle='#e2fff6';
-    for(let i=0;i<195;i++){
-      const phase=t*(.8+i%7*.12)+i*4.9;
-      const glint=Math.max(0,Math.sin(phase));
-      if(!glint)continue;
-      const x=(i*173.7)%W+7*Math.sin(phase*.5),y=(i*97.3)%H+3*Math.cos(phase);
-      const width=(3+i%15)*glint;
-      ctx.globalAlpha=glint*glint*.49;
-      ctx.lineWidth=.6+i%3*.34;
-      ctx.beginPath();ctx.moveTo(x-width,y);
-      ctx.quadraticCurveTo(x,y+3*Math.sin(phase*2),x+width,y-1);
-      ctx.moveTo(x-3,y+3);ctx.lineTo(x+width*.5,y+2);ctx.stroke();
-    }
-    ctx.restore();
   }
   function drawWaterDetails(){
     // Schools of fish below the wake, clipped by the land drawn afterwards.
@@ -2733,10 +2707,10 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
     const error=Math.atan2(Math.sin(bearing),Math.cos(bearing));
     const delta=direct?Math.max(-dt*.0045,Math.min(dt*.0045,error)):steer*rudder*dt*.06;
     const swell=level().depth.at(ship.x,ship.y)*swellStrength();
-    const wave=ship.y*.127+ship.x*.039-anim*.00152+1.25*Math.sin(ship.x*.026+anim*.00034);
-    ship.roll=swell*Math.sin(wave);
+    const wave=(ship.y-swellLine(ship.x,anim*.001))*Math.PI*2/swellSpacing;
+    ship.roll=swell*Math.cos(wave);
     const rotation=(delta+(ship.bowJet-ship.sternJet)*.00016*dt)*(1-.24*swell)
-      +dt*.000067*swell*Math.cos(wave);
+      -dt*.000067*swell*Math.sin(wave);
     if(rotation)turnHull(rotation*(ship.rudderDamage?.28:1));
     weaponAngle+=ship.a-oldAngle;
     const driveTarget=throttle!==0?Math.abs(throttle):(turbo?.68:0),ramp=big?680:290;ship.engineDir=throttle<0?-1:1;ship.thrust+=(driveTarget-ship.thrust)*Math.min(1,dt/ramp);
