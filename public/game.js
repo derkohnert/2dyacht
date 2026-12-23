@@ -583,6 +583,7 @@
     l.bases=l.initial.bases.map(b=>({...b}));
     resetLandDamage(l);
     resetCoastLife(l);
+    l.depth??=makeDepthField(l);
     time=readyAt=victoryTime=0;pendingWeapon=null;lostPassengers=[];ship={x:l.start[0],y:l.start[1],a:Math.atan2(l.drop[1]-l.start[1],l.drop[0]-l.start[0]),v:0,sway:0,thrust:0,engineDir:1,sideJet:0,bowJet:0,sternJet:0,steerPower:0,planing:false,planingPulse:0,planingCycle:0,turboWait:0,scrapes:0,energy:2,turbo:100,refillAt:0,cannon:6+Math.floor(l.n/2),torpedo:2+Math.floor(l.n/5)};weaponMode='cannon';passengerCount=0;routeStage=0;boarding=null;chargingAt=0;fireHeld=false;enemies=l.enemies.map((e,i)=>({...e,reloadDuration:e.shotClock,v:0,sway:0,sideJet:0,bowJet:0,sternJet:0,hp:2,weapon:"cannon",rounds:0,refillAt:0,cannon:ship.cannon,torpedo:ship.torpedo,type:(l.n+i+2)%3}));placeAtDock(l);placeEnemies();placeCharges();resetTraffic();weaponAngle=ship.a;projectiles=[];effects=[];wakeTrail=[];aimVisibleUntil=time*1000+2100;updateHud();}
   function distance(a,b){return Math.hypot(a[0]-ship.x,a[1]-ship.y);}
   function personPosition(d,i){return [d[0]+(i%4)*12-18,d[1]-43-Math.floor(i/4)*10];}
@@ -1558,9 +1559,12 @@
     ctx.drawImage(coastCache.layer,0,0,W,H);
     drawShoreWaves(ctx,l,anim*.001);
   }
+  function swellStrength(){
+    return [0,.76,1][selectedDifficulty];
+  }
   function drawWater(){
     if(gpuActive){
-      try{renderWater(ctx,level(),channel,ship,anim*.001,harborLight(level())==='night');}catch(error){fallback(error);}
+      try{renderWater(ctx,level(),channel,ship,anim*.001,harborLight(level())==='night',swellStrength());}catch(error){fallback(error);}
     }
     if(!gpuActive)drawClassicWater();
     drawWaterDetails();
@@ -1579,6 +1583,21 @@
     depth.addColorStop(.52,'#00486050');
     depth.addColorStop(1,'#0c637b24');
     ctx.fillStyle=depth;ctx.fillRect(0,0,W,H);
+    if(swellStrength()){
+      ctx.save();
+      ctx.globalAlpha=.58*swellStrength();
+      ctx.drawImage(level().depth.layer,-2,-2,W+4,H+4);
+      ctx.strokeStyle='#e2fff9';ctx.lineCap='round';
+      for(let i=0;i<100;i++){
+        const phase=(t*.24+i*.618)%1,x=i*193.3%W,y=i*117.6%H+phase*47-24;
+        const wave=level().depth.at(x,y)*swellStrength()*Math.sin(phase*Math.PI);
+        if(wave<.06)continue;
+        ctx.globalAlpha=wave*.68;ctx.lineWidth=1+wave;
+        ctx.beginPath();ctx.moveTo(x-25*wave,y+3);
+        ctx.quadraticCurveTo(x,y-5,x+25*wave,y-3);ctx.stroke();
+      }
+      ctx.restore();
+    }
     if(harborLight(level())==='night')return;
     ctx.save();
     ctx.lineCap='round';
@@ -1720,7 +1739,11 @@
     ctx.globalAlpha=1-depth;
     ctx.beginPath();ctx.rect(-L-30,-60,front+L+30,120);ctx.clip();
   }
-  function drawShip(){const big=level().n>=3,sprite=level().n>=7?art.assault:big?art.pilot:art.taxi,sinking=mode==='sinking'||mode==='sunk';if(sprite.complete&&sprite.naturalWidth){ctx.save();ctx.translate(ship.x,ship.y);ctx.rotate(ship.a);const bw=level().n>=7?120:big?112:78,bh=level().n>=7?47:big?42:29,stern=-bw*.48;if(sinking)submerge(sinkingElapsed/2600,bw/2);
+  function drawShip(){const big=level().n>=3,sprite=level().n>=7?art.assault:big?art.pilot:art.taxi,sinking=mode==='sinking'||mode==='sunk';if(sprite.complete&&sprite.naturalWidth){ctx.save();ctx.translate(ship.x,ship.y);ctx.rotate(ship.a);
+      const roll=ship.roll||0;
+      ctx.translate(0,roll*2.4);
+      ctx.transform(1,roll*.027,0,1-.08*Math.abs(roll),0,0);
+      const bw=level().n>=7?120:big?112:78,bh=level().n>=7?47:big?42:29,stern=-bw*.48;if(sinking)submerge(sinkingElapsed/2600,bw/2);
       const direction=ship.engineDir<0?1:-1,drivePower=Math.min(1,ship.thrust*(ship.turboing?1.45:1));if(direction<0)drawPlume(stern,0,-1,0,drivePower);
       else for(const side of [-1,1])drawPlume(stern*.74,side*bh*.4,.88,side*.48,drivePower*.85);
       if(Math.abs(ship.sideJet)>.04){const side=Math.sign(ship.sideJet);drawPlume(0,-side*bh*.39,0,-side,Math.abs(ship.sideJet));}if(big&&Math.abs(ship.bowJet)>.04)drawPlume(bw*.36,0,0,-Math.sign(ship.bowJet),Math.abs(ship.bowJet));if(big&&Math.abs(ship.sternJet)>.04)drawPlume(-bw*.36,0,0,-Math.sign(ship.sternJet),Math.abs(ship.sternJet));
@@ -2709,7 +2732,11 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
     const bearing=Math.atan2(y,x)-ship.a;
     const error=Math.atan2(Math.sin(bearing),Math.cos(bearing));
     const delta=direct?Math.max(-dt*.0045,Math.min(dt*.0045,error)):steer*rudder*dt*.06;
-    const rotation=delta+(ship.bowJet-ship.sternJet)*.00016*dt;
+    const swell=level().depth.at(ship.x,ship.y)*swellStrength();
+    const wave=ship.y*.127+ship.x*.039-anim*.00152+1.25*Math.sin(ship.x*.026+anim*.00034);
+    ship.roll=swell*Math.sin(wave);
+    const rotation=(delta+(ship.bowJet-ship.sternJet)*.00016*dt)*(1-.24*swell)
+      +dt*.000067*swell*Math.cos(wave);
     if(rotation)turnHull(rotation*(ship.rudderDamage?.28:1));
     weaponAngle+=ship.a-oldAngle;
     const driveTarget=throttle!==0?Math.abs(throttle):(turbo?.68:0),ramp=big?680:290;ship.engineDir=throttle<0?-1:1;ship.thrust+=(driveTarget-ship.thrust)*Math.min(1,dt/ramp);
@@ -2718,7 +2745,7 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
     if(direct){
       // Project the requested compass heading onto the rotating hull axes.
       const speed=(turbo?4.25:big?3.72:2.8)*throttle;
-      const response=1-Math.exp(-dt/(ship.rudderDamage?950:160));
+      const response=1-Math.exp(-dt/((ship.rudderDamage?950:160)*(1+.55*swell)));
       const heading=Math.atan2(y,x)-ship.a;
       const previousSpeed=ship.directSpeed??0;
       const next=previousSpeed+(speed-previousSpeed)*response;
@@ -2741,6 +2768,8 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
       const brake=Math.exp(-dt/460);
       ship.v*=brake;ship.sway*=brake;ship.thrust*=brake;
     }
+    moveX-=Math.sin(ship.a)*ship.roll*dt*.009;
+    moveY+=Math.cos(ship.a)*ship.roll*dt*.009;
     moveHull(moveX,moveY,dt*.057);
     if(direct)ship.directSpeed=Math.min(ship.directSpeed,Math.hypot(ship.v,ship.sway));
     if(mode==='playing')updateEnemies(dt);

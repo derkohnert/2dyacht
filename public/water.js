@@ -1,3 +1,39 @@
+// The same depth field drives the two water renderers and the boat physics.
+function makeDepthField(level){
+  const layer=document.createElement('canvas');
+  layer.width=241;layer.height=151;
+  const c=layer.getContext('2d'),image=c.createImageData(241,151);
+  const phase=(level.course??level.n)*1.71;
+  const [north,south]=level.shores.map(bank=>bank.points);
+  const smooth=v=>{v=Math.max(0,Math.min(1,v));return v*v*(3-2*v);};
+  for(let i=0;i<=240;i++){
+    const x=i*4,k=Math.round(i/2);
+    const center=(north[k][1]+south[k][1])/2+19*Math.sin(x*.021+phase);
+    for(let j=0;j<=150;j++){
+      const y=j*4;
+      let clearance=Math.min(y-north[k][1],south[k][1]-y);
+      if(clearance<42)continue;
+      for(let m=Math.max(0,k-12);m<=Math.min(120,k+12);m++){
+        const dy=Math.max(0,Math.min(y-north[m][1],south[m][1]-y));
+        clearance=Math.min(clearance,Math.hypot(x-m*8,dy));
+      }
+      for(const [u,v] of level.docks)clearance=Math.min(clearance,Math.hypot(x-u,y-v)-45);
+      if(level.sluice)clearance=Math.min(clearance,Math.abs(x-480)-120);
+      const band=Math.sin(x*.012+y*.006+phase)+.35*Math.cos(x*.023-y*.018);
+      const depth=smooth((clearance-42)/49)*smooth((145-Math.abs(y-center))/85)*smooth((band+.72)/1.1);
+      const p=4*(j*241+i);
+      image.data.set([6,48,88,Math.round(depth*255)],p);
+    }
+  }
+  c.putImageData(image,0,0);
+  return {layer,at(x,y){
+    const u=Math.max(0,Math.min(239.999,x/4)),v=Math.max(0,Math.min(149.999,y/4));
+    const i=Math.floor(u),j=Math.floor(v),p=4*(j*241+i)+3;
+    const row=q=>image.data[q]*(1-u+i)+image.data[q+4]*(u-i);
+    return (row(p)*(1-v+j)+row(p+964)*(v-j))/255;
+  }};
+}
+
 // Only the water pass uses WebGL. The game canvas keeps its 2D context.
 function makeWaterRenderer(width,height,onLoss){
   const surface=document.createElement('canvas');
@@ -25,7 +61,8 @@ function makeWaterRenderer(width,height,onLoss){
     precision highp float;
     in vec2 uv;
     out vec4 color;
-    uniform sampler2D noiseMap,field;
+    uniform sampler2D noiseMap,field,depthMap;
+    uniform float swell;
     uniform vec4 boat;
     uniform float t;
     uniform float night;
@@ -37,22 +74,23 @@ function makeWaterRenderer(width,height,onLoss){
       vec2 a=texture(noiseMap,p*vec2(.00033,.00085)+t*vec2(.003,-.002)).rg-.5;
       vec2 b=texture(noiseMap,p*vec2(.00072,.0016)+a*.004+t*vec2(-.005,.004)).rg-.5;
       vec2 ripple=a*.68+b*.32;
-      float crest=sin(p.y*.19+p.x*.046+t*2.+4.*ripple.x);
-      vec3 n=normalize(vec3(ripple.x*.35,ripple.y*.54+.07*crest,1.));
-      vec3 sun=normalize(vec3(-.12,.27,1.));
-      float gloss=pow(max(0.,dot(n,sun)),115.);
+      float deep=texture(depthMap,(pixel*.25+.5)/vec2(241.,151.)).a*swell;
+      float phase=p.y*.127+p.x*.039-t*1.52+1.25*sin(p.x*.026+t*.34)+.65*a.x;
+      float crest=sin(phase);
+      float group=sin(p.x*.032+p.y*.016-t*.57)+.64*cos(p.y*.059-t*.48+p.x*.011);
       float shelf=smoothstep(.02,.94,map.b);
-      vec3 sea=mix(vec3(.035,.29,.39),vec3(.11,.54,.56),.55+ripple.y*.65-uv.y*.27);
-      sea=mix(sea,vec3(.27,.72,.62),shelf*.69);
-      sea+=vec3(.18,.28,.29)*(.28+1.4*n.y)+gloss*(1.-night)*vec3(.85,.83,.68);
-      float surf=smoothstep(.40,.98,map.b)*smoothstep(.15,.83,crest+.45*ripple.x);
+      vec3 sea=mix(vec3(.125,.52,.57),vec3(.055,.327,.455),deep);
+      sea=mix(sea,vec3(.28,.71,.64),shelf*.65);
+      sea+=vec3(.55,.89,1.)*(ripple.y*.072+crest*(.016+.037*deep)+.014*group);
+      float breaker=smoothstep(.80-.57*deep,1.52-.5*deep,group+.21*b.x);
+      float surf=smoothstep(.971-.04*deep,.999,crest)*breaker*(.82+.34*b.y);
       vec2 dir=vec2(cos(boat.z),sin(boat.z));
       vec2 rel=pixel-boat.xy;
       float aft=-dot(rel,dir);
       float side=abs(dot(rel,vec2(-dir.y,dir.x)));
       float wake=(1.-smoothstep(1.,9.,abs(side-9.-aft*.26+ripple.y*9.)))
         *smoothstep(0.,28.,aft)*(1.-smoothstep(28.,144.,aft))*boat.w;
-      float foam=clamp(surf*mix(.34,.14,night)+wake*(.65+ripple.x),0.,1.);
+      float foam=clamp(surf*(.48+.38*deep)*mix(1.,.52,night)+wake*(.48+.28*ripple.x),0.,1.);
       color=vec4(mix(sea,vec3(.88,1.,.96),foam),1.);
     }`);
   gl.linkProgram(program);
@@ -73,6 +111,8 @@ function makeWaterRenderer(width,height,onLoss){
   for(let i=0;i<noise.length;i++)noise[i]=Math.random()*256;
   gl.texImage2D(gl.TEXTURE_2D,0,gl.RG8,256,256,0,gl.RG,gl.UNSIGNED_BYTE,noise);
   texture(1,'field',gl.CLAMP_TO_EDGE);
+  texture(2,'depthMap',gl.CLAMP_TO_EDGE);
+  const swell=loc('swell');
   let lastRoute;
   function uploadField(level,route){
     // RG stores flow direction and strength. Blue stores distance to the beach.
@@ -101,13 +141,17 @@ function makeWaterRenderer(width,height,onLoss){
         c.fillRect(x-radius,y-radius,radius*2,radius*2);
       }
     }
+    gl.activeTexture(gl.TEXTURE1);
     gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,map);
+    gl.activeTexture(gl.TEXTURE2);
+    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,level.depth.layer);
     lastRoute=route;
   }
-  return (ctx,level,route,ship,seconds,night=false)=>{
+  return (ctx,level,route,ship,seconds,night=false,strength=0)=>{
     if(gl.isContextLost())throw Error('WebGL-Kontext verloren');
     if(lastRoute!==route)uploadField(level,route);
     gl.uniform1f(clock,seconds);
+    gl.uniform1f(swell,strength);
     gl.uniform1f(nightLight,night?1:0);
     gl.uniform4f(boat,ship.x,ship.y,ship.a,Math.max(0,Math.min(1,ship.v/2)));
     gl.drawArrays(gl.TRIANGLES,0,3);
