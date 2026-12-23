@@ -577,7 +577,18 @@ body.fullscreen-fallback{overflow:hidden}
 
 @media (orientation:landscape) and (pointer:coarse) and (max-height:700px){
   #game-frame .control-group.weapons{row-gap:16px;padding-bottom:20px}
-  #game-frame .dual #right-stick{margin-top:16px}
+  #game-frame:has(.touch-controls.dual){
+    grid-template-rows:minmax(0,1fr) auto calc(var(--stick) + 24px) clamp(44px,12dvh,62px);
+  }
+  #game-frame:has(.touch-controls.dual) .arsenal{grid-row:1}
+  #game-frame .dual #joystick,#game-frame .dual #right-stick{grid-row:3}
+  #game-frame .dual .drive{grid-row:4;align-self:stretch}
+  #game-frame .dual .weapons{
+    grid-row:2/5;grid-template-rows:subgrid;align-self:stretch;
+    row-gap:0;padding:0 3px;pointer-events:none;
+  }
+  #game-frame .dual .weapons button{pointer-events:auto;margin-block:3px}
+  #game-frame .dual :is(#weapon-button,#fire-button){grid-row:3}
 }
 @media (orientation:portrait) and (pointer:coarse){
   #game-frame .control-group.weapons{row-gap:16px}
