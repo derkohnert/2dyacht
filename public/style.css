@@ -621,3 +621,16 @@ body.fullscreen-fallback{overflow:hidden}
 #restart-dialog h2{margin:0 0 16px;font:700 19px system-ui}
 #restart-dialog button{display:block;width:100%;margin-top:8px;padding:12px;border:1px solid #75b9ad;border-radius:9px;background:#19505b;color:#fff4d8;font:700 14px system-ui;cursor:pointer}
 #restart-dialog button:focus-visible{outline:2px solid #ffca88}
+#restart-dialog{max-height:90dvh;overflow-y:auto}
+#game-difficulty-options{padding:8px;margin:0 0 12px;border:1px solid #507b7a;border-radius:8px;min-width:0}
+#game-difficulty-options>div{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+#game-difficulty-options button{padding:9px 3px;margin:0;font-size:12px}
+#game-difficulty-options button[aria-pressed=true]{background:#d1e5b6;color:#173c44}
+#difficulty-change-info{font-size:11px;line-height:1.35;color:#c5ded5;margin:8px 0 0}
+@media(pointer:coarse){#game-frame #game-difficulty{display:none}}
+@media(max-height:430px) and (orientation:landscape){
+  #restart-dialog{padding:10px;width:min(400px,90vw)}
+  #restart-dialog h2{margin-bottom:5px;font-size:16px}
+  #restart-dialog>button{padding:7px;margin-top:4px}
+  #game-difficulty-options{margin-bottom:4px}
+}

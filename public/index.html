@@ -9,7 +9,7 @@
     <link rel="manifest" href="./manifest.webmanifest" />
     <meta name="description" content="Fahre durch 60 Hafenlevel, zünde Turbo, ziele mit Kanone und Torpedo und weiche gegnerischem Feuer aus." />
     <title>Hafen-Taxi — Kleine Fahrten, großer Hafen</title>
-    <link rel="stylesheet" href="./style.css?v=1.2.5" />
+    <link rel="stylesheet" href="./style.css?v=1.2.9" />
   </head>
   <body>
     <main class="shell">
@@ -46,16 +46,23 @@
             <button type="button" id="kids" aria-pressed="false" title="Direkt in Bildschirmrichtung fahren">Kindermodus</button>
             <button type="button" id="dual" aria-pressed="false" title="Zwischen Manövertasten und rechtem Joystick wechseln">2 Sticks</button>
             <button type="button" id="keys-button" aria-label="Tastenbelegung" title="Tastenbelegung" aria-haspopup="dialog">?</button>
+            <button type="button" id="game-difficulty" aria-haspopup="dialog">Entspannt</button>
             <div class="tempo-tools">
               <div class="tempo" role="group" aria-label="Spielgeschwindigkeit"><button id="tempo-down" type="button" aria-label="Langsamer">−</button><span id="tempo-value" aria-live="polite">1,0×</span><button id="tempo-up" type="button" aria-label="Schneller">+</button></div>
               <button type="button" id="screen-button">⛶ Vollbild</button>
             </div>
           </div>
           <dialog id="restart-dialog" aria-labelledby="restart-title">
-            <h2 id="restart-title">Was möchtest du neu starten?</h2>
+            <h2 id="restart-title">Spielmenü</h2>
+            <fieldset id="game-difficulty-options">
+              <legend>Schwierigkeit</legend>
+              <div><button type="button" data-game-difficulty="0">Entspannt</button><button type="button" data-game-difficulty="1">Geübt</button><button type="button" data-game-difficulty="2">Profi</button></div>
+              <p id="difficulty-change-info">Die Steuerung bleibt aktiv. Neue Strecken und Aufträge gelten ab dem nächsten Level oder bei Neustart.</p>
+            </fieldset>
             <button type="button" id="restart-level">Level neu starten</button>
             <button type="button" id="restart-game">Zur Startseite</button>
-            <button type="button" id="restart-cancel">Abbrechen</button>
+            <button type="button" id="restart-screen">Vollbild verlassen</button>
+            <button type="button" id="restart-cancel">Weiterfahren</button>
           </dialog>
           <dialog id="destinations" aria-labelledby="dest-title">
             <form method="dialog"><h2 id="dest-title">Gehe zu</h2><button aria-label="Schließen">×</button></form>
@@ -200,6 +207,6 @@
     <script src="./courses.js?v=1.1.6"></script>
     <script src="./water.js?v=1.1.6"></script>
     <script src="./village.js?v=1.2.8"></script>
-    <script src="./game.js?v=1.2.8"></script>
+    <script src="./game.js?v=1.2.9"></script>
   </body>
 </html>
