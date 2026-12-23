@@ -234,9 +234,72 @@
     }
     nextCall=now+4+Math.random()*4;
   }
+  const vehicleVoices=new Map();
+  function vehicleSoundVisible(vehicle){
+    const halfW=zoomMode?W/(2*zoomFactor):W/2,halfH=zoomMode?H/(2*zoomFactor):H/2;
+    const x=zoomMode?cameraX:W/2,y=zoomMode?cameraY:H/2;
+    const radius=vehicle.kind?20:48;
+    return Math.abs(vehicle.x-x)<halfW+radius&&Math.abs(vehicle.y-y)<halfH+radius;
+  }
+  function vehicleSounds(){
+    const now=audio.currentTime;
+    const active=soundOn&&mode==='playing'&&!guide.open&&!transition&&!document.hidden&&audio.state==='running';
+    const audible=active?[...traffic,...enemies.filter(e=>e.alive)].filter(vehicleSoundVisible):[];
+    const targets=[];
+    for(const boat of audible){
+      const paddle=boat.kind==='canoe'||boat.kind==='swimmer';
+      const speed=boat.kind?Math.min(1,boat.drive??1):Math.min(1,Math.hypot(boat.v,boat.sway)*1.3);
+      const distance=Math.hypot(boat.x-ship.x,boat.y-ship.y);
+      const attenuation=1/(1+Math.pow(distance/135,1.8));
+      const rhythm=.38+.62*Math.pow(Math.max(0,Math.sin(anim*.008+boat.x*.04)),3);
+      const volume=paddle?(boat.kind==='swimmer'?.003:.006)*rhythm:
+        (.0018+.011*speed);
+      targets.push({boat,paddle,speed,volume:volume*attenuation});
+    }
+    // Keep the combined background traffic quieter than our own engine.
+    const total=targets.reduce((sum,t)=>sum+t.volume,0);
+    const mix=Math.min(1,.024/Math.max(.001,total));
+    for(const {boat,paddle,speed,volume} of targets){
+      let voice=vehicleVoices.get(boat);
+      if(!voice){
+        const gain=audio.createGain(),water=audio.createBufferSource(),filter=audio.createBiquadFilter();
+        gain.gain.value=0;water.buffer=waves;water.loop=true;
+        filter.type='bandpass';filter.Q.value=.75;
+        water.connect(filter).connect(gain);
+        const pan=audio.createStereoPanner?.();
+        if(pan)gain.connect(pan).connect(audio.destination);else gain.connect(audio.destination);
+        let motor=null;
+        if(!paddle){
+          motor=audio.createOscillator();motor.type='triangle';motor.connect(gain);motor.start();
+        }
+        water.start();
+        voice={gain,filter,water,motor,pan,lastSeen:now};
+        vehicleVoices.set(boat,voice);
+      }
+      voice.lastSeen=now;
+      voice.gain.gain.setTargetAtTime(volume*mix,now,.13);
+      voice.filter.frequency.setTargetAtTime(paddle?1250:550+speed*950,now,.15);
+      if(voice.motor){
+        const base=boat.kind==='ski'?82:boat.kind==='sport'?70:boat.kind==='banana'?57:43;
+        voice.motor.frequency.setTargetAtTime(base+speed*36+2*Math.sin(anim*.005+boat.y),now,.17);
+      }
+      if(voice.pan)voice.pan.pan.setTargetAtTime(Math.max(-.8,Math.min(.8,(boat.x-ship.x)/250)),now,.15);
+    }
+    for(const [boat,voice] of vehicleVoices){
+      if(audible.includes(boat))continue;
+      voice.gain.gain.setTargetAtTime(0,now,.08);
+      if(now-voice.lastSeen>.7){
+        voice.water.stop();voice.motor?.stop();
+        voice.water.disconnect();voice.motor?.disconnect();voice.filter.disconnect();
+        voice.gain.disconnect();voice.pan?.disconnect();
+        vehicleVoices.delete(boat);
+      }
+    }
+  }
   function engineSound(){
     if(!audio)return;
     nightSounds();
+    vehicleSounds();
     const active=soundOn&&mode==='playing'&&!guide.open&&!transition&&!boarding&&!document.hidden;
     const load=active?Math.min(1,ship.thrust+.45*Math.abs(ship.sideJet)+.35*Math.abs(ship.bowJet)):0;
     if(!engine){
