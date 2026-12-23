@@ -2551,6 +2551,26 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
     message(kidsMode?'Kindermodus an · Rechts fährt nach Osten.':'Normale Steuerung · Links und rechts lenken.');
   });
   const rightStick={x:0,y:0,pointerId:null};
+  // A new touch on a control with an unfinished touch clears the old input.
+  const activeTouchControls=new Map();
+  document.addEventListener('pointerdown',e=>{
+    if(e.pointerType!=='touch')return;
+    const control=e.target.closest?.('.joystick,.touch-action');
+    if(!control)return;
+    if(activeTouchControls.has(control)){
+      activeTouchControls.delete(control);
+      releaseControls();
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      return;
+    }
+    activeTouchControls.set(control,e.pointerId);
+  },true);
+  for(const name of ['pointerup','pointercancel','lostpointercapture']){
+    document.addEventListener(name,e=>{
+      for(const [control,id] of activeTouchControls)if(id===e.pointerId)activeTouchControls.delete(control);
+    },true);
+  }
   function bindStick(element,state,activeMode='playing'){
     const handle=element.querySelector('.joystick-knob');
     function move(e){
@@ -2645,6 +2665,7 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
   fullscreenButton.addEventListener('click',toggleFullscreen);fullscreenHudButton.addEventListener('click',toggleFullscreen);document.addEventListener('fullscreenchange',syncFullscreen);
   const guide=$('#keys-dialog'), controls=$('.touch-controls'), viewport=$('.canvas-wrap');
   function releaseControls(){
+    activeTouchControls.clear();
     keys.clear();
     turboHeld=fireHeld=false;
     chargingAt=0;
