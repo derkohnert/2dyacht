@@ -1071,10 +1071,11 @@
   }
   function drawCurrent(){
     const dir=level().currents;
+    const lightScale=harborLight(level())==='night'?.55:1;
     function ripple(x,y,angle,alpha,length){
       if(alpha<=0)return;
       ctx.save();ctx.translate(x,y);ctx.rotate(angle);
-      ctx.globalAlpha=alpha;
+      ctx.globalAlpha=alpha*lightScale;
       const fade=ctx.createLinearGradient(-length,0,length,0);
       fade.addColorStop(0,'#dbfff500');fade.addColorStop(.28,'#dbfff59e');
       fade.addColorStop(.65,'#dbfff5c9');fade.addColorStop(1,'#dbfff500');
@@ -1559,7 +1560,7 @@
   }
   function drawWater(){
     if(gpuActive){
-      try{renderWater(ctx,level(),channel,ship,anim*.001);}catch(error){fallback(error);}
+      try{renderWater(ctx,level(),channel,ship,anim*.001,harborLight(level())==='night');}catch(error){fallback(error);}
     }
     if(!gpuActive)drawClassicWater();
     drawWaterDetails();
@@ -1578,6 +1579,7 @@
     depth.addColorStop(.52,'#00486050');
     depth.addColorStop(1,'#0c637b24');
     ctx.fillStyle=depth;ctx.fillRect(0,0,W,H);
+    if(harborLight(level())==='night')return;
     ctx.save();
     ctx.lineCap='round';
     ctx.strokeStyle='#e2fff6';
@@ -1637,7 +1639,9 @@
     ctx.save();
     for(let i=0;i<2;i++){
       const t=(anim*.00062+i*.5+x*.03)%1;
-      ctx.strokeStyle='#d3fff2';ctx.globalAlpha=(1-t)*.53;ctx.lineWidth=1.2;
+      ctx.strokeStyle='#d3fff2';
+      ctx.globalAlpha=Math.sin(Math.PI*t)*(1-t)*(harborLight(level())==='night'?.20:.53);
+      ctx.lineWidth=1.2;
       ctx.beginPath();ctx.ellipse(x,y+3,14+t*13,12+t*9,-.15,0,2*Math.PI);ctx.stroke();
     }
     ctx.restore();
@@ -2056,7 +2060,7 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
     }
   }
   function drawWildlife(){
-    if(mode!=='playing')return;
+    if(mode!=='playing'||harborLight(level())==='night')return;
     const t=(time+levelIndex*3)%28;
     ctx.save();
     if(t<11)for(let i=0;i<4;i++){
@@ -2246,9 +2250,9 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
     }
     for(const [x,y] of l.docks){
       for(let i=-4;i<=4;i++)harborLamp(x+i*9,y-59,'#ffbf57',10,i%3?null:x+i);
-      for(const dx of [-33,-12,12,33])harborLamp(x+dx,y-12,'#ffc471',15,x+dx,true);
+      for(const dx of [-33,-12,12,33])harborLamp(x+dx,y-12,'#ffc471',15,null,light!=='night');
     }
-    l.buoys.forEach(([x,y],i)=>harborLamp(x,y-4,i%2?'#64ffd5':'#ff7154',14,i*3,true));
+    l.buoys.forEach(([x,y],i)=>harborLamp(x,y-4,i%2?'#64ffd5':'#ff7154',12,null,false));
     for(const b of traffic)if(!['canoe','swimmer'].includes(b.kind))harborLamp(b.x,b.y,'#ffde91',11,null);
     ctx.restore();
   }

@@ -6,9 +6,9 @@ function lockLayout(difficulty){
     const width=72+blend*(155+18*Math.sin(x/33+side));
     return 300+side*width;
   });
-  return {...coast,pickup,drop,docks,via:null,sluice:true,
+  return addDifficultyObstacles({...coast,pickup,drop,docks,via:null,sluice:true,
     buoys:[[270,240],[690,360]],rocks:[[222,350,28+difficulty*4],[738,238,24+difficulty*4]],
-    tint:'#324c4955',sand:'#c6b796'};
+    tint:'#324c4955',sand:'#c6b796'},difficulty,115);
 }
 
 function lockOpen(lock){

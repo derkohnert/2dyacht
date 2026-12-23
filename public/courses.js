@@ -26,9 +26,76 @@ function makeCourse(course,difficulty,difficultyName){
     const relief=23*Math.sin(x/54+phase)+11*Math.cos(x/19+phase)+4*Math.sin(x*.32+phase);
     return route(x)+side*Math.max(92,width+relief);
   },true);
-  return {course,difficulty,n:0,name:title+' · '+difficultyName,count:2,
+  const layout={course,difficulty,n:0,name:title+' · '+difficultyName,count:2,
     mines:[240,720].map((x,i)=>[x,route(x)+(i?1:-1)*73]),start:[96,route(96)],pickup,via,drop,docks,buoys,rocks,...coast,tint,sand,
     enemies:[],bases:[],currents:course%2?-1:0,text:'Am Steg A anlegen und durch die Engstellen über B nach C fahren.'};
+  addDifficultyObstacles(layout,difficulty,course+50);
+  return layout;
+}
+
+function addDifficultyObstacles(layout,difficulty,seed){
+  const target=[0,2,5][difficulty];
+  if(!target)return layout;
+  const candidates=[];
+  const [north,south]=layout.shores.map(s=>s.points);
+  const passage=layout.course!==undefined?reserveCoursePassage(layout):[];
+  // Place rocks near the banks, away from quays and existing obstacles.
+  // The broad centre of the passage stays available for larger hulls.
+  for(let i=7;i<114;i+=layout.course!==undefined?1:2){
+    const x=i*8;
+    if(layout.sluice&&Math.abs(x-480)<170)continue;
+    const top=Math.max(...north.slice(i-2,i+3).map(p=>p[1]));
+    const bottom=Math.min(...south.slice(i-2,i+3).map(p=>p[1]));
+    if(bottom-top<164)continue;
+    for(const side of [0,1]){
+      const random=shoreNoise(i+side*137,seed+31);
+      const r=9+Math.floor(random*6);
+      const gap=layout.course!==undefined?7:13;
+      const y=side?bottom-r-gap:top+r+gap;
+      if(layout.docks.some(d=>Math.hypot(x-d[0],y-d[1])<105||
+        ((!side||layout.course===undefined)&&Math.abs(x-d[0])<53)))continue;
+      candidates.push({x,y,r,order:shoreNoise(i+side*191,seed+7)});
+    }
+  }
+  candidates.sort((a,b)=>a.order-b.order);
+  let placed=0;
+  for(const {x,y,r} of candidates){
+    if(passage.some(p=>Math.hypot(x-p.x,y-p.y)<r+p.radius+4))continue;
+    if(layout.rocks.some(([a,b,size])=>Math.hypot(x-a,y-b)<size+r+22))continue;
+    if(layout.buoys.some(([a,b])=>Math.hypot(x-a,y-b)<r+35))continue;
+    if(layout.mines?.some(([a,b])=>Math.hypot(x-a,y-b)<r+40))continue;
+    layout.rocks.push([x,y,r]);
+    if(++placed===target)break;
+  }
+  return layout;
+}
+
+function reserveCoursePassage(layout){
+  const radius=16;
+  const queue=[],seen=new Set(),[north,south]=layout.shores.map(s=>s.points);
+  const blocked=(x,y)=>{
+    if(y<radius+14||y>600-radius-14)return true;
+    const lo=Math.max(0,Math.floor((x-radius)/8)),hi=Math.min(120,Math.ceil((x+radius)/8));
+    for(let i=lo;i<=hi;i++)if(y-radius<=north[i][1]||y+radius>=south[i][1])return true;
+    return layout.rocks.some(([a,b,r])=>Math.hypot(x-a,y-b)<r+3+radius)||
+      [...layout.buoys,...layout.mines].some(([a,b])=>Math.hypot(x-a,y-b)<14+radius);
+  };
+  for(let y=24;y<580;y+=8)if(!blocked(0,y)){queue.push({x:0,y});seen.add(y);}
+  for(let i=0;i<queue.length;i++){
+    const p=queue[i];
+    if(p.x===960){
+      const path=[];
+      for(let q=p;q;q=q.prev)path.push({x:q.x,y:q.y,radius});
+      return path;
+    }
+    for(const [dx,dy] of [[8,0],[8,8],[8,-8],[0,8],[0,-8],[-8,0]]){
+      const x=p.x+dx,y=p.y+dy,key=x*1000+y;
+      if(x<0||x>960||y<0||y>600||seen.has(key))continue;
+      seen.add(key);
+      if(!blocked(x,y))queue.push({x,y,prev:p});
+    }
+  }
+  return [];
 }
 
 function shoreNoise(x,seed){
@@ -248,5 +315,5 @@ function harborLayout(n,difficulty,rand){
     return side<0?depth:600-depth;
   });
   const tint=['#5b813a55','#29634670','#ba903954'][n%3];
-  return {northCape:capes[0]?.x,pickup,via,drop,docks,buoys,rocks,...coast,tint,sand:n%3===1?'#d7c299':'#ffe0a2'};
+  return addDifficultyObstacles({northCape:capes[0]?.x,pickup,via,drop,docks,buoys,rocks,...coast,tint,sand:n%3===1?'#d7c299':'#ffe0a2'},difficulty,n);
 }

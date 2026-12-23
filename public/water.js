@@ -28,6 +28,7 @@ function makeWaterRenderer(width,height,onLoss){
     uniform sampler2D noiseMap,field;
     uniform vec4 boat;
     uniform float t;
+    uniform float night;
     void main(){
       vec3 map=texture(field,uv).rgb;
       vec2 flow=(map.rg*255.-128.)/127.;
@@ -43,7 +44,7 @@ function makeWaterRenderer(width,height,onLoss){
       float shelf=smoothstep(.02,.94,map.b);
       vec3 sea=mix(vec3(.035,.29,.39),vec3(.11,.54,.56),.55+ripple.y*.65-uv.y*.27);
       sea=mix(sea,vec3(.27,.72,.62),shelf*.69);
-      sea+=vec3(.18,.28,.29)*(.28+1.4*n.y)+gloss*vec3(.85,.83,.68);
+      sea+=vec3(.18,.28,.29)*(.28+1.4*n.y)+gloss*(1.-night)*vec3(.85,.83,.68);
       float surf=smoothstep(.40,.98,map.b)*smoothstep(.15,.83,crest+.45*ripple.x);
       vec2 dir=vec2(cos(boat.z),sin(boat.z));
       vec2 rel=pixel-boat.xy;
@@ -51,14 +52,14 @@ function makeWaterRenderer(width,height,onLoss){
       float side=abs(dot(rel,vec2(-dir.y,dir.x)));
       float wake=(1.-smoothstep(1.,9.,abs(side-9.-aft*.26+ripple.y*9.)))
         *smoothstep(0.,28.,aft)*(1.-smoothstep(28.,144.,aft))*boat.w;
-      float foam=clamp(surf*.34+wake*(.65+ripple.x),0.,1.);
+      float foam=clamp(surf*mix(.34,.14,night)+wake*(.65+ripple.x),0.,1.);
       color=vec4(mix(sea,vec3(.88,1.,.96),foam),1.);
     }`);
   gl.linkProgram(program);
   if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
   gl.useProgram(program);
   const loc=name=>gl.getUniformLocation(program,name);
-  const clock=loc('t'),boat=loc('boat');
+  const clock=loc('t'),boat=loc('boat'),nightLight=loc('night');
   function texture(unit,name,wrap){
     gl.activeTexture(gl.TEXTURE0+unit);
     gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());
@@ -103,10 +104,11 @@ function makeWaterRenderer(width,height,onLoss){
     gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,map);
     lastRoute=route;
   }
-  return (ctx,level,route,ship,seconds)=>{
+  return (ctx,level,route,ship,seconds,night=false)=>{
     if(gl.isContextLost())throw Error('WebGL-Kontext verloren');
     if(lastRoute!==route)uploadField(level,route);
     gl.uniform1f(clock,seconds);
+    gl.uniform1f(nightLight,night?1:0);
     gl.uniform4f(boat,ship.x,ship.y,ship.a,Math.max(0,Math.min(1,ship.v/2)));
     gl.drawArrays(gl.TRIANGLES,0,3);
     ctx.drawImage(surface,0,0,width,height);
