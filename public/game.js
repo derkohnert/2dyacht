@@ -504,7 +504,9 @@
       return;
     }
     if(level().n===19){mode='won';jingle('win');setOverlay('HAFEN-TAXI · FERTIG','Was für eine Fahrt!',`Du hast alle 20 Level gemeistert und ${score} Punkte gesammelt.`,'Nochmal spielen',()=>start(),'✦');return;}beginTransition();levelIndex=selectedDifficulty*20+level().n+1;resetLevel();mode='playing';$('#overlay').classList.add('hidden');updateHud();message(`Code für Level ${level().n}: ${levelCode(levels[levelIndex-1])}`);}
+  let proCurrentAngle=null;
   function resetLevel(){
+    proCurrentAngle=proCurrentAngle===null?Math.random()*Math.PI*2:(proCurrentAngle+Math.PI*.5+Math.random()*Math.PI)%(Math.PI*2);
     syncDifficulty();
     stopNight();
     emptyTripMs=0;
@@ -993,7 +995,8 @@
   }
   function currentAt(x,y){
     const tide=level().currents;
-    if(!tide||!channel.length)return {x:0,y:0};
+    const pro=selectedDifficulty===2?{x:Math.cos(proCurrentAngle)*2.8,y:Math.sin(proCurrentAngle)*2.8}:{x:0,y:0};
+    if(!tide||!channel.length)return pro;
     let best=10000,s=0;
     for(const p of channel){
       const d=(p.x-x)**2+(p.y-y)**2;
@@ -1001,10 +1004,26 @@
     }
     const a=sampleChannel(s-38),b=sampleChannel(s+38);
     const speed=tide*4.4*(1-best/10000)**2/Math.max(1,Math.hypot(b.x-a.x,b.y-a.y));
-    return {x:(b.x-a.x)*speed,y:(b.y-a.y)*speed};
+    return {x:(b.x-a.x)*speed+pro.x,y:(b.y-a.y)*speed+pro.y};
   }
   function drawCurrent(){
     const dir=level().currents;
+    if(selectedDifficulty===2){
+      ctx.save();ctx.lineCap='round';ctx.lineWidth=1.2;
+      ctx.strokeStyle='rgba(194,248,235,.25)';
+      const dx=Math.cos(proCurrentAngle),dy=Math.sin(proCurrentAngle);
+      for(let row=0;row<5;row++)for(let col=0;col<8;col++){
+        const x=(col*130+((time*4*dx+row*29)%130)+130)%1040-40;
+        const y=(row*125+((time*4*dy+col*17)%125)+125)%650-25;
+        if(x<12||x>W-12||y<12||y>H-12||onLand(level(),x,y,4))continue;
+        ctx.beginPath();ctx.moveTo(x-dx*8,y-dy*8);
+        ctx.lineTo(x+dx*8,y+dy*8);
+        ctx.moveTo(x+dx*8,y+dy*8);
+        ctx.lineTo(x+dx*4-dy*2.5,y+dy*4+dx*2.5);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
     if(!dir||!channelLength)return;
     ctx.save();ctx.lineCap='round';
     ctx.beginPath();for(const p of channel)ctx.lineTo(p.x,p.y);
