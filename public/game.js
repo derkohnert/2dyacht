@@ -121,7 +121,8 @@
   let passengerCount = 0, routeStage=0, lostPassengers=[], ship = {x:150,y:450,a:-.35,v:0,sway:0,energy:2,turbo:100,cannon:3,torpedo:2};
   const joystick = {x:0,y:0,pointerId:null};
   const coinReward=5,repairCost=3,repairDuration=10,repairRequired=.75;
-  let coins=0,repairOffered=false,repairChallenge=null;
+  let coins=0,repairOffered=false,repairChallenge=null,repairAttempts=0,repairWon=false;
+  let enemyAttackReadyAt=0,lastAttackingEnemy=null;
   try{
     const saved=Number(localStorage.getItem('harbor.coins'));
     if(Number.isSafeInteger(saved)&&saved>=0)coins=saved;
@@ -573,7 +574,8 @@
     syncDifficulty();
     stopNight();
     emptyTripMs=0;
-    landed=[];highlights=[];repairOffered=false;repairChallenge=null;cargoPlan=null;
+    landed=[];highlights=[];repairOffered=false;repairChallenge=null;repairAttempts=0;repairWon=false;cargoPlan=null;
+    enemyAttackReadyAt=0;lastAttackingEnemy=null;
     const l=level();
     freight=l.freight?l.freight.orders.map((order,id)=>({...order,id,status:'waiting'})):[];
     // Restore destructible scenery before placing patrols and charges.
@@ -762,6 +764,7 @@
 
   function offerRepair(){
     repairOffered=true;
+    repairAttempts=0;repairWon=false;
     mode='repair-offer';
     boarding=null;
     releaseControls();
@@ -772,14 +775,18 @@
     $('#repair-accept').hidden=false;
     $('#repair-accept').textContent=repairCost+' Münzen einsetzen';
     $('#repair-decline').hidden=false;
+    $('#repair-decline').textContent='Ablehnen';
     repairDialog.showModal();
     jingle('alarm');
     updateHud();
   }
 
   function beginRepair(){
-    if(mode!=='repair-offer'||coins<repairCost)return;
-    changeCoins(-repairCost);
+    const retry=mode==='repair-result'&&!repairWon&&repairAttempts===1;
+    const price=retry?repairCost*2:repairCost;
+    if((mode!=='repair-offer'&&!retry)||coins<price)return;
+    changeCoins(-price);
+    repairAttempts++;
     releaseControls();
     repairChallenge={elapsed:0,correct:0,position:.5,direction:Math.random()<.5?-1:1,variation:Math.random()*.32};
     mode='repair-play';
@@ -855,6 +862,7 @@
   function finishRepair(){
     const r=repairChallenge,accuracy=r.correct/repairDuration;
     const won=accuracy>=repairRequired-1e-7;
+    repairWon=won;
     mode='repair-result';
     releaseControls();
     if(won){
@@ -865,9 +873,13 @@
       jingle('success');
     }else jingle('bump');
     $('#repair-title').textContent=won?'Reparatur gelungen!':'Reparatur fehlgeschlagen';
-    $('#repair-copy').textContent=Math.floor(accuracy*100+1e-5)+' % Genauigkeit. '+(won?'Das Boot hat wieder 80 % Rumpfgesundheit.':ship.energy?'Dein Boot bleibt beschädigt.':'Das Boot kann nicht mehr gerettet werden.');
-    $('#repair-accept').textContent=ship.energy?'Weiterfahren':'Weiter';
+    const canRetry=!won&&repairAttempts===1&&coins>=repairCost*2;
+    $('#repair-copy').textContent=Math.floor(accuracy*100+1e-5)+' % Genauigkeit. '+(won?'Das Boot hat wieder 80 % Rumpfgesundheit.':canRetry?'Ein zweiter Versuch kostet '+repairCost*2+' Goldmünzen.':!won&&repairAttempts===1?'Für einen zweiten Versuch fehlen '+Math.max(0,repairCost*2-coins)+' Goldmünzen.':ship.energy?'Dein Boot bleibt beschädigt.':'Das Boot kann nicht mehr gerettet werden.');
+    $('#repair-challenge').hidden=true;
+    $('#repair-accept').textContent=canRetry?'Erneut versuchen · '+repairCost*2+' Münzen':ship.energy?'Weiterfahren':'Weiter';
     $('#repair-accept').hidden=false;
+    $('#repair-decline').hidden=!canRetry;
+    $('#repair-decline').textContent=ship.energy?'Weiterfahren':'Weiter';
     updateHud();
   }
 
@@ -2605,6 +2617,12 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
       if(enemy.targeting<=0){
         const distance=Math.hypot(ship.x-enemy.x,ship.y-enemy.y);
         if(distance>(torpedo?(n>=14?650:520):630))continue;
+        if(time<enemyAttackReadyAt||projectiles.some(p=>p.hostile&&!p.dead)||
+          enemies.some(other=>other!==enemy&&other.alive&&other.targeting>0))continue;
+        if(enemy===lastAttackingEnemy&&enemies.some(other=>other!==enemy&&other.alive&&
+          other.targeting<=0&&other.shotClock<=0&&
+          time>=(other.hitEscapeUntil||0)&&other[other.weapon]>0&&
+          Math.hypot(ship.x-other.x,ship.y-other.y)<(other.weapon==='torpedo'?(n>=14?650:520):630)))continue;
         enemy.aimX=ship.x;enemy.aimY=ship.y;
         enemy.power=Math.max(0,Math.min(1,(distance-54)/576));
         enemy.aimDuration=enemy.targeting=900+(torpedo?0:1800*enemy.power);
@@ -2614,6 +2632,8 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
       enemy.targeting-=dt*[1,1.15,1.3][selectedDifficulty];
       if(enemy.targeting>0)continue;
       const a=Math.atan2(enemy.aimY-enemy.y,enemy.aimX-enemy.x),dx=Math.cos(a),dy=Math.sin(a);
+      enemyAttackReadyAt=time+2.5;
+      lastAttackingEnemy=enemy;
       enemy[next]--;enemy.reloadDuration=enemy.shotClock=3000;
       if(torpedo){
         launchTorpedo(enemy.x,enemy.y,a,true);enemy.rounds=0;
@@ -2961,7 +2981,10 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
   bindStick($('#repair-stick'),repairStick,'repair-play');
   $('#repair-accept').addEventListener('click',()=>{
     if(mode==='repair-offer')beginRepair();
-    else if(mode==='repair-result')resumeAfterRepair();
+    else if(mode==='repair-result'){
+      if(!repairWon&&repairAttempts===1&&coins>=repairCost*2)beginRepair();
+      else resumeAfterRepair();
+    }
   });
   $('#repair-decline').addEventListener('click',resumeAfterRepair);
   repairDialog.addEventListener('cancel',e=>e.preventDefault());
