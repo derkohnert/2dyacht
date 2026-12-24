@@ -113,7 +113,7 @@
   $('#back-menu').onclick=()=>{
     picker.value='';
     picker.onchange();
-    releaseControls();mode='title';transition=null;gpuActive=false;fps.hidden=true;
+    releaseControls();mode='title';transition=null;gpuActive=false;fps.hidden=true;syncFullscreen();
     setOverlay('WILLKOMMEN IM HAFEN','Hafen-Taxi','Dein Boot wartet schon. Nimm deine Fahrgäste am markierten Steg auf und bring sie sicher ans andere Ufer.','Leinen los',start,'⚓');
   };
   let levelIndex = 0, selectedDifficulty = 0, mode = 'title', time = 0, last = performance.now(), anim = 0, toastTimer = 0;
@@ -553,7 +553,7 @@
       openingSound(true);
     }
     introduced.clear();
-    applyGraphics();beginTransition();$('#level-code-input').value='';$('#code-feedback').textContent='Code nach einem Levelaufstieg notieren und hier eingeben.';$('#code-feedback').classList.remove('error');mode='playing';$('#overlay').classList.add('hidden');time=0;score=0;resetLevel();updateHud();message(level().text);}
+    applyGraphics();beginTransition();$('#level-code-input').value='';$('#code-feedback').textContent='Code nach einem Levelaufstieg notieren und hier eingeben.';$('#code-feedback').classList.remove('error');mode='playing';syncFullscreen();$('#overlay').classList.add('hidden');time=0;score=0;resetLevel();updateHud();message(level().text);}
   function nextLevel(){
     if(level().mission!==undefined){
       mode='won';jingle('win');
@@ -3168,12 +3168,12 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
     const active=!!document.fullscreenElement||document.body.classList.contains('fullscreen-fallback');
     document.documentElement.classList.toggle('game-full',active);
     const mobile=matchMedia('(pointer:coarse)').matches;
-    const label=mobile?'Spielmenü öffnen':active?'Vollbild verlassen':'Vollbild öffnen';
+    const label=mode!=='title'?'Optionen öffnen':active?'Vollbild verlassen':'Vollbild öffnen';
     fullscreenHudButton.setAttribute('aria-label',label);
     fullscreenButton.setAttribute('aria-label',label);
-    fullscreenButton.innerHTML=(active?'⤢':'⛶')+' <span>'+(active?'BEENDEN':'VOLLBILD')+'</span>';
-    $('#screen-button').textContent=mobile?'☰ Beenden':active?'⤢ Beenden':'⛶ Vollbild';
-    fullscreenHudButton.textContent=mobile?'☰':active?'⤢':'⛶';
+    fullscreenButton.innerHTML=(mode!=='title'?'☰':active?'⤢':'⛶')+' <span>'+(mode!=='title'?'OPTIONEN':active?'BEENDEN':'VOLLBILD')+'</span>';
+    $('#screen-button').textContent=mode!=='title'?'☰ Optionen':active?'⤢ Beenden':'⛶ Vollbild';
+    fullscreenHudButton.textContent=mode!=='title'?'☰':active?'⤢':'⛶';
     const target=active||compactScreen.matches?$('#screen-audio'):$('.top-actions');
     target.append($('#sound-toggle'),$('#music-toggle'));
     $('#sound-toggle').setAttribute('aria-pressed',String(soundOn));
