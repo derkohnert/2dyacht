@@ -2777,10 +2777,6 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
     if(ship.thrust>.005){ship.v+=ship.engineDir*(ship.sport?.00116:big?.00053:.00094)*dt*ship.thrust*(turbo?2.45:ship.engineDir<0?.65:1);if(turbo){ship.turbo=Math.max(0,ship.turbo-30*dt/1000);ship.turboWait=1900;}}if(!turbo&&ship.turbo<100){ship.turboWait=Math.max(0,ship.turboWait-dt);if(ship.turboWait===0)ship.turbo=Math.min(100,ship.turbo+16*dt/1000);}
     ship.sway+=(ship.rudderDamage?.32:1)*(ship.sideJet*agility*(big?.00072:.00062)+(ship.bowJet+ship.sternJet)*.00031)*dt;ship.sway*=Math.pow(.9968,dt/16);ship.v*=Math.pow(big?.9987:.9974,dt/16);
     const topSpeed=turbo?4.73:ship.sport?4.35:big?4.2:3.28;
-    if(kidsMode&&!turbo&&!direct&&!sideInput&&!bowInput){
-      const brake=Math.exp(-dt/105);
-      ship.v*=brake;ship.sway*=brake;ship.thrust*=brake;
-    }
     if(direct){
       // Preserve world momentum while the hull turns.
       const response=1-Math.exp(-dt/((ship.rudderDamage?1100:ship.sport?370:530)*(1+.55*swell)));
@@ -2800,7 +2796,7 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
     moveX+=drift.x*dt/1000;moveY+=drift.y*dt/1000;
     // Ease to a stop when the controls are released alongside a dock.
     if(!throttle&&!turbo&&!sideInput&&!bowInput&&level().docks.some(d=>distance(d)<100)){
-      const brake=Math.exp(-dt/460);
+      const brake=Math.exp(-dt/(kidsMode?2400:460));
       ship.v*=brake;ship.sway*=brake;ship.thrust*=brake;
     }
     moveX-=Math.sin(ship.a)*ship.roll*dt*.009;
