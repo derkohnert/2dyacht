@@ -2848,20 +2848,76 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
     const miss=(boatSize().halfL+24+Math.random()*32)*(Math.random()<.5?-1:1);
     return {aimX:ship.x-Math.sin(bearing)*miss,aimY:ship.y+Math.cos(bearing)*miss};
   }
+  function enemyCourseClear(enemy,heading,sign,distance){
+    const saved={x:enemy.x,y:enemy.y,angle:enemy.angle};
+    const dx=Math.cos(heading)*sign,dy=Math.sin(heading)*sign;
+    try{
+      enemy.angle=heading;
+      for(const range of [0,Math.min(18,distance),distance*.65,distance]){
+        enemy.x=saved.x+dx*range;enemy.y=saved.y+dy*range;
+        if(collisionInfo(enemy))return false;
+        if(range>0&&charges.some(b=>!b.spent&&Math.hypot(b.x-enemy.x,b.y-enemy.y)<44&&Math.hypot(b.x-enemy.x,b.y-enemy.y)<Math.hypot(b.x-saved.x,b.y-saved.y)-.1))return false;
+      }
+      return true;
+    }finally{Object.assign(enemy,saved);}
+  }
+  function enemyPatrolGoal(enemy){
+    let best=null,bestScore=-Infinity;
+    for(let i=0;i<32;i++){
+      const x=75+Math.random()*(W-150),y=75+Math.random()*(H-150);
+      if(!clearWater(x,y,28))continue;
+      const distance=Math.hypot(x-enemy.x,y-enemy.y);
+      if(distance<90||distance>400)continue;
+      const angle=Math.atan2(y-enemy.y,x-enemy.x);
+      const score=Math.min(distance,260)+65*Math.cos(angle-enemy.angle)+Math.random()*40;
+      if(score>bestScore){best={x,y};bestScore=score;}
+    }
+    return best||{x:enemy.x+Math.cos(enemy.angle)*100,y:enemy.y+Math.sin(enemy.angle)*100};
+  }
+  function enemyNavigation(enemy,escaping){
+    const angle=enemy.angle??Math.sin(enemy.phase)*.28;
+    if(enemy.nav&&time<enemy.nav.until&&enemy.nav.escaping===escaping)return enemy.nav;
+    if(!enemy.patrolGoal||Math.hypot(enemy.patrolGoal.x-enemy.x,enemy.patrolGoal.y-enemy.y)<45||time>=enemy.goalUntil){
+      enemy.patrolGoal=enemyPatrolGoal(enemy);enemy.goalUntil=time+12+Math.random()*8;
+    }
+    if(!enemy.progress||Math.hypot(enemy.x-enemy.progress.x,enemy.y-enemy.progress.y)>24)enemy.progress={x:enemy.x,y:enemy.y,at:time};
+    if(time-enemy.progress.at>4){enemy.patrolGoal=enemyPatrolGoal(enemy);enemy.progress={x:enemy.x,y:enemy.y,at:time};}
+    const goal=escaping?{x:enemy.x+Math.cos(enemy.hitEscapeAngle)*180,y:enemy.y+Math.sin(enemy.hitEscapeAngle)*180}:enemy.patrolGoal;
+    const desired=Math.atan2(goal.y-enemy.y,goal.x-enemy.x),distance=Math.hypot(goal.x-enemy.x,goal.y-enemy.y);
+    let best={heading:angle,speed:0},bestScore=-Infinity;
+    for(const sign of [1,-1])for(const offset of [0,.38,-.38,.8,-.8,1.35,-1.35]){
+      const heading=angle+offset,travel=heading+(sign<0?Math.PI:0),look=sign>0?70:48;
+      if(!enemyCourseClear(enemy,heading,sign,look))continue;
+      const remaining=Math.hypot(goal.x-enemy.x-Math.cos(travel)*look,goal.y-enemy.y-Math.sin(travel)*look);
+      const score=(distance-remaining)*1.5+22*Math.cos(travel-desired)-Math.abs(offset)*20-(sign<0?9:0);
+      if(score>bestScore){bestScore=score;best={heading,speed:sign*(escaping?.86:sign<0?.45:.76)};}
+    }
+    if(best.speed===0){
+      for(const sign of [-1,1]){
+        if(enemyCourseClear(enemy,angle,sign,16)){best={heading:angle,speed:sign*.3};break;}
+      }
+      if(!best.speed){
+        for(const offset of [.45,-.45,.9,-.9])if(enemyCourseClear(enemy,angle+offset,1,0)){best={heading:angle+offset,speed:0};break;}
+      }
+    }
+    enemy.nav={...best,until:time+.55,escaping};return enemy.nav;
+  }
   function updateEnemies(dt){for(const enemy of enemies){if(mode==='repair-offer')break;if(!enemy.alive)continue;
       const {x,y,angle=Math.sin(enemy.phase)*.28}=enemy;
-      enemy.phase+=dt*.0007;
+      enemy.angle=angle;
       const escaping=time<(enemy.hitEscapeUntil||0);
-      const aiming=enemy.targeting>0,avoiding=time<(enemy.avoidUntil||0);
-      const target=avoiding?enemy.escape:escaping?enemy.hitEscapeAngle:aiming?Math.atan2(enemy.aimY-y,enemy.aimX-x):enemy.phase;
+      const aiming=enemy.targeting>0;
+      const plan=aiming&&!escaping?{heading:angle,speed:0}:enemyNavigation(enemy,escaping);
+      const target=plan.heading;
       const error=Math.atan2(Math.sin(target-angle),Math.cos(target-angle));
       const turn=Math.max(-1,Math.min(1,error*3)),response=Math.min(1,dt/120);
       const control=enemy.rudderDamage?.28:1;
       enemy.bowJet+=(turn-enemy.bowJet)*response;
       enemy.sternJet+=(-turn-enemy.sternJet)*response;
-      enemy.sideJet+=((avoiding?enemy.slide:0)-enemy.sideJet)*response;
+      enemy.sideJet+=(0-enemy.sideJet)*response;
       enemy.angle=angle+control*dt*(turn*.00062+(enemy.bowJet-enemy.sternJet)*.00016);
-      enemy.v+=((avoiding?-.35:escaping?.85:aiming?0:.62)-enemy.v)*dt/420;
+      const drive=plan.speed*Math.max(.2,Math.cos(error));
+      enemy.v+=(drive-enemy.v)*dt/420;
       enemy.sway+=(enemy.sideJet*.48*control-enemy.sway)*dt/230;
       const c=Math.cos(enemy.angle),s=Math.sin(enemy.angle);
       const drift=currentAt(enemy.x,enemy.y);
@@ -2878,10 +2934,10 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
           if(!enemy.alive)continue;
         }
         enemy.v=enemy.sway=0;
-        enemy.escape=Math.atan2(hit.ny,hit.nx);
-        enemy.slide=Math.sign(c*hit.ny-s*hit.nx);
-        enemy.avoidUntil=time+1.6;
-        enemy.phase=enemy.escape-1;
+        const away=hit.nx*Math.cos(angle)+hit.ny*Math.sin(angle);
+        const sign=away>=0?1:-1;
+        enemy.nav=enemyCourseClear(enemy,angle,sign,22)?{heading:angle,speed:sign*.42,until:time+1.1,escaping}:null;
+        if(!enemy.nav)enemy.goalUntil=0;
       }
       const n=level().n;
       if(escaping||n<11||time<7)continue;
