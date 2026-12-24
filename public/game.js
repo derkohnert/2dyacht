@@ -1980,6 +1980,7 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
     return t>=0&&t<1?Math.min(1,t*12)*(1-t)**2:0;
   }
   function drawEnemy(enemy){
+    if(enemy.alive)drawPorts(enemy);
     const type=enemy.type,angle=enemy.angle??Math.sin(enemy.phase)*.28;
     ctx.save();ctx.translate(enemy.x,enemy.y);ctx.rotate(angle);
     if(enemy.alive){
@@ -2019,14 +2020,22 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
     ctx.restore();
     if(enemy.targeting>0){ctx.strokeStyle=`rgba(255,87,76,${.58+Math.sin(anim*.02)*.25})`;ctx.lineWidth=2;ctx.setLineDash([8,5]);ctx.beginPath();ctx.moveTo(enemy.x,enemy.y);ctx.lineTo(enemy.aimX,enemy.aimY);ctx.stroke();ctx.setLineDash([]);ctx.strokeStyle='#ff9180';ctx.beginPath();ctx.arc(enemy.aimX,enemy.aimY,14+Math.sin(anim*.025)*3,0,Math.PI*2);ctx.stroke();ctx.fillStyle='#ffe0cc';ctx.font='9px DM Mono, monospace';ctx.textAlign='center';ctx.fillText((enemy.weapon==='torpedo'?'TORPEDO ':'KANONE ')+enemy[enemy.weapon],enemy.x,enemy.y-23);}}
   function drawTorpedo(p){
-    if(p.age<220)return;
+    if(p.age<=torpedoOpening)return;
     ctx.save();
+    if(p.age<torpedoReleased){
+      const port=portAt(p.launcher,0,p.portIndex),nx=Math.cos(port.normal),ny=Math.sin(port.normal);
+      const tx=-ny,ty=nx,span=2000;
+      // The hull edge occludes the emerging torpedo until it clears the tube.
+      ctx.beginPath();
+      ctx.moveTo(port.x+tx*span,port.y+ty*span);
+      ctx.lineTo(port.x-tx*span,port.y-ty*span);
+      ctx.lineTo(port.x-tx*span+nx*span,port.y-ty*span+ny*span);
+      ctx.lineTo(port.x+tx*span+nx*span,port.y+ty*span+ny*span);
+      ctx.closePath();ctx.clip();
+    }
     ctx.translate(p.x,p.y);
     ctx.rotate(Math.atan2(p.vy,p.vx));
     ctx.scale(p.size,p.size);
-    if(p.age<720){
-      ctx.beginPath();ctx.rect(21-(p.age-220)*46/500,-10,50,20);ctx.clip();
-    }
     const spin=p.spin,run=Math.min(108,p.travel/p.size);
     // Expanding vortices originate at the propeller. Distance fixes them in the water.
     for(let i=0;i<38;i++){
@@ -2152,10 +2161,6 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
     ctx.restore();
   }
   function drawCombat(){
-    if(level().n>=7){
-      drawPorts(ship);
-      for(const enemy of enemies)if(enemy.alive)drawPorts(enemy);
-    }
     for(const p of projectiles){
       if(p.kind==='torpedo'){drawTorpedo(p);continue;}
       const speed=Math.hypot(p.vx,p.vy);
@@ -2403,7 +2408,7 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
     drawCoastLife(ctx,l,light,time,anim);
     drawLandFires(ctx,l,time,anim);
     for(const enemy of enemies)if(enemy.alive||time-enemy.sunkAt<2.6)drawEnemy(enemy);if(!l.freight&&routeStage===0&&!boarding){for(let i=0;i<l.count;i++){const [x,y]=personPosition(l.pickup,i);drawShorePerson(x,y,i);}}
-    drawAim();drawShip();drawPassengers();if(time<(ship.panicUntil||0)&&(passengerCount||freightOnboard().some(item=>item.person))){ctx.save();ctx.font="bold 12px system-ui";ctx.textAlign="center";ctx.fillStyle="#fff2bd";ctx.strokeStyle="#17313a";ctx.lineWidth=3;const cry="Hilfe!";ctx.strokeText(cry,ship.x,ship.y-42);ctx.fillText(cry,ship.x,ship.y-42);ctx.restore();}drawDockGuide();drawRescue();drawCombat();drawWildlife();drawHighlights();if(mode==='victory')drawVictory();drawTransition();drawTimers();
+    drawAim();drawPorts(ship);drawShip();drawPassengers();if(time<(ship.panicUntil||0)&&(passengerCount||freightOnboard().some(item=>item.person))){ctx.save();ctx.font="bold 12px system-ui";ctx.textAlign="center";ctx.fillStyle="#fff2bd";ctx.strokeStyle="#17313a";ctx.lineWidth=3;const cry="Hilfe!";ctx.strokeText(cry,ship.x,ship.y-42);ctx.fillText(cry,ship.x,ship.y-42);ctx.restore();}drawDockGuide();drawRescue();drawCombat();drawWildlife();drawHighlights();if(mode==='victory')drawVictory();drawTransition();drawTimers();
   }
   let readyAt=0,pendingWeapon=null,victoryTime=0,landCheerUntil=0;
   function selectWeapon(name){
@@ -2482,45 +2487,107 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
     projectiles.push({kind:'cannon',hostile,special,x,y,vx:dx*speed,vy:dy*speed,travel:0,range,power});
     jingle('cannon');
   }
-  function portAt(boat,angle){
-    const hull=boat===ship?boatHull():enemyHull(boat),dx=Math.cos(angle),dy=Math.sin(angle);
-    let distance=Infinity;
+  const torpedoOpening=420,torpedoEjection=1260,torpedoClosing=420;
+  const torpedoReleased=torpedoOpening+torpedoEjection;
+
+  function portAt(boat,angle,index=null){
+    let hull=boat===ship?boatHull():enemyHull(boat);
+    if(boat===ship&&ship.roll){
+      const roll=ship.roll,c=Math.cos(ship.a),s=Math.sin(ship.a);
+      hull=localHull().map(([x,y])=>{
+        const offset=y*(1-.08*Math.abs(roll))+x*roll*.027+shipScale*roll*2.4;
+        return [ship.x+x*c-offset*s,ship.y+x*s+offset*c];
+      });
+    }
+    let best=null,bestScore=-Infinity;
     for(let i=0;i<hull.length;i++){
+      if(index!==null&&i!==index)continue;
       const [x,y]=hull[i],[u,v]=hull[(i+1)%hull.length];
-      const cross=dx*(v-y)-dy*(u-x);
-      if(Math.abs(cross)<1e-6)continue;
-      const t=((x-boat.x)*(v-y)-(y-boat.y)*(u-x))/cross;
-      const edge=((x-boat.x)*dy-(y-boat.y)*dx)/cross;
-      if(t>0&&edge>=-1e-6&&edge<=1.000001)distance=Math.min(distance,t);
-    }
-    return {x:boat.x+distance*dx,y:boat.y+distance*dy};
-  }
-  function drawPorts(boat){
-    const shot=projectiles.find(p=>p.launcher===boat&&p.age<940);
-    const bearing=boat===ship?ship.a:boat.angle??Math.sin(boat.phase)*.28;
-    const angles=[bearing,bearing+Math.PI/2,bearing+Math.PI,bearing-Math.PI/2];
-    if(shot){
-      const a=Math.atan2(shot.vy,shot.vx);
-      angles[(Math.round((a-bearing)*2/Math.PI)+8)%4]=a;
-    }
-    angles.forEach(a=>{
-      const {x,y}=portAt(boat,a);
-      const open=shot&&a===Math.atan2(shot.vy,shot.vx)?Math.max(0,Math.min(1,shot.age/220,(940-shot.age)/220)):0;
-      ctx.save();ctx.translate(x,y);ctx.rotate(a);
-      rounded(-6,-6,8,12,2,'#172a32');
-      for(const side of [-1,1]){
-        const y=side*(2.5+open*5);
-        rounded(-5,y-2.4,6,4.8,1,'#81979a');
-        ctx.fillStyle='#ffe0a2';ctx.fillRect(-4,y-1,4,1);
+      const length=Math.hypot(u-x,v-y);
+      if(length<.1)continue;
+      const tx=(u-x)/length,ty=(v-y)/length;
+      const px=(x+u)/2,py=(y+v)/2;
+      let nx=-ty,ny=tx;
+      if(nx*(px-boat.x)+ny*(py-boat.y)<0){nx=-nx;ny=-ny;}
+      const normal=Math.atan2(ny,nx);
+      // Favour a straight part of the actual hull pointing toward the target.
+      const score=Math.cos(angle-normal)+.12*Math.min(1,length/18);
+      if(score>bestScore){
+        bestScore=score;
+        best={x:px,y:py,normal,index:i,length};
       }
-      ctx.restore();
-    });
+    }
+    return best;
+  }
+
+  function drawPorts(boat){
+    const hatch=boat.hatch;
+    if(!hatch)return;
+    const age=(time-hatch.at)*1000;
+    if(age>=torpedoReleased+torpedoClosing)return;
+    const port=portAt(boat,0,hatch.index);
+    const open=Math.max(0,Math.min(1,age/torpedoOpening,(torpedoReleased+torpedoClosing-age)/torpedoClosing));
+    const eased=open*open*(3-2*open);
+    const halfWidth=Math.min(port.length/2,7*hatch.size);
+    ctx.save();ctx.translate(port.x,port.y);ctx.rotate(port.normal);
+    // The closed cover is flush with the submerged side of the hull.
+    // Opening exposes a dark recess and the plate folds down into the water.
+    ctx.globalAlpha=.78*eased;
+    const recess=ctx.createLinearGradient(-1,0,8*hatch.size,0);
+    recess.addColorStop(0,'#142d37');recess.addColorStop(.55,'#263f47');recess.addColorStop(1,'#305e6300');
+    ctx.fillStyle=recess;
+    ctx.beginPath();ctx.roundRect(-1,-halfWidth,9*hatch.size,2*halfWidth,2);ctx.fill();
+    const length=8*hatch.size,depth=length*eased;
+    const cover=ctx.createLinearGradient(0,0,Math.max(1,depth),0);
+    cover.addColorStop(0,'#536a6f');cover.addColorStop(.45,'#739597');cover.addColorStop(1,'#244a55');
+    ctx.fillStyle=cover;
+    ctx.globalAlpha=.78*eased*(1-.55*eased);
+    const hinge=depth*eased*.65;
+    ctx.beginPath();ctx.moveTo(hinge,-halfWidth);ctx.lineTo(depth,-halfWidth*.8);
+    ctx.lineTo(depth,halfWidth*.8);ctx.lineTo(hinge,halfWidth);ctx.closePath();ctx.fill();
+    ctx.strokeStyle='#8cc0be88';ctx.lineWidth=.85;ctx.beginPath();
+    ctx.moveTo(depth,-halfWidth*.8);ctx.lineTo(depth,halfWidth*.8);ctx.stroke();
+    ctx.globalAlpha=.22*eased;
+    ctx.strokeStyle='#d5fff3';ctx.beginPath();
+    ctx.ellipse(depth*.8,0,length*.75,halfWidth+2,0,-1.3,1.3);ctx.stroke();
+    ctx.restore();
+  }
+
+  function torpedoExit(p,port){
+    const incidence=Math.min(1,Math.max(.35,Math.cos(Math.atan2(p.vy,p.vx)-port.normal)));
+    return (46+8*Math.sqrt(1-incidence*incidence)/incidence)*p.size;
+  }
+  function positionTorpedo(p){
+    const boat=p.launcher,bearing=boat===ship?ship.a:boat.angle??Math.sin(boat.phase)*.28;
+    const angle=bearing+p.launchAngle;
+    p.vx=Math.cos(angle)*p.speed;p.vy=Math.sin(angle)*p.speed;
+    const port=portAt(boat,angle,p.portIndex);
+    const progress=Math.min(1,Math.max(0,(p.age-torpedoOpening)/torpedoEjection));
+    const extension=progress*torpedoExit(p,port);
+    p.x=port.x+Math.cos(angle)*(extension-21*p.size);
+    p.y=port.y+Math.sin(angle)*(extension-21*p.size);
+    return port;
   }
   function launchTorpedo(launcher,angle,special=false){
-    const hostile=launcher!==ship,{x,y}=portAt(launcher,angle);
-    const heavy=level().n>=14,speed=(heavy?209:175)*.7*(special?1.45:1);
-    projectiles.push({kind:'torpedo',launcher,hostile,special,x,y,vx:Math.cos(angle)*speed,vy:Math.sin(angle)*speed,travel:0,range:(heavy?650:520)*(special?1.35:1),power:heavy?1.4:1,age:0,size:heavy?1.04:.77,spin:0,rpm:0});
+    const hostile=launcher!==ship,port=portAt(launcher,angle);
+    const bearing=hostile?(launcher.angle??Math.sin(launcher.phase)*.28):launcher.a;
+    const heavy=level().n>=14,speed=(heavy?209:175)*.7*(special?1.45:1),size=heavy?1.04:.77;
+    const p={kind:'torpedo',launcher,hostile,special,x:port.x,y:port.y,
+      portIndex:port.index,launchAngle:angle-bearing,speed,vx:Math.cos(angle)*speed,vy:Math.sin(angle)*speed,
+      travel:0,range:(heavy?650:520)*(special?1.35:1),power:heavy?1.4:1,age:0,size,spin:0,rpm:0,
+      nextBubble:torpedoReleased+700+Math.random()*1800};
+    launcher.hatch={index:port.index,at:time,size};
+    positionTorpedo(p);
+    projectiles.push(p);
     jingle('torpedo');
+  }
+  const torpedoBubble=new Audio('./torpedo-bubbles.wav');
+  function playTorpedoBubble(p){
+    if(!soundOn||document.hidden||!vehicleSoundVisible(p)||!torpedoBubble.paused)return;
+    const distance=Math.hypot(ship.x-p.x,ship.y-p.y);
+    torpedoBubble.volume=.30/(1+distance/150);
+    torpedoBubble.currentTime=0;
+    torpedoBubble.play().catch(()=>{});
   }
   function blast(x,y,kind='blast',power=1){effects.push({x,y,kind,life:kind==='debris'?1500:700,power});jingle(kind==='splash'?'splash':'impact');}
   function hitBuilding(base,shot){
@@ -2641,21 +2708,27 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
       const torpedo=p.kind==='torpedo';
       let step=dt/1000;
       if(torpedo){
+        const previousAge=p.age;
         p.age+=dt;
-        if(p.age-dt<720){
-          const angle=Math.atan2(p.vy,p.vx),port=portAt(p.launcher,angle);
-          const extension=Math.min(1,Math.max(0,(p.age-220)/500))*46;
-          p.x=port.x+Math.cos(angle)*(extension-21)*p.size;
-          p.y=port.y+Math.sin(angle)*(extension-21)*p.size;
-          p.spin+=dt*.018;
-          if(p.age<240)continue;
-          step=Math.max(0,p.age-720)/1000;
+        if(previousAge<torpedoReleased){
+          if(p.launcher!==ship&&!p.launcher.alive){p.dead=true;continue;}
+          const port=positionTorpedo(p);
+          p.spin+=dt*.003;
+          if(p.age<=torpedoOpening)continue;
+          step=Math.max(0,p.age-torpedoReleased)/1000;
+          p.exitRate=torpedoExit(p,port)/(torpedoEjection/1000)/p.speed;
         }
-        step=Math.min(step,(p.age-240)/1000);
-        const t=Math.min(1,(p.age-240)/(p.special?500:950));
-        p.rpm=.12+.88*t*t*(3-2*t);
-        p.spin+=step*(8+29*p.rpm);
-        step*=p.rpm;
+        if(p.age>=torpedoReleased){
+          const t=Math.min(1,(p.age-torpedoReleased)/(p.special?720:1100));
+          const start=Math.min(.65,p.exitRate??.3);
+          p.rpm=start+(1-start)*t*t*(3-2*t);
+          p.spin+=step*(8+29*p.rpm);
+          step*=p.rpm;
+          if(p.age>=p.nextBubble){
+            p.nextBubble=p.age+2300+Math.random()*2400;
+            playTorpedoBubble(p);
+          }
+        }
       }
       const speed=Math.hypot(p.vx,p.vy),distance=Math.min(p.range-p.travel,speed*step);
       p.x+=p.vx/speed*distance;p.y+=p.vy/speed*distance;p.travel+=distance;
