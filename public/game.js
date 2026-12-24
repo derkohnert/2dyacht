@@ -1789,7 +1789,7 @@
     ctx.beginPath();ctx.moveTo(-10,-14);ctx.quadraticCurveTo(29,0,-10,14);
     ctx.quadraticCurveTo(5,0,-10,-14);ctx.fill();ctx.stroke();ctx.restore();
   }
-  function drawShip(){const big=level().n>=3,sprite=level().n>=7?art.assault:big?art.pilot:art.taxi,sinking=mode==='sinking'||mode==='sunk';if(ship.sport||(sprite.complete&&sprite.naturalWidth)){ctx.save();ctx.translate(ship.x,ship.y);ctx.rotate(ship.a);ctx.scale(shipScale,shipScale);
+  function drawShip(){const big=level().n>=3,sprite=level().n>=7?art.assault:big?art.pilot:art.taxi,sinking=mode==='sinking'||mode==='sunk';if(ship.sport||(sprite.complete&&sprite.naturalWidth)){ctx.save();const pose=cannonPose(ship);ctx.translate(pose.x,pose.y);ctx.rotate(pose.a);ctx.scale(shipScale,shipScale);
       const roll=ship.roll||0;
       ctx.translate(0,roll*2.4);
       ctx.transform(1,roll*.027,0,1-.08*Math.abs(roll),0,0);
@@ -1812,18 +1812,18 @@
       else if(sprite===art.assault)ctx.drawImage(sprite,46,41,676,210,-bw/2,-bh/2,bw,bh);
       else ctx.drawImage(sprite,-bw/2,-bh/2,bw,bh);
       ctx.restore();
-      if(level().n>=4){const turretX=level().n>=7?bw*.25:0;if(level().n>=7){const deck=ctx.createRadialGradient(turretX-2,-2,1,turretX,0,13);deck.addColorStop(0,'#e1d1ad');deck.addColorStop(1,'#a99a78');ctx.fillStyle=deck;ctx.beginPath();ctx.arc(turretX,0,12,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#43575a';ctx.lineWidth=1.5;ctx.stroke();}ctx.save();ctx.translate(turretX,0);ctx.rotate(weaponAngle-ship.a);ctx.translate(-5*recoil(ship),0);ctx.fillStyle='#243f43';ctx.beginPath();ctx.arc(0,0,6.2,0,Math.PI*2);ctx.fill();ctx.fillStyle='#d5b87d';ctx.beginPath();ctx.arc(0,0,4.2,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#263a3c';ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(2,0);ctx.lineTo(19,0);ctx.stroke();ctx.strokeStyle='#d6c08e';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(4,-1.7);ctx.lineTo(17,-1.7);ctx.stroke();ctx.restore();}
+      if(level().n>=4)drawCannon(ship,playerCannonMount(),weaponAngle-pose.a);
       drawDamage(ship,ship.a);
       ctx.restore();return;}
-    const L=big?35:21,B=big?19:11;ctx.save();ctx.translate(ship.x,ship.y);ctx.rotate(ship.a);ctx.scale(shipScale,shipScale);if(sinking)submerge(sinkingElapsed/2600,L);
+    const L=big?35:21,B=big?19:11;const pose=cannonPose(ship);ctx.save();ctx.translate(pose.x,pose.y);ctx.rotate(pose.a);ctx.scale(shipScale,shipScale);if(sinking)submerge(sinkingElapsed/2600,L);
     const reverse=ship.engineDir<0?1:-1;drawPlume(-L,0,reverse,0,Math.min(1,ship.thrust*(ship.turboing?1.45:1)));if(Math.abs(ship.sideJet)>.04)drawPlume(0,-Math.sign(ship.sideJet)*B*.72,0,-Math.sign(ship.sideJet),Math.abs(ship.sideJet));
     ctx.fillStyle='#194954';ctx.beginPath();ctx.ellipse(1,5,L,B,0,0,Math.PI*2);ctx.fill();ctx.fillStyle=big?'#2a7780':'#f0a975';ctx.beginPath();if(big){ctx.moveTo(L,0);ctx.lineTo(L*.38,-B);ctx.lineTo(-L*.62,-B*.92);ctx.lineTo(-L,-B*.58);ctx.lineTo(-L,B*.58);ctx.lineTo(-L*.62,B*.92);ctx.lineTo(L*.38,B);ctx.closePath();}else{ctx.moveTo(L,0);ctx.quadraticCurveTo(L*.55,-B*1.12,-L*.55,-B*.9);ctx.lineTo(-L*.78,-B*.5);ctx.lineTo(-L*.78,B*.5);ctx.lineTo(-L*.55,B*.9);ctx.quadraticCurveTo(L*.55,B*1.12,L,0);}ctx.fill();ctx.strokeStyle='#ffe0b6';ctx.lineWidth=big?2.5:1.5;ctx.stroke();
     if(big){ctx.fillStyle='#f3dfb2';ctx.fillRect(-9,-B*.66,22,B*1.32);ctx.fillStyle='#e99a68';ctx.fillRect(-11,-B*.72,25,5);ctx.fillStyle='#5e99a0';ctx.fillRect(-5,-B*.48,6,B*.35);ctx.fillRect(4,-B*.48,6,B*.35);ctx.fillStyle='#f4ddaa';ctx.fillRect(L*.54,-3,6,6);ctx.fillStyle='#154d58';ctx.fillRect(-L*.96,-B*.74,9,7);ctx.fillRect(-L*.96,B*.37,9,7);if(Math.abs(ship.bowJet)>.04)drawPlume(L*.72,0,0,Math.sign(ship.bowJet),Math.abs(ship.bowJet));if(Math.abs(ship.sternJet)>.04)drawPlume(-L*.72,0,0,Math.sign(ship.sternJet),Math.abs(ship.sternJet));}
     else{ctx.fillStyle='#f3dfb2';ctx.fillRect(-7,-B*.55,10,B*1.1);ctx.fillStyle='#587f78';ctx.fillRect(-5,-B*.37,7,B*.74);ctx.fillStyle='#f4ddaa';ctx.beginPath();ctx.arc(L*.53,0,2.4,0,Math.PI*2);ctx.fill();}
-    drawDamage(ship,ship.a);ctx.restore();}
+    if(level().n>=4)drawCannon(ship,playerCannonMount(),weaponAngle-pose.a);drawDamage(ship,ship.a);ctx.restore();}
   function seat(i){
-    const u=(-18+(i%4)*8)*shipScale,v=(Math.floor(i/4)*9-5)*shipScale,c=Math.cos(ship.a),s=Math.sin(ship.a);
-    return [ship.x+c*u-s*v,ship.y+s*u+c*v];
+    const pose=cannonPose(ship),u=(-18+(i%4)*8)*shipScale,v=(Math.floor(i/4)*9-5)*shipScale,c=Math.cos(pose.a),s=Math.sin(pose.a);
+    return [pose.x+c*u-s*v,pose.y+s*u+c*v];
   }
   function drawDockGuide(){
     if(mode!=='playing'||boarding||lostPassengers.length||transition)return;
@@ -1975,14 +1975,63 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
     [[44,0],[10,-10],[-38,-9],[-42,-6],[-42,6],[-38,9],[10,10]],
     [[41,0],[32,-10],[18,-15],[-33,-15],[-41,-10],[-41,10],[-33,15],[18,15],[32,10]]
   ];
+  const cannonLength=30;
   function recoil(boat){
-    const t=(anim-(boat.firedAt??-500))/400;
-    return t>=0&&t<1?Math.min(1,t*12)*(1-t)**2:0;
+    const age=anim-(boat.firedAt??-2000);
+    if(age<0||age>=460)return 0;
+    return age<65?Math.sin(age/65*Math.PI/2):Math.exp(-(age-65)/115)*(1-(age-65)/395);
+  }
+  function cannonPose(boat){
+    const bearing=boat===ship?ship.a:boat.angle??Math.sin(boat.phase)*.28;
+    const age=(anim-(boat.firedAt??-2000)-75)/1000;
+    const swing=age>0&&age<1.25?Math.sin(age*10)*Math.exp(-age*3.1)*(1-age/1.25):0;
+    const direction=boat.firedAngle??bearing;
+    const kick=10*swing*(boat===ship?shipScale:.8);
+    return {x:boat.x-Math.cos(direction)*kick,y:boat.y-Math.sin(direction)*kick,
+      a:bearing-.065*swing*Math.sin(direction-bearing)};
+  }
+  function drawCannon(boat,x,angle,scale=1,active=true){
+    ctx.save();ctx.translate(x,0);ctx.rotate(angle);ctx.scale(scale,scale);
+    const slide=active?10*recoil(boat):0;
+    const steel=ctx.createLinearGradient(0,-8,0,8);
+    steel.addColorStop(0,'#42555b');steel.addColorStop(.24,'#c5c6b6');
+    steel.addColorStop(.46,'#8e9b99');steel.addColorStop(.72,'#53666c');steel.addColorStop(1,'#24353c');
+    // The bolted mounting ring and recoil cradle stay attached to the deck.
+    ctx.shadowColor='#172b34aa';ctx.shadowBlur=3;ctx.shadowOffsetY=2;
+    ctx.fillStyle='#283c42';ctx.beginPath();ctx.arc(0,0,12,0,Math.PI*2);ctx.fill();
+    ctx.shadowColor='transparent';
+    ctx.fillStyle=steel;ctx.beginPath();ctx.arc(0,0,10.5,0,Math.PI*2);ctx.fill();
+    ctx.strokeStyle='#293f45';ctx.lineWidth=1.1;ctx.beginPath();ctx.arc(0,0,8,0,Math.PI*2);ctx.stroke();
+    for(let i=0;i<8;i++){
+      const a=i*Math.PI/4;ctx.fillStyle='#293c42';ctx.beginPath();ctx.arc(9.2*Math.cos(a),9.2*Math.sin(a),1.1,0,Math.PI*2);ctx.fill();
+    }
+    for(const side of [-1,1]){
+      rounded(-9,side*5-2,20,4,1.5,'#3e5157');
+      rounded(1-slide,side*5-1,12,2,1,'#c4cbbd');
+    }
+    ctx.save();ctx.translate(-slide,0);
+    rounded(-10,-6,16,12,3,steel);
+    rounded(-11,-4.5,4,9,1.5,'#263b42');
+    ctx.fillStyle='#415359';ctx.fillRect(-6,-4,4,8);
+    ctx.strokeStyle='#1f3036';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(-2,-5);ctx.lineTo(-2,5);ctx.stroke();
+    ctx.fillStyle=steel;ctx.beginPath();ctx.moveTo(3,-4.5);ctx.lineTo(27,-3);
+    ctx.lineTo(27,3);ctx.lineTo(3,4.5);ctx.closePath();ctx.fill();
+    ctx.fillStyle='#b9c5c2';ctx.fillRect(7,-2.8,18,1);
+    rounded(4,-5,4,10,1,'#687a7b');
+    rounded(24,-4.5,6,9,1.2,steel);
+    ctx.fillStyle='#17282e';ctx.fillRect(28,-3,1.8,6);
+    ctx.fillStyle='#b5c5c2';ctx.fillRect(28,-4.3,1,1.2);
+    ctx.restore();ctx.restore();
+  }
+  function playerCannonMount(){return level().n>=7?30:0;}
+  function enemyCannonMount(enemy){return enemy.type===2?19:16;}
+  function fireCannonRecoil(boat,angle){
+    boat.firedAt=anim;boat.firedAngle=angle;
   }
   function drawEnemy(enemy){
     if(enemy.alive)drawPorts(enemy);
     const type=enemy.type,angle=enemy.angle??Math.sin(enemy.phase)*.28;
-    ctx.save();ctx.translate(enemy.x,enemy.y);ctx.rotate(angle);
+    const pose=cannonPose(enemy);ctx.save();ctx.translate(pose.x,pose.y);ctx.rotate(pose.a);
     if(enemy.alive){
       const dir=enemy.v<0?1:-1;
       drawPlume(dir*37,0,dir,0,Math.abs(enemy.v)*1.45);
@@ -2011,10 +2060,9 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
     rounded(-13,-6,20,11,3,['#e2af79','#b6c8c0','#91899d'][type]);
     rounded(1,-5,5,10,2,'#174252');
     ctx.fillStyle='#8ccdd4';ctx.fillRect(2,-4,1,7);
-    for(const x of type===2?[-24,19]:[16]){
-      ctx.save();ctx.translate(-4*recoil(enemy),0);rounded(x,-2,15,4,1,'#202e37');rounded(x,-2,14,1,0,'#e3ce9e');
-      rounded(x-5,-5,10,10,5,'#33404c');rounded(x-3,-4,6,6,3,'#b7b6ac');ctx.restore();
-    }
+    const aim=enemy.targeting>0?Math.atan2(enemy.aimY-enemy.y,enemy.aimX-enemy.x):enemy.firedAngle??angle;
+    if(type===2)drawCannon(enemy,-24,Math.PI,.72,false);
+    drawCannon(enemy,enemyCannonMount(enemy),aim-pose.a,.82);
     rounded(-10,-5,7,10,2,'#da413b');ctx.fillStyle='#ffead8';ctx.fillRect(-8,-3,3,6);
     drawDamage(enemy,angle);
     ctx.restore();
@@ -2198,8 +2246,10 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
         }
       }ctx.restore();}}
   function trajectory(power){
-    const dx=Math.cos(weaponAngle),dy=Math.sin(weaponAngle),offset=level().n>=7?30*shipScale:0;
-    const x=ship.x+Math.cos(ship.a)*offset+dx*20,y=ship.y+Math.sin(ship.a)*offset+dy*20;
+    const dx=Math.cos(weaponAngle),dy=Math.sin(weaponAngle),offset=playerCannonMount()*shipScale;
+    const pose=cannonPose(ship);
+    const x=pose.x+Math.cos(pose.a)*offset+dx*cannonLength*shipScale;
+    const y=pose.y+Math.sin(pose.a)*offset+dy*cannonLength*shipScale;
     const edge=(pos,dir,max)=>dir===0?Infinity:((dir>0?max-14:14)-pos)/dir;
     const range=Math.max(.01,Math.min(24+power*576,edge(x,dx,W),edge(y,dy,H)));
     return {x,y,dx,dy,range};
@@ -2478,7 +2528,7 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
   function releaseFire(){if(!fireHeld)return;const power=Math.min(1,(time*1000-chargingAt)/1800);fireHeld=false;chargingAt=0;if(mode==='playing')fireWeapon(power);}
   function fireWeapon(power){if(boarding||pendingWeapon||time<readyAt)return;if(weaponMode==='cannon'){if(ammoCount("cannon")<1){message('Keine Kanonenkugeln mehr.');return;}const special=takeSpecial("cannon");
       if(!special){ship.cannon--;if(!ship.cannon)ship.refillAt=time+10;}
-      readyAt=time+3;ship.firedAt=anim;launchCannon(trajectory(power),power,false,special);
+      readyAt=time+3;const path=trajectory(power);fireCannonRecoil(ship,weaponAngle);launchCannon(path,power,false,special);
 
       message(`${special?"Panzergranate":"Kanone"} abgefeuert · Kraft ${Math.round(power*100)}%`);}
     else{if(level().n<7||ammoCount("torpedo")<1){message('Keine Torpedos mehr in diesem Level.');return;}const special=takeSpecial("torpedo");if(!special)ship.torpedo--;readyAt=time+3;launchTorpedo(ship,weaponAngle,special);message(special?'Schnelltorpedo läuft!':'Torpedo läuft!');}updateHud();}
@@ -2491,14 +2541,12 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
   const torpedoReleased=torpedoOpening+torpedoEjection;
 
   function portAt(boat,angle,index=null){
-    let hull=boat===ship?boatHull():enemyHull(boat);
-    if(boat===ship&&ship.roll){
-      const roll=ship.roll,c=Math.cos(ship.a),s=Math.sin(ship.a);
-      hull=localHull().map(([x,y])=>{
-        const offset=y*(1-.08*Math.abs(roll))+x*roll*.027+shipScale*roll*2.4;
-        return [ship.x+x*c-offset*s,ship.y+x*s+offset*c];
-      });
-    }
+    const pose=cannonPose(boat),c=Math.cos(pose.a),s=Math.sin(pose.a);
+    const shape=boat===ship?localHull():patrolShapes[boat.type],roll=boat===ship?(ship.roll||0):0;
+    const hull=shape.map(([x,y])=>{
+      const offset=y*(1-.08*Math.abs(roll))+x*roll*.027+(boat===ship?shipScale*roll*2.4:0);
+      return [pose.x+x*c-offset*s,pose.y+x*s+offset*c];
+    });
     let best=null,bestScore=-Infinity;
     for(let i=0;i<hull.length;i++){
       if(index!==null&&i!==index)continue;
@@ -2792,6 +2840,13 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
     }
   }
 
+  function enemyAim(enemy,torpedo){
+    const probability=(enemy.cannonShots??0)===0?.5:.2;
+    if(torpedo||Math.random()>=probability)return {aimX:ship.x,aimY:ship.y};
+    const bearing=Math.atan2(ship.y-enemy.y,ship.x-enemy.x);
+    const miss=(boatSize().halfL+24+Math.random()*32)*(Math.random()<.5?-1:1);
+    return {aimX:ship.x-Math.sin(bearing)*miss,aimY:ship.y+Math.cos(bearing)*miss};
+  }
   function updateEnemies(dt){for(const enemy of enemies){if(mode==='repair-offer')break;if(!enemy.alive)continue;
       const {x,y,angle=Math.sin(enemy.phase)*.28}=enemy;
       enemy.phase+=dt*.0007;
@@ -2849,7 +2904,7 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
           other.targeting<=0&&other.shotClock<=0&&
           time>=(other.hitEscapeUntil||0)&&other[other.weapon]>0&&
           Math.hypot(ship.x-other.x,ship.y-other.y)<(other.weapon==='torpedo'?(n>=14?650:520):630)))continue;
-        enemy.aimX=ship.x;enemy.aimY=ship.y;
+        Object.assign(enemy,enemyAim(enemy,torpedo));
         enemy.power=Math.max(0,Math.min(1,(distance-54)/576));
         enemy.aimDuration=enemy.targeting=900+(torpedo?0:1800*enemy.power);
         jingle('alarm');message(torpedo?'Torpedo im Anflug – ausweichen!':'Gegner nimmt dich ins Visier!');
@@ -2865,7 +2920,15 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
         launchTorpedo(enemy,a);enemy.rounds=0;
       }else{
         const power=enemy.power;
-        enemy.firedAt=anim;launchCannon({x:enemy.x+30*dx,y:enemy.y+30*dy,dx,dy,range:24+power*576},power,true);
+        const pose=cannonPose(enemy),offset=enemyCannonMount(enemy);
+        const baseX=pose.x+Math.cos(pose.a)*offset,baseY=pose.y+Math.sin(pose.a)*offset;
+        const aimAngle=Math.atan2(enemy.aimY-baseY,enemy.aimX-baseX);
+        const aimX=Math.cos(aimAngle),aimY=Math.sin(aimAngle),length=cannonLength*.82;
+        const x=baseX+aimX*length,y=baseY+aimY*length;
+        const range=Math.max(.01,Math.min(600,Math.hypot(enemy.aimX-x,enemy.aimY-y)));
+        fireCannonRecoil(enemy,aimAngle);
+        launchCannon({x,y,dx:aimX,dy:aimY,range},power,true);
+        enemy.cannonShots=(enemy.cannonShots??0)+1;
         enemy.rounds++;
         if(!enemy.cannon)enemy.refillAt=time+10;
       }
