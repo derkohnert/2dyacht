@@ -790,7 +790,7 @@
     changeCoins(-price);
     repairAttempts++;
     releaseControls();
-    repairChallenge={elapsed:0,correct:0,position:.5,direction:Math.random()<.5?-1:1,variation:Math.random()*.32};
+    repairChallenge={elapsed:0,correct:0,position:.5,points:[.5,...Array.from({length:8},()=>.18+Math.random()*.64)]};
     mode='repair-play';
     $('#repair-title').textContent='Folge der Spur';
     $('#repair-copy').textContent='Steuere den Marker nach oben und unten. Für die Reparatur brauchst du mindestens 75 % Genauigkeit.';
@@ -801,10 +801,11 @@
     last=performance.now();
   }
 
-  function repairDistance(seconds){return seconds<3?seconds*seconds/6:seconds-1.5;}
   function repairPath(seconds){
-    const t=repairDistance(Math.max(0,Math.min(repairDuration,seconds))),r=repairChallenge;
-    return .5+r.direction*(.22*Math.sin(t*(1.12+r.variation))+.105*Math.sin(t*2.35));
+    const position=Math.max(0,Math.min(repairDuration,seconds))/1.5;
+    const index=Math.min(repairChallenge.points.length-2,Math.floor(position));
+    const t=Math.min(1,position-index),smooth=t*t*(3-2*t);
+    return repairChallenge.points[index]*(1-smooth)+repairChallenge.points[index+1]*smooth;
   }
 
   function drawRepair(){
