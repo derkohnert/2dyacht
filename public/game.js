@@ -586,7 +586,7 @@
     resetLandDamage(l);
     resetCoastLife(l);
     l.depth??=makeDepthField(l);
-    time=readyAt=victoryTime=0;pendingWeapon=null;lostPassengers=[];ship={x:l.start[0],y:l.start[1],a:Math.atan2(l.drop[1]-l.start[1],l.drop[0]-l.start[0]),v:0,sway:0,thrust:0,engineDir:1,sideJet:0,bowJet:0,sternJet:0,steerPower:0,planing:false,planingPulse:0,planingCycle:0,turboWait:0,scrapes:0,energy:2,turbo:100,refillAt:0,cannon:6+Math.floor(l.n/2),torpedo:2+Math.floor(l.n/5)};weaponMode='cannon';passengerCount=0;routeStage=0;boarding=null;chargingAt=0;fireHeld=false;enemies=l.enemies.map((e,i)=>({...e,reloadDuration:e.shotClock,v:0,sway:0,sideJet:0,bowJet:0,sternJet:0,hp:2,weapon:"cannon",rounds:0,refillAt:0,cannon:ship.cannon,torpedo:ship.torpedo,type:(l.n+i+2)%3}));placeAtDock(l);placeEnemies();placeCharges();resetTraffic();weaponAngle=ship.a;projectiles=[];effects=[];wakeTrail=[];aimVisibleUntil=time*1000+2100;updateHud();}
+    time=readyAt=victoryTime=0;pendingWeapon=null;lostPassengers=[];ship={x:l.start[0],y:l.start[1],a:Math.atan2(l.drop[1]-l.start[1],l.drop[0]-l.start[0]),v:0,sway:0,thrust:0,engineDir:1,sideJet:0,bowJet:0,sternJet:0,steerPower:0,sport:l.n%2===1,turboWait:0,scrapes:0,energy:2,turbo:100,refillAt:0,cannon:6+Math.floor(l.n/2),torpedo:2+Math.floor(l.n/5)};weaponMode='cannon';passengerCount=0;routeStage=0;boarding=null;chargingAt=0;fireHeld=false;enemies=l.enemies.map((e,i)=>({...e,reloadDuration:e.shotClock,v:0,sway:0,sideJet:0,bowJet:0,sternJet:0,hp:2,weapon:"cannon",rounds:0,refillAt:0,cannon:ship.cannon,torpedo:ship.torpedo,type:(l.n+i+2)%3}));placeAtDock(l);placeEnemies();placeCharges();resetTraffic();weaponAngle=ship.a;projectiles=[];effects=[];wakeTrail=[];aimVisibleUntil=time*1000+2100;updateHud();}
   function distance(a,b){return Math.hypot(a[0]-ship.x,a[1]-ship.y);}
   function personPosition(d,i){return [d[0]+(i%4)*12-18,d[1]-43-Math.floor(i/4)*10];}
   function boatSize(){return level().n>=7?{halfL:60,halfB:23}:level().n>=3?{halfL:56,halfB:21}:{halfL:39,halfB:15};}
@@ -835,7 +835,7 @@
     c.strokeStyle='#e2f6ec88';c.lineWidth=1;
     c.beginPath();c.moveTo(markerX,0);c.lineTo(markerX,h);c.stroke();
     c.beginPath();c.arc(markerX,r.position*h,10,0,Math.PI*2);
-    c.fillStyle=aligned?'#ffe08e':'#ff916f';c.fill();
+    c.fillStyle=aligned?'#32ed78':'#ff3345';c.fill();
     c.strokeStyle='#fff4dc';c.lineWidth=3;c.stroke();
     $('#repair-time').textContent=Math.max(0,repairDuration-r.elapsed).toFixed(1).replace('.',',')+' s';
     $('#repair-accuracy').textContent=Math.floor(r.elapsed?r.correct/r.elapsed*100+1e-7:0)+' %';
@@ -890,9 +890,9 @@
     repairChallenge=null;
     if(ship.energy<=0)sinkPlayer();
     else{
-      ship.v=ship.sway=ship.thrust=ship.directSpeed=0;
+      ship.v=ship.sway=ship.thrust=0;
       ship.sideJet=ship.bowJet=ship.sternJet=0;
-      ship.turboing=false;ship.planing=false;ship.steerPower=0;
+      ship.turboing=false;ship.steerPower=0;
       mode='playing';
     }
     last=performance.now();
@@ -1642,12 +1642,26 @@
     ctx.fillStyle='#f0e2bd';ctx.font='10px DM Mono, monospace';ctx.textAlign='center';ctx.fillText(label,0,31);if(target){ctx.fillStyle='#eaf3bf';ctx.beginPath();ctx.arc(0,0,3+pulse*2,0,Math.PI*2);ctx.fill();}ctx.restore();}
   function drawBuoy(x,y,i){
     ctx.save();
-    for(let i=0;i<2;i++){
-      const t=(anim*.00062+i*.5+x*.03)%1;
-      ctx.strokeStyle='#d3fff2';
-      ctx.globalAlpha=Math.sin(Math.PI*t)*(1-t)*(harborLight(level())==='night'?.20:.53);
-      ctx.lineWidth=1.2;
-      ctx.beginPath();ctx.ellipse(x,y+3,14+t*13,12+t*9,-.15,0,2*Math.PI);ctx.stroke();
+    const flow=currentAt(x,y),speed=Math.hypot(flow.x,flow.y);
+    ctx.translate(x,y);ctx.rotate(speed>.1?Math.atan2(flow.y,flow.x):.2);
+    ctx.lineCap='round';ctx.strokeStyle='#d3fff2';
+    const light=harborLight(level())==='night'?.32:.74;
+    for(let k=0;k<3;k++){
+      const t=(anim*(.00048+.00003*speed)+k/3+x*.03)%1;
+      ctx.globalAlpha=light*Math.sin(Math.PI*t)*(1-t);
+      ctx.lineWidth=1.6-t;
+      ctx.beginPath();ctx.arc(0,0,13+13*t,2.1,4.18);ctx.stroke();
+      for(const side of [-1,1]){
+        ctx.beginPath();ctx.moveTo(-9+21*t,side*(10+5*t));
+        ctx.quadraticCurveTo(5+22*t,side*(18+3*t),17+24*t,side*(13+10*t));ctx.stroke();
+      }
+    }
+    ctx.fillStyle='#efffff';
+    for(let k=0;k<26;k++){
+      const t=(anim*.00085+k*.618+x)%1,a=Math.PI+(k%2?1:-1)*t*2.35;
+      const r=13+2*Math.sin(19*k+t*5);
+      ctx.globalAlpha=light*Math.sin(Math.PI*t);
+      ctx.beginPath();ctx.arc(r*Math.cos(a),r*Math.sin(a),.6+k%4*.25,0,Math.PI*2);ctx.fill();
     }
     ctx.restore();
     ctx.fillStyle='rgba(8,38,44,.58)';ctx.beginPath();ctx.ellipse(x+3,y+7,15,10,0,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#f4edcf';ctx.lineWidth=2;ctx.beginPath();ctx.arc(x,y,13,0,Math.PI*2);ctx.stroke();const g=ctx.createRadialGradient(x-4,y-5,1,x,y,12);g.addColorStop(0,i%2?'#ffd3a0':'#fff1ad');g.addColorStop(.38,i%2?'#ff9b72':'#ffe071');g.addColorStop(1,i%2?'#bd4f45':'#b87837');ctx.fillStyle=g;ctx.beginPath();ctx.arc(x,y,10,0,Math.PI*2);ctx.fill();ctx.fillStyle='rgba(255,255,242,.8)';ctx.beginPath();ctx.ellipse(x-3,y-4,2.4,1.3,-.6,0,Math.PI*2);ctx.fill();ctx.fillStyle='#fff8dc';ctx.fillRect(x-2,y-9,4,7);ctx.fillStyle='#e8f4d0';ctx.fillRect(x-6,y-2,12,2);}
@@ -1725,7 +1739,30 @@
     ctx.globalAlpha=1-depth;
     ctx.beginPath();ctx.rect(-L-30,-60,front+L+30,120);ctx.clip();
   }
-  function drawShip(){const big=level().n>=3,sprite=level().n>=7?art.assault:big?art.pilot:art.taxi,sinking=mode==='sinking'||mode==='sunk';if(sprite.complete&&sprite.naturalWidth){ctx.save();ctx.translate(ship.x,ship.y);ctx.rotate(ship.a);
+  function drawSportHull(w,h){
+    ctx.save();ctx.scale(w/120,h/46);
+    const deck=ctx.createLinearGradient(0,-23,0,23);
+    ['#7697a8','#ffffff','#e9f4f4','#a5baca'].forEach((v,i)=>deck.addColorStop(i/3,v));
+    ctx.fillStyle=deck;ctx.fillRect(-60,-23,120,46);
+    for(const side of [-1,1]){
+      ctx.save();ctx.scale(1,side);
+      ctx.fillStyle='#ed4924';ctx.beginPath();ctx.moveTo(-60,12);ctx.quadraticCurveTo(8,22,57,0);
+      ctx.quadraticCurveTo(12,28,-60,19);ctx.fill();
+      ctx.fillStyle='#193449';ctx.fillRect(-59,3,11,8);
+      ctx.fillStyle='#86c7d7';ctx.fillRect(-57,4,8,2);
+      ctx.fillStyle='#fb7929';ctx.fillRect(15,2,27,2);
+      ctx.restore();
+    }
+    ctx.fillStyle='#243949';ctx.beginPath();ctx.roundRect(-45,-13,50,26,8);ctx.fill();
+    for(const x of [-39,-20])for(const y of [-11,2]){
+      ctx.fillStyle='#d5a064';ctx.beginPath();ctx.roundRect(x,y,12,9,3);ctx.fill();
+      ctx.fillStyle='#fff0ce';ctx.fillRect(x,y,4,9);
+    }
+    ctx.fillStyle='#155070';ctx.strokeStyle='#89e3ef';ctx.lineWidth=1.6;
+    ctx.beginPath();ctx.moveTo(-10,-14);ctx.quadraticCurveTo(29,0,-10,14);
+    ctx.quadraticCurveTo(5,0,-10,-14);ctx.fill();ctx.stroke();ctx.restore();
+  }
+  function drawShip(){const big=level().n>=3,sprite=level().n>=7?art.assault:big?art.pilot:art.taxi,sinking=mode==='sinking'||mode==='sunk';if(ship.sport||(sprite.complete&&sprite.naturalWidth)){ctx.save();ctx.translate(ship.x,ship.y);ctx.rotate(ship.a);
       const roll=ship.roll||0;
       ctx.translate(0,roll*2.4);
       ctx.transform(1,roll*.027,0,1-.08*Math.abs(roll),0,0);
@@ -1739,12 +1776,13 @@
       ctx.closePath();
       ctx.shadowColor='rgba(6,37,42,.5)';
       ctx.shadowBlur=9;
-      ctx.shadowOffsetY=ship.planing?7+ship.planingPulse/180:4;
+      ctx.shadowOffsetY=4+3*Math.min(1,Math.abs(ship.v)/3);
       ctx.fillStyle='#153e46';
       ctx.fill();
       ctx.shadowColor='transparent';
       ctx.clip();
-      if(sprite===art.assault)ctx.drawImage(sprite,46,41,676,210,-bw/2,-bh/2,bw,bh);
+      if(ship.sport)drawSportHull(bw,bh);
+      else if(sprite===art.assault)ctx.drawImage(sprite,46,41,676,210,-bw/2,-bh/2,bw,bh);
       else ctx.drawImage(sprite,-bw/2,-bh/2,bw,bh);
       ctx.restore();
       if(level().n>=4){const turretX=level().n>=7?bw*.25:0;if(level().n>=7){const deck=ctx.createRadialGradient(turretX-2,-2,1,turretX,0,13);deck.addColorStop(0,'#e1d1ad');deck.addColorStop(1,'#a99a78');ctx.fillStyle=deck;ctx.beginPath();ctx.arc(turretX,0,12,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#43575a';ctx.lineWidth=1.5;ctx.stroke();}ctx.save();ctx.translate(turretX,0);ctx.rotate(weaponAngle-ship.a);ctx.fillStyle='#243f43';ctx.beginPath();ctx.arc(0,0,6.2,0,Math.PI*2);ctx.fill();ctx.fillStyle='#d5b87d';ctx.beginPath();ctx.arc(0,0,4.2,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#263a3c';ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(2,0);ctx.lineTo(19,0);ctx.stroke();ctx.strokeStyle='#d6c08e';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(4,-1.7);ctx.lineTo(17,-1.7);ctx.stroke();ctx.restore();}
@@ -2292,7 +2330,8 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
           ctx.scale(.68,.68);
           ctx.translate(-h.x-27,-h.y-9);
         }
-        drawBuilding(h.x,h.y,h.color,base);
+        if(!base&&h===l.houses[2])drawBarn(ctx,h.x,h.y,light!=='day');
+        else drawBuilding(h.x,h.y,h.color,base);
         ctx.restore();
       }
       if(damage>0)drawLandRubble(ctx,h.x+27,h.y+9,26,19,damage);
@@ -2715,46 +2754,48 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
     const magnitude=Math.hypot(x,y),direct=kidsMode&&magnitude>.08;
     const turn=kidsMode?0:x,throttle=kidsMode?(direct?Math.min(1,magnitude):0):-y;
     const turboRequested=(keys.has(' ')||turboHeld||rightStick.y<-.52)&&ship.turbo>0;
-    const turbo=turboRequested&&throttle>=0,big=level().n>=3,oldAngle=ship.a;
+    const turbo=turboRequested&&throttle>=0,big=level().n>=3,oldAngle=ship.a,oldV=ship.v,oldSway=ship.sway;
     const pivot=big&&rightStick.y<=.42;
     const lateral=Math.abs(rightStick.x)>.16?rightStick.x:0;
     const sideInput=Math.max(-1,Math.min(1,axis(['e'],['q'])+(pivot?0:lateral)));
     const bowInput=Math.max(-1,Math.min(1,axis(['x'],['y'])+(pivot?lateral:0)));
     ship.turn=turn;ship.steerPower=turn?Math.min(1.8,(ship.steerPower??0)+dt*.00072):Math.max(0,(ship.steerPower??0)-dt*.0018);ship.sideJet+=(sideInput-ship.sideJet)*Math.min(1,dt/120);ship.bowJet+=((big?bowInput:0)-ship.bowJet)*Math.min(1,dt/120);ship.sternJet+=((big?-bowInput:0)-ship.sternJet)*Math.min(1,dt/120);ship.throttle=throttle;ship.turboing=turbo;
-    const steer=turn*(1+ship.steerPower);
+    const agility=ship.sport?1.55:1;
+    const steer=turn*agility*(1+ship.steerPower);
     const rudder=(big ? .00145 : .0025)+Math.sign(ship.v)*(big ? .00031 : .00038)*Math.min(Math.abs(ship.v),2);
     const bearing=Math.atan2(y,x)-ship.a;
     const error=Math.atan2(Math.sin(bearing),Math.cos(bearing));
-    const delta=direct?Math.max(-dt*.0045,Math.min(dt*.0045,error)):steer*rudder*dt*.06;
+    const delta=direct?dt*.00255*agility*Math.tanh(error*2):steer*rudder*dt*.06;
     const swell=level().depth.at(ship.x,ship.y)*swellStrength();
     const wave=(ship.y-swellLine(ship.x,anim*.001))*Math.PI*2/swellSpacing;
     ship.roll=swell*Math.cos(wave);
-    const rotation=(delta+(ship.bowJet-ship.sternJet)*.00016*dt)*(1-.24*swell)
+    const rotation=(delta+(ship.bowJet-ship.sternJet)*.00016*dt*agility)*(1-.24*swell)
       -dt*.000067*swell*Math.sin(wave);
     if(rotation)turnHull(rotation*(ship.rudderDamage?.28:1));
     weaponAngle+=ship.a-oldAngle;
-    const driveTarget=throttle!==0?Math.abs(throttle):(turbo?.68:0),ramp=big?680:290;ship.engineDir=throttle<0?-1:1;ship.thrust+=(driveTarget-ship.thrust)*Math.min(1,dt/ramp);
-    if(ship.thrust>.005){ship.v+=ship.engineDir*(big?.00053:.00094)*dt*ship.thrust*(turbo?2.45:ship.engineDir<0?.65:1);if(turbo){ship.turbo=Math.max(0,ship.turbo-30*dt/1000);ship.turboWait=1900;}}if(!turbo&&ship.turbo<100){ship.turboWait=Math.max(0,ship.turboWait-dt);if(ship.turboWait===0)ship.turbo=Math.min(100,ship.turbo+16*dt/1000);}
-    ship.sway+=(ship.rudderDamage?.32:1)*(ship.sideJet*(big?.00072:.00062)+(ship.bowJet+ship.sternJet)*.00031)*dt;ship.sway*=Math.pow(.9968,dt/16);ship.v*=Math.pow(big?.9987:.9974,dt/16);
-    if(direct){
-      // Project the requested compass heading onto the rotating hull axes.
-      const speed=(turbo?4.25:big?3.72:2.8)*throttle;
-      const response=1-Math.exp(-dt/((ship.rudderDamage?950:160)*(1+.55*swell)));
-      const heading=Math.atan2(y,x)-ship.a;
-      const previousSpeed=ship.directSpeed??0;
-      const next=previousSpeed+(speed-previousSpeed)*response;
-      ship.directSpeed=next;
-      ship.v=next*Math.cos(heading);
-      ship.sway=next*Math.sin(heading)+ship.sideJet*(ship.rudderDamage?.32:1);
-    }else{
-      ship.directSpeed=0;
-      if(kidsMode&&!turbo&&!sideInput&&!bowInput){
-        const brake=Math.exp(-dt/105);
-        ship.v*=brake;ship.sway*=brake;ship.thrust*=brake;
-      }
+    const driveTarget=throttle!==0?Math.abs(throttle):(turbo?.68:0),ramp=ship.sport?220:big?680:290;ship.engineDir=throttle<0?-1:1;ship.thrust+=(driveTarget-ship.thrust)*Math.min(1,dt/ramp);
+    if(ship.thrust>.005){ship.v+=ship.engineDir*(ship.sport?.00116:big?.00053:.00094)*dt*ship.thrust*(turbo?2.45:ship.engineDir<0?.65:1);if(turbo){ship.turbo=Math.max(0,ship.turbo-30*dt/1000);ship.turboWait=1900;}}if(!turbo&&ship.turbo<100){ship.turboWait=Math.max(0,ship.turboWait-dt);if(ship.turboWait===0)ship.turbo=Math.min(100,ship.turbo+16*dt/1000);}
+    ship.sway+=(ship.rudderDamage?.32:1)*(ship.sideJet*agility*(big?.00072:.00062)+(ship.bowJet+ship.sternJet)*.00031)*dt;ship.sway*=Math.pow(.9968,dt/16);ship.v*=Math.pow(big?.9987:.9974,dt/16);
+    const topSpeed=turbo?4.73:ship.sport?4.35:big?4.2:3.28;
+    if(kidsMode&&!turbo&&!direct&&!sideInput&&!bowInput){
+      const brake=Math.exp(-dt/105);
+      ship.v*=brake;ship.sway*=brake;ship.thrust*=brake;
     }
-    const planingNow=!direct&&Math.abs(ship.v)>1.45;if(planingNow&&!ship.planing){ship.planing=true;ship.planingPulse=460;ship.planingCycle=1800;ship.v+=Math.sign(ship.v)*.62;}else if(!planingNow){ship.planing=false;ship.planingCycle=0;}if(planingNow&&ship.planing){ship.planingCycle-=dt;if(ship.planingCycle<=0){ship.v+=Math.sign(ship.v)*.14;ship.planingCycle=1850+(Math.sin(anim*.004)+1)*650;ship.planingPulse=180;}}if(ship.planingPulse>0)ship.planingPulse=Math.max(0,ship.planingPulse-dt);
-    const topSpeed=big?3.72:2.8;if(!direct)ship.v=Math.max(-1.55,Math.min((turbo?4.25:topSpeed)+(ship.planing?.48:0),ship.v));let moveX=(Math.cos(ship.a)*ship.v-Math.sin(ship.a)*ship.sway)*dt*.057,moveY=(Math.sin(ship.a)*ship.v+Math.cos(ship.a)*ship.sway)*dt*.057;
+    if(direct){
+      // Preserve world momentum while the hull turns.
+      const response=1-Math.exp(-dt/((ship.rudderDamage?1100:ship.sport?370:530)*(1+.55*swell)));
+      const heading=Math.atan2(y,x)-ship.a,angle=oldAngle-ship.a;
+      const forward=oldV*Math.cos(angle)-oldSway*Math.sin(angle);
+      const lateralSpeed=oldV*Math.sin(angle)+oldSway*Math.cos(angle);
+      const speed=topSpeed*throttle;
+      ship.v=forward+(speed*Math.cos(heading)-forward)*response;
+      ship.sway=lateralSpeed+(speed*Math.sin(heading)+ship.sideJet*(ship.rudderDamage?.32:1)-lateralSpeed)*response;
+    }else if(ship.v>topSpeed){
+      ship.v=topSpeed+Math.max(0,oldV-topSpeed)*Math.exp(-dt/350);
+    }else if(ship.v< -1.55){
+      ship.v=-1.55+Math.min(0,oldV+1.55)*Math.exp(-dt/350);
+    }
+    let moveX=(Math.cos(ship.a)*ship.v-Math.sin(ship.a)*ship.sway)*dt*.057,moveY=(Math.sin(ship.a)*ship.v+Math.cos(ship.a)*ship.sway)*dt*.057;
     const drift=currentAt(ship.x,ship.y);
     moveX+=drift.x*dt/1000;moveY+=drift.y*dt/1000;
     // Ease to a stop when the controls are released alongside a dock.
@@ -2765,7 +2806,7 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
     moveX-=Math.sin(ship.a)*ship.roll*dt*.009;
     moveY+=Math.cos(ship.a)*ship.roll*dt*.009;
     moveHull(moveX,moveY,dt*.057);
-    if(direct)ship.directSpeed=Math.min(ship.directSpeed,Math.hypot(ship.v,ship.sway));
+
     if(mode==='playing')updateEnemies(dt);
     if(mode==='playing')checkCharges();
     if(mode==='playing')updateProjectiles(dt);
@@ -2936,9 +2977,10 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
       const r=element.getBoundingClientRect(),radius=r.width*.34;
       if(press&&Math.hypot(e.clientX-press.x,e.clientY-press.y)>14)press.moved=true;
       const dx=e.clientX-r.left-r.width/2,dy=e.clientY-r.top-r.height/2;
-      const scale=Math.max(radius,Math.hypot(dx,dy));
+      const travel=Math.hypot(dx,dy),visual=radius/Math.max(radius,travel);
+      const scale=Math.max(state===joystick&&kidsMode?r.width*.73:radius,travel);
       state.x=dx/scale;state.y=dy/scale;
-      handle.style.transform='translate(calc(-50% + '+state.x*radius+'px),calc(-50% + '+state.y*radius+'px))';
+      handle.style.transform='translate(calc(-50% + '+dx*visual+'px),calc(-50% + '+dy*visual+'px))';
       element.classList.toggle('boost',state===rightStick&&state.y<-.52);
     }
     function reset(){

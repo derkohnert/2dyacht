@@ -122,6 +122,28 @@ function drawLandFires(c,l,time,anim){
   }
 }
 
+function drawBarn(c,x,y,dark){
+  c.save();c.translate(x,y);
+  const rect=(x,y,w,h,color)=>{c.fillStyle=color;c.fillRect(x,y,w,h);};
+  rect(3,5,55,29,'#14262766');
+  rect(0,0,54,30,'#993e2e');
+  for(let i=1;i<54;i+=4)rect(i,0,2,30,'#c95739');
+  rect(0,0,3,30,'#ffe6ba');rect(51,0,3,30,'#ffe6ba');
+  rect(13,6,28,24,'#ffe6ba');rect(15,8,24,22,'#752d25');
+  c.strokeStyle='#ffedcd';c.lineWidth=1.6;
+  for(const u of [15,27]){
+    c.beginPath();c.moveTo(u,8);c.lineTo(u+12,29);c.moveTo(u+12,8);c.lineTo(u,29);c.moveTo(u,8);c.lineTo(u,30);c.stroke();
+  }
+  for(const u of [5,43]){
+    rect(u,10,6,8,dark?'#ffcd72':'#78a4ad');rect(u+2,10,1,8,'#51342e');rect(u,13,6,1,'#51342e');
+  }
+  c.fillStyle='#283948';c.beginPath();c.moveTo(-4,3);c.lineTo(5,-9);c.lineTo(27,-16);
+  c.lineTo(49,-9);c.lineTo(58,3);c.fill();
+  for(let i=0;i<4;i++)rect(i*4,-i*3,54-8*i,1,'#617480');
+  rect(21,-10,12,11,'#ffedcd');rect(23,-8,8,7,'#47342a');
+  rect(-4,2,62,2,'#efdeb9');c.restore();
+}
+
 function drawVillage(c,l,ship,traffic,anim,light,time,flee){
   const dark=light!=='day',t=anim*.001;
   const rect=(x,y,w,h,color)=>{c.fillStyle=color;c.fillRect(x,y,w,h);};
@@ -162,10 +184,22 @@ function drawVillage(c,l,ship,traffic,anim,light,time,flee){
       rect(-w,12-h,w*2,h,['#edbd8a','#c87853','#e8ddbd','','','#9dc6bd'][kind]);
       for(let u=-w+4;u<w-4;u+=9)for(let v=15-h;v<8;v+=9){
         rect(u-1,v-1,6,7,'#694f44');
-        if(dark&&Math.sin(x+u*5+v)>-.65){
-          c.shadowBlur=3+Math.sin(t*1.6+x+u);c.shadowColor='#ffad48';
-          rect(u,v,4,5,Math.cos(x+v+u)>0?'#ffd180':pane);c.shadowBlur=0;
-        }else rect(u,v,4,5,'#365361');
+        rect(u,v,4,5,'#365361');
+        if(dark){
+          const lights=plot.lights??=new Map(),key=u*100+v;
+          let room=lights.get(key);
+          if(!room){
+            room={on:Math.random()<.65,start:t-2,next:t+Math.random()*32};
+            lights.set(key,room);
+          }
+          if(t>=room.next){
+            room.on=!room.on;room.start=t;room.next=t+7+Math.random()*28;
+          }
+          const fade=Math.min(1,(t-room.start)/(room.on?1.4:.16));
+          c.save();c.globalAlpha*=room.on?fade:1-fade;
+          c.shadowBlur=4;c.shadowColor='#ffad48';
+          rect(u,v,4,5,Math.cos(x+v+u)>0?'#ffd180':pane);c.restore();
+        }
       }
       rect(-3,3,6,9,'#674139');
       rect(w-7,4-h,4,9,'#914d3a');
