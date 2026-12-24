@@ -144,7 +144,7 @@ function drawBarn(c,x,y,dark){
   rect(-4,2,62,2,'#efdeb9');c.restore();
 }
 
-function drawVillage(c,l,ship,traffic,anim,light,time,flee){
+function drawVillage(c,l,ship,traffic,anim,light,time,flee,cheer){
   const dark=light!=='day',t=anim*.001;
   const rect=(x,y,w,h,color)=>{c.fillStyle=color;c.fillRect(x,y,w,h);};
   const oval=(x,y,a,b,color)=>{c.fillStyle=color;c.beginPath();c.ellipse(x,y,a,b,0,0,Math.PI*2);c.fill();};
@@ -221,6 +221,7 @@ function drawVillage(c,l,ship,traffic,anim,light,time,flee){
         line(x,y+2,x+4*swing,y+7,'#40382e',1.8);
         line(x,y+2,x-4*swing,y+7,'#40382e',1.8);
       }
+      if(cheer){line(x-2,y,x-7,y-7+Math.sin(anim*.012+table)*2,'#ffd3a3',1.8);line(x+2,y,x+7,y-7-Math.sin(anim*.012+table)*2,'#ffd3a3',1.8);}
       oval(x,y,3,3.8,side>0?'#26618a':'#d85239');
       oval(x,y-2,2.8,2.8,'#53382e');
       const a=Math.atan2(nearest.y-y,nearest.x-x);

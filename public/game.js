@@ -586,7 +586,7 @@
     resetLandDamage(l);
     resetCoastLife(l);
     l.depth??=makeDepthField(l);
-    time=readyAt=victoryTime=0;pendingWeapon=null;lostPassengers=[];ship={x:l.start[0],y:l.start[1],a:Math.atan2(l.drop[1]-l.start[1],l.drop[0]-l.start[0]),v:0,sway:0,thrust:0,engineDir:1,sideJet:0,bowJet:0,sternJet:0,steerPower:0,sport:l.n%2===1,turboWait:0,scrapes:0,energy:2,turbo:100,refillAt:0,cannon:6+Math.floor(l.n/2),torpedo:2+Math.floor(l.n/5)};weaponMode='cannon';passengerCount=0;routeStage=0;boarding=null;chargingAt=0;fireHeld=false;enemies=l.enemies.map((e,i)=>({...e,reloadDuration:e.shotClock,v:0,sway:0,sideJet:0,bowJet:0,sternJet:0,hp:2,weapon:"cannon",rounds:0,refillAt:0,cannon:ship.cannon,torpedo:ship.torpedo,type:(l.n+i+2)%3}));placeAtDock(l);placeEnemies();placeCharges();resetTraffic();weaponAngle=ship.a;projectiles=[];effects=[];wakeTrail=[];aimVisibleUntil=time*1000+2100;updateHud();}
+    time=readyAt=victoryTime=landCheerUntil=0;pendingWeapon=null;lostPassengers=[];ship={x:l.start[0],y:l.start[1],a:Math.atan2(l.drop[1]-l.start[1],l.drop[0]-l.start[0]),v:0,sway:0,thrust:0,engineDir:1,sideJet:0,bowJet:0,sternJet:0,steerPower:0,sport:l.n%2===1,turboWait:0,scrapes:0,energy:2,turbo:100,refillAt:0,cannon:6+Math.floor(l.n/2),torpedo:2+Math.floor(l.n/5)};weaponMode='cannon';passengerCount=0;routeStage=0;boarding=null;chargingAt=0;fireHeld=false;enemies=l.enemies.map((e,i)=>({...e,reloadDuration:e.shotClock,v:0,sway:0,sideJet:0,bowJet:0,sternJet:0,hp:2,weapon:"cannon",rounds:0,refillAt:0,cannon:ship.cannon,torpedo:ship.torpedo,type:(l.n+i+2)%3}));placeAtDock(l);placeEnemies();placeCharges();resetTraffic();weaponAngle=ship.a;projectiles=[];effects=[];wakeTrail=[];aimVisibleUntil=time*1000+2100;updateHud();}
   function distance(a,b){return Math.hypot(a[0]-ship.x,a[1]-ship.y);}
   function personPosition(d,i){return [d[0]+(i%4)*12-18,d[1]-43-Math.floor(i/4)*10];}
   function boatSize(){return level().n>=7?{halfL:60,halfB:23}:level().n>=3?{halfL:56,halfB:21}:{halfL:39,halfB:15};}
@@ -1297,7 +1297,7 @@
       ctx.fillStyle=color;ctx.beginPath();ctx.ellipse(x,y,w,h,0,0,Math.PI*2);ctx.fill();
     };
     const rider=(x,y,color)=>{
-      oval(x-1,y,4,4,color);oval(x+1,y-1,2.7,2.7,'#ffc794');oval(x,y-2,2,2,'#633b2c');
+      if(mode==='victory'){ctx.strokeStyle='#ffc794';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x-3,y);ctx.lineTo(x-7,y-7+Math.sin(anim*.012)*2);ctx.moveTo(x+3,y);ctx.lineTo(x+7,y-7-Math.sin(anim*.012)*2);ctx.stroke();}oval(x-1,y,4,4,color);oval(x+1,y-1,2.7,2.7,'#ffc794');oval(x,y-2,2,2,'#633b2c');
     };
     const line=(x,y,u,v,color,width)=>{
       ctx.strokeStyle=color;ctx.lineWidth=width;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(u,v);ctx.stroke();
@@ -1954,7 +1954,7 @@
     b.unload.forEach((item,i)=>transfer(item,freightShorePosition(dock,waiting[b.dockIndex].length+i),deck.get(item.id),1-unloading));
     b.load.forEach(item=>transfer(item,freightShorePosition(dock,waiting[b.dockIndex].indexOf(item)),future.get(item.id),loading));
   }
-  function drawPerson(x,y,i,panic=false){if(panic&&time<(ship.panicUntil||0)){ctx.strokeStyle="#ffe4b9";ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x-3,y+1);ctx.lineTo(x-8,y-5+Math.sin(anim/65+i)*4);ctx.moveTo(x+3,y+1);ctx.lineTo(x+8,y-5-Math.sin(anim/65+i)*4);ctx.stroke();}
+  function drawPerson(x,y,i,panic=false){if(!panic&&(mode==='victory'||anim<landCheerUntil)){ctx.strokeStyle='#ffc794';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x-3,y);ctx.lineTo(x-7,y-8+Math.sin(anim*.012+i)*2);ctx.moveTo(x+3,y);ctx.lineTo(x+7,y-8-Math.sin(anim*.012+i)*2);ctx.stroke();}if(panic&&time<(ship.panicUntil||0)){ctx.strokeStyle="#ffe4b9";ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x-3,y+1);ctx.lineTo(x-8,y-5+Math.sin(anim/65+i)*4);ctx.moveTo(x+3,y+1);ctx.lineTo(x+8,y-5-Math.sin(anim/65+i)*4);ctx.stroke();}
 const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.ellipse(x,y+9,5,2,0,0,Math.PI*2);ctx.fill();ctx.fillStyle=['#f0b37f','#ded48f','#c6d9bb','#d4b8db'][i%4];ctx.beginPath();ctx.arc(x,y+bob,4,0,Math.PI*2);ctx.fill();ctx.fillStyle='#533e3a';ctx.beginPath();ctx.arc(x,y-2+bob,2.2,Math.PI,0);ctx.fill();}
   function drawBuilding(x,y,c,base){if(base&&!base.alive)return;ctx.fillStyle='rgba(25,49,41,.3)';ctx.beginPath();ctx.roundRect(x+3,y+4,54,31,4);ctx.fill();const wall=ctx.createLinearGradient(x,y,x,y+30);wall.addColorStop(0,base?'#efd0ae':c);wall.addColorStop(1,'#b89b72');ctx.fillStyle=wall;ctx.beginPath();ctx.roundRect(x,y,54,30,3);ctx.fill();ctx.strokeStyle=base?'#9c4f4a':'#9b805f';ctx.lineWidth=1;ctx.stroke();ctx.save();ctx.beginPath();ctx.moveTo(x-3,y+1);ctx.lineTo(x+27,y-13);ctx.lineTo(x+58,y+1);ctx.closePath();ctx.clip();ctx.fillStyle=texture('wood')||'#aa7958';ctx.fillRect(x-4,y-14,64,17);ctx.restore();ctx.strokeStyle=base?'#873f3d':'#6b4c39';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(x-3,y+1);ctx.lineTo(x+27,y-13);ctx.lineTo(x+58,y+1);ctx.stroke();ctx.fillStyle='#315b60';ctx.fillRect(x+8,y+10,9,11);ctx.fillStyle='#91b6ae';ctx.fillRect(x+9,y+11,3,8);ctx.fillStyle='#7d6046';ctx.fillRect(x+35,y+10,10,20);ctx.fillStyle='#d2ae76';ctx.beginPath();ctx.arc(x+41,y+19,1,0,Math.PI*2);ctx.fill();if(base){ctx.fillStyle='#d54f49';ctx.fillRect(x+22,y+3,12,5);ctx.fillStyle='#fff0d7';ctx.font='6px DM Mono, monospace';ctx.textAlign='center';ctx.fillText('FEIND',x+28,y+9);ctx.fillStyle='#381f22';ctx.fillRect(x+15,y+34,26,3);ctx.fillStyle='#f0a36f';ctx.fillRect(x+15,y+34,26*(base.hp/2),3);}}
   const patrolShapes=[
@@ -2350,14 +2350,14 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
       }
       if(damage>0)drawLandRubble(ctx,h.x+27,h.y+9,26,19,damage);
     }
-    drawVillage(ctx,l,ship,traffic,anim,light,time,fleeingPosition);
+    drawVillage(ctx,l,ship,traffic,anim,light,time,fleeingPosition,mode==='victory'||anim<landCheerUntil);
     drawHarborLights(l,l.houses,light);
     drawCoastLife(ctx,l,light,time,anim);
     drawLandFires(ctx,l,time,anim);
     for(const enemy of enemies)if(enemy.alive||time-enemy.sunkAt<2.6)drawEnemy(enemy);if(!l.freight&&routeStage===0&&!boarding){for(let i=0;i<l.count;i++){const [x,y]=personPosition(l.pickup,i);drawShorePerson(x,y,i);}}
     drawAim();drawShip();drawPassengers();if(time<(ship.panicUntil||0)&&(passengerCount||freightOnboard().some(item=>item.person))){ctx.save();ctx.font="bold 12px system-ui";ctx.textAlign="center";ctx.fillStyle="#fff2bd";ctx.strokeStyle="#17313a";ctx.lineWidth=3;const cry=["Achtung!","Hilfe!","Oh nein!"][Math.floor((ship.panicUntil||0)*2)%3];ctx.strokeText(cry,ship.x,ship.y-42);ctx.fillText(cry,ship.x,ship.y-42);ctx.restore();}drawDockGuide();drawRescue();drawCombat();drawWildlife();drawHighlights();if(mode==='victory')drawVictory();drawTransition();drawTimers();
   }
-  let readyAt=0,pendingWeapon=null,victoryTime=0;
+  let readyAt=0,pendingWeapon=null,victoryTime=0,landCheerUntil=0;
   function selectWeapon(name){
     if(mode!=='playing'||boarding||transition||fireHeld||time<readyAt||name===weaponMode||level().n<7)return;
     pendingWeapon=name;
@@ -2715,7 +2715,7 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
     if(kind==='freight'){
       b.unload.forEach((item,i)=>{const [x,y]=freightShorePosition(level().docks[b.dockIndex],freightWaiting(b.dockIndex).length+i);landed.push({x,y,item,index:item.id,at:anim});item.status='delivered';});
       for(const item of b.load)item.status='aboard';
-      if(b.unload.length)jingle('unload');
+      if(b.unload.length){landCheerUntil=anim+4000;jingle('unload');}
       if(b.load.length)jingle('load');
       if(freight.every(item=>item.status==='delivered'))return completeLevel();
       message('Steg '+dockName(b.dockIndex)+' · '+b.unload.length+' geliefert, '+b.load.length+' aufgenommen');
@@ -2723,7 +2723,7 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
       passengerCount=level().count;routeStage=1;jingle('load');
       message(passengerCount+' Fahrgäste an Bord. Ab zum '+(level().via?'Zwischenstopp B':'Zielsteg')+'!');
     }else if(kind==='transfer'){
-      routeStage=2;jingle('unload');message('Zwischenstopp B erledigt · weiter zu C.');
+      routeStage=2;landCheerUntil=anim+4000;jingle('unload');message('Zwischenstopp B erledigt · weiter zu C.');
     }else{
       for(let i=0;i<level().count;i++){const [x,y]=personPosition(dockFor(kind),i);landed.push({x,y,index:i,at:anim});}
       jingle('unload');return completeLevel();
