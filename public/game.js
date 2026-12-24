@@ -1128,19 +1128,19 @@
     ctx.restore();
   }
   function trafficIncident(t,step){
-    if(t.kind!=='ski'&&t.kind!=='canoe')return false;
+    if(!['ski','canoe','banana','sport'].includes(t.kind))return false;
     if(t.rescue){
       const r=t.rescue,drift=currentAt(r.x,r.y);
       r.elapsed+=step;
       // The paddler swims back to the canoe; the towboat retrieves its skier.
       const dx=t.x-r.x,dy=t.y-r.y,d=Math.hypot(dx,dy);
-      const speed=t.kind==='ski'?19:9,heading=Math.atan2(dy,dx);
+      const speed=['ski','banana','sport'].includes(t.kind)?19:9,heading=Math.atan2(dy,dx);
       for(const offset of [0,.5,-.5,1.1,-1.1,1.8,-1.8]){
         const x=r.x+(Math.cos(heading+offset)*Math.min(speed,d/step)+drift.x)*step;
         const y=r.y+(Math.sin(heading+offset)*Math.min(speed,d/step)+drift.y)*step;
         if(clearWater(x,y,5)){r.x=x;r.y=y;break;}
       }
-      if(t.kind==='ski'&&d>12){
+      if(['ski','banana','sport'].includes(t.kind)&&d>12){
         const back=-t.dir*Math.min(12*step,d-12),p=pose(t.s+back,t.dir);
         if(clearWater(p.x,p.y,16)){t.s+=back;Object.assign(t,p);}
       }else if(t.kind==='canoe'){
@@ -1149,13 +1149,13 @@
       }
       t.drive=Math.max(0,(t.drive??0)-step*2);
       if(r.elapsed>3&&Math.hypot(t.x-r.x,t.y-r.y)<10){
-        if(t.kind==='ski')t.tow={x:r.x,y:r.y,a:t.a};
+        if(['ski','banana'].includes(t.kind))t.tow={x:r.x,y:r.y,a:t.a};
         t.rescue=null;t.nextIncident=t.age+22+Math.random()*25;
       }
       return true;
     }
-    if(t.nextIncident===undefined)t.nextIncident=5+Math.random()*24;
-    const position=t.kind==='ski'?t.tow:t;
+    if(t.nextIncident===undefined)t.nextIncident=['ski','canoe'].includes(t.kind)?5+Math.random()*24:Infinity;
+    const position=['ski','banana'].includes(t.kind)?t.tow:t;
     if(t.age<t.nextIncident||!position||position.x<55||position.x>W-55||
        t.x<55||t.x>W-55||!clearWater(position.x,position.y,12))return false;
     const sideX=position.x-Math.sin(t.a)*11,sideY=position.y+Math.cos(t.a)*11;
@@ -1164,6 +1164,20 @@
     blast(position.x,position.y,'splash',.9);
     return true;
   }
+  let lastTrafficTap=null;
+  canvas.addEventListener('pointerdown',e=>{
+    if(mode!=='playing')return;
+    const r=canvas.getBoundingClientRect(),x=(e.clientX-r.left)*W/r.width,y=(e.clientY-r.top)*H/r.height;
+    const target=traffic.find(t=>Math.hypot(t.x-x,t.y-y)<28||(t.tow&&Math.hypot(t.tow.x-x,t.tow.y-y)<24));
+    const now=performance.now();
+    if(target&&lastTrafficTap&&lastTrafficTap.target===target&&now-lastTrafficTap.time<500){
+      lastTrafficTap=null;
+      const choice=Math.floor(Math.random()*3);
+      if(choice===0||target.kind==='swimmer')target.wobbleUntil=target.age+3;
+      else if(choice===1){target.roam=true;target.escape={angle:target.a+(Math.random()<.5?-1:1)*1.1,left:35};}
+      else if(!target.rescue){target.nextIncident=target.age;trafficIncident(target,.016);target.wobbleUntil=target.age+3;}
+    }else lastTrafficTap=target?{target,time:now}:null;
+  });
   function trafficWake(t,step){
     const p=t.wakePosition;
     t.wakePosition={x:t.x,y:t.y};
@@ -1327,7 +1341,7 @@
         }
         ctx.restore();
       }
-      ctx.translate(t.x,t.y);ctx.rotate(t.a);
+      ctx.translate(t.x,t.y);ctx.rotate(t.a+(t.wobbleUntil>t.age?Math.sin(t.age*15)*.3:0));
       if(t.kind==='swimmer'){
         oval(-2,2,11,10,'#12354555');
         oval(0,0,10,9,'#ff7e9c');oval(0,0,7,6,'#ffd7af');
