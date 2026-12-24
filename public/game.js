@@ -594,7 +594,7 @@
     resetLandDamage(l);
     resetCoastLife(l);
     l.depth??=makeDepthField(l);
-    time=readyAt=victoryTime=landCheerUntil=0;pendingWeapon=null;lostPassengers=[];ship={x:l.start[0],y:l.start[1],a:Math.atan2(l.drop[1]-l.start[1],l.drop[0]-l.start[0]),v:0,sway:0,thrust:0,engineDir:1,sideJet:0,bowJet:0,sternJet:0,steerPower:0,sport:l.n%2===1,turboWait:0,scrapes:0,energy:2,turbo:100,refillAt:0,cannon:6+Math.floor(l.n/2),torpedo:2+Math.floor(l.n/5)};weaponMode='cannon';passengerCount=0;routeStage=0;boarding=null;chargingAt=0;fireHeld=false;enemies=l.enemies.map((e,i)=>({...e,reloadDuration:e.shotClock,v:0,sway:0,sideJet:0,bowJet:0,sternJet:0,hp:2,weapon:"cannon",rounds:0,refillAt:0,cannon:ship.cannon,torpedo:ship.torpedo,type:(l.n+i+2)%3}));placeAtDock(l);placeEnemies();placeCharges();resetTraffic();weaponAngle=ship.a;projectiles=[];effects=[];wakeTrail=[];aimVisibleUntil=time*1000+2100;updateHud();}
+    time=readyAt=victoryTime=landCheerUntil=0;pendingWeapon=null;lostPassengers=[];ship={x:l.start[0],y:l.start[1],a:Math.atan2(l.drop[1]-l.start[1],l.drop[0]-l.start[0]),v:0,sway:0,thrust:0,engineDir:1,sideJet:0,bowJet:0,sternJet:0,steerPower:0,sport:l.n%2===1,turboWait:0,scrapes:0,energy:2,turbo:100,refillAt:0,cannon:6+Math.floor(l.n/2),torpedo:2+Math.floor(l.n/5)};weaponMode='cannon';passengerCount=0;routeStage=0;boarding=null;chargingAt=0;fireHeld=false;enemies=l.enemies.map((e,i)=>({...e,reloadDuration:e.shotClock,v:0,sway:0,sideJet:0,bowJet:0,sternJet:0,hp:2,weapon:"cannon",rounds:0,cannonShots:0,specialCannon:l.n>=14&&selectedDifficulty>0?1:0,specialTorpedo:l.n>=16&&selectedDifficulty===2?1:0,refillAt:0,cannon:ship.cannon,torpedo:ship.torpedo,type:(l.n+i+2)%3}));placeAtDock(l);placeEnemies();placeCharges();resetTraffic();weaponAngle=ship.a;projectiles=[];effects=[];wakeTrail=[];aimVisibleUntil=time*1000+2100;updateHud();}
   function distance(a,b){return Math.hypot(a[0]-ship.x,a[1]-ship.y);}
   function personPosition(d,i){return [d[0]+(i%4)*12-18,d[1]-43-Math.floor(i/4)*10];}
   let shipScale=1;
@@ -2060,13 +2060,14 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
     rounded(-13,-6,20,11,3,['#e2af79','#b6c8c0','#91899d'][type]);
     rounded(1,-5,5,10,2,'#174252');
     ctx.fillStyle='#8ccdd4';ctx.fillRect(2,-4,1,7);
-    const aim=enemy.targeting>0?Math.atan2(enemy.aimY-enemy.y,enemy.aimX-enemy.x):enemy.firedAngle??angle;
+    const mount=enemyCannonMount(enemy);
+    const aim=enemy.targeting>0?Math.atan2(enemy.aimY-pose.y-Math.sin(pose.a)*mount,enemy.aimX-pose.x-Math.cos(pose.a)*mount):enemy.firedAngle??angle;
     if(type===2)drawCannon(enemy,-24,Math.PI,.72,false);
     drawCannon(enemy,enemyCannonMount(enemy),aim-pose.a,.82);
     rounded(-10,-5,7,10,2,'#da413b');ctx.fillStyle='#ffead8';ctx.fillRect(-8,-3,3,6);
     drawDamage(enemy,angle);
     ctx.restore();
-    if(enemy.targeting>0){ctx.strokeStyle=`rgba(255,87,76,${.58+Math.sin(anim*.02)*.25})`;ctx.lineWidth=2;ctx.setLineDash([8,5]);ctx.beginPath();ctx.moveTo(enemy.x,enemy.y);ctx.lineTo(enemy.aimX,enemy.aimY);ctx.stroke();ctx.setLineDash([]);ctx.strokeStyle='#ff9180';ctx.beginPath();ctx.arc(enemy.aimX,enemy.aimY,14+Math.sin(anim*.025)*3,0,Math.PI*2);ctx.stroke();ctx.fillStyle='#ffe0cc';ctx.font='9px DM Mono, monospace';ctx.textAlign='center';ctx.fillText((enemy.weapon==='torpedo'?'TORPEDO ':'KANONE ')+enemy[enemy.weapon],enemy.x,enemy.y-23);}}
+    if(enemy.targeting>0){ctx.strokeStyle=`rgba(255,87,76,${.58+Math.sin(anim*.02)*.25})`;ctx.lineWidth=2;ctx.setLineDash([8,5]);ctx.beginPath();ctx.moveTo(enemy.x,enemy.y);ctx.lineTo(enemy.aimX,enemy.aimY);ctx.stroke();ctx.setLineDash([]);ctx.strokeStyle='#ff9180';ctx.beginPath();ctx.arc(enemy.aimX,enemy.aimY,14+Math.sin(anim*.025)*3,0,Math.PI*2);ctx.stroke();ctx.fillStyle='#ffe0cc';ctx.font='9px DM Mono, monospace';ctx.textAlign='center';ctx.fillText((enemy.weapon==='torpedo'?(enemy.specialTorpedo?'SCHNELLTORPEDO ':'TORPEDO '):(enemy.specialCannon?'PANZERGRANATE ':'KANONE '))+enemy[enemy.weapon],enemy.x,enemy.y-23);}}
   function drawTorpedo(p){
     if(p.age<=torpedoOpening)return;
     ctx.save();
@@ -2907,7 +2908,7 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
         Object.assign(enemy,enemyAim(enemy,torpedo));
         enemy.power=Math.max(0,Math.min(1,(distance-54)/576));
         enemy.aimDuration=enemy.targeting=900+(torpedo?0:1800*enemy.power);
-        jingle('alarm');message(torpedo?'Torpedo im Anflug – ausweichen!':'Gegner nimmt dich ins Visier!');
+        jingle('alarm');message(torpedo?(enemy.specialTorpedo?'Schnelltorpedo im Anflug – ausweichen!':'Torpedo im Anflug – ausweichen!'):(enemy.specialCannon?'Gegner lädt eine Panzergranate!':'Gegner nimmt dich ins Visier!'));
         continue;
       }
       enemy.targeting-=dt*[1,1.15,1.3][selectedDifficulty];
@@ -2917,7 +2918,9 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
       lastAttackingEnemy=enemy;
       enemy[next]--;enemy.reloadDuration=enemy.shotClock=3000;
       if(torpedo){
-        launchTorpedo(enemy,a);enemy.rounds=0;
+        const special=enemy.specialTorpedo>0;
+        if(special)enemy.specialTorpedo--;
+        launchTorpedo(enemy,a,special);enemy.rounds=0;
       }else{
         const power=enemy.power;
         const pose=cannonPose(enemy),offset=enemyCannonMount(enemy);
@@ -2927,7 +2930,9 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
         const x=baseX+aimX*length,y=baseY+aimY*length;
         const range=Math.max(.01,Math.min(600,Math.hypot(enemy.aimX-x,enemy.aimY-y)));
         fireCannonRecoil(enemy,aimAngle);
-        launchCannon({x,y,dx:aimX,dy:aimY,range},power,true);
+        const special=enemy.specialCannon>0;
+        if(special)enemy.specialCannon--;
+        launchCannon({x,y,dx:aimX,dy:aimY,range},power,true,special);
         enemy.cannonShots=(enemy.cannonShots??0)+1;
         enemy.rounds++;
         if(!enemy.cannon)enemy.refillAt=time+10;
