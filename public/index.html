@@ -59,6 +59,15 @@
               <div><button type="button" data-game-difficulty="0">Entspannt</button><button type="button" data-game-difficulty="1">Geübt</button><button type="button" data-game-difficulty="2">Profi</button></div>
               <p id="difficulty-change-info">Die Steuerung bleibt aktiv. Neue Strecken und Aufträge gelten ab dem nächsten Level oder bei Neustart.</p>
             </fieldset>
+            <fieldset id="weapon-shop">
+              <legend>Spezialmunition</legend>
+              <p id="weapon-shop-coins"></p>
+              <button type="button" id="buy-cannon">Panzergranate · 3 Münzen</button>
+              <small>60 % mehr Schaden · ab Level 5</small>
+              <button type="button" id="buy-torpedo">Schnelltorpedo · 5 Münzen</button>
+              <small>45 % schneller, 35 % mehr Reichweite · ab Level 8</small>
+              <p>Spezialmunition wird beim nächsten Schuss der jeweiligen Waffe zuerst verwendet.</p>
+            </fieldset>
             <button type="button" id="ship-scale">Schiffsgröße 1,00×</button>
             <button type="button" id="restart-level">Level neu starten</button>
             <button type="button" id="restart-game">Zur Startseite</button>
@@ -210,6 +219,6 @@
     <script src="./water.js?v=1.3.7"></script>
     <script src="./village.js?v=1.3.12"></script>
     <script src="./coastlife.js?v=1.3.9"></script>
-    <script src="./game.js?v=1.3.16"></script>
+    <script src="./game.js?v=1.3.17"></script>
   </body>
 </html>

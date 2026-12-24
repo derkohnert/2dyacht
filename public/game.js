@@ -120,8 +120,12 @@
   let freight=[],cargoPlan=null;
   let passengerCount = 0, routeStage=0, lostPassengers=[], ship = {x:150,y:450,a:-.35,v:0,sway:0,energy:2,turbo:100,cannon:3,torpedo:2};
   const joystick = {x:0,y:0,pointerId:null};
-  const coinReward=5,repairCost=3,repairDuration=10,repairRequired=.75;
+  const coinReward=5,repairCost=5,repairDuration=10,repairRequired=.75;
   let coins=0,repairOffered=false,repairChallenge=null,repairAttempts=0,repairWon=false;
+  let repairLevel=-1;
+  const repairPrice=()=>repairCost*(repairAttempts?2:1);
+  const specialAmmo={cannon:0,torpedo:0};
+  try{const saved=JSON.parse(localStorage.getItem("harbor.specialAmmo")||"{}");for(const key of Object.keys(specialAmmo))if(Number.isSafeInteger(saved[key])&&saved[key]>=0)specialAmmo[key]=saved[key];}catch{}
   let enemyAttackReadyAt=0,lastAttackingEnemy=null;
   try{
     const saved=Number(localStorage.getItem('harbor.coins'));
@@ -130,6 +134,9 @@
   const repairDialog=$('#repair-dialog');
   const repairCanvas=$('#repair-track'),repairContext=repairCanvas.getContext('2d');
   const repairStick={x:0,y:0,pointerId:null};
+  function ammoCount(name){return (ship[name]||0)+specialAmmo[name];}
+  function saveAmmo(){try{localStorage.setItem("harbor.specialAmmo",JSON.stringify(specialAmmo));}catch{}}
+  function takeSpecial(name){if(!specialAmmo[name])return false;specialAmmo[name]--;saveAmmo();return true;}
   function showCoins(){
     $('#coin-count').textContent=coins.toLocaleString('de-DE');
     $('#repair-coins').textContent=coins.toLocaleString('de-DE');
@@ -530,7 +537,7 @@
     const l=level();
     if(pendingWeapon&&time>=readyAt&&!boarding&&mode==='playing')completeSwitch();
     const key=[levelIndex,selectedDifficulty,mode,emptyTripMs>=4000,score,routeStage,passengerCount,Math.floor(time),
-      ship.energy,ship.rudderDamage,Math.ceil(ship.turbo),weaponMode,ship.cannon,ship.torpedo,freight.map(item=>item.status).join(','),
+      ship.energy,ship.rudderDamage,Math.ceil(ship.turbo),weaponMode,ship.cannon,ship.torpedo,specialAmmo.cannon,specialAmmo.torpedo,freight.map(item=>item.status).join(','),
       !!boarding,fireHeld,Math.ceil(Math.max(0,readyAt-time)*10),Math.ceil(Math.max(0,ship.refillAt-time)),
       fireHeld?Math.min(100,Math.round((time*1000-chargingAt)/18)):0,
       lostPassengers.length?Math.ceil(lostPassengers[0].age/1000):0].join('|');
@@ -544,7 +551,7 @@
       button.title=button.disabled?'Ab Level '+(unlock+1):button.getAttribute('aria-label');
     }
     weaponHud();
-    $('#level-name').textContent=l.name.replace(/ · (Entspannt|Geübt|Profi)$/,'')+' · '+difficultyNames[selectedDifficulty];$('#level-count').textContent=l.mission!==undefined?'Sonderfahrt '+(l.mission+1):l.course!==undefined?'Parcours '+(l.course+1)+' / '+courses.length:`${l.n+1} / 20`;$('#level-code').textContent=l.mission===undefined&&l.n>0?`CODE FÜR LEVEL ${l.n}: ${levelCode(levels[levelIndex-1])}`:'';updateLoad(l);$('#objective').textContent=lostPassengers.length?(l.freight?'Verlorene Ladung langsam anfahren!':'Rettungsring langsam anfahren!'):l.freight?freightObjective():routeStage===0?l.text:l.via&&routeStage===1?'Alle an Bord – weiter zum Zwischenstopp B!':l.via&&routeStage===2?'Zwischenstopp erledigt – weiter zum Ziel C!':'Alle an Bord – zum Zielsteg!';$('#timer').textContent=`${String(Math.floor(time/60)).padStart(2,'0')}:${String(Math.floor(time%60)).padStart(2,'0')}`;$('#score').textContent=String(score).padStart(4,'0');$('#damage-label').textContent=ship.rudderDamage?'RUDER DEFEKT':'SCHADEN';$('#energy-value').textContent=Math.round(100-ship.energy*50)+'%';$('#energy-fill').style.width=`${100-ship.energy*50}%`;$('#turbo-value').textContent=`${Math.ceil(ship.turbo)}%`;$('#turbo-fill').style.width=`${ship.turbo}%`;const cannonUnlocked=l.n>=4,torpedoUnlocked=l.n>=7;$('#weapon-status').textContent=!cannonUnlocked?'KANONE · AB LEVEL 5':weaponMode==='torpedo'&&torpedoUnlocked?`TORPEDO · ${ship.torpedo}`:`KANONE · ${ship.cannon}`;$('#charge-value').textContent=`${Math.round((fireHeld?Math.min(1,(time*1000-chargingAt)/1800):0)*100)}%`;$('#charge-fill').style.width=$('#charge-value').textContent;$('#weapon-button').querySelector('span').textContent=weaponMode==='cannon'?'KANONE':'TORPEDO';$('#fire-button').querySelector('span').textContent='SCHIESSEN';updateUpgradePanel();}
+    $('#level-name').textContent=l.name.replace(/ · (Entspannt|Geübt|Profi)$/,'')+' · '+difficultyNames[selectedDifficulty];$('#level-count').textContent=l.mission!==undefined?'Sonderfahrt '+(l.mission+1):l.course!==undefined?'Parcours '+(l.course+1)+' / '+courses.length:`${l.n+1} / 20`;$('#level-code').textContent=l.mission===undefined&&l.n>0?`CODE FÜR LEVEL ${l.n}: ${levelCode(levels[levelIndex-1])}`:'';updateLoad(l);$('#objective').textContent=lostPassengers.length?(l.freight?'Verlorene Ladung langsam anfahren!':'Rettungsring langsam anfahren!'):l.freight?freightObjective():routeStage===0?l.text:l.via&&routeStage===1?'Alle an Bord – weiter zum Zwischenstopp B!':l.via&&routeStage===2?'Zwischenstopp erledigt – weiter zum Ziel C!':'Alle an Bord – zum Zielsteg!';$('#timer').textContent=`${String(Math.floor(time/60)).padStart(2,'0')}:${String(Math.floor(time%60)).padStart(2,'0')}`;$('#score').textContent=String(score).padStart(4,'0');$('#damage-label').textContent=ship.rudderDamage?'RUDER DEFEKT':'SCHADEN';$('#energy-value').textContent=Math.round(100-ship.energy*50)+'%';$('#energy-fill').style.width=`${100-ship.energy*50}%`;$('#turbo-value').textContent=`${Math.ceil(ship.turbo)}%`;$('#turbo-fill').style.width=`${ship.turbo}%`;const cannonUnlocked=l.n>=4,torpedoUnlocked=l.n>=7;$('#weapon-status').textContent=!cannonUnlocked?'KANONE · AB LEVEL 5':weaponMode==='torpedo'&&torpedoUnlocked?`TORPEDO · ${ammoCount('torpedo')}${specialAmmo.torpedo?' ★'+specialAmmo.torpedo:''}`:`KANONE · ${ammoCount('cannon')}${specialAmmo.cannon?' ★'+specialAmmo.cannon:''}`;$('#charge-value').textContent=`${Math.round((fireHeld?Math.min(1,(time*1000-chargingAt)/1800):0)*100)}%`;$('#charge-fill').style.width=$('#charge-value').textContent;$('#weapon-button').querySelector('span').textContent=weaponMode==='cannon'?'KANONE':'TORPEDO';$('#fire-button').querySelector('span').textContent='SCHIESSEN';updateUpgradePanel();}
   function beginTransition(){const from=document.createElement('canvas');from.width=canvas.width;from.height=canvas.height;from.getContext('2d').drawImage(canvas,0,0);transition={image:from,elapsed:0,duration:1250};}
   function start(){if(soundOn)enableAudio();const entry=$('#level-code-input').value.trim().toUpperCase();if(picker.value.startsWith('m'))levelIndex=missionStart+selectedDifficulty*missions.length+Number(picker.value.slice(1));else if(picker.value.startsWith('l'))levelIndex=selectedDifficulty*20+Number(picker.value.slice(1));else if(picker.value!=='')levelIndex=courseStart+selectedDifficulty*courses.length+Number(picker.value);else if(entry){const match=entry.match(/^HT-([EGP])-(\d{2})$/),d=match?['E','G','P'].indexOf(match[1]):-1,n=match?Number(match[2]):-1;if(d<0||n<1||n>20){$('#code-feedback').textContent='Code nicht erkannt. Beispiel: HT-E-04';$('#code-feedback').classList.add('error');$('#code-feedback').classList.add('visible');return;}selectedDifficulty=d;levelIndex=d*20+n-1;document.querySelectorAll('[data-difficulty]').forEach(b=>b.classList.toggle('selected',Number(b.dataset.difficulty)===d));}
     else levelIndex=selectedDifficulty*20;
@@ -553,7 +560,7 @@
       openingSound(true);
     }
     introduced.clear();
-    applyGraphics();beginTransition();$('#level-code-input').value='';$('#code-feedback').textContent='Code nach einem Levelaufstieg notieren und hier eingeben.';$('#code-feedback').classList.remove('error');mode='playing';syncFullscreen();$('#overlay').classList.add('hidden');time=0;score=0;resetLevel();updateHud();message(level().text);}
+    applyGraphics();beginTransition();$('#level-code-input').value='';$('#code-feedback').textContent='Code nach einem Levelaufstieg notieren und hier eingeben.';$('#code-feedback').classList.remove('error');mode='playing';syncFullscreen();$('#overlay').classList.add('hidden');time=0;score=0;repairLevel=-1;resetLevel();updateHud();message(level().text);}
   function nextLevel(){
     if(level().mission!==undefined){
       mode='won';jingle('win');
@@ -574,7 +581,8 @@
     syncDifficulty();
     stopNight();
     emptyTripMs=0;
-    landed=[];highlights=[];repairOffered=false;repairChallenge=null;repairAttempts=0;repairWon=false;cargoPlan=null;
+    landed=[];highlights=[];repairOffered=false;repairChallenge=null;repairWon=false;cargoPlan=null;
+    if(repairLevel!==levelIndex){repairLevel=levelIndex;repairAttempts=0;}
     enemyAttackReadyAt=0;lastAttackingEnemy=null;
     const l=level();
     freight=l.freight?l.freight.orders.map((order,id)=>({...order,id,status:'waiting'})):[];
@@ -737,9 +745,9 @@
       if(Math.abs(slide)<.0001)break;
     }
     ship.v=c*vx+s*vy;ship.sway=c*vy-s*vx;
-    if(impact>.24){
+    if(impact>.045){
       bump(ship,impactPoint,impact);
-      if(other)bump(other,ship);
+      if(other)bump(other,ship,impact);
     }
   }
   function hurt(boat,amount,point){
@@ -748,7 +756,7 @@
     boat[key]=Math.max(0,Math.round(((boat[key]??2)-amount)*100)/100);
     if(player){boat.cheerUntil=0;boat.panicUntil=time+3.5;react('panic');}
     scar(boat,point);
-    if(player&&boat[key]<=.4&&!repairOffered&&coins>=repairCost){
+    if(player&&boat[key]<=.4&&(!repairOffered||boat[key]===0)&&coins>=repairPrice()){
       offerRepair();return;
     }
     if(boat[key]>0)return;
@@ -766,16 +774,16 @@
 
   function offerRepair(){
     repairOffered=true;
-    repairAttempts=0;repairWon=false;
+    repairWon=false;
     mode='repair-offer';
     boarding=null;
     releaseControls();
     showCoins();
     $('#repair-title').textContent='Rumpf in Gefahr!';
-    $('#repair-copy').textContent='Setze '+repairCost+' Goldmünzen ein. Halte den Marker 10 Sekunden lang möglichst genau in der wandernden Spur. Ab 75 % Genauigkeit erhält dein Boot 80 % Rumpfgesundheit. Der Einsatz wird auch bei einem Fehlschlag verbraucht.';
+    $('#repair-copy').textContent='Setze '+repairPrice()+' Goldmünzen ein. Halte den Marker 10 Sekunden lang möglichst genau in der wandernden Spur. Ab 75 % Genauigkeit erhält dein Boot 80 % Rumpfgesundheit. Der Einsatz wird auch bei einem Fehlschlag verbraucht.';
     $('#repair-challenge').hidden=true;
     $('#repair-accept').hidden=false;
-    $('#repair-accept').textContent=repairCost+' Münzen einsetzen';
+    $('#repair-accept').textContent=repairPrice()+' Münzen einsetzen';
     $('#repair-decline').hidden=false;
     $('#repair-decline').textContent='Ablehnen';
     repairDialog.showModal();
@@ -784,8 +792,8 @@
   }
 
   function beginRepair(){
-    const retry=mode==='repair-result'&&!repairWon&&repairAttempts===1;
-    const price=retry?repairCost*2:repairCost;
+    const retry=mode==='repair-result'&&!repairWon;
+    const price=repairPrice();
     if((mode!=='repair-offer'&&!retry)||coins<price)return;
     changeCoins(-price);
     repairAttempts++;
@@ -876,10 +884,10 @@
       jingle('success');
     }else jingle('bump');
     $('#repair-title').textContent=won?'Reparatur gelungen!':'Reparatur fehlgeschlagen';
-    const canRetry=!won&&repairAttempts===1&&coins>=repairCost*2;
-    $('#repair-copy').textContent=Math.floor(accuracy*100+1e-5)+' % Genauigkeit. '+(won?'Das Boot hat wieder 80 % Rumpfgesundheit.':canRetry?'Ein zweiter Versuch kostet '+repairCost*2+' Goldmünzen.':!won&&repairAttempts===1?'Für einen zweiten Versuch fehlen '+Math.max(0,repairCost*2-coins)+' Goldmünzen.':ship.energy?'Dein Boot bleibt beschädigt.':'Das Boot kann nicht mehr gerettet werden.');
+    const canRetry=!won&&coins>=repairPrice();
+    $('#repair-copy').textContent=Math.floor(accuracy*100+1e-5)+' % Genauigkeit. '+(won?'Das Boot hat wieder 80 % Rumpfgesundheit.':canRetry?'Ein weiterer Versuch kostet '+repairPrice()+' Goldmünzen.':!won?'Für einen weiteren Versuch fehlen '+Math.max(0,repairPrice()-coins)+' Goldmünzen.':ship.energy?'Dein Boot bleibt beschädigt.':'Das Boot kann nicht mehr gerettet werden.');
     $('#repair-challenge').hidden=true;
-    $('#repair-accept').textContent=canRetry?'Erneut versuchen · '+repairCost*2+' Münzen':ship.energy?'Weiterfahren':'Weiter';
+    $('#repair-accept').textContent=canRetry?'Erneut versuchen · '+repairPrice()+' Münzen':ship.energy?'Weiterfahren':'Weiter';
     $('#repair-accept').hidden=false;
     $('#repair-decline').hidden=!canRetry;
     $('#repair-decline').textContent=ship.energy?'Weiterfahren':'Weiter';
@@ -905,7 +913,9 @@
   function bump(boat,point,impact=.6){
     if(time-(boat.lastImpact??-2)<1.3)return;
     boat.lastImpact=time;
-    hurt(boat,boat===ship?[.1,.13,.17][selectedDifficulty]:.1,point);
+    const difficulty=boat===ship?[.8,1,1.3][selectedDifficulty]:1;
+    const damage=Math.min(.65,(.025+.075*impact+.025*impact*impact)*difficulty);
+    hurt(boat,damage,point);
     if(boat===ship&&mode==='playing'&&(passengerCount||freightUsed())&&impact>.85&&
       (impact>=1.8||Math.random()<.45))losePassenger(point);
     if(boat===ship||Math.hypot(ship.x-boat.x,ship.y-boat.y)<160)jingle('bump');
@@ -2414,7 +2424,7 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
       pendingWeapon=null;
       aimVisibleUntil=time*1000+1450;
       if(weaponMode==='torpedo'){
-        if(ship.torpedo>0)sonar();
+        if(ammoCount('torpedo')>0)sonar();
       }else tone(540,.1);
   }
   function weaponHud(){
@@ -2422,11 +2432,11 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
       const button=$('#pick-'+name),unlock=name==='cannon'?5:8,locked=level().n+1<unlock;
       button.disabled=locked||time<readyAt||mode!=='playing'||!!boarding||fireHeld;
       button.setAttribute('aria-pressed',String(!locked&&name===weaponMode));
-      button.querySelector('b').textContent=locked?'Lv. '+unlock:name==='cannon'&&ship.refillAt?Math.ceil(ship.refillAt-time)+' s':ship[name];
+      button.querySelector('b').textContent=locked?'Lv. '+unlock:name==='cannon'&&ship.refillAt&&!specialAmmo.cannon?Math.ceil(ship.refillAt-time)+' s':ammoCount(name);
     }
     const wait=Math.max(0,readyAt-time);
     $('#weapon-clock').textContent=wait?(pendingWeapon?'Wechsel ':'Laden ')+(Math.ceil(wait*10)/10).toFixed(1).replace('.',',')+' s':
-      level().n<4?'Ab Level 5':fireHeld?'Schusskraft':ship[weaponMode]?'Bereit':'Leer';
+      level().n<4?'Ab Level 5':fireHeld?'Schusskraft':ammoCount(weaponMode)?'Bereit':'Leer';
   }
 
   function coast(dt,drag){
@@ -2459,17 +2469,17 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
     ctx.restore();
   }
   function aimBy(delta){if(level().n<4)return;weaponAngle+=delta;aimVisibleUntil=time*1000+1450;updateHud();}
-  function beginFire(){if(transition||pendingWeapon||time<readyAt||mode!=='playing'||boarding||level().n<4)return;if(weaponMode==='torpedo'){fireWeapon(0);return;}if(ship.cannon<1){message('Magazin leer – Nachschub unterwegs.');return;}if(!fireHeld){fireHeld=true;chargingAt=time*1000;tone(170,.08,'sine',.018,240);}}
+  function beginFire(){if(transition||pendingWeapon||time<readyAt||mode!=='playing'||boarding||level().n<4)return;if(weaponMode==='torpedo'){fireWeapon(0);return;}if(ammoCount("cannon")<1){message('Magazin leer – Nachschub unterwegs.');return;}if(!fireHeld){fireHeld=true;chargingAt=time*1000;tone(170,.08,'sine',.018,240);}}
   function releaseFire(){if(!fireHeld)return;const power=Math.min(1,(time*1000-chargingAt)/1800);fireHeld=false;chargingAt=0;if(mode==='playing')fireWeapon(power);}
-  function fireWeapon(power){if(boarding||pendingWeapon||time<readyAt)return;if(weaponMode==='cannon'){if(ship.cannon<1){message('Keine Kanonenkugeln mehr.');return;}ship.cannon--;readyAt=time+3;
-      if(!ship.cannon)ship.refillAt=time+10;
-      ship.firedAt=anim;launchCannon(trajectory(power),power);
+  function fireWeapon(power){if(boarding||pendingWeapon||time<readyAt)return;if(weaponMode==='cannon'){if(ammoCount("cannon")<1){message('Keine Kanonenkugeln mehr.');return;}const special=takeSpecial("cannon");
+      if(!special){ship.cannon--;if(!ship.cannon)ship.refillAt=time+10;}
+      readyAt=time+3;ship.firedAt=anim;launchCannon(trajectory(power),power,false,special);
 
-      message(`Kanone abgefeuert · Kraft ${Math.round(power*100)}%`);}
-    else{if(level().n<7||ship.torpedo<1){message('Keine Torpedos mehr in diesem Level.');return;}ship.torpedo--;readyAt=time+3;launchTorpedo(ship,weaponAngle);message('Torpedo läuft!');}updateHud();}
-  function launchCannon({x,y,dx,dy,range},power,hostile=false){
+      message(`${special?"Panzergranate":"Kanone"} abgefeuert · Kraft ${Math.round(power*100)}%`);}
+    else{if(level().n<7||ammoCount("torpedo")<1){message('Keine Torpedos mehr in diesem Level.');return;}const special=takeSpecial("torpedo");if(!special)ship.torpedo--;readyAt=time+3;launchTorpedo(ship,weaponAngle,special);message(special?'Schnelltorpedo läuft!':'Torpedo läuft!');}updateHud();}
+  function launchCannon({x,y,dx,dy,range},power,hostile=false,special=false){
     const speed=(370+power*250)*.7*.6*.7;
-    projectiles.push({kind:'cannon',hostile,x,y,vx:dx*speed,vy:dy*speed,travel:0,range,power});
+    projectiles.push({kind:'cannon',hostile,special,x,y,vx:dx*speed,vy:dy*speed,travel:0,range,power});
     jingle('cannon');
   }
   function portAt(boat,angle){
@@ -2506,10 +2516,10 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
       ctx.restore();
     });
   }
-  function launchTorpedo(launcher,angle){
+  function launchTorpedo(launcher,angle,special=false){
     const hostile=launcher!==ship,{x,y}=portAt(launcher,angle);
-    const heavy=level().n>=14,speed=(heavy?209:175)*.7;
-    projectiles.push({kind:'torpedo',launcher,hostile,x,y,vx:Math.cos(angle)*speed,vy:Math.sin(angle)*speed,travel:0,range:heavy?650:520,power:heavy?1.4:1,age:0,size:heavy?1.04:.77,spin:0,rpm:0});
+    const heavy=level().n>=14,speed=(heavy?209:175)*.7*(special?1.45:1);
+    projectiles.push({kind:'torpedo',launcher,hostile,special,x,y,vx:Math.cos(angle)*speed,vy:Math.sin(angle)*speed,travel:0,range:(heavy?650:520)*(special?1.35:1),power:heavy?1.4:1,age:0,size:heavy?1.04:.77,spin:0,rpm:0});
     jingle('torpedo');
   }
   function blast(x,y,kind='blast',power=1){effects.push({x,y,kind,life:kind==='debris'?1500:700,power});jingle(kind==='splash'?'splash':'impact');}
@@ -2570,7 +2580,7 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
     if(p.kind==='cannon'){
       // A landing inside the hull is a full hit. The outer four pixels graze it.
       const centreHit=contact([[x-1,y-1],[x+1,y-1],[x+1,y+1],[x-1,y+1]],hull);
-      return centreHit ? .5 : .25;
+      return (centreHit ? .5 : .25)*(p.special?1.6:1);
     }
     // A torpedo touches the hull nose first. Use its course to detect glancing hits.
     const across=([a,b])=>(a-boat.x)*p.vy-(b-boat.y)*p.vx;
@@ -2642,7 +2652,7 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
           step=Math.max(0,p.age-720)/1000;
         }
         step=Math.min(step,(p.age-240)/1000);
-        const t=Math.min(1,(p.age-240)/950);
+        const t=Math.min(1,(p.age-240)/(p.special?500:950));
         p.rpm=.12+.88*t*t*(3-2*t);
         p.spin+=step*(8+29*p.rpm);
         step*=p.rpm;
@@ -2732,9 +2742,10 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
       const hit=collisionInfo(enemy);
       if(hit){
         Object.assign(enemy,{x,y,angle});
-        if(Math.hypot(enemy.v,enemy.sway)>.24){
-          bump(enemy,{x:x-hit.nx*40,y:y-hit.ny*40});
-          if(hit.other)bump(hit.other,enemy);
+        const impact=Math.hypot(enemy.v,enemy.sway);
+        if(impact>.045){
+          bump(enemy,{x:x-hit.nx*40,y:y-hit.ny*40},impact);
+          if(hit.other)bump(hit.other,enemy,impact);
           if(!enemy.alive)continue;
         }
         enemy.v=enemy.sway=0;
@@ -2990,7 +3001,22 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
     syncDifficulty();
     $('#restart-screen').textContent=full()?'Vollbild verlassen':'Vollbild öffnen';
     $('#difficulty-change-info').textContent='Kollisionsschäden und Gegner reagieren sofort. Neue Strecken und Aufträge gelten ab dem nächsten Level oder bei Neustart.';
+    updateWeaponShop();
     restartDialog.showModal();
+  }
+  function updateWeaponShop(){
+    for(const [name,price] of [['cannon',3],['torpedo',5]]){
+      const button=$('#buy-'+name);
+      button.disabled=coins<price;
+      button.textContent=(name==='cannon'?'Panzergranate':'Schnelltorpedo')+' · '+price+' Münzen · Vorrat '+specialAmmo[name];
+    }
+    $('#weapon-shop-coins').textContent=coins+' Münzen verfügbar';
+  }
+  for(const [name,price] of [['cannon',3],['torpedo',5]]){
+    $('#buy-'+name).addEventListener('click',()=>{
+      if(coins<price)return;
+      changeCoins(-price);specialAmmo[name]++;saveAmmo();updateWeaponShop();updateHud();
+    });
   }
   $('#restart-button').addEventListener('click',openRestart);
   $('#game-difficulty').addEventListener('click',openRestart);
@@ -3138,7 +3164,7 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
   $('#repair-accept').addEventListener('click',()=>{
     if(mode==='repair-offer')beginRepair();
     else if(mode==='repair-result'){
-      if(!repairWon&&repairAttempts===1&&coins>=repairCost*2)beginRepair();
+      if(!repairWon&&coins>=repairPrice())beginRepair();
       else resumeAfterRepair();
     }
   });
