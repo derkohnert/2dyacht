@@ -641,3 +641,7 @@ body.fullscreen-fallback{overflow:hidden}
   #restart-dialog>button{padding:7px;margin-top:4px}
   #game-difficulty-options{margin-bottom:4px}
 }
+
+#game-frame .arsenal .special-ammo[hidden]{display:none!important}
+#game-frame .arsenal .special-ammo i{font-style:normal;color:#ffd17a;font-size:15px;line-height:1}
+#game-frame .arsenal .special-ammo[aria-pressed=true] i{color:#7d4a0f}
