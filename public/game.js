@@ -2097,17 +2097,18 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
       ctx.strokeStyle='#edfffb';ctx.lineWidth=.85;
       ctx.beginPath();ctx.ellipse(x,y,1+t*5,.7+t*2,side*.35,phase,phase+3.9);ctx.stroke();
     }
-    ctx.globalAlpha=1;
+    // The wake rises to the surface, while the metal remains submerged.
+    ctx.globalAlpha=.58;
     const steel=ctx.createLinearGradient(0,-5,0,5);
-    ['#152d38','#8ca9ac','#ecf4e3','#66858a','#334b55','#102934'].forEach((c,i)=>steel.addColorStop(i/5,c));
+    ['#163d48','#71a6aa','#c3dbd1','#527e85','#315862','#103542'].forEach((c,i)=>steel.addColorStop(i/5,c));
     ctx.fillStyle=steel;
     ctx.beginPath();ctx.moveTo(-20,-1.5);ctx.lineTo(-10,-5);ctx.lineTo(9,-5);ctx.lineTo(21,0);ctx.lineTo(9,5);ctx.lineTo(-10,5);ctx.lineTo(-20,1.5);ctx.closePath();
-    ctx.shadowColor='#002936bb';ctx.shadowOffsetY=3;ctx.shadowBlur=4;ctx.fill();ctx.shadowColor='transparent';
+    ctx.shadowColor='#00394e55';ctx.shadowOffsetY=2;ctx.shadowBlur=5;ctx.fill();ctx.shadowColor='transparent';
     for(const side of [-1,1]){
       ctx.fillStyle='#284556';ctx.beginPath();ctx.moveTo(-10,side*4);ctx.lineTo(-18,side*8);ctx.lineTo(-17,side*2);ctx.fill();
     }
     ctx.fillStyle=p.size>1?'#e98d28':'#ae3930';ctx.fillRect(5,-5,3,10);
-    ctx.fillStyle='#dbfaff';ctx.beginPath();ctx.moveTo(9,-4);ctx.lineTo(21,0);ctx.lineTo(9,-1);ctx.fill();
+    ctx.fillStyle='#b8dcd9';ctx.beginPath();ctx.moveTo(9,-4);ctx.lineTo(21,0);ctx.lineTo(9,-1);ctx.fill();
     ctx.fillStyle='#172c35';for(const x of [-10,-6,4,8])ctx.fillRect(x,-4.7,.8,9.4);
     ctx.fillStyle='#fff9de99';ctx.fillRect(-9,-2.8,18,1);
     for(let blade=0;blade<4;blade++){
@@ -2571,35 +2572,39 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
 
   function drawPorts(boat){
     const hatch=boat.hatch;
-    if(!hatch)return;
-    const age=(time-hatch.at)*1000;
-    if(age>=torpedoReleased+torpedoClosing)return;
-    const port=portAt(boat,0,hatch.index);
-    const open=Math.max(0,Math.min(1,age/torpedoOpening,(torpedoReleased+torpedoClosing-age)/torpedoClosing));
-    const eased=open*open*(3-2*open);
-    const halfWidth=Math.min(port.length/2,7*hatch.size);
-    ctx.save();ctx.translate(port.x,port.y);ctx.rotate(port.normal);
-    // The closed cover is flush with the submerged side of the hull.
-    // Opening exposes a dark recess and the plate folds down into the water.
-    ctx.globalAlpha=.78*eased;
-    const recess=ctx.createLinearGradient(-1,0,8*hatch.size,0);
-    recess.addColorStop(0,'#142d37');recess.addColorStop(.55,'#263f47');recess.addColorStop(1,'#305e6300');
-    ctx.fillStyle=recess;
-    ctx.beginPath();ctx.roundRect(-1,-halfWidth,9*hatch.size,2*halfWidth,2);ctx.fill();
-    const length=8*hatch.size,depth=length*eased;
-    const cover=ctx.createLinearGradient(0,0,Math.max(1,depth),0);
-    cover.addColorStop(0,'#536a6f');cover.addColorStop(.45,'#739597');cover.addColorStop(1,'#244a55');
-    ctx.fillStyle=cover;
-    ctx.globalAlpha=.78*eased*(1-.55*eased);
-    const hinge=depth*eased*.65;
-    ctx.beginPath();ctx.moveTo(hinge,-halfWidth);ctx.lineTo(depth,-halfWidth*.8);
-    ctx.lineTo(depth,halfWidth*.8);ctx.lineTo(hinge,halfWidth);ctx.closePath();ctx.fill();
-    ctx.strokeStyle='#8cc0be88';ctx.lineWidth=.85;ctx.beginPath();
-    ctx.moveTo(depth,-halfWidth*.8);ctx.lineTo(depth,halfWidth*.8);ctx.stroke();
-    ctx.globalAlpha=.22*eased;
-    ctx.strokeStyle='#d5fff3';ctx.beginPath();
-    ctx.ellipse(depth*.8,0,length*.75,halfWidth+2,0,-1.3,1.3);ctx.stroke();
-    ctx.restore();
+    if(!hatch&&level().n<(boat===ship?7:13))return;
+    const age=hatch?(time-hatch.at)*1000:Infinity;
+    const active=age>=0&&age<torpedoReleased+torpedoClosing;
+    const size=hatch?.size??(level().n>=14?1.04:.77);
+    const bearing=boat===ship?ship.a:boat.angle??Math.sin(boat.phase)*.28;
+    const ports=new Map();
+    for(let i=0;i<8;i++){
+      const port=portAt(boat,bearing+i*Math.PI/4);
+      ports.set(port.index,port);
+    }
+    if(active)ports.set(hatch.index,portAt(boat,0,hatch.index));
+    for(const port of ports.values()){
+      const open=active&&port.index===hatch.index?Math.max(0,Math.min(1,age/torpedoOpening,(torpedoReleased+torpedoClosing-age)/torpedoClosing)):0;
+      const eased=open*open*(3-2*open),halfWidth=Math.min(port.length/2,7*size);
+      const length=8*size,depth=2.2*size+length*eased;
+      ctx.save();ctx.translate(port.x,port.y);ctx.rotate(port.normal);
+      // Draw the submerged hardware outside the deck silhouette, with 60% water coverage.
+      ctx.globalAlpha=.4;
+      ctx.fillStyle='#183f4a';ctx.beginPath();
+      ctx.roundRect(-.5,-halfWidth,depth+1,2*halfWidth,1.3);ctx.fill();
+      const hinge=depth*eased*.65;
+      const cover=ctx.createLinearGradient(hinge,0,Math.max(hinge+.1,depth),0);
+      cover.addColorStop(0,'#536f78');cover.addColorStop(.4,'#bad0c5');cover.addColorStop(1,'#426b74');
+      ctx.fillStyle=cover;ctx.beginPath();ctx.moveTo(hinge,-halfWidth+.5);
+      ctx.lineTo(depth,-halfWidth*.8);ctx.lineTo(depth,halfWidth*.8);ctx.lineTo(hinge,halfWidth-.5);ctx.closePath();ctx.fill();
+      ctx.strokeStyle='#c9e6d9';ctx.lineWidth=.9;
+      ctx.beginPath();ctx.moveTo(depth,-halfWidth*.8);ctx.lineTo(depth,halfWidth*.8);ctx.stroke();
+      if(eased>.05){
+        ctx.globalAlpha=.24*eased;ctx.strokeStyle='#d5fff3';ctx.beginPath();
+        ctx.ellipse(depth*.8,0,length*.75,halfWidth+2,0,-1.3,1.3);ctx.stroke();
+      }
+      ctx.restore();
+    }
   }
 
   function torpedoExit(p,port){
