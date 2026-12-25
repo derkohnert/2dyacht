@@ -661,3 +661,9 @@ body.fullscreen-fallback{overflow:hidden}
 #game-frame .control-group #aim-stick{min-height:44px!important;justify-content:center;gap:4px}
 #game-frame #aim-stick .aim-track{width:88%;height:14px;border:1px solid #9aacc2;margin:3px 0}
 #game-frame #aim-stick .aim-track i{height:20px;top:-4px;box-shadow:0 2px 5px #081923}
+
+#joystick:not(.compass) .axis-down{font-size:8px;white-space:nowrap;left:50%;transform:translateX(-50%)}
+#right-stick .nw,#right-stick .ne{top:10%}
+#right-stick .kids-right .diagonal{line-height:1}
+#right-stick.kids-right .nw,#right-stick.kids-right .ne{top:16%}
+#right-stick.kids-right .sw,#right-stick.kids-right .se{bottom:22%}
