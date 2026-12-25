@@ -9,7 +9,7 @@
     <link rel="manifest" href="./manifest.webmanifest" />
     <meta name="description" content="Fahre durch 60 Hafenlevel, zünde Turbo, ziele mit Kanone und Torpedo und weiche gegnerischem Feuer aus." />
     <title>Hafen-Taxi — Kleine Fahrten, großer Hafen</title>
-    <link rel="stylesheet" href="./style.css?v=1.3.1" />
+    <link rel="stylesheet" href="./style.css?v=1.3.2" />
   </head>
   <body>
     <main class="shell">
@@ -100,7 +100,7 @@
                 <label class="code-entry">LEVELCODE EINGEBEN <input id="level-code-input" type="text" inputmode="text" autocomplete="off" placeholder="HT-E-04" maxlength="9" aria-describedby="code-feedback" /></label>
                 <p id="code-feedback" class="code-feedback" aria-live="polite">Code nach einem Levelaufstieg notieren und hier eingeben.</p>
                 <div class="overlay-controls"><span>↑ / W <small>Vorwärts</small></span><span>← → / A D <small>Lenken</small></span><span>Q / E <small>Seitenstrahl</small></span><span>Y / X <small>Bug / Heckstrahl großer Boote</small></span><span>LEERTASTE <small>Turbo mit kurzer Ladepause</small></span><span>, / . <small>Am Steg 1 s stillhalten</small></span><span>Ö / Ä <small>Waffe ausrichten</small></span><span>ENTER halten <small>Kanone laden & feuern</small></span><span>1 / 2 <small>Kanone / Torpedo</small></span></div>
-                <p class="touch-instructions">Joystick fährt und lenkt. Die Tasten darunter zünden Turbo, richten die Waffe und feuern durch Halten.</p>
+                <p class="touch-instructions">Joystick fährt und lenkt. Zum Zielen den Zielregler ziehen; im Kindermodus auch direkt auf die Karte tippen oder ziehen.</p>
                 <button type="button" class="primary-button" id="go-to" aria-haspopup="dialog">Szenario wählen</button>
                 <button type="button" class="primary-button" id="start-full">⛶ Im Vollbild starten <span>→</span></button>
                 <button id="primary-button" class="primary-button" type="button">Leinen los <span>→</span></button>
@@ -126,8 +126,7 @@
                 <button id="dock-button" class="touch-action dock-action" type="button" aria-label="Anlegen oder Passagiere aufnehmen"><b aria-hidden="true">⚓</b><kbd>, / .</kbd><span>ANLEGEN</span></button>
               </div>
               <div role="group" aria-label="Waffen" class="control-group weapons">
-                <button id="aim-left" class="touch-action aim-action" type="button" aria-label="Waffenrichtung nach links drehen"><b aria-hidden="true">↶</b><kbd>Ö</kbd><span>ZIELEN</span></button>
-                <button id="aim-right" class="touch-action aim-action" type="button" aria-label="Waffenrichtung nach rechts drehen"><b aria-hidden="true">↷</b><kbd>Ä</kbd><span>ZIELEN</span></button>
+                <button id="aim-stick" class="touch-action aim-action aim-stick" type="button" aria-label="Waffenrichtung durch Ziehen nach links oder rechts ändern"><span class="aim-track" aria-hidden="true"><i></i></span><span>ZIELEN ↔</span></button>
                 <button id="weapon-button" class="touch-action weapon-action" type="button" aria-label="Waffe wechseln"><b aria-hidden="true">⇄</b><kbd>1 / 2</kbd><span>WAFFE</span></button>
                 <button id="fire-button" class="touch-action fire-action" type="button" aria-label="Kanone laden und abfeuern"><b aria-hidden="true">●</b><kbd>Enter</kbd><span>SCHIESSEN</span></button>
               </div>
@@ -135,7 +134,9 @@
             <div id="right-stick" class="joystick" aria-label="Drehen links oder rechts, seitlich versetzen schräg unten, oben Turbo">
               <span class="joystick-axis axis-up">TURBO</span>
               <span class="joystick-axis axis-left">◀</span><span class="joystick-axis axis-right">▶</span>
-              <span class="joystick-axis axis-down">◀　▶</span>
+              <span class="joystick-axis axis-down">BREMSE</span>
+              <span class="joystick-axis diagonal nw">↖</span><span class="joystick-axis diagonal ne">↗</span>
+              <span class="joystick-axis diagonal sw">↙</span><span class="joystick-axis diagonal se">↘</span>
               <div class="joystick-knob"></div>
             </div>
           </div>
@@ -187,7 +188,7 @@
               <dt>W / S · ↑ / ↓</dt><dd>Vorwärts / rückwärts</dd>
               <dt>A / D · ← / →</dt><dd>Lenken</dd>
               <dt>Kindermodus</dt><dd>Joystick, Pfeile und WASD geben die Fahrtrichtung direkt vor. Rechts ist Osten, oben ist Norden. Loslassen bremst.</dd>
-              <dt>2 Sticks</dt><dd>Links fahren und lenken. Rechts seitlich versetzen, nach oben für Turbo oder ab Level 4 schräg nach unten zum Drehen. Zum Wechseln erneut „2 Sticks“ antippen.</dd>
+              <dt>2 Sticks</dt><dd>Links fahren und lenken. Rechts seitlich versetzen, nach oben für Turbo oder ab Level 4 schräg nach unten zum Drehen. Im Kindermodus bremst unten; die Seitenstrahlen liegen seitlich. Zum Wechseln erneut „2 Sticks“ antippen.</dd>
               <dt>Q / E</dt><dd>Seitlich versetzen</dd>
               <dt>Y / X</dt><dd>Mit Bug und Heck drehen ab Level 4</dd>
               <dt>Leertaste</dt><dd>Turbo halten</dd>
@@ -221,6 +222,6 @@
     <script src="./water.js?v=1.3.7"></script>
     <script src="./village.js?v=1.3.12"></script>
     <script src="./coastlife.js?v=1.3.9"></script>
-    <script src="./game.js?v=1.3.23"></script>
+    <script src="./game.js?v=1.3.24"></script>
   </body>
 </html>

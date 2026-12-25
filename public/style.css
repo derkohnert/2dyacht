@@ -645,3 +645,19 @@ body.fullscreen-fallback{overflow:hidden}
 #game-frame .arsenal .special-ammo[hidden]{display:none!important}
 #game-frame .arsenal .special-ammo i{font-style:normal;color:#ffd17a;font-size:15px;line-height:1}
 #game-frame .arsenal .special-ammo[aria-pressed=true] i{color:#7d4a0f}
+
+#game-frame .weapons #aim-stick{grid-column:span 2;min-width:0;touch-action:none}
+.aim-track{position:relative;display:block;width:85%;height:12px;border-radius:8px;background:#142b3c;pointer-events:none}
+.aim-track i{position:absolute;left:50%;top:-3px;width:28%;height:18px;border-radius:9px;background:#e5c195;transform:translateX(-50%);pointer-events:none}
+#game-frame .weapons #aim-stick:disabled{opacity:.48}
+
+#game{touch-action:none}
+
+#right-stick .diagonal{font-size:13px;line-height:1}
+#right-stick .nw{left:16%;top:17%}#right-stick .ne{right:16%;top:17%}
+#right-stick .sw{left:16%;bottom:17%}#right-stick .se{right:16%;bottom:17%}
+#right-stick .axis-down{font-size:8px;color:#ffdda0}
+#right-stick [hidden]{display:none!important}
+#game-frame .control-group #aim-stick{min-height:44px!important;justify-content:center;gap:4px}
+#game-frame #aim-stick .aim-track{width:88%;height:14px;border:1px solid #9aacc2;margin:3px 0}
+#game-frame #aim-stick .aim-track i{height:20px;top:-4px;box-shadow:0 2px 5px #081923}
