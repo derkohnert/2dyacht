@@ -664,7 +664,7 @@
     if(level().n===19){mode='won';jingle('win');setOverlay('HAFEN-TAXI · FERTIG','Was für eine Fahrt!',`Du hast alle 20 Level gemeistert und ${score} Punkte gesammelt.`,'Nochmal spielen',()=>start(),'✦');return;}beginTransition();levelIndex=selectedDifficulty*20+level().n+1;resetLevel();mode='playing';$('#overlay').classList.add('hidden');updateHud();message(`Code für Level ${level().n}: ${levelCode(levels[levelIndex-1])}`);}
   let proCurrentAngle=null;
   function resetLevel(){
-    speedRun=speedChoice?Speedboats.create(speedChoice.index,speedChoice.type):null;
+    speedRun=speedChoice?Speedboats.create(speedChoice.index,speedChoice.type,selectedDifficulty):null;
     $('#game-frame').classList.toggle('in-speed',!!speedRun);
     marina=harborChoice?.mallorca?Mallorca.create(harborChoice):harborChoice?Marinas.create(harborChoice.port,harborChoice.type,harborChoice.parking,selectedDifficulty):null;
     $('#game-frame').classList.toggle('in-port',!!marina);
@@ -3239,14 +3239,18 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
     ship.turn=turn;ship.turboing=turbo;
     ship.bowJet=bowInput;ship.sternJet=-bowInput;ship.sideJet=sideInput;
     const fraction=Math.max(0,ship.v)/type.max;
-    const liftTarget=type.glider?Speedboats.clamp((fraction-.60)/.15,0,1):0;
-    ship.lift+=(liftTarget-ship.lift)*(1-Math.exp(-seconds*2.1));
-    const grip=1-.28*ship.lift;
+    const liftTarget=type.glider?Speedboats.clamp((fraction-.40)/.10,0,1):0;
+    ship.lift+=(liftTarget-ship.lift)*(1-Math.exp(-seconds*9));
+    if(liftTarget===1&&ship.lift>.98)ship.lift=1;
+    ship.waveTime=(ship.waveTime??0)+seconds;
+    const rough=speedRun.waveAt(ship.x,ship.y)*(1-.94*ship.lift);
+    ship.waveRoll=Math.sin(ship.waveTime*5)*rough;
+    const grip=(1+.22*ship.lift)*(1-.48*rough);
     const oldAngle=ship.a;
     const steering=direct&&!braking
       ?Speedboats.clamp(Speedboats.angleDiff(Math.atan2(y,x),ship.a)*1.7,-1,1)
       :turn;
-    turnHull((steering*type.turn*grip*(.32+.68*Math.min(1,Math.abs(ship.v)/2.5))+bowInput*.66)*seconds);
+    turnHull((steering*type.turn*grip*(.32+.68*Math.min(1,Math.abs(ship.v)/2.5))+bowInput*.66+ship.waveRoll*.48)*seconds);
     const angle=oldAngle-ship.a,oldV=ship.v,oldSway=ship.sway;
     ship.v=oldV*Math.cos(angle)-oldSway*Math.sin(angle);
     ship.sway=oldV*Math.sin(angle)+oldSway*Math.cos(angle);
@@ -3254,12 +3258,12 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
     const demand=braking&&!kidsMode?0:Math.abs(throttle);
     ship.thrust+=(demand-ship.thrust)*(1-Math.exp(-seconds/(kidsMode?.75:.38)));
     const acceleration=type.accel*(1+1.15*ship.lift)*(turbo?1.32:1);
-    const target=throttle<0?-2.8:type.max*Math.max(0,throttle);
+    const target=throttle<0?-2.8:type.max*Math.max(0,throttle)*(1-.28*rough);
     const difference=target-ship.v;
     const maxChange=(difference<0?acceleration*1.35:acceleration)*seconds;
     ship.v+=Speedboats.clamp(difference,-maxChange,maxChange)*Math.max(.15,ship.thrust);
     if(!throttle&&!turbo)ship.v*=Math.exp(-seconds*(.31-.16*ship.lift));
-    ship.sway+=(sideInput*.85-ship.sway)*(1-Math.exp(-seconds*(1.6-.7*ship.lift)));
+    ship.sway+=(sideInput*.85+ship.waveRoll*1.6-ship.sway)*(1-Math.exp(-seconds*(1.6-.7*ship.lift)));
     if(braking&&!kidsMode){
       const decay=Math.exp(-seconds*2.6);ship.v*=decay;ship.sway*=decay;
     }

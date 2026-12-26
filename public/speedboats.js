@@ -8,6 +8,15 @@ const Speedboats=(()=>{
     {name:'Riffpassage',width:6000,height:3750,start:[480,680],goal:[5540,3060],
       obstacles:[[1350,970,260],[2020,1640,360],[3000,1190,240],[3500,2590,390],[4380,2120,270],[4850,1270,340],[1850,2950,250]]}
   ];
+  // Scale distances, preserving island sizes and leaving more open water.
+  for(let i=1;i<routes.length;i++){
+    const route=routes[i],factor=Math.sqrt(i===1?2:4);
+    route.width=Math.round(route.width*factor);
+    route.height=route.width*5/8;
+    route.start=route.start.map(v=>v*factor);
+    route.goal=route.goal.map(v=>v*factor);
+    route.obstacles=route.obstacles.map(([x,y,r])=>[x*factor,y*factor,r]);
+  }
   const boats=[
     {name:'Sportboot',category:'Wendig',length:70,width:27,max:9,accel:1.55,turn:1.8,color:'#ffad55'},
     {name:'Offshore-Racer',category:'Rennboot',length:92,width:31,max:11.5,accel:1.75,turn:1.45,color:'#ec6363'},
@@ -26,7 +35,32 @@ const Speedboats=(()=>{
     // The displaced shadow and widening gap make the raised hull readable from above.
     c.fillStyle='rgba(3,28,40,.34)';
     c.beginPath();c.ellipse(-3+lift*6,7+lift*17,l*.94,w*.83,0,0,Math.PI*2);c.fill();
-    c.translate(0,-lift*9);
+    if(type.glider){
+      // Two submerged propulsion pods and foil supports remain behind the lifted hull.
+      for(const side of [-1,1]){
+        const py=side*w*.84+lift*9,px=-l*.82;
+        c.strokeStyle='#435565';c.lineWidth=5;
+        c.beginPath();c.moveTo(px,py);c.lineTo(px+9,-lift*12+side*w*.42);c.stroke();
+        c.fillStyle='#809da8';c.fillRect(px-9,py-5,22,10);
+        c.fillStyle='#173e4c';c.fillRect(px-12,py-4,5,8);
+        const thrust=ship.thrust??0;
+        if(thrust>.04){
+          const pulse=.7+.3*Math.sin((ship.waveTime??0)*28+side);
+          const length=(18+thrust*42)*pulse*(1-lift*.45);
+          c.fillStyle=lift>.5?'#b8f4ff99':'#ecffffbb';
+          c.beginPath();c.moveTo(px-12,py-3);c.lineTo(px-12-length,py);c.lineTo(px-12,py+3+5*(1-lift));c.fill();
+        }
+      }
+      if(lift>.05){
+        c.strokeStyle='#263e4d';c.lineWidth=4;
+        for(const x of [-l*.58,l*.4]){
+          c.beginPath();c.moveTo(x,-w-7);c.lineTo(x,w+7);c.stroke();
+          c.fillStyle='#8faab5';c.fillRect(x-5,-w-10,10,w*2+20);
+        }
+      }
+    }
+    c.translate(0,-lift*16+(ship.waveRoll??0)*5);
+    c.rotate((ship.waveRoll??0)*.09);
     if(type.glider){
       c.strokeStyle='#9caeb1';c.lineWidth=3;
       c.beginPath();c.moveTo(-l*.58,-w*.5);c.lineTo(-l*.64,-w-5);
@@ -73,7 +107,13 @@ const Speedboats=(()=>{
     c.fillStyle=finish?'#fff1c1':'#d7ffe2';c.fillText(label,x,y-radius*1.25);
     c.beginPath();c.arc(x,y,radius*.13,0,Math.PI*2);c.fill();
   }
-  function paintMap(c,route,view,preview){
+  function waveZones(route){
+    return [[.30,.53,.20],[.59,.30,.18],[.77,.67,.15]].map(([x,y,r])=>[x*route.width,y*route.height,r*route.height]);
+  }
+  function waveAt(route,x,y){
+    return Math.max(0,...waveZones(route).map(([cx,cy,r])=>clamp((1-Math.hypot(x-cx,y-cy)/r)*3,0,1)));
+  }
+  function paintMap(c,route,view,preview,pro=false,time=0){
     const {x,y,width,height}=view;
     c.fillStyle='#206c7c';c.fillRect(x,y,width,height);
     const step=preview?170:105;
@@ -82,6 +122,20 @@ const Speedboats=(()=>{
       for(let wx=Math.max(50,Math.floor(x/step)*step);wx<Math.min(route.width,x+width+step);wx+=step){
         const offset=Math.sin(wx*.013+wy*.008)*24;
         c.beginPath();c.moveTo(wx,wy+offset);c.quadraticCurveTo(wx+step*.25,wy+offset-12,wx+step*.5,wy+offset);c.stroke();
+      }
+    }
+    if(pro)for(const [cx,cy,r] of waveZones(route)){
+      if(cx+r<x||cx-r>x+width||cy+r<y||cy-r>y+height)continue;
+      const gradient=c.createRadialGradient(cx,cy,r*.67,cx,cy,r);
+      gradient.addColorStop(0,'#082b4a');gradient.addColorStop(1,'#082b4a00');
+      c.fillStyle=gradient;c.fillRect(cx-r,cy-r,r*2,r*2);
+      c.strokeStyle='#bedfea99';c.lineWidth=3;
+      for(let wy=Math.max(cy-r,Math.floor(y/48)*48);wy<Math.min(cy+r,y+height+48);wy+=48){
+        for(let wx=Math.max(cx-r,Math.floor(x/90)*90);wx<Math.min(cx+r,x+width+90);wx+=90){
+          if(Math.hypot(wx-cx,wy-cy)>r*.94)continue;
+          const offset=Math.sin(wx*.02+wy*.03+time*3)*13;
+          c.beginPath();c.moveTo(wx,wy+offset);c.quadraticCurveTo(wx+28,wy+offset-24,wx+62,wy+offset);c.stroke();
+        }
       }
     }
     c.fillStyle='#9baf83';
@@ -105,12 +159,13 @@ const Speedboats=(()=>{
     paintMap(c,route,{x:0,y:0,width:route.width,height:route.height},true);
     c.restore();
   }
-  function create(index,type){
+  function create(index,type,difficulty=0){
     const route=routes[index],obstacles=route.obstacles.map(([x,y,r])=>
       Array.from({length:32},(_,i)=>[x+Math.cos(i*Math.PI/16)*r,y+Math.sin(i*Math.PI/16)*r]));
     const start={x:route.start[0],y:route.start[1],a:Math.atan2(route.goal[1]-route.start[1],route.goal[0]-route.start[0])};
     const distance=ship=>Math.hypot(ship.x-route.goal[0],ship.y-route.goal[1]);
     return {route,type,start,distance,
+      waveAt:(x,y)=>difficulty===2?waveAt(route,x,y):0,
       hull:()=>hull(type),
       collision(poly,contact){
         for(const [x,y] of poly){
@@ -125,7 +180,7 @@ const Speedboats=(()=>{
       draw(c,ship,view,drawWake,victory){
         const scale=960/view.width;
         c.save();c.scale(scale,scale);c.translate(-view.x,-view.y);
-        paintMap(c,route,view,false);drawWake();
+        paintMap(c,route,view,false,difficulty===2,ship.waveTime??0);drawWake();
         drawBoat(c,ship,type,ship.lift??0);c.restore();
         const sx=(ship.x-view.x)*scale,sy=(ship.y-view.y)*scale;
         const gx=(route.goal[0]-view.x)*scale,gy=(route.goal[1]-view.y)*scale;
@@ -150,7 +205,7 @@ const Speedboats=(()=>{
         if(type.glider){
           c.fillStyle='#0c3545e8';c.fillRect(14,80,230,30);
           c.font='bold 14px system-ui';c.fillStyle='#a1f3e5';
-          c.fillText(ship.lift>.85?'GLEITFAHRT':ship.lift>.05?'HEBT SICH AUS DEM WASSER':'GLEITER · AB 60 %',26,100);
+          c.fillText(ship.lift>.85?'GLEITFAHRT':ship.lift>.05?'HEBT SICH AUS DEM WASSER':'GLEITER · AB 40 %',26,100);
         }
         if(victory){
           c.fillStyle='#103947e8';c.fillRect(315,258,330,84);
@@ -173,7 +228,7 @@ const Speedboats=(()=>{
           preview.width=120;preview.height=44;
           drawBoat(preview.getContext('2d'),{x:60,y:22,a:0},type);
           button.setAttribute('aria-pressed',String(i===selected));
-          detail.textContent=type.category+(type.glider?' · hebt ab 60 % ab':'');
+          detail.textContent=type.category+(type.glider?' · hebt ab 40 % ab':'');
           button.append(preview,type.name,detail);
           button.onclick=()=>{selected=i;populate();};
           grid.append(button);
