@@ -100,7 +100,7 @@
       button.type='button';button.textContent=name;
       if(detail){const small=document.createElement('small');small.textContent=detail;button.append(small);}
       button.onclick=()=>{
-        picker.value=value;picker.onchange();destination.close();start();
+        picker.value=value;picker.onchange();destination.close();startScenario();
       };
       destination.append(button);
     }
@@ -112,16 +112,16 @@
   let speedChoice=null,speedRun=null;
   const chooseSpeed=Speedboats.choose(destination,choice=>{
     harborChoice=null;speedChoice=choice;
-    picker.value='l0';start();
+    picker.value='l0';startScenario();
   });
   Mallorca.choose(destination,choice=>{
     speedChoice=null;harborChoice=choice;
-    picker.value='l0';start();
+    picker.value='l0';startScenario();
   });
   Marinas.choose(destination,()=>selectedDifficulty,choice=>{
     speedChoice=null;harborChoice=choice;selectedDifficulty=choice.difficulty;
     picker.value='l0';
-    start();
+    startScenario();
   });
   function fleetNews(text){
     const news=$('#fleet-news');
@@ -3705,6 +3705,10 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
   compactScreen.addEventListener('change',syncFullscreen);
   syncFullscreen();
   async function toggleFullscreen(){const active=!!document.fullscreenElement||document.body.classList.contains('fullscreen-fallback');try{if(active){if(document.fullscreenElement)await document.exitFullscreen();else document.body.classList.remove('fullscreen-fallback');}else if(frame.requestFullscreen){await frame.requestFullscreen();if(matchMedia('(pointer:coarse)').matches&&screen.orientation?.lock)screen.orientation.lock('landscape').catch(()=>{});}else document.body.classList.add('fullscreen-fallback');}catch(_){document.body.classList.toggle('fullscreen-fallback',!active&&!document.fullscreenElement);}syncFullscreen();}
+  function startScenario(){
+    if(!document.fullscreenElement&&!document.body.classList.contains('fullscreen-fallback'))toggleFullscreen();
+    start();
+  }
   $('#start-full').onclick=()=>{
     if(!document.fullscreenElement&&!document.body.classList.contains('fullscreen-fallback'))toggleFullscreen();
     start();
