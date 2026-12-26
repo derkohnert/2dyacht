@@ -1,6 +1,26 @@
 // North up. The bays and harbour entrances are widened for the game's hull scale.
 const Mallorca=(()=>{
-  const width=2880,height=1800;
+  const width=4800,height=3000,offsetX=960,offsetY=600;
+  const islandWidth=2880,islandHeight=1800;
+  // Sparse rocks sit in open water, well away from every harbour approach.
+  const reefs=[[390,620,19],[630,2030,23],[1830,2700,18],[3180,2750,21],
+    [4380,2110,20],[4240,720,22],[2850,260,17],[1180,300,18]];
+  const reefWalls=reefs.map(([x,y,r])=>Array.from({length:8},(_,i)=>{
+    const a=i*Math.PI/4;return [x+Math.cos(a)*r,y+Math.sin(a)*r*.75];
+  }));
+  function drawReefs(c,overview=false){
+    for(let i=0;i<reefs.length;i++){
+      const [x,y,r]=reefs[i];
+      c.beginPath();c.ellipse(x,y,r*1.7,r*1.25,0,0,Math.PI*2);
+      c.fillStyle=overview?'#79cfc1':'#92e8d677';c.fill();
+      path(c,reefWalls[i]);c.fillStyle='#777b6e';c.fill();
+      c.lineWidth=2;c.strokeStyle='#e2f5e1';c.stroke();
+      if(!overview){
+        c.beginPath();c.ellipse(x-r*.18,y-r*.25,r*.4,r*.2,-.25,0,Math.PI*2);
+        c.fillStyle='#c9c4a4';c.fill();
+      }
+    }
+  }
   const coast=[
     [447,924],[481,862],[534,824],[601,796],[638,748],[696,736],[740,685],[800,683],
     [842,632],[910,623],[960,576],[1004,571],[1020,524],[1050,540],[1085,498],
@@ -56,11 +76,11 @@ const Mallorca=(()=>{
     c.strokeText(text,x,y);c.fillStyle=color;c.fillText(text,x,y);
   }
   function terrain(light){
-    const map=document.createElement('canvas');map.width=width;map.height=height;
+    const map=document.createElement('canvas');map.width=islandWidth;map.height=islandHeight;
     const c=map.getContext('2d'),[water,shade,glow]=lights[light];
     let seed=873;
     const rand=()=>((seed=seed*16807%2147483647)/2147483647);
-    c.fillStyle=water;c.fillRect(0,0,width,height);
+    c.fillStyle=water;c.fillRect(0,0,islandWidth,islandHeight);
     c.lineJoin='round';
     for(const island of [coast,dragonera]){
       path(c,island);
@@ -71,7 +91,7 @@ const Mallorca=(()=>{
     }
     c.save();path(c,coast);c.clip();
     for(let i=0;i<3200;i++){
-      const x=rand()*width,y=rand()*height;
+      const x=rand()*islandWidth,y=rand()*islandHeight;
       c.save();c.translate(x,y);c.rotate(Math.sin(x*.01)*.6);
       c.fillStyle=['#d5b771','#eaca87','#7e9956','#729447','#b8bd73'][i%5];
       c.fillRect(0,0,20+rand()*55,14+rand()*30);c.restore();
@@ -104,7 +124,7 @@ const Mallorca=(()=>{
       path(c,quay);c.fillStyle='#b9804c';c.fill();c.strokeStyle='#654127';c.lineWidth=2;c.stroke();
       for(let i=0;i<42;i+=6){path(c,[point(i,-6),point(i,6)],false);c.stroke();}
     }
-    c.fillStyle=shade;c.fillRect(0,0,width,height);
+    c.fillStyle=shade;c.fillRect(0,0,islandWidth,islandHeight);
     if(light==='Nacht'||light==='Abend'){
       c.fillStyle=glow;c.shadowBlur=7;c.shadowColor='#ffad39';
       for(const [x,y] of windows)c.fillRect(x,y,3,2);
@@ -114,7 +134,8 @@ const Mallorca=(()=>{
   }
 
   function chart(c,map,overview,visited){
-    c.drawImage(map,0,0);
+    c.drawImage(map,offsetX,offsetY);
+    c.save();c.translate(offsetX,offsetY);
     const size=overview?34:17;
     for(const [text,x,y,angle] of [
       ['Serra de Tramuntana',1270,486,-.42],['Pla de Mallorca',1510,862,0],
@@ -141,6 +162,8 @@ const Mallorca=(()=>{
       const side=name==='Port de Sóller'||x<800?-1:x>1600||name==='Palma'?1:0;
       label(c,(done?'✓ ':'')+name,x+side*48,y+(side?0:overview?64:52),size,color,side===1?'left':side?'right':'center');
     }
+    c.restore();
+    drawReefs(c,overview);
   }
   // Narrow convex strips allow collision checks along the concave coast.
   const walls=ports.map(p=>p.quay);
@@ -157,16 +180,21 @@ const Mallorca=(()=>{
     const outline=(speedboat?Speedboats.hull(speedboat):Marinas.hullFor(model)).map(([x,y])=>[x*scale,y*scale]);
     const topSpeed=3.3*Math.sqrt(type[4]/1.15);
     let docked=null,burst=null,near=null;
-    const distance=(s,p)=>Math.hypot(s.x-p.x,s.y-p.y);
+    const distance=(s,p)=>Math.hypot(s.x-offsetX-p.x,s.y-offsetY-p.y);
     const find=s=>ports.find(p=>distance(s,p)<=34);
     return {
-      name:'Mallorca',light,topSpeed,turboSpeed:topSpeed*4.8/3.3,type,speedboat,width,height,zoom:3,start:{x:948,y:1160},guests:0,
+      name:'Mallorca',light,topSpeed,turboSpeed:topSpeed*4.8/3.3,type,speedboat,width,height,zoom:5,start:{x:948+offsetX,y:1160+offsetY},guests:0,
       hull:()=>outline,
       collision(player,contact){
         const [x,y]=player[0];
+        for(const reef of reefWalls){
+          if(Math.abs(x-reef[0][0])>100||Math.abs(y-reef[0][1])>100)continue;
+          const hit=contact(player,reef);if(hit)return hit;
+        }
+        const local=player.map(([px,py])=>[px-offsetX,py-offsetY]);
         for(const wall of walls){
-          if(Math.abs(x-wall[0][0])>200||Math.abs(y-wall[0][1])>200)continue;
-          const hit=contact(player,wall);if(hit)return hit;
+          if(Math.abs(x-offsetX-wall[0][0])>200||Math.abs(y-offsetY-wall[0][1])>200)continue;
+          const hit=contact(local,wall);if(hit)return hit;
         }
       },
       tick(dt,ship,reward){
@@ -180,7 +208,7 @@ const Mallorca=(()=>{
         if(docked)return 'Schon angelegt · Weiterfahren';
         if(Math.hypot(ship.v,ship.sway)>.5)return 'Bitte erst abbremsen.';
         ship.v=ship.sway=ship.thrust=0;
-        docked=p;burst={x:p.x,y:p.y,age:0};
+        docked=p;burst={x:p.x+offsetX,y:p.y+offsetY,age:0};
         const complete=!visited.has(p)&&visited.size===ports.length-1;
         visited.add(p);
         return complete?'Alle Häfen besucht! Du kannst weiterfahren.':'Angelegt · '+p.name;
@@ -189,6 +217,7 @@ const Mallorca=(()=>{
         return (docked?'Ablegen':near?'Anlegen · '+near.name:'Häfen in beliebiger Reihenfolge')+' · '+visited.size+'/'+ports.length;
       },
       overview(c){
+        c.save();c.translate(offsetX,offsetY);
         for(const island of [coast,dragonera]){
           path(c,island);c.fillStyle='#98ad72';c.fill();
         }
@@ -196,6 +225,7 @@ const Mallorca=(()=>{
           c.fillStyle=visited.has(port)?'#75e9ab':'#ffe184';
           c.beginPath();c.arc(port.x,port.y,32,0,Math.PI*2);c.fill();
         }
+        c.restore();drawReefs(c,true);
       },
       draw(c,ship,time,overview){
         chart(c,map,overview,visited);
@@ -246,7 +276,7 @@ const Mallorca=(()=>{
     picker.onchange=boatPreview;
     const preview=()=>{
       const c=dialog.querySelector(':scope > canvas').getContext('2d');
-      c.setTransform(1/3,0,0,1/3,0,0);c.fillStyle='#176e84';c.fillRect(0,0,width,height);
+      c.setTransform(960/width,0,0,600/height,0,0);c.fillStyle='#176e84';c.fillRect(0,0,width,height);
       chart(c,terrain(select.value),true);
     };
     select.onchange=preview;
