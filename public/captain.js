@@ -2,7 +2,16 @@
   const key = 'hafen-taxi-captain';
   const field = document.getElementById('captain-name');
   const normal = name => (name.trim() || 'Klaus').normalize('NFC').toLocaleLowerCase('de');
-  try { field.value = localStorage.getItem(key)?.trim() || 'Klaus'; } catch {}
+  let savedName='Klaus', pathName='';
+  try { savedName=localStorage.getItem(key)?.trim() || 'Klaus'; } catch {}
+  try {
+    const parts=location.pathname.split('/').filter(Boolean);
+    if(parts.length===1){
+      const candidate=decodeURIComponent(parts[0]).trim().normalize('NFC');
+      if(candidate.length<=24&&/^[\p{L}\p{M}][\p{L}\p{M} '\u2019-]*$/u.test(candidate))pathName=candidate;
+    }
+  } catch {}
+  field.value=pathName||savedName;
 
   function showCaptain() {
     const name=normal(field.value), klaus=name==='klaus', alfred=name==='alfred';
@@ -23,8 +32,9 @@
   }
   try{
     const legacy=Number(localStorage.getItem('harbor.coins'));
-    if(!Object.hasOwn(profiles,name)&&Number.isSafeInteger(legacy)&&legacy>0){
-      const p=profile(name);p.seed=legacy;p.coins=legacy;
+    const legacyName=normal(savedName);
+    if(!Object.hasOwn(profiles,legacyName)&&Number.isSafeInteger(legacy)&&legacy>0){
+      const p=profile(legacyName);p.seed=legacy;p.coins=legacy;
     }
   }catch{}
   function save(){
