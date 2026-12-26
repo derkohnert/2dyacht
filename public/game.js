@@ -2474,20 +2474,20 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
   try{zoomExplained=localStorage.getItem('hafen-taxi-zoom-explained')==='1';}catch{}
   zoomButton.addEventListener('click',()=>{
     if(!zoomExplained){
-      window.alert('Lupe: Das Spielfeld wird vergrößert und folgt deinem Schiff.\n\nEin weiterer Tipp hält den Ausschnitt fest. Er verschiebt sich erst, wenn das Schiff nahe an den Rand kommt.\n\nBeim dritten Tipp siehst du wieder das ganze Spielfeld.');
+      window.alert('Lupe: Die Ansicht folgt deinem Schiff. Weitere Tipps wechseln die Ansicht. Auf großen Karten kannst du zusätzlich näher heranzoomen.');
       zoomExplained=true;
       try{localStorage.setItem('hafen-taxi-zoom-explained','1');}catch{}
     }
-    zoomMode=(zoomMode+1)%3;
+    zoomMode=(zoomMode+1)%((speedRun||marina?.width>W)?5:3);
     if(zoomMode===1){cameraX=ship.x;cameraY=ship.y;}
     updateZoomButton();
     updateCamera();
   });
   function updateZoomButton(){
-    const labels=['Spielfeld vergrößern','Ausschnitt folgt dem Schiff','Ausschnitt bewegt sich am Rand'];
+    const labels=['Spielfeld vergrößern','Ausschnitt folgt dem Schiff','Ausschnitt bewegt sich am Rand','Näher heranzoomen','Noch näher heranzoomen'];
     zoomButton.setAttribute('aria-label',labels[zoomMode]);zoomButton.title=labels[zoomMode];
     zoomButton.setAttribute('aria-pressed',String(zoomMode!==0));
-    zoomButton.textContent=zoomMode===2?'🔍²':'🔍';
+    zoomButton.textContent=zoomMode>1?'🔍'+['','', '²','³','⁴'][zoomMode]:'🔍';
   }
   function updateCamera(){
     if(speedRun||marina||!zoomMode){canvas.style.transform='';return;}
@@ -2568,8 +2568,9 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
   function draw(){
     updateCamera();
     if(speedRun){
-      const width=zoomMode?W:speedRun.route.width,height=zoomMode?H:speedRun.route.height;
-      if(zoomMode===1){cameraX=ship.x;cameraY=ship.y;}
+      const factor=zoomMode>=3?(zoomMode===3?1.5:2.2):1;
+      const width=zoomMode?W/factor:speedRun.route.width,height=zoomMode?H/factor:speedRun.route.height;
+      if(zoomMode===1||zoomMode>=3){cameraX=ship.x;cameraY=ship.y;}
       if(zoomMode===2){
         cameraX=Speedboats.clamp(cameraX,ship.x-width*.33,ship.x+width*.33);
         cameraY=Speedboats.clamp(cameraY,ship.y-height*.33,ship.y+height*.33);
@@ -2582,9 +2583,9 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
     }
     if(marina){
       drawClassicWater();
-      const magnification=zoomMode?(marina.zoom??zoomFactor):1;
+      const magnification=zoomMode?(marina.zoom??zoomFactor)*(zoomMode>=3?(zoomMode===3?1.5:2.2):1):1;
       const viewW=marina.width/magnification,viewH=marina.height/magnification;
-      if(zoomMode===1){cameraX=ship.x;cameraY=ship.y;}
+      if(zoomMode===1||zoomMode>=3){cameraX=ship.x;cameraY=ship.y;}
       if(zoomMode===2){
         cameraX=Speedboats.clamp(cameraX,ship.x-viewW*.32,ship.x+viewW*.32);
         cameraY=Speedboats.clamp(cameraY,ship.y-viewH*.32,ship.y+viewH*.32);
