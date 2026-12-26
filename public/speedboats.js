@@ -274,10 +274,17 @@ const Speedboats=(()=>{
       },
       draw(c,ship,view,drawWake,victory){
         const scale=960/view.width;
-        c.save();c.scale(scale,scale);c.translate(-view.x,-view.y);
-        paintMap(c,route,view,false,!course&&difficulty===2,ship.waveTime??0);
+        const angle=view.angle??0,cos=Math.cos(angle),sin=Math.sin(angle);
+        const cx=view.x+view.width/2,cy=view.y+view.height/2;
+        const bounds=angle?{
+          width:Math.abs(cos)*view.width+Math.abs(sin)*view.height,
+          height:Math.abs(sin)*view.width+Math.abs(cos)*view.height
+        }:view;
+        if(angle){bounds.x=cx-bounds.width/2;bounds.y=cy-bounds.height/2;}
+        c.save();c.translate(480,300);c.scale(scale,scale);c.rotate(angle);c.translate(-cx,-cy);
+        paintMap(c,route,bounds,false,!course&&difficulty===2,ship.waveTime??0);
         if(course){
-          course.paint(c,view);
+          course.paint(c,bounds);
           if(leader.x<route.width){
             c.save();c.translate(leader.x,leader.y);c.rotate(leader.a);
             c.strokeStyle='#b8f6df99';c.lineWidth=3;
@@ -290,9 +297,10 @@ const Speedboats=(()=>{
         }
         drawWake();
         drawBoat(c,ship,type,ship.lift??0);c.restore();
-        const sx=(ship.x-view.x)*scale,sy=(ship.y-view.y)*scale;
+        const project=(x,y)=>[480+((x-cx)*cos-(y-cy)*sin)*scale,300+((x-cx)*sin+(y-cy)*cos)*scale];
+        const [sx,sy]=project(ship.x,ship.y);
         const target=course&&leader.x<route.goal[0]?[leader.x,leader.y]:course?[route.goal[0],course.center(route.goal[0])]:route.goal;
-        const gx=(target[0]-view.x)*scale,gy=(target[1]-view.y)*scale;
+        const [gx,gy]=project(...target);
         if(!victory&&(gx<58||gx>902||gy<72||gy>528)){
           // Intersect the actual screen edge with the bearing from the boat.
           const dx=gx-sx,dy=gy-sy,originX=clamp(sx,70,890),originY=clamp(sy,84,516);

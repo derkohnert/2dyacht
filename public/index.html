@@ -11,7 +11,7 @@
     <link rel="manifest" href="./manifest.webmanifest" />
     <meta name="description" content="Fahre durch 60 Hafenlevel, zünde Turbo, ziele mit Kanone und Torpedo und weiche gegnerischem Feuer aus." />
     <title>Hafen-Taxi — Kleine Fahrten, großer Hafen</title>
-    <link rel="stylesheet" href="./style.css?v=1.3.16" />
+    <link rel="stylesheet" href="./style.css?v=1.3.17" />
   </head>
   <body>
     <main class="shell">
@@ -110,6 +110,7 @@
           <div class="canvas-wrap">
             <button id="zoom-button" type="button" aria-label="Spielfeld vergrößern" title="Spielfeld vergrößern">🔍</button>
             <button id="overview-button" type="button" aria-label="Übersicht einblenden" title="Übersicht einblenden" aria-pressed="false" hidden>🗺 <span>Karte</span></button>
+            <button id="perspective-button" type="button" aria-label="Bug nach oben" title="Bug nach oben" aria-pressed="false">🧭 <span>Perspektive</span></button>
             <canvas id="game" width="960" height="600" aria-label="Hafen-Spielbereich"></canvas>
             <canvas id="overview-map" width="256" height="160" aria-label="Übersicht mit eigener Position und aktuellem Kartenausschnitt" hidden></canvas>
             <output id="fleet-news" hidden aria-live="polite"></output>
@@ -259,7 +260,7 @@
     <script src="./harbour-plans.js?v=1"></script>
     <script src="./marinas.js?v=7"></script>
     <script src="./mallorca.js?v=6"></script>
-    <script src="./speedboats.js?v=6"></script>
-    <script src="./game.js?v=1.3.42"></script>
+    <script src="./speedboats.js?v=7"></script>
+    <script src="./game.js?v=1.3.43"></script>
   </body>
 </html>

@@ -775,6 +775,10 @@ body.fullscreen-fallback{overflow:hidden}
 #lift-marker{position:absolute;left:40%;top:-3px;bottom:-3px;width:2px;background:#fff;box-shadow:0 0 2px 1px #163540}
 #game-frame #overview-button{position:absolute;z-index:5;right:62px;top:10px;min-height:44px;padding:0 9px;border:1px solid #a4d5c9;border-radius:10px;background:#123d4be8;color:#fff;font-size:13px;font-weight:700;touch-action:manipulation;cursor:pointer}
 #game-frame #overview-button[aria-pressed=true]{background:#a55720}
+#game-frame #perspective-button{position:absolute;z-index:5;right:155px;top:10px;min-height:44px;padding:0 9px;border:1px solid #a4d5c9;border-radius:10px;background:#123d4be8;color:#fff;font-size:13px;font-weight:700;touch-action:manipulation;cursor:pointer}
+#game-frame #perspective-button[aria-pressed=true]{background:#a55720}
+#game-frame:has(#overview-button[hidden]) #perspective-button{right:62px}
+#game-frame:has(.overlay.welcome:not(.hidden)) #perspective-button{display:none}
 #game-frame #overview-map{position:absolute;z-index:2;width:min(23%,190px);height:auto;max-height:34%;aspect-ratio:8/5;object-fit:contain;pointer-events:none;border:1px solid #e6f4e0b0;border-radius:7px;background:#174653;box-shadow:0 2px 8px #081e2b99;opacity:.94}
 #game-frame #overview-map[data-corner^="top"]{top:58px;bottom:auto}
 #game-frame #overview-map[data-corner^="bottom"]{bottom:10px;top:auto}
