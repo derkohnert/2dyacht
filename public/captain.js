@@ -17,10 +17,10 @@
     const name=normal(field.value), klaus=name==='klaus', alfred=name==='alfred';
     document.documentElement.classList.toggle('classic', !klaus&&!alfred);
     document.documentElement.classList.toggle('alfred', alfred);
-    const icon = klaus ? 'klaus' : 'app-icon';
+    const icon = klaus ? 'klaus' : alfred ? 'alfred' : 'app-icon';
     document.querySelector('link[rel="icon"]').href = './assets/' + icon + '-48.png';
     document.querySelector('link[rel="apple-touch-icon"]').href = './assets/' + icon + '-180.png';
-    document.querySelector('link[rel="manifest"]').href = klaus ? './manifest.webmanifest' : './classic.webmanifest';
+    document.querySelector('link[rel="manifest"]').href = klaus ? './manifest.webmanifest' : alfred ? './alfred.webmanifest' : './classic.webmanifest';
   }
 
   let name=normal(field.value), profiles={};
