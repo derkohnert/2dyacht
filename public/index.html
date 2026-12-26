@@ -9,7 +9,7 @@
     <link rel="manifest" href="./manifest.webmanifest" />
     <meta name="description" content="Fahre durch 60 Hafenlevel, zünde Turbo, ziele mit Kanone und Torpedo und weiche gegnerischem Feuer aus." />
     <title>Hafen-Taxi — Kleine Fahrten, großer Hafen</title>
-    <link rel="stylesheet" href="./style.css?v=1.3.10" />
+    <link rel="stylesheet" href="./style.css?v=1.3.11" />
   </head>
   <body>
     <main class="shell">
@@ -32,7 +32,7 @@
         <div id="game-frame" class="game-frame">
           <div class="hud">
             <div class="hud-level"><span class="hud-label">HAFENRUNDE</span><strong id="level-name">Anleger 1</strong><span id="level-count" class="level-count">1 / 20</span><span id="level-code" class="level-code"></span></div>
-            <div class="hud-goal"><span class="hud-label">FAHRTAUFTRAG</span><strong id="objective">Lade deine Fahrgäste ein.</strong><div class="resource-bars"><label><span id="damage-label">SCHADEN</span> <b id="energy-value">0%</b><span class="meter"><i id="energy-fill"></i></span></label><label>TURBO <b id="turbo-value">100%</b><span class="meter turbo-meter"><i id="turbo-fill"></i></span></label><label>KANONE <b id="charge-value">0%</b><span class="meter charge-meter"><i id="charge-fill"></i></span></label><strong id="weapon-status">KANONE · GESPERRT</strong></div></div>
+            <div class="hud-goal"><span class="hud-label">FAHRTAUFTRAG</span><strong id="objective">Lade deine Fahrgäste ein.</strong><div class="resource-bars"><label><span id="damage-label">SCHADEN</span> <b id="energy-value">0%</b><span class="meter"><i id="energy-fill"></i></span></label><label>TURBO <b id="turbo-value">100%</b><span class="meter turbo-meter"><i id="turbo-fill"></i></span></label><label>KANONE <b id="charge-value">0%</b><span class="meter charge-meter"><i id="charge-fill"></i></span></label><label id="speed-gauge" hidden><span id="speed-caption">TEMPO</span><b id="speed-value">0%</b><span id="speed-meter" class="meter" role="meter" aria-label="Geschwindigkeit" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="speed-fill"></i><span id="lift-marker" hidden title="Ab 40 % Tempo hebt der Hydro-Gleiter ab"></span></span></label><strong id="weapon-status">KANONE · GESPERRT</strong></div></div>
             <div class="hud-stats"><div id="load"><span id="load-label">AN BORD</span><strong id="passengers">0 / 2</strong><span id="load-slots" aria-hidden="true"></span></div><div><span class="hud-label">PUNKTE</span><strong id="score">0000</strong></div><div><span class="hud-label">ZEIT</span><strong id="timer">00:00</strong></div><div id="coin-wallet" aria-label="Goldmünzen"><i class="gold-coin" aria-hidden="true">★</i><strong id="coin-count">0</strong></div><button id="fullscreen-hud-button" class="pause-button fullscreen-inline" type="button" aria-label="Vollbild verlassen">⛶</button><button id="pause-button" class="pause-button" type="button" aria-label="Spiel pausieren">☕</button></div>
           </div>
           <div class="arsenal" role="group" aria-label="Waffenwahl">
@@ -109,7 +109,9 @@
           </dialog>
           <div class="canvas-wrap">
             <button id="zoom-button" type="button" aria-label="Spielfeld vergrößern" title="Spielfeld vergrößern">🔍</button>
+            <button id="overview-button" type="button" aria-label="Übersicht einblenden" title="Übersicht einblenden" aria-pressed="false" hidden>🗺 <span>Karte</span></button>
             <canvas id="game" width="960" height="600" aria-label="Hafen-Spielbereich"></canvas>
+            <canvas id="overview-map" width="256" height="160" aria-label="Übersicht mit eigener Position und aktuellem Kartenausschnitt" hidden></canvas>
             <output id="fleet-news" hidden aria-live="polite"></output>
             <output id="fps" hidden></output>
             <div id="toast" class="toast" aria-live="polite"></div>
@@ -253,9 +255,9 @@
     <script src="./village.js?v=1.3.12"></script>
     <script src="./coastlife.js?v=1.3.9"></script>
     <script src="./harbour-plans.js?v=1"></script>
-    <script src="./marinas.js?v=5"></script>
-    <script src="./mallorca.js?v=2"></script>
-    <script src="./speedboats.js?v=3"></script>
-    <script src="./game.js?v=1.3.35"></script>
+    <script src="./marinas.js?v=6"></script>
+    <script src="./mallorca.js?v=3"></script>
+    <script src="./speedboats.js?v=4"></script>
+    <script src="./game.js?v=1.3.36"></script>
   </body>
 </html>

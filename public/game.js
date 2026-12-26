@@ -611,7 +611,7 @@
       $('#upgrade-title').textContent=speedRun.type.name;
       $('#upgrade-emblem').textContent='⚡';
       $('#upgrade-foot').textContent='Speedboot';
-      $('#upgrade-copy').textContent=speedRun.type.glider?'Ab 60 % Tempo hebt sich der Gleiter aus dem Wasser und beschleunigt stärker.':'Halte die Richtung und nutze freie Wasserflächen für hohes Tempo.';
+      $('#upgrade-copy').textContent=speedRun.type.glider?'Ab 40 % Tempo hebt sich der Gleiter aus dem Wasser und beschleunigt stärker.':'Halte die Richtung und nutze freie Wasserflächen für hohes Tempo.';
       $('#upgrade-when').textContent='Ziel in '+Math.round(speedRun.distance(ship)/50)*50+' m (Spielkarte)';
       $('#upgrade-progress').style.width=100*Math.max(0,1-speedRun.distance(ship)/speedRun.distance(speedRun.start))+'%';
     }
@@ -2469,6 +2469,96 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
   }
   let zoomMode=0,cameraX=W/2,cameraY=H/2;
   const zoomButton=$('#zoom-button'),zoomFactor=1.8;
+  const overviewButton=$('#overview-button'),overviewMap=$('#overview-map');
+  const overviewContext=overviewMap.getContext('2d');
+  let overviewEnabled=false;
+  try{overviewEnabled=localStorage.getItem('harbor.overview')==='1';}catch{}
+  overviewButton.addEventListener('click',()=>{
+    overviewEnabled=!overviewEnabled;
+    try{localStorage.setItem('harbor.overview',overviewEnabled?'1':'0');}catch{}
+    updateOverviewButton();
+  });
+  function updateOverviewButton(){
+    const available=!!zoomMode&&mode!=='title';
+    overviewButton.hidden=!available;
+    overviewMap.hidden=!available||!overviewEnabled;
+    const label=overviewEnabled?'Übersicht ausblenden':'Übersicht einblenden';
+    if(overviewButton.title!==label){
+      overviewButton.setAttribute('aria-pressed',String(overviewEnabled));
+      overviewButton.setAttribute('aria-label',label);
+      overviewButton.title=label;
+    }
+  }
+  const speedGauge=$('#speed-gauge'),speedMeter=$('#speed-meter'),speedFill=$('#speed-fill'),
+    speedValue=$('#speed-value'),speedCaption=$('#speed-caption'),liftMarker=$('#lift-marker');
+  function updateSpeedGauge(){
+    const large=mode!=='title'&&(speedRun||marina?.width>W||marina?.height>H);
+    speedGauge.hidden=!large;
+    if(!large)return;
+    const type=speedRun?.type??marina?.speedboat;
+    const max=type?.max??marina?.turboSpeed??2.3;
+    const speed=type?Math.max(0,ship.v):Math.hypot(ship.v,ship.sway);
+    const pct=Math.min(100,Math.round(speed/max*100));
+    speedValue.textContent=pct+'%';
+    speedFill.style.width=pct+'%';
+    speedMeter.setAttribute('aria-valuenow',String(pct));
+    liftMarker.hidden=!type?.glider;
+    const lifted=!!type?.glider&&ship.lift>.12;
+    speedGauge.classList.toggle('gliding',lifted);
+    speedCaption.textContent=type?.glider?(ship.lift>.85?'GLEITFAHRT':ship.lift>.05?'HEBT AB':'TEMPO · AB 40%'):'TEMPO';
+  }
+  function drawLocalOverview(c){
+    const l=level();
+    c.fillStyle='#98ad72';
+    for(const {edge,points} of l.shores){
+      c.beginPath();c.moveTo(0,edge);
+      points.forEach(([x,y])=>c.lineTo(x,y));
+      c.lineTo(W,edge);c.closePath();c.fill();
+    }
+    for(const [x,y,r] of [...l.rocks,...l.buoys]){
+      c.fillStyle='#b9ae98';c.beginPath();c.arc(x,y,r||6,0,Math.PI*2);c.fill();
+    }
+    for(const [x,y] of l.docks){
+      c.fillStyle='#ffe184';c.beginPath();c.arc(x,y,10,0,Math.PI*2);c.fill();
+    }
+  }
+  function drawOverview(view,worldWidth,worldHeight){
+    if(overviewMap.hidden)return;
+    const c=overviewContext,w=overviewMap.width,h=overviewMap.height;
+    const scale=Math.min(w/worldWidth,h/worldHeight);
+    c.fillStyle='#174653';c.fillRect(0,0,w,h);
+    c.save();c.scale(scale,scale);
+    if(speedRun)speedRun.overview(c);
+    else if(marina)marina.overview(c);
+    else drawLocalOverview(c);
+    c.restore();
+    c.strokeStyle='#e7fff0';c.lineWidth=1.5;
+    c.strokeRect(view.x*scale,view.y*scale,view.width*scale,view.height*scale);
+    c.save();c.translate(ship.x*scale,ship.y*scale);c.rotate(ship.a);
+    c.beginPath();c.moveTo(8,0);c.lineTo(-5,-5);c.lineTo(-3,0);c.lineTo(-5,5);c.closePath();
+    c.fillStyle='#fffbec';c.strokeStyle='#102c38';c.lineWidth=2.5;c.stroke();c.fill();c.restore();
+    // Choose the corner furthest from the boat in the current camera view.
+    // The top strip is reserved for zoom and overview controls.
+    const wrap=overviewMap.parentElement.getBoundingClientRect();
+    const bounds=canvas.getBoundingClientRect();
+    const size=Math.min(bounds.width/W,bounds.height/H);
+    const screenView=speedRun||marina?view:{x:0,y:0,width:W,height:H};
+    const sx=bounds.left-wrap.left+(bounds.width-W*size)/2+(ship.x-screenView.x)/screenView.width*W*size;
+    const sy=bounds.top-wrap.top+(bounds.height-H*size)/2+(ship.y-screenView.y)/screenView.height*H*size;
+    const mapW=overviewMap.offsetWidth,mapH=overviewMap.offsetHeight;
+    const corners=[
+      ['top-left',10,58],['top-right',wrap.width-mapW-10,58],
+      ['bottom-left',10,wrap.height-mapH-10],['bottom-right',wrap.width-mapW-10,wrap.height-mapH-10]
+    ];
+    let best=null,bestScore=-Infinity;
+    for(const [name,x,y] of corners){
+      if(y<0||y+mapH>wrap.height||x<0)continue;
+      const dx=Math.max(x-sx,0,sx-x-mapW),dy=Math.max(y-sy,0,sy-y-mapH);
+      const score=Math.hypot(dx,dy)+(name===overviewMap.dataset.corner?24:0);
+      if(score>bestScore){bestScore=score;best=name;}
+    }
+    overviewMap.dataset.corner=best??'top-left';
+  }
   zoomButton.setAttribute('aria-pressed','false');
   let zoomExplained=false;
   try{zoomExplained=localStorage.getItem('hafen-taxi-zoom-explained')==='1';}catch{}
@@ -2488,6 +2578,7 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
     zoomButton.setAttribute('aria-label',labels[zoomMode]);zoomButton.title=labels[zoomMode];
     zoomButton.setAttribute('aria-pressed',String(zoomMode!==0));
     zoomButton.textContent=zoomMode>1?'🔍'+['','', '²','³','⁴'][zoomMode]:'🔍';
+    updateOverviewButton();
   }
   function updateCamera(){
     if(speedRun||marina||!zoomMode){canvas.style.transform='';return;}
@@ -2567,6 +2658,8 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
 
   function draw(){
     updateCamera();
+    updateOverviewButton();
+    updateSpeedGauge();
     if(speedRun){
       const factor=zoomMode>=3?(zoomMode===3?1.5:2.2):1;
       const width=zoomMode?W/factor:speedRun.route.width,height=zoomMode?H/factor:speedRun.route.height;
@@ -2578,6 +2671,7 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
       const x=zoomMode?Speedboats.clamp(cameraX-width/2,0,speedRun.route.width-width):0;
       const y=zoomMode?Speedboats.clamp(cameraY-height/2,0,speedRun.route.height-height):0;
       speedRun.draw(ctx,ship,{x,y,width,height},drawWake,mode==='victory'||mode==='won');
+      drawOverview({x,y,width,height},speedRun.route.width,speedRun.route.height);
       if(mode==='victory')Marinas.firework(ctx,{x:480,y:235,age:victoryTime/1000});
       return;
     }
@@ -2593,10 +2687,13 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
       const left=Speedboats.clamp(cameraX-viewW/2,0,marina.width-viewW);
       const top=Speedboats.clamp(cameraY-viewH/2,0,marina.height-viewH);
       ctx.save();ctx.scale(W/viewW,H/viewH);ctx.translate(-left,-top);
-      drawWake();marina.draw(ctx,ship,time,!zoomMode);ctx.restore();drawTransition();return;
+      drawWake();marina.draw(ctx,ship,time,!zoomMode);ctx.restore();
+      drawOverview({x:left,y:top,width:viewW,height:viewH},marina.width,marina.height);
+      drawTransition();return;
     }
     drawWater();
     const l=level(),light=harborLight(l);
+    if(zoomMode)drawOverview({x:cameraX-W/2/zoomFactor,y:cameraY-H/2/zoomFactor,width:W/zoomFactor,height:H/zoomFactor},W,H);
     if(light!=='day'){
       ctx.save();
       const sky=ctx.createLinearGradient(0,0,W*.35,H);

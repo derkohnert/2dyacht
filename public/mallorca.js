@@ -188,6 +188,15 @@ const Mallorca=(()=>{
       get task(){
         return (docked?'Ablegen':near?'Anlegen · '+near.name:'Häfen in beliebiger Reihenfolge')+' · '+visited.size+'/'+ports.length;
       },
+      overview(c){
+        for(const island of [coast,dragonera]){
+          path(c,island);c.fillStyle='#98ad72';c.fill();
+        }
+        for(const port of ports){
+          c.fillStyle=visited.has(port)?'#75e9ab':'#ffe184';
+          c.beginPath();c.arc(port.x,port.y,32,0,Math.PI*2);c.fill();
+        }
+      },
       draw(c,ship,time,overview){
         chart(c,map,overview,visited);
         if(overview){

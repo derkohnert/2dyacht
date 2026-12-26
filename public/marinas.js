@@ -425,7 +425,16 @@ const Marinas=(()=>{
       for(const burst of bursts)firework(c,burst);
       c.restore();
     }
-    return {tick,confirm,draw,collision,hull,type,name,parking,start,width,height,difficulty,get guests(){return carrying?2:0;},
+    function overview(c){
+      c.fillStyle='#b9ae98';
+      for(const poly of walls){
+        c.beginPath();
+        poly.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));
+        c.closePath();c.fill();
+      }
+      c.fillStyle='#ffe184';c.beginPath();c.arc(goal.x,goal.y,width*.012,0,Math.PI*2);c.fill();
+    }
+    return {tick,confirm,draw,overview,collision,hull,type,name,parking,start,width,height,difficulty,get guests(){return carrying?2:0;},
       get task(){return goal.label+' · '+(parking?'Einparken':carrying?'Gäste absetzen':'Gäste abholen')+' · Anlegen bestätigen';}};
   }
   function firework(c,burst){

@@ -165,6 +165,15 @@ const Speedboats=(()=>{
     const start={x:route.start[0],y:route.start[1],a:Math.atan2(route.goal[1]-route.start[1],route.goal[0]-route.start[0])};
     const distance=ship=>Math.hypot(ship.x-route.goal[0],ship.y-route.goal[1]);
     return {route,type,start,distance,
+      overview(c){
+        c.fillStyle='#98ad72';
+        for(const [x,y,r] of route.obstacles){
+          c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fill();
+        }
+        for(const [point,color] of [[route.start,'#75e9ab'],[route.goal,'#ffe184']]){
+          c.fillStyle=color;c.beginPath();c.arc(...point,route.width*.012,0,Math.PI*2);c.fill();
+        }
+      },
       waveAt:(x,y)=>difficulty===2?waveAt(route,x,y):0,
       hull:()=>hull(type),
       collision(poly,contact){
@@ -195,17 +204,6 @@ const Speedboats=(()=>{
           c.beginPath();c.moveTo(20,0);c.lineTo(-13,-12);c.lineTo(-7,0);c.lineTo(-13,12);c.closePath();c.fill();c.stroke();c.restore();
           c.font='bold 14px system-ui';c.textAlign='center';c.fillStyle='#fff4c9';
           c.strokeStyle='#173e4c';c.lineWidth=4;c.strokeText('ZIEL',px,py-18);c.fillText('ZIEL',px,py-18);
-        }
-        c.fillStyle='#0c3545e8';c.fillRect(14,14,230,62);
-        c.textAlign='left';c.fillStyle='#e9f8ef';c.font='bold 24px system-ui';
-        const pct=clamp(Math.round(Math.max(0,ship.v)/type.max*100),0,100);
-        c.fillText(pct+' % Tempo',26,42);
-        c.fillStyle='#426c75';c.fillRect(26,53,204,8);
-        c.fillStyle=type.glider&&(ship.lift??0)>.12?'#8af5df':'#ffce87';c.fillRect(26,53,204*pct/100,8);
-        if(type.glider){
-          c.fillStyle='#0c3545e8';c.fillRect(14,80,230,30);
-          c.font='bold 14px system-ui';c.fillStyle='#a1f3e5';
-          c.fillText(ship.lift>.85?'GLEITFAHRT':ship.lift>.05?'HEBT SICH AUS DEM WASSER':'GLEITER · AB 40 %',26,100);
         }
         if(victory){
           c.fillStyle='#103947e8';c.fillRect(315,258,330,84);
