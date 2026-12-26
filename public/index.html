@@ -9,7 +9,7 @@
     <link rel="manifest" href="./manifest.webmanifest" />
     <meta name="description" content="Fahre durch 60 Hafenlevel, zünde Turbo, ziele mit Kanone und Torpedo und weiche gegnerischem Feuer aus." />
     <title>Hafen-Taxi — Kleine Fahrten, großer Hafen</title>
-    <link rel="stylesheet" href="./style.css?v=1.3.4" />
+    <link rel="stylesheet" href="./style.css?v=1.3.6" />
   </head>
   <body>
     <main class="shell">
@@ -76,12 +76,24 @@
             <button type="button" id="restart-screen">Vollbild verlassen</button>
             <button type="button" id="restart-cancel">Weiterfahren</button>
           </dialog>
+          <dialog id="fleet-dialog" aria-label="Boot auswählen">
+            <form method="dialog"><h2></h2><button aria-label="Zurück">×</button></form>
+            <label>Aufgabe <select><option value="park">Einparken</option><option value="taxi">Personen befördern</option></select></label>
+            <p>Am Ziel langsam anhalten und „Anlegen“ drücken. Jede Abfahrt bringt eine Münze.</p>
+            <div class="fleet-grid"></div>
+            <details><summary>Flottencode für alle einlösen</summary>
+              <input type="password" maxlength="128" aria-label="Flottencode"><button id="redeem">Einlösen</button>
+            </details>
+            <output aria-live="polite"></output>
+            <button id="sail">Ablegen</button>
+          </dialog>
           <dialog id="destinations" aria-labelledby="dest-title">
             <form method="dialog"><h2 id="dest-title">Szenario starten</h2><button aria-label="Schließen">×</button></form>
           </dialog>
           <div class="canvas-wrap">
             <button id="zoom-button" type="button" aria-label="Spielfeld vergrößern" title="Spielfeld vergrößern">🔍</button>
             <canvas id="game" width="960" height="600" aria-label="Hafen-Spielbereich"></canvas>
+            <output id="fleet-news" hidden aria-live="polite"></output>
             <output id="fps" hidden></output>
             <div id="toast" class="toast" aria-live="polite"></div>
             <div id="overlay" class="overlay welcome">
@@ -126,6 +138,7 @@
                 <button id="dock-button" class="touch-action dock-action" type="button" aria-label="Anlegen oder Passagiere aufnehmen"><b aria-hidden="true">⚓</b><kbd>, / .</kbd><span>ANLEGEN</span></button>
               </div>
               <div role="group" aria-label="Waffen" class="control-group weapons">
+                <button id="port-task" type="button" class="touch-action" aria-label="Hafenauftrag bestätigen"></button>
                 <button id="aim-stick" class="touch-action aim-action aim-stick" type="button" aria-label="Waffenrichtung durch Ziehen nach links oder rechts ändern"><span class="aim-track" aria-hidden="true"><i></i></span><span>ZIELEN ↔</span></button>
                 <button id="weapon-button" class="touch-action weapon-action" type="button" aria-label="Waffe wechseln"><b aria-hidden="true">⇄</b><kbd>1 / 2</kbd><span>WAFFE</span></button>
                 <button id="fire-button" class="touch-action fire-action" type="button" aria-label="Kanone laden und abfeuern"><b aria-hidden="true">●</b><kbd>Enter</kbd><span>SCHIESSEN</span></button>
@@ -134,7 +147,7 @@
             <div id="right-stick" class="joystick" aria-label="Drehen links oder rechts, seitlich versetzen schräg unten, oben Turbo">
               <span class="joystick-axis axis-up">TURBO</span>
               <span class="joystick-axis axis-left">◀</span><span class="joystick-axis axis-right">▶</span>
-              <span class="joystick-axis axis-down">⏹ BREMSE</span>
+              <span class="joystick-axis axis-down">STOP</span>
               <span class="joystick-axis diagonal nw">↖</span><span class="joystick-axis diagonal ne">↗</span>
               <span class="joystick-axis diagonal sw">↙</span><span class="joystick-axis diagonal se">↘</span>
               <div class="joystick-knob"></div>
@@ -222,6 +235,7 @@
     <script src="./water.js?v=1.3.7"></script>
     <script src="./village.js?v=1.3.12"></script>
     <script src="./coastlife.js?v=1.3.9"></script>
-    <script src="./game.js?v=1.3.27"></script>
+    <script src="./marinas.js?v=1"></script>
+    <script src="./game.js?v=1.3.29"></script>
   </body>
 </html>

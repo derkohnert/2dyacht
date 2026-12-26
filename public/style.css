@@ -684,3 +684,34 @@ body.fullscreen-fallback{overflow:hidden}
   #game-frame .arsenal #weapon-clock{order:1;flex:0 1 auto;text-align:right;min-width:0}
   #game-frame .arsenal #kids{margin-left:0}
 }
+
+#fleet-dialog{width:min(580px,96vw);max-height:92dvh;background:#113642;color:#fff4dc;border:1px solid #78b7ae;border-radius:16px;padding:14px;overflow:auto}
+#fleet-dialog::backdrop{background:#031a20da}
+#fleet-dialog form{display:flex;align-items:center;justify-content:space-between}
+#fleet-dialog h2{margin:0;font:700 20px system-ui}
+#fleet-dialog :is(button,input,select){border:1px solid #537d85;border-radius:8px;color:#fff;background:#204953;padding:8px;cursor:pointer}
+#fleet-dialog p,#fleet-dialog details,#fleet-dialog output{font:13px/1.45 system-ui;margin:10px 0}
+#fleet-dialog summary{cursor:pointer;padding:6px 0}
+#fleet-dialog output{display:block;color:#ffdb97}
+.fleet-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+#fleet-dialog .fleet-grid button{font:700 14px system-ui}
+.fleet-grid small{display:block;font:12px system-ui;margin-top:3px}
+#fleet-dialog canvas{width:96px;height:38px;margin:auto;aspect-ratio:auto}
+#fleet-dialog button:disabled{opacity:.6;cursor:default}
+#fleet-dialog button[aria-pressed=true],#fleet-dialog #sail{background:#cfedca;color:#10373f}
+#fleet-dialog #sail{position:sticky;bottom:0;width:100%;font-weight:700;min-height:42px}
+#fleet-news:not([hidden]){position:absolute;top:15%;left:50%;transform:translateX(-50%);background:#12333bf5;border:2px solid #ffda84;color:#ffdf92;padding:14px;border-radius:12px;font:700 clamp(14px,3vw,24px)/1.3 system-ui;text-align:center;width:min(90%,540px);z-index:6;pointer-events:none}
+#game-frame.in-port :is(#ship-scale,#weapon-shop,#weapon-status,#charge-value,#pick-cannon,#pick-torpedo,.special-ammo,#weapon-clock){display:none!important}
+
+#game-frame .weapons #port-task{display:none}
+#game-frame.in-port .weapons :is(#aim-stick,#weapon-button,#fire-button),
+#game-frame.in-port .resource-bars label:has(#charge-value){display:none!important}
+#game-frame.in-port .weapons #port-task{
+  display:flex;grid-column:1/-1;align-self:stretch;white-space:normal;
+  font:700 clamp(10px,1.4vw,14px)/1.25 system-ui!important;color:#16393e;background:#c6ebc5;
+}
+@media (orientation:landscape) and (pointer:coarse) and (max-height:700px){
+  #game-frame.in-port .dual .weapons #port-task{grid-row:3}
+}
+
+#game-frame #right-stick .joystick-axis.nw,#game-frame #right-stick .joystick-axis.ne{font:900 16px/1 system-ui;text-shadow:.5px 0 currentColor,-.5px 0 currentColor}
