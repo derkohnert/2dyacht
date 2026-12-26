@@ -695,7 +695,7 @@
       passengerCount=0;zoomMode=1;cameraX=ship.x;cameraY=ship.y;updateZoomButton();
     }
     if(marina){
-      Object.assign(ship,marina.start,{a:0});
+      Object.assign(ship,marina.start,{a:0,lift:0,waveRoll:0,waveTime:0});
       zoomMode=marina.width>W?1:0;cameraX=ship.x;cameraY=ship.y;updateZoomButton();
       passengerCount=0;
     }
@@ -3220,7 +3220,7 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
     updateHud();
   }
   function updateSpeed(dt){
-    const type=speedRun.type,seconds=dt/1000;
+    const type=speedRun?.type??marina.speedboat,seconds=dt/1000;
     const axis=(positive,negative)=>Number(positive.some(k=>keys.has(k)))-Number(negative.some(k=>keys.has(k)));
     const kx=axis(['ArrowRight','d'],['ArrowLeft','a']),ky=axis(['ArrowDown','s'],['ArrowUp','w']);
     const x=kx+joystick.x,y=ky+joystick.y;
@@ -3243,7 +3243,7 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
     ship.lift+=(liftTarget-ship.lift)*(1-Math.exp(-seconds*9));
     if(liftTarget===1&&ship.lift>.98)ship.lift=1;
     ship.waveTime=(ship.waveTime??0)+seconds;
-    const rough=speedRun.waveAt(ship.x,ship.y)*(1-.94*ship.lift);
+    const rough=(speedRun?.waveAt(ship.x,ship.y)??0)*(1-.94*ship.lift);
     ship.waveRoll=Math.sin(ship.waveTime*5)*rough;
     const grip=(1+.22*ship.lift)*(1-.48*rough);
     const oldAngle=ship.a;
@@ -3274,9 +3274,15 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
     const steps=Math.max(1,Math.ceil(Math.hypot(ship.v,ship.sway)*step/18));
     for(let i=0;i<steps&&mode==='playing';i++){
       moveHull((c*ship.v-s*ship.sway)*step/steps,(s*ship.v+c*ship.sway)*step/steps,step/steps);
-      if(mode==='playing'&&speedRun.distance(ship)<=100){completeLevel();return;}
+      if(speedRun&&mode==='playing'&&speedRun.distance(ship)<=100){completeLevel();return;}
     }
+    if(marina)tickMarina(dt);
     updateWake(dt);updateHud();
+  }
+  function tickMarina(dt){
+    marina.tick(dt/1000,ship,()=>{
+      changeCoins(1);score+=10;tone(740,.12);message('+1 Münze · '+marina.task);
+    });
   }
   function update(dt){if($('#speed-dialog').open)return;anim+=dt;if(transition){transition.elapsed+=dt;if(transition.elapsed>=transition.duration){
       transition=null;if(!marina&&!speedRun)introduceFeatures();
@@ -3289,7 +3295,7 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
       return;
     }
     if(mode!=='playing')return;time+=dt/1000;
-    if(speedRun){updateSpeed(dt);return;}
+    if(speedRun||marina?.speedboat){updateSpeed(dt);return;}
     const lock=level().lock;
     if(lock){
       if(lock.elapsed!==null){
@@ -3378,9 +3384,7 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
     const mapScale=level().mapScale??1;
     moveHull(moveX*mapScale,moveY*mapScale,dt*.057*mapScale);
     if(marina){
-      marina.tick(dt/1000,ship,()=>{
-        changeCoins(1);score+=10;tone(740,.12);message('+1 Münze · '+marina.task);
-      });
+      tickMarina(dt);
       if(!throttle&&!sideInput&&!bowInput&&!turbo){
         const decay=Math.exp(-dt/310);
         ship.v*=decay;ship.sway*=decay;ship.thrust*=decay;

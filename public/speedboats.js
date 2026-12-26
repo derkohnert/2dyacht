@@ -248,5 +248,5 @@ const Speedboats=(()=>{
     });
     return open;
   }
-  return {create,choose,boats,routes,angleDiff,clamp};
+  return {create,choose,boats,routes,angleDiff,clamp,hull,drawBoat};
 })();

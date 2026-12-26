@@ -102,6 +102,10 @@ const Marinas=(()=>{
     }
     disc(38,0,1.5,'#657985');c.restore();
   }
+  function hullFor(model){
+    const l=model[3]/2,w=model[3]*(model[0]==='cruise'?.10:model[3]>=71&&model[0]!=='liner'?.13:.17);
+    return [[l,0],[l*.58,w],[-l,w],[-l,-w],[l*.58,-w]];
+  }
   function create(index,type,parking,difficulty=0){
     const [region,name,landmark,style,top,bottom]=ports[index];
     const custom=['soller','andratx','west','fork'].includes(style);
@@ -262,10 +266,7 @@ const Marinas=(()=>{
       goal=targets[(visits*3)%targets.length];
       return (parking?'Eingeparkt':carrying?'Gäste an Bord':'Gäste ausgestiegen')+' · Weiter zu '+goal.label;
     }
-    function hull(model=type){
-      const l=model[3]/2,w=model[3]*(model[0]==='cruise'?.10:model[3]>=71&&model[0]!=='liner'?.13:.17);
-      return [[l,0],[l*.58,w],[-l,w],[-l,-w],[l*.58,-w]];
-    }
+    const hull=(model=type)=>hullFor(model);
     function collision(player,contact){
       const [x,y]=player[0],margin=type[3]+4;
       for(const poly of walls){
@@ -488,5 +489,5 @@ const Marinas=(()=>{
       parent.append(b);
     });
   }
-  return {create,choose,api,fleet,firework,boat};
+  return {create,choose,api,fleet,firework,boat,hullFor};
 })();

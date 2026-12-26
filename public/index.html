@@ -9,7 +9,7 @@
     <link rel="manifest" href="./manifest.webmanifest" />
     <meta name="description" content="Fahre durch 60 Hafenlevel, zünde Turbo, ziele mit Kanone und Torpedo und weiche gegnerischem Feuer aus." />
     <title>Hafen-Taxi — Kleine Fahrten, großer Hafen</title>
-    <link rel="stylesheet" href="./style.css?v=1.3.9" />
+    <link rel="stylesheet" href="./style.css?v=1.3.10" />
   </head>
   <body>
     <main class="shell">
@@ -79,6 +79,8 @@
           <dialog id="mallorca-dialog" aria-label="Mallorca">
             <form method="dialog"><h2>Mallorca</h2><button aria-label="Zurück">×</button></form>
             <label>Tageszeit <select><option>Morgen</option><option selected>Mittag</option><option>Abend</option><option>Nacht</option></select></label>
+            <label>Boot <select id="mallorca-boat"></select></label>
+            <div class="boat-preview"><canvas width="192" height="76"></canvas><output></output></div>
             <canvas width="960" height="600" aria-label="Mallorca mit acht Häfen"></canvas>
             <p>Starte vor Palma und umrunde die Insel in beliebiger Richtung. Im Hafenring abbremsen und „Anlegen“ drücken. Jede Abfahrt bringt eine Münze.</p>
             <button type="button" id="mallorca-start">Fahrt starten</button>
@@ -251,9 +253,9 @@
     <script src="./village.js?v=1.3.12"></script>
     <script src="./coastlife.js?v=1.3.9"></script>
     <script src="./harbour-plans.js?v=1"></script>
-    <script src="./marinas.js?v=4"></script>
-    <script src="./mallorca.js?v=1"></script>
-    <script src="./speedboats.js?v=2"></script>
-    <script src="./game.js?v=1.3.33"></script>
+    <script src="./marinas.js?v=5"></script>
+    <script src="./mallorca.js?v=2"></script>
+    <script src="./speedboats.js?v=3"></script>
+    <script src="./game.js?v=1.3.34"></script>
   </body>
 </html>

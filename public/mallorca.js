@@ -148,14 +148,20 @@ const Mallorca=(()=>{
     const [X,Y]=island[(i+1)%island.length],k=4/Math.hypot(X-x,Y-y),u=(y-Y)*k,v=(X-x)*k;
     walls.push([[x+u,y+v],[X+u,Y+v],[X-u,Y-v],[x-u,y-v]]);
   });
-  function create({light}){
-    const type=Marinas.fleet[0],map=terrain(light),visited=new Set();
+  function create({light,model=Marinas.fleet[0],speedboat}){
+    const map=terrain(light),visited=new Set();
+    // Keep the largest hulls within the island chart's harbour rings.
+    const length=speedboat?.length??model[3],scale=Math.min(1,56/length);
+    const type=speedboat?['speed',speedboat.name,speedboat.category,length,speedboat.turn,speedboat.color]:[...model];
+    type[3]*=scale;
+    const outline=(speedboat?Speedboats.hull(speedboat):Marinas.hullFor(model)).map(([x,y])=>[x*scale,y*scale]);
+    const topSpeed=3.3*Math.sqrt(type[4]/1.15);
     let docked=null,burst=null,near=null;
     const distance=(s,p)=>Math.hypot(s.x-p.x,s.y-p.y);
     const find=s=>ports.find(p=>distance(s,p)<=34);
     return {
-      name:'Mallorca',light,topSpeed:3.3,turboSpeed:4.8,type,width,height,zoom:3,start:{x:948,y:1160},guests:0,
-      hull:()=>[[22,0],[13,7.5],[-22,7.5],[-22,-7.5],[13,-7.5]],
+      name:'Mallorca',light,topSpeed,turboSpeed:topSpeed*4.8/3.3,type,speedboat,width,height,zoom:3,start:{x:948,y:1160},guests:0,
+      hull:()=>outline,
       collision(player,contact){
         const [x,y]=player[0];
         for(const wall of walls){
@@ -188,7 +194,11 @@ const Mallorca=(()=>{
           c.beginPath();c.arc(ship.x,ship.y,29,0,Math.PI*2);
           c.strokeStyle='#fff';c.lineWidth=6;c.stroke();
         }
-        Marinas.boat(c,ship,type);
+        if(speedboat){
+          c.save();c.translate(ship.x,ship.y);c.scale(scale,scale);
+          Speedboats.drawBoat(c,{...ship,x:0,y:0},speedboat,ship.lift??0);
+          c.restore();
+        }else Marinas.boat(c,ship,type);
         if(burst)Marinas.firework(c,burst);
       }
     };
@@ -198,15 +208,52 @@ const Mallorca=(()=>{
     heading.textContent='Länder';button.innerHTML='Mallorca<small>Spanien · 8 Häfen</small>';
     parent.append(heading,button);
     const dialog=document.querySelector('#mallorca-dialog'),select=dialog.querySelector('select');
+    const picker=dialog.querySelector('#mallorca-boat'),options=[];
+    function group(label,boats){
+      const section=document.createElement('optgroup');section.label=label;
+      for(const entry of boats){
+        const {model,speedboat}=entry;
+        const option=new Option(speedboat?.name??model[1],String(options.length));
+        option.disabled=!!model?.[6];
+        if(option.disabled)option.textContent+=' · 🔒 Level '+model[6];
+        section.append(option);options.push({...entry,option});
+      }
+      picker.append(section);
+    }
+    group('Hafenflotte',Marinas.fleet.map(model=>({model})));
+    group('Speedboote',Speedboats.boats.map(speedboat=>({speedboat})));
+    function boatPreview(){
+      const {model,speedboat}=options[picker.value];
+      const c=dialog.querySelector('.boat-preview canvas').getContext('2d');
+      const ratio=Math.min(2.6,168/(speedboat?.length??model[3]));
+      c.clearRect(0,0,192,76);c.save();c.translate(96,38);c.scale(ratio,ratio);
+      const pose={x:0,y:0,a:0};
+      if(speedboat)Speedboats.drawBoat(c,pose,speedboat);
+      else Marinas.boat(c,pose,model);
+      c.restore();
+      dialog.querySelector('output').textContent=speedboat?.glider?'Hydro-Gleiter · hebt ab 40 % Tempo ab':
+        speedboat?'Speedboot · '+speedboat.category:model[2]+' · '+(model[4]>1.3?'sehr wendig':model[4]>=1?'wendig':'träge');
+    }
+    picker.onchange=boatPreview;
     const preview=()=>{
-      const c=dialog.querySelector('canvas').getContext('2d');
+      const c=dialog.querySelector(':scope > canvas').getContext('2d');
       c.setTransform(1/3,0,0,1/3,0,0);c.fillStyle='#176e84';c.fillRect(0,0,width,height);
       chart(c,terrain(select.value),true);
     };
     select.onchange=preview;
-    button.onclick=()=>{dialog.showModal();dialog.scrollTop=0;preview();};
+    button.onclick=async()=>{
+      dialog.showModal();dialog.scrollTop=0;boatPreview();preview();
+      try{
+        const {boats}=await Marinas.api();
+        for(const {model,option} of options){
+          if(!model?.[6]||!boats.includes(Marinas.fleet.find(b=>b[6]===model[6])[0]))continue;
+          option.disabled=false;option.textContent=model[1];
+        }
+      }catch{/* The standard fleet and speedboats also work offline. */}
+    };
     dialog.querySelector('#mallorca-start').onclick=()=>{
-      dialog.close();parent.close();onStart({mallorca:true,light:select.value});
+      const {model,speedboat}=options[picker.value];
+      dialog.close();parent.close();onStart({mallorca:true,light:select.value,model,speedboat});
     };
   }
   return {choose,create};
