@@ -384,6 +384,8 @@
     if(!openingBus)return;
     const bus=openingBus;
     openingBus=null;
+    bus.gain.cancelAndHoldAtTime?.(audio.currentTime);
+    bus.gain.cancelScheduledValues(audio.currentTime+.001);
     bus.gain.setTargetAtTime(0,audio.currentTime,.018);
     setTimeout(()=>bus.disconnect(),140);
   }
@@ -399,6 +401,21 @@
   const fanfare=new Audio('./fanfare.mp3');
   fanfare.preload='auto';
   let fanfareSource;
+  let fanfareBus=null;
+  function scheduleFanfareOutro(){
+    if(!fanfareBus||openingBus!==fanfareBus||!Number.isFinite(fanfare.duration))return;
+    const gain=fanfareBus.gain,now=audio.currentTime;
+    const remaining=Math.max(0,fanfare.duration-fanfare.currentTime);
+    const fade=Math.min(1.8,fanfare.duration*.35);
+    const level=.46*Math.min(1,remaining/fade);
+    gain.cancelScheduledValues(now);
+    gain.setValueAtTime(level,now);
+    gain.setValueAtTime(level,now+Math.max(0,remaining-fade));
+    gain.linearRampToValueAtTime(0,now+remaining);
+  }
+  fanfare.addEventListener('playing',scheduleFanfareOutro);
+  fanfare.addEventListener('seeked',scheduleFanfareOutro);
+  fanfare.addEventListener('durationchange',scheduleFanfareOutro);
   function openingSound(departure){
     fadeOpening();
     if(!soundOn||!enableAudio())return;
@@ -407,6 +424,7 @@
     if(!departure){
       fanfareSource??=audio.createMediaElementSource(fanfare);
       fanfareSource.disconnect();fanfareSource.connect(bus);
+      fanfareBus=bus;
       bus.gain.value=.46;
       fanfare.currentTime=0;
       fanfare.play().catch(()=>{introPlayed=false;});
