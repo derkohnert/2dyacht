@@ -7,6 +7,8 @@ export class Fleet {
     this.env=env;
     this.db.exec('CREATE TABLE IF NOT EXISTS boats (id TEXT PRIMARY KEY)');
     this.db.exec('CREATE TABLE IF NOT EXISTS runs (ticket TEXT PRIMARY KEY, level INTEGER, started INTEGER)');
+    this.db.exec('CREATE TABLE IF NOT EXISTS captain_boats (name TEXT NOT NULL, id TEXT NOT NULL, PRIMARY KEY(name,id))');
+    this.db.exec('CREATE TABLE IF NOT EXISTS captain_runs (ticket TEXT PRIMARY KEY, name TEXT NOT NULL, level INTEGER NOT NULL, started INTEGER NOT NULL)');
     this.db.exec('CREATE TABLE IF NOT EXISTS captains (name TEXT PRIMARY KEY, points INTEGER NOT NULL, coins INTEGER NOT NULL)');
     this.db.exec('CREATE TABLE IF NOT EXISTS captain_events (name TEXT, id TEXT, PRIMARY KEY(name,id))');
   }
@@ -29,35 +31,33 @@ export class Fleet {
       }
       return json(this.db.exec('SELECT points,coins FROM captains WHERE name=?',name).one());
     }
-    const list=()=>this.db.exec('SELECT id FROM boats').toArray().map(row=>row.id);
+    const url=new URL(request.url);
+    const data=request.method==='GET'?null:await request.json().catch(()=>null);
+    const raw=request.method==='GET'?url.searchParams.get('name'):data?.name;
+    if(typeof raw!=='string')return json({error:'Vorname fehlt.'},400);
+    const name=raw.trim().normalize('NFC').toLocaleLowerCase('de');
+    if(!name||name.length>24)return json({error:'Ungültiger Vorname.'},400);
+    const list=()=>this.db.exec('SELECT id FROM captain_boats WHERE name=?',name).toArray().map(row=>row.id);
     if(request.method==='GET')return json({boats:list()});
-    const data=await request.json().catch(()=>null);
     if(!data)return json({},400);
     const now=Date.now();
-    let ids;
-    if(data.action==='code'){
-      if(!this.env.FLEET_CODE)return json({error:'Kein Flottencode hinterlegt.'},503);
-      if(data.code!==this.env.FLEET_CODE)return json({error:'Ungültiger Code.'},403);
-      ids=Object.values(rewards);
-    }else{
+    {
       if(!Number.isInteger(data.level)||!rewards[data.level])return json({},400);
       const id=rewards[data.level];
       if(list().includes(id))return json({boats:list(),added:[]});
       if(data.action==='start'){
         const ticket=crypto.randomUUID();
-        this.db.exec('DELETE FROM runs WHERE started < ?',now-86400000);
-        this.db.exec('INSERT INTO runs VALUES (?,?,?)',ticket,data.level,now);
+        this.db.exec('DELETE FROM captain_runs WHERE started < ?',now-86400000);
+        this.db.exec('INSERT INTO captain_runs VALUES (?,?,?,?)',ticket,name,data.level,now);
         return json({ticket});
       }
       if(data.action!=='win'||typeof data.ticket!=='string')return json({},400);
-      const run=this.db.exec('SELECT started FROM runs WHERE ticket=? AND level=?',data.ticket,data.level).toArray()[0];
+      const run=this.db.exec('SELECT started FROM captain_runs WHERE ticket=? AND name=? AND level=?',data.ticket,name,data.level).toArray()[0];
       if(!run||now-run.started<5000||now-run.started>86400000)return json({},403);
-      this.db.exec('DELETE FROM runs WHERE level=?',data.level);
-      ids=[id];
+      this.db.exec('DELETE FROM captain_runs WHERE ticket=?',data.ticket);
+      this.db.exec('INSERT OR IGNORE INTO captain_boats VALUES (?,?)',name,id);
+      return json({boats:list(),added:[id]});
     }
-    const before=list(),added=ids.filter(id=>!before.includes(id));
-    for(const id of added)this.db.exec('INSERT INTO boats VALUES (?)',id);
-    return json({boats:list(),added});
   }
 }
 

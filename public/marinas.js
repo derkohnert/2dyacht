@@ -30,8 +30,8 @@ const Marinas=(()=>{
     ['grande','Azimut Grande 36M','Superyacht',118,.69,'#e1e9ee',15],
     ['cruise','Icon of the Seas','Kreuzfahrtschiff',158,.49,'#97d4ff',20]
   ];
-  async function api(data){
-    const res=await fetch('/api/fleet',data?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)}:{cache:'no-store'});
+  async function api(data,name=CaptainProfile.currentName()){
+    const res=await fetch(data?'/api/fleet':'/api/fleet?name='+encodeURIComponent(name),data?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...data,name})}:{cache:'no-store'});
     const result=await res.json();
     if(!res.ok||(!result.boats&&!result.ticket))throw Error(result.error||'Flotte nicht erreichbar.');
     return result;
@@ -475,14 +475,14 @@ const Marinas=(()=>{
       });
     }
     const status=dialog.querySelector('output');
-    async function refresh(data){
+    async function refresh(){
       try{
-        const result=await api(data);
+        const name=CaptainProfile.currentName(),result=await api(undefined,name);
+        if(name!==CaptainProfile.currentName())return;
         unlocked=result.boats;populate();
-        status.textContent=data?'Flotte für alle freigeschaltet.':'';
+        status.textContent='';
       }catch(e){status.textContent=e instanceof SyntaxError?'Flottenserver offline':e.message;}
     }
-    dialog.querySelector('#redeem').onclick=()=>refresh({action:'code',code:dialog.querySelector('input').value.trim()});
     dialog.querySelector('#sail').onclick=()=>{
       dialog.close();parent.close();
       onStart({port,difficulty:dialog.querySelector('#port-density').selectedIndex,type:fleet[selected],parking:dialog.querySelector('select').value==='park'});
@@ -492,8 +492,8 @@ const Marinas=(()=>{
       const b=document.createElement('button'),small=document.createElement('small');
       b.textContent=name;small.textContent=region+(['west','fork'].includes(ports[i][3])?' · enge Gabelung':'');b.append(small);
       b.onclick=()=>{
-        selected=0;port=i;dialog.querySelector('#port-density').selectedIndex=getDifficulty();dialog.querySelector('h2').textContent=name;
-        dialog.querySelector('input').value='';populate();dialog.showModal();dialog.scrollTop=0;refresh();
+        selected=0;port=i;unlocked=[];dialog.querySelector('#port-density').selectedIndex=getDifficulty();dialog.querySelector('h2').textContent=name;
+        populate();dialog.showModal();dialog.scrollTop=0;refresh();
       };
       parent.append(b);
     });

@@ -133,8 +133,8 @@
     try{
       const run=await ticket;
       if(!run)throw Error();
-      const result=run.ticket?await Marinas.api({action:'win',level:number,ticket:run.ticket}):run;
-      fleetNews(Marinas.fleet.filter(t=>t[6]===number).map(t=>t[1]).join(' · ')+(result.added.length?' für alle freigeschaltet!':' bereits für alle verfügbar.'));
+      const result=run.ticket?await Marinas.api({action:'win',level:number,ticket:run.ticket},run.name):run;
+      fleetNews(Marinas.fleet.filter(t=>t[6]===number).map(t=>t[1]).join(' · ')+(result.added.length?' für '+run.name+' freigeschaltet!':' für '+run.name+' bereits verfügbar.'));
     }catch{fleetNews('Flottenserver nicht erreichbar · Freischaltung ausstehend');}
   }
   group('Hafentour',[['','Ab Level 1 starten','20 Level · alternativ mit Levelcode']]);
@@ -669,7 +669,7 @@
     lastHud='';
     const current=level(),number=current.n+1;
     runTicket=!marina&&!speedRun&&current.course===undefined&&current.mission===undefined&&[10,15,20].includes(number)
-      ?Marinas.api({action:'start',level:number}).catch(()=>null):null;
+      ?(()=>{const name=CaptainProfile.currentName();return Marinas.api({action:'start',level:number},name).then(result=>({...result,name})).catch(()=>null);})():null;
     proCurrentAngle=proCurrentAngle===null?Math.random()*Math.PI*2:(proCurrentAngle+Math.PI*.5+Math.random()*Math.PI)%(Math.PI*2);
     syncDifficulty();
     stopNight();

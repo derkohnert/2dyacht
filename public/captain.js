@@ -77,7 +77,7 @@
     sync(name);
   }
   window.CaptainProfile={
-    balance,select,
+    balance,select,currentName:()=>name,
     add(points,coins){
       profile(name).pending.push({id:crypto.randomUUID(),points,coins});
       save();notify();sync(name);

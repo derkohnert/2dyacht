@@ -252,8 +252,13 @@ const Mallorca=(()=>{
     select.onchange=preview;
     button.onclick=async()=>{
       dialog.showModal();dialog.scrollTop=0;boatPreview();preview();
+      for(const {model,option} of options){
+        if(model?.[6]){option.disabled=true;option.textContent=model[1]+' · 🔒 Level '+model[6];}
+      }
+      if(picker.selectedOptions[0]?.disabled){picker.value='0';boatPreview();}
       try{
-        const {boats}=await Marinas.api();
+        const name=CaptainProfile.currentName(),{boats}=await Marinas.api(undefined,name);
+        if(name!==CaptainProfile.currentName()||!dialog.open)return;
         for(const {model,option} of options){
           if(!model?.[6]||!boats.includes(Marinas.fleet.find(b=>b[6]===model[6])[0]))continue;
           option.disabled=false;option.textContent=model[1];
