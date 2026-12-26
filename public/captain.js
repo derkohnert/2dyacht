@@ -20,7 +20,11 @@
     const icon = klaus ? 'klaus' : alfred ? 'alfred' : 'app-icon';
     document.querySelector('link[rel="icon"]').href = './assets/' + icon + '-48.png';
     document.querySelector('link[rel="apple-touch-icon"]').href = './assets/' + icon + '-180.png';
-    document.querySelector('link[rel="manifest"]').href = klaus ? './manifest.webmanifest' : alfred ? './alfred.webmanifest' : './classic.webmanifest';
+    const displayName=(field.value.trim()||'Klaus').normalize('NFC');
+    const validName=displayName.length<=24&&/^[\p{L}\p{M}][\p{L}\p{M} '\u2019-]*$/u.test(displayName);
+    document.querySelector('link[rel="manifest"]').href = validName
+      ? '/api/manifest?name='+encodeURIComponent(displayName)
+      : './classic.webmanifest';
   }
 
   let name=normal(field.value), profiles={};

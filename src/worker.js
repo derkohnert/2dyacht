@@ -64,6 +64,19 @@ export class Fleet {
 export default {
   fetch(request,env) {
     const url=new URL(request.url);
+    if(url.pathname==='/api/manifest'){
+      const name=(url.searchParams.get('name')||'').trim().normalize('NFC');
+      if(!name||name.length>24||!/^[\p{L}\p{M}][\p{L}\p{M} '\u2019-]*$/u.test(name))return json({error:'Ungültiger Vorname'},400);
+      const start='/'+encodeURIComponent(name);
+      const normalized=name.toLocaleLowerCase('de');
+      const icon=normalized==='alfred'?'alfred':normalized==='klaus'?'klaus':'app-icon';
+      return Response.json({
+        name:'Hafen-Taxi · '+name,short_name:name,lang:'de',
+        id:'/'+encodeURIComponent(normalized),start_url:start,scope:'/',display:'standalone',
+        background_color:'#102e3a',theme_color:'#102e3a',
+        icons:[192,512].map(size=>({src:'/assets/'+icon+'-'+size+'.png',sizes:size+'x'+size,type:'image/png',purpose:'any'}))
+      },{headers:{'Content-Type':'application/manifest+json','Cache-Control':'no-store'}});
+    }
     if(url.pathname!=='/api/fleet'&&url.pathname!=='/api/captain')return env.ASSETS.fetch(request);
     if(request.method!=='GET'&&(request.method!=='POST'||request.headers.get('Origin')!==url.origin||
       request.headers.get('Content-Type')!=='application/json'))return json({},403);
