@@ -607,8 +607,8 @@ body.fullscreen-fallback{overflow:hidden}
   #game-frame #screen-audio button{min-width:48px;padding-inline:12px}
 }
 
-#zoom-button{display:none}
-@media (pointer:coarse){#game-frame #zoom-button{display:block;position:absolute;z-index:5;right:10px;top:10px;min-width:44px;min-height:44px;border:1px solid #a4d5c9;border-radius:10px;background:#123d4be8;color:#fff;font-size:21px;touch-action:manipulation}#game-frame #zoom-button[aria-pressed="true"]{background:#a55720}}
+#game-frame #zoom-button{display:block;position:absolute;z-index:5;right:10px;top:10px;min-width:44px;min-height:44px;border:1px solid #a4d5c9;border-radius:10px;background:#123d4be8;color:#fff;font-size:21px;touch-action:manipulation;cursor:pointer}
+#game-frame #zoom-button[aria-pressed="true"]{background:#a55720}
 #difficulty-picker #course{display:none}
 #go-to{display:none}
 .welcome #go-to{display:block;width:90%;margin:8px auto 0;border-radius:9px;background:#a9e3d3;color:#12333c;font-size:15px}

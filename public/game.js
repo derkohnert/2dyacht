@@ -287,7 +287,8 @@
   }
   const vehicleVoices=new Map();
   function vehicleSoundVisible(vehicle){
-    const halfW=zoomMode?W/(2*zoomFactor):W/2,halfH=zoomMode?H/(2*zoomFactor):H/2;
+    const factor=localZoomFactor();
+    const halfW=W/(2*factor),halfH=H/(2*factor);
     const x=zoomMode?cameraX:W/2,y=zoomMode?cameraY:H/2;
     const radius=vehicle.kind?20:48;
     return Math.abs(vehicle.x-x)<halfW+radius&&Math.abs(vehicle.y-y)<halfH+radius;
@@ -2525,6 +2526,8 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
   }
   let zoomMode=0,cameraX=W/2,cameraY=H/2;
   const zoomButton=$('#zoom-button'),zoomFactor=1.8;
+  function largeMap(){return !!(speedRun||marina?.width>W||marina?.height>H);}
+  function localZoomFactor(){return zoomMode>=3?zoomMode:zoomMode?zoomFactor:1;}
   const overviewButton=$('#overview-button'),overviewMap=$('#overview-map');
   const overviewContext=overviewMap.getContext('2d');
   let overviewEnabled=false;
@@ -2631,17 +2634,17 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
   try{zoomExplained=localStorage.getItem('hafen-taxi-zoom-explained')==='1';}catch{}
   zoomButton.addEventListener('click',()=>{
     if(!zoomExplained){
-      window.alert('Lupe: Die Ansicht folgt deinem Schiff. Weitere Tipps wechseln die Ansicht. Auf großen Karten kannst du zusätzlich näher heranzoomen.');
+      window.alert('Lupe: Die Ansicht folgt deinem Schiff. Weitere Tipps wechseln den Modus und vergrößern die Karte bis 3×, auf großen Karten bis 4×.');
       zoomExplained=true;
       try{localStorage.setItem('hafen-taxi-zoom-explained','1');}catch{}
     }
-    zoomMode=(zoomMode+1)%((speedRun||marina?.width>W)?5:3);
-    if(zoomMode===1){cameraX=ship.x;cameraY=ship.y;}
+    zoomMode=(zoomMode+1)%(largeMap()?5:4);
+    if(zoomMode===1||zoomMode>=3){cameraX=ship.x;cameraY=ship.y;}
     updateZoomButton();
     updateCamera();
   });
   function updateZoomButton(){
-    const labels=['Spielfeld vergrößern','Ausschnitt folgt dem Schiff','Ausschnitt bewegt sich am Rand','Näher heranzoomen','Noch näher heranzoomen'];
+    const labels=['Spielfeld vergrößern','Ausschnitt folgt dem Schiff','Ausschnitt bewegt sich am Rand','3× Zoom','4× Zoom'];
     zoomButton.setAttribute('aria-label',labels[zoomMode]);zoomButton.title=labels[zoomMode];
     zoomButton.setAttribute('aria-pressed',String(zoomMode!==0));
     zoomButton.textContent=zoomMode>1?'🔍'+['','', '²','³','⁴'][zoomMode]:'🔍';
@@ -2649,15 +2652,15 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
   }
   function updateCamera(){
     if(speedRun||marina||!zoomMode){canvas.style.transform='';return;}
-    const halfW=W/(2*zoomFactor),halfH=H/(2*zoomFactor);
-    if(zoomMode===1){cameraX=ship.x;cameraY=ship.y;}
+    const factor=localZoomFactor(),halfW=W/(2*factor),halfH=H/(2*factor);
+    if(zoomMode===1||zoomMode>=3){cameraX=ship.x;cameraY=ship.y;}
     else{
       const marginX=halfW*.65,marginY=halfH*.65;
       cameraX=Math.max(ship.x-marginX,Math.min(ship.x+marginX,cameraX));
       cameraY=Math.max(ship.y-marginY,Math.min(ship.y+marginY,cameraY));
     }
     cameraX=Math.max(halfW,Math.min(W-halfW,cameraX));cameraY=Math.max(halfH,Math.min(H-halfH,cameraY));
-    canvas.style.transform='scale('+zoomFactor+') translate('+((W/2-cameraX)/W*100)+'%, '+((H/2-cameraY)/H*100)+'%)';
+    canvas.style.transform='scale('+factor+') translate('+((W/2-cameraX)/W*100)+'%, '+((H/2-cameraY)/H*100)+'%)';
   }
   function harborLight(l){
     if(l.light)return l.light;
@@ -2728,7 +2731,7 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
     updateOverviewButton();
     updateSpeedGauge();
     if(speedRun){
-      const factor=zoomMode>=3?(zoomMode===3?1.5:2.2):1;
+      const factor=zoomMode>=3?zoomMode:1;
       const width=zoomMode?W/factor:speedRun.route.width,height=zoomMode?H/factor:speedRun.route.height;
       if(zoomMode===1||zoomMode>=3){cameraX=ship.x;cameraY=ship.y;}
       if(zoomMode===2){
@@ -2744,7 +2747,7 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
     }
     if(marina){
       drawClassicWater();
-      const magnification=zoomMode?(marina.zoom??zoomFactor)*(zoomMode>=3?(zoomMode===3?1.5:2.2):1):1;
+      const magnification=zoomMode>=3?(largeMap()?(marina.zoom??zoomFactor)*zoomMode:zoomMode):zoomMode?(marina.zoom??zoomFactor):1;
       const viewW=marina.width/magnification,viewH=marina.height/magnification;
       if(zoomMode===1||zoomMode>=3){cameraX=ship.x;cameraY=ship.y;}
       if(zoomMode===2){
@@ -2760,7 +2763,10 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
     }
     drawWater();
     const l=level(),light=harborLight(l);
-    if(zoomMode)drawOverview({x:cameraX-W/2/zoomFactor,y:cameraY-H/2/zoomFactor,width:W/zoomFactor,height:H/zoomFactor},W,H);
+    if(zoomMode){
+      const factor=localZoomFactor();
+      drawOverview({x:cameraX-W/2/factor,y:cameraY-H/2/factor,width:W/factor,height:H/factor},W,H);
+    }
     if(light!=='day'){
       ctx.save();
       const sky=ctx.createLinearGradient(0,0,W*.35,H);
