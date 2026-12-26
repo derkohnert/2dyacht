@@ -1,14 +1,17 @@
 const rewards = {10:'ferry',15:'yacht',20:'liner'};
+const premium = {ferry:[100,10],yacht:[150,15],liner:[200,20],ocean:[250,15],grande:[350,15],cruise:[500,20]};
 const json = (body,status=200) => Response.json(body,{status,headers:{'Cache-Control':'no-store'}});
 
 export class Fleet {
   constructor(state,env) {
+    this.storage=state.storage;
     this.db=state.storage.sql;
     this.env=env;
     this.db.exec('CREATE TABLE IF NOT EXISTS boats (id TEXT PRIMARY KEY)');
     this.db.exec('CREATE TABLE IF NOT EXISTS runs (ticket TEXT PRIMARY KEY, level INTEGER, started INTEGER)');
     this.db.exec('CREATE TABLE IF NOT EXISTS captain_boats (name TEXT NOT NULL, id TEXT NOT NULL, PRIMARY KEY(name,id))');
     this.db.exec('CREATE TABLE IF NOT EXISTS captain_runs (ticket TEXT PRIMARY KEY, name TEXT NOT NULL, level INTEGER NOT NULL, started INTEGER NOT NULL)');
+    this.db.exec('CREATE TABLE IF NOT EXISTS captain_purchases (name TEXT NOT NULL, id TEXT NOT NULL, PRIMARY KEY(name,id))');
     this.db.exec('CREATE TABLE IF NOT EXISTS captains (name TEXT PRIMARY KEY, points INTEGER NOT NULL, coins INTEGER NOT NULL)');
     this.db.exec('CREATE TABLE IF NOT EXISTS captain_events (name TEXT, id TEXT, PRIMARY KEY(name,id))');
   }
@@ -38,13 +41,29 @@ export class Fleet {
     const name=raw.trim().normalize('NFC').toLocaleLowerCase('de');
     if(!name||name.length>24)return json({error:'Ungültiger Vorname.'},400);
     const list=()=>this.db.exec('SELECT id FROM captain_boats WHERE name=?',name).toArray().map(row=>row.id);
-    if(request.method==='GET')return json({boats:list()});
+    const purchased=()=>this.db.exec('SELECT id FROM captain_purchases WHERE name=?',name).toArray().map(row=>row.id);
+    const prices=Object.fromEntries(Object.entries(premium).map(([id,[price]])=>[id,price]));
+    const fleet=()=>({boats:list(),purchased:purchased(),prices});
+    if(request.method==='GET')return json(fleet());
     if(!data)return json({},400);
+    if(data.action==='buy'){
+      const id=data.boat;
+      if(typeof id!=='string'||!Object.hasOwn(premium,id))return json({error:'Dieses Boot kann nicht gekauft werden.'},400);
+      const [price,level]=premium[id];
+      return this.storage.transactionSync(()=>{
+        const wallet=()=>this.db.exec('SELECT points,coins FROM captains WHERE name=?',name).toArray()[0]||{points:0,coins:0};
+        if(list().includes(rewards[level])||purchased().includes(id))return json({...fleet(),...wallet(),added:[]});
+        if(wallet().coins<price)return json({error:'Nicht genug Goldmünzen.'},409);
+        this.db.exec('UPDATE captains SET coins=coins-? WHERE name=?',price,name);
+        this.db.exec('INSERT INTO captain_purchases VALUES (?,?)',name,id);
+        return json({...fleet(),...wallet(),added:[id]});
+      });
+    }
     const now=Date.now();
     {
       if(!Number.isInteger(data.level)||!rewards[data.level])return json({},400);
       const id=rewards[data.level];
-      if(list().includes(id))return json({boats:list(),added:[]});
+      if(list().includes(id))return json({...fleet(),added:[]});
       if(data.action==='start'){
         const ticket=crypto.randomUUID();
         this.db.exec('DELETE FROM captain_runs WHERE started < ?',now-86400000);
@@ -56,7 +75,7 @@ export class Fleet {
       if(!run||now-run.started<5000||now-run.started>86400000)return json({},403);
       this.db.exec('DELETE FROM captain_runs WHERE ticket=?',data.ticket);
       this.db.exec('INSERT OR IGNORE INTO captain_boats VALUES (?,?)',name,id);
-      return json({boats:list(),added:[id]});
+      return json({...fleet(),added:[id]});
     }
   }
 }

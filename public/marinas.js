@@ -36,6 +36,37 @@ const Marinas=(()=>{
     if(!res.ok||(!result.boats&&!result.ticket))throw Error(result.error||'Flotte nicht erreichbar.');
     return result;
   }
+  function unlocked(type,state){
+    return !type[6]||state.boats.includes(fleet.find(b=>b[6]===type[6])[0])||state.purchased?.includes(type[0]);
+  }
+  function renderShop(dialog,state,onPurchase){
+    const shop=dialog.querySelector('.premium-shop'),items=shop.querySelector('.premium-items'),status=shop.querySelector('.premium-status');
+    items.replaceChildren();
+    const wallet=document.createElement('p');
+    wallet.textContent='Verfügbar · '+CaptainProfile.balance().coins.toLocaleString('de-DE')+' Goldmünzen';
+    items.append(wallet);
+    for(const type of fleet.filter(type=>type[6])){
+      const price=state.prices?.[type[0]];
+      if(!price||unlocked(type,state))continue;
+      const b=document.createElement('button');
+      b.type='button';b.textContent=type[1]+' · '+price+' Münzen kaufen';
+      b.disabled=shop.dataset.busy==='true'||CaptainProfile.balance().coins<price;
+      b.onclick=async()=>{
+        const name=CaptainProfile.currentName();
+        shop.dataset.busy='true';renderShop(dialog,state,onPurchase);
+        status.textContent='Kauf wird geprüft …';
+        try{
+          const result=await CaptainProfile.buyBoat(type[0]);
+          if(name!==CaptainProfile.currentName())return;
+          status.textContent=type[1]+' freigeschaltet!';
+          onPurchase(result,type);
+        }catch(e){status.textContent=e.message;}
+        finally{shop.dataset.busy='false';if(name===CaptainProfile.currentName())onPurchase(null);}
+      };
+      items.append(b);
+    }
+    if(items.children.length===1){const note=document.createElement('p');note.textContent=state.prices?'Alle Premium-Boote freigeschaltet.':'Preise werden geladen …';items.append(note);}
+  }
   function boat(c,b,type){
     const [id,,,length,,color]=type;
     const liner=id==='cruise',yacht=['yacht','grande','ocean'].includes(id);
@@ -455,7 +486,11 @@ const Marinas=(()=>{
   }
   function choose(parent,getDifficulty,onStart){
     const dialog=document.querySelector('#fleet-dialog'),grid=dialog.querySelector('.fleet-grid');
-    let unlocked=[],selected=0,port=0;
+    let state={boats:[]},selected=0,port=0;
+    function updateShop(result,type){
+      if(result){state=result;if(type)selected=fleet.indexOf(type);populate();}
+      renderShop(dialog,state,updateShop);
+    }
     function populate(){
       grid.replaceChildren();
       fleet.forEach((type,i)=>{
@@ -465,21 +500,21 @@ const Marinas=(()=>{
         const c=preview.getContext('2d');
         c.translate(96,38);const ratio=Math.min(2.6,176/type[3]);c.scale(ratio,ratio);
         boat(c,{x:0,y:0,a:0},type);
-        button.disabled=!!level&&!unlocked.includes(fleet.find(b=>b[6]===level)[0]);
+        button.disabled=!unlocked(type,state);
         button.setAttribute('aria-pressed',String(i===selected));
         const detail=document.createElement('small');
-        detail.textContent=category+' · '+(button.disabled?'🔒 Level '+level:agility>1.3?'sehr wendig':agility>=1?'wendig':'träge');
+        detail.textContent=category+' · '+(button.disabled?'🔒 Level '+level+(state.prices?.[id]?' / '+state.prices[id]+' Münzen':''):agility>1.3?'sehr wendig':agility>=1?'wendig':'träge');
         button.append(preview,name,detail);
         button.onclick=()=>{selected=i;populate();};
         grid.append(button);
       });
     }
-    const status=dialog.querySelector('output');
+    const status=dialog.querySelector(':scope > output');
     async function refresh(){
       try{
         const name=CaptainProfile.currentName(),result=await api(undefined,name);
         if(name!==CaptainProfile.currentName())return;
-        unlocked=result.boats;populate();
+        updateShop(result);
         status.textContent='';
       }catch(e){status.textContent=e instanceof SyntaxError?'Flottenserver offline':e.message;}
     }
@@ -492,11 +527,13 @@ const Marinas=(()=>{
       const b=document.createElement('button'),small=document.createElement('small');
       b.textContent=name;small.textContent=region+(['west','fork'].includes(ports[i][3])?' · enge Gabelung':'');b.append(small);
       b.onclick=()=>{
-        selected=0;port=i;unlocked=[];dialog.querySelector('#port-density').selectedIndex=getDifficulty();dialog.querySelector('h2').textContent=name;
+        selected=0;port=i;state={boats:[]};dialog.querySelector('#port-density').selectedIndex=getDifficulty();dialog.querySelector('h2').textContent=name;
+        dialog.querySelector('.premium-status').textContent='';updateShop(null);
         populate();dialog.showModal();dialog.scrollTop=0;refresh();
       };
       parent.append(b);
     });
+    window.addEventListener('captain-balance',()=>{if(dialog.open)updateShop(null);});
   }
-  return {create,choose,api,fleet,firework,boat,hullFor};
+  return {create,choose,api,fleet,firework,boat,hullFor,unlocked,renderShop};
 })();

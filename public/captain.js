@@ -30,7 +30,7 @@
 
   let name=normal(field.value), profiles={};
   try { profiles=JSON.parse(localStorage.getItem('harbor.captains')||'{}'); } catch {}
-  const busy=new Set();
+  const busy=new Map();
   function profile(n){
     if(!Object.hasOwn(profiles,n))Object.defineProperty(profiles,n,{value:{points:0,coins:0,pending:[]},enumerable:true,writable:true});
     return profiles[n];
@@ -54,9 +54,13 @@
     document.getElementById('captain-balance').textContent=b.points.toLocaleString('de-DE')+' Punkte · '+b.coins.toLocaleString('de-DE')+' Münzen';
     window.dispatchEvent(new CustomEvent('captain-balance',{detail:b}));
   }
-  async function sync(n){
-    if(busy.has(n))return;
-    busy.add(n);
+  function sync(n){
+    if(busy.has(n))return busy.get(n);
+    const task=syncProfile(n).finally(()=>busy.delete(n));
+    busy.set(n,task);
+    return task;
+  }
+  async function syncProfile(n){
     const p=profile(n);
     try{
       do{
@@ -69,7 +73,22 @@
         if(event)p.pending.shift();
         save();if(n===name)notify();
       }while(p.pending.length);
-    }catch{}finally{busy.delete(n);}
+    }catch{}
+  }
+  async function buyBoat(boat){
+    const n=name;
+    await sync(n);
+    const p=profile(n);
+    if(p.pending.length)throw Error('Spielstand konnte nicht synchronisiert werden.');
+    const task=(async()=>{
+      const res=await fetch('/api/fleet',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:n,action:'buy',boat})});
+      const result=await res.json();
+      if(!res.ok)throw Error(result.error||'Kauf fehlgeschlagen.');
+      p.points=result.points;p.coins=result.coins;save();if(n===name)notify();
+      return result;
+    })();
+    busy.set(n,task.catch(()=>{}));
+    try{return await task;}finally{busy.delete(n);if(p.pending.length)sync(n);}
   }
   function select(){
     const next=normal(field.value);
@@ -83,7 +102,7 @@
     sync(name);
   }
   window.CaptainProfile={
-    balance,select,currentName:()=>name,
+    balance,select,currentName:()=>name,buyBoat,
     add(points,coins){
       profile(name).pending.push({id:crypto.randomUUID(),points,coins});
       save();notify();sync(name);

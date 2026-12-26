@@ -703,6 +703,12 @@ body.fullscreen-fallback{overflow:hidden}
 #fleet-dialog p,#fleet-dialog details,#fleet-dialog output{font:13px/1.45 system-ui;margin:10px 0}
 #fleet-dialog summary{cursor:pointer;padding:6px 0}
 #fleet-dialog output{display:block;color:#ffdb97}
+.premium-shop{margin:10px 0;padding:9px;border:1px solid #78b7ae;border-radius:8px;color:#ffdd97;background:#153b48;font:600 14px system-ui}
+.premium-shop summary{cursor:pointer}
+.premium-items{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:6px;margin-top:8px}
+.premium-items p{grid-column:1/-1;margin:0}
+.premium-shop .premium-items button{font:600 13px system-ui;padding:9px;border:1px solid #be9862;background:#5b482e;color:#ffe9ba;border-radius:8px;cursor:pointer}
+.premium-shop .premium-items button:disabled{opacity:.55;cursor:default}
 .fleet-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
 #fleet-dialog .fleet-grid button{font:700 14px system-ui}
 .fleet-grid small{display:block;font:12px system-ui;margin-top:3px}
