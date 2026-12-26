@@ -98,9 +98,11 @@
     for(const [value,name,detail] of entries){
       const button=document.createElement('button');
       button.type='button';button.textContent=name;
+      const supportsAuto=value==='l0'||value==='l1';
+      if(supportsAuto)button.insertAdjacentHTML('beforeend',' <span class="auto-badge">Auto</span>');
       if(detail){const small=document.createElement('small');small.textContent=detail;button.append(small);}
       button.onclick=()=>{
-        picker.value=value;picker.onchange();destination.close();startScenario();
+        picker.value=value;picker.onchange();destination.close();startScenario(supportsAuto&&$('#auto-start').checked);
       };
       destination.append(button);
     }
@@ -114,7 +116,7 @@
   const chooseSpeed=Speedboats.choose(destination,choice=>{
     harborChoice=null;speedChoice=choice;
     if(choice.difficulty!==undefined)selectedDifficulty=choice.difficulty;
-    picker.value='l0';startScenario();
+    picker.value='l0';startScenario(choice.auto);
   },()=>selectedDifficulty);
   Mallorca.choose(destination,choice=>{
     speedChoice=null;harborChoice=choice;
@@ -159,7 +161,7 @@
     $('#game-frame').classList.remove('in-port','in-speed');
     picker.value='';
     picker.onchange();
-    releaseControls();mode='title';transition=null;gpuActive=false;fps.hidden=true;syncFullscreen();
+    takeWheel();releaseControls();mode='title';transition=null;gpuActive=false;fps.hidden=true;syncFullscreen();
     setOverlay('WILLKOMMEN IM HAFEN','Hafen-Taxi','Dein Boot wartet schon. Nimm deine Fahrgäste am markierten Steg auf und bring sie sicher ans andere Ufer.','Leinen los',start,'⚓');
   };
   let levelIndex = 0, selectedDifficulty = 0, mode = 'title', time = 0, last = performance.now(), anim = 0, toastTimer = 0;
@@ -733,7 +735,34 @@
     });
   }
   let proCurrentAngle=null;
+  let pilotPath=null;
+  function takeWheel(){
+    if(!pilotPath)return;
+    pilotPath=null;
+    $('#take-wheel').hidden=true;
+    releaseControls();
+  }
+  $('#take-wheel').onclick=takeWheel;
+  function steerPilot(){
+    const fast=!!speedRun;
+    if(pilotPath.length>1&&distance(pilotPath[0])<310)pilotPath.shift();
+    const [tx,ty]=pilotPath[0];
+    const bearing=Math.atan2(ty-ship.y,tx-ship.x);
+    const error=Speedboats.angleDiff(bearing,ship.a);
+    const power=fast?Math.min(.88,6/speedRun.type.max):.89;
+    if(kidsMode){
+      const angle=bearing+headingAngle(),travel=1.5*Math.sqrt(power);
+      joystick.x=travel*Math.cos(angle);
+      joystick.y=travel*Math.sin(angle);
+    }else{
+      joystick.x=Speedboats.clamp(error*(fast?2:6),-.85,.85);
+      joystick.y=-Math.min(power,Math.sqrt(1-joystick.x**2));
+    }
+    const radius=stick.getBoundingClientRect().width*.34/Math.max(1,Math.hypot(joystick.x,joystick.y));
+    $('#joystick-knob').style.transform='translate(calc(-50% + '+joystick.x*radius+'px),calc(-50% + '+joystick.y*radius+'px))';
+  }
   function resetLevel(){
+    takeWheel();
     $('#boat-info').hidden=true;
     speedRun=speedChoice?Speedboats.create(speedChoice.index,speedChoice.type,selectedDifficulty,speedChoice.timeTrial):null;
     showTempo();
@@ -957,6 +986,7 @@
     }
   }
   function sinkPlayer(){
+    takeWheel();
     boarding=null;mode='sinking';sinkingElapsed=0;
     message('Rumpf zerstört · Boot sinkt!');
   }
@@ -3528,6 +3558,7 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
 
   function completeLevel(){
     if(mode!=='playing')return;
+    takeWheel();
     if(runTicket)awardFleet(runTicket,level().n+1);
     passengerCount=0;mode='victory';victoryTime=0;releaseControls();
     projectiles=[];effects=[];jingle('arrival');
@@ -3659,6 +3690,7 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
       return;
     }
     if(mode!=='playing')return;time+=dt/1000;
+    if(pilotPath)steerPilot();
     if(speedRun||marina?.speedboat){updateSpeed(dt);return;}
     const lock=level().lock;
     if(lock){
@@ -3827,7 +3859,7 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
     if(repairDialog.open||guide.open||$('#cargo-dialog').open||$('#restart-dialog').open)return;
     if(e.key.toLowerCase()==='p'&&!e.repeat&&e.target.tagName!=='INPUT'&&(mode==='playing'||mode==='paused')){e.preventDefault();$('#pause-button').click();return;}
     if(e.target.matches?.('button:focus-visible')&&e.key==='Enter')return;
-    if(e.key==='Escape'&&document.body.classList.contains('fullscreen-fallback')){toggleFullscreen();return;}if(e.target.tagName==='INPUT'||mode!=='playing')return;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' ','Enter'].includes(e.key))e.preventDefault();const k=e.key===' '?' ':e.key.length===1?e.key.toLowerCase():e.key;keys.add(k);if((k===','||k==='.')&&!e.repeat)interact();if(k==='Enter'&&!e.repeat)beginFire();if(k==='ö'&&!e.repeat)aimBy(-.14);if(k==='ä'&&!e.repeat)aimBy(.14);if(k==='1'&&!e.repeat)selectWeapon('cannon');if(k==='2'&&!e.repeat)selectWeapon('torpedo');if(k==='Escape'&&mode==='playing'){mode='paused';setOverlay('KURZE PAUSE','Einmal durchatmen.','Dein Boot treibt ganz gemütlich im Hafen. Wenn du bereit bist, geht es weiter.','Weiterfahren',()=>{mode='playing';$('#overlay').classList.add('hidden');},'Ⅱ');}});
+    if(e.key==='Escape'&&document.body.classList.contains('fullscreen-fallback')){toggleFullscreen();return;}if(e.target.tagName==='INPUT'||mode!=='playing')return;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' ','Enter'].includes(e.key))e.preventDefault();const k=e.key===' '?' ':e.key.length===1?e.key.toLowerCase():e.key;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','w','a','s','d','q','e','x','y',' '].includes(k))takeWheel();keys.add(k);if((k===','||k==='.')&&!e.repeat)interact();if(k==='Enter'&&!e.repeat)beginFire();if(k==='ö'&&!e.repeat)aimBy(-.14);if(k==='ä'&&!e.repeat)aimBy(.14);if(k==='1'&&!e.repeat)selectWeapon('cannon');if(k==='2'&&!e.repeat)selectWeapon('torpedo');if(k==='Escape'&&mode==='playing'){mode='paused';setOverlay('KURZE PAUSE','Einmal durchatmen.','Dein Boot treibt ganz gemütlich im Hafen. Wenn du bereit bist, geht es weiter.','Weiterfahren',()=>{mode='playing';$('#overlay').classList.add('hidden');},'Ⅱ');}});
   window.addEventListener('keyup',e=>{const k=e.key===' '?' ':e.key.length===1?e.key.toLowerCase():e.key;keys.delete(k);if(k==='Enter')releaseFire();});
   const restartDialog=$('#restart-dialog');
   let restartPreviousMode=null;
@@ -3982,6 +4014,7 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
     }
     element.addEventListener('pointerdown',e=>{
       if(mode!==activeMode)return;
+      if(activeMode==='playing')takeWheel();
       e.preventDefault();
       const now=performance.now();
       if(state.pointerId!==null){
@@ -4075,9 +4108,15 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
   compactScreen.addEventListener('change',syncFullscreen);
   syncFullscreen();
   async function toggleFullscreen(){const active=!!document.fullscreenElement||document.body.classList.contains('fullscreen-fallback');try{if(active){if(document.fullscreenElement)await document.exitFullscreen();else document.body.classList.remove('fullscreen-fallback');}else if(frame.requestFullscreen){await frame.requestFullscreen();if(matchMedia('(pointer:coarse)').matches&&screen.orientation?.lock)screen.orientation.lock('landscape').catch(()=>{});}else document.body.classList.add('fullscreen-fallback');}catch(_){document.body.classList.toggle('fullscreen-fallback',!active&&!document.fullscreenElement);}syncFullscreen();}
-  function startScenario(){
+  function startScenario(auto=false){
     if(!document.fullscreenElement&&!document.body.classList.contains('fullscreen-fallback'))toggleFullscreen();
     start();
+    $('#auto-start').checked=false;
+    if(auto){
+      releaseControls();
+      pilotPath=speedRun?[[2150,1920],[2770,1530],[3370,1150],speedRun.route.goal]:[level().drop];
+      $('#take-wheel').hidden=false;
+    }
   }
   $('#start-full').onclick=()=>{
     if(!document.fullscreenElement&&!document.body.classList.contains('fullscreen-fallback'))toggleFullscreen();
