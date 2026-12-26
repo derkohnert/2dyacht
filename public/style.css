@@ -1,6 +1,7 @@
 :root{--harbor:url('./assets/klaus.png')}
 :root.classic{--harbor:url('./assets/harbor-title.png')}
 :root.alfred{--harbor:url('./assets/alfred.png')}
+:root.christian{--harbor:url('./assets/christian.png')}
 #captain-balance{display:block;color:#ffdd9c;font:600 12px system-ui;margin:4px 0 8px}
 .overlay:not(.welcome) #captain-balance{display:none}
 .captain,.welcome #overlay-kicker{display:none}

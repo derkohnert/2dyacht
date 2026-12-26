@@ -69,7 +69,7 @@ export default {
       if(!name||name.length>24||!/^[\p{L}\p{M}][\p{L}\p{M} '\u2019-]*$/u.test(name))return json({error:'Ungültiger Vorname'},400);
       const start='/'+encodeURIComponent(name);
       const normalized=name.toLocaleLowerCase('de');
-      const icon=normalized==='alfred'?'alfred':normalized==='klaus'?'klaus':'app-icon';
+      const icon=['alfred','klaus','christian'].includes(normalized)?normalized:'app-icon';
       return Response.json({
         name:'Hafen-Taxi · '+name,short_name:name,lang:'de',
         id:'/'+encodeURIComponent(normalized),start_url:start,scope:'/',display:'standalone',
