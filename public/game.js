@@ -4134,24 +4134,48 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
   compactScreen.addEventListener('change',syncFullscreen);
   syncFullscreen();
   async function toggleFullscreen(){const active=!!document.fullscreenElement||document.body.classList.contains('fullscreen-fallback');try{if(active){if(document.fullscreenElement)await document.exitFullscreen();else document.body.classList.remove('fullscreen-fallback');}else if(frame.requestFullscreen){await frame.requestFullscreen();if(matchMedia('(pointer:coarse)').matches&&screen.orientation?.lock)screen.orientation.lock('landscape').catch(()=>{});}else document.body.classList.add('fullscreen-fallback');}catch(_){document.body.classList.toggle('fullscreen-fallback',!active&&!document.fullscreenElement);}syncFullscreen();}
-  // Two straights joined by semicircles in Ibiza's central fairway.
+  function planHarbourParking(){
+    const berth=marina.demoBerth(pilotPath.index++);
+    const outward=berth.a, fairway=berth.fairwayY;
+    const departure=pilotPath.berth;
+    const steps=[];
+    if(departure)steps.push({x:departure.x,y:fairway,a:departure.a,speed:30});
+    const direction=berth.x>=ship.x?0:Math.PI;
+    steps.push({x:berth.x,y:fairway,a:direction,speed:65});
+    // Stern first, with the bow facing the fairway for departure.
+    steps.push({x:berth.x,y:berth.y,a:outward,speed:24,reverse:true});
+    steps.push({x:berth.x,y:berth.y,a:outward,pause:3});
+    pilotPath.berth=berth;
+    pilotPath.steps=steps;
+    lastHud='';
+  }
   function cruiseHarbour(dt){
-    const radius=76,straight=1130,half=straight+Math.PI*radius;
-    const speed=62;
-    pilotPath.distance=(pilotPath.distance+speed*dt/1000)%(2*half);
-    const outbound=pilotPath.distance<half;
-    const along=pilotPath.distance%half;
-    const turn=Math.max(0,along-straight)/radius;
-    const sign=outbound?1:-1;
-    ship.x=(outbound?360:1490)+sign*(Math.min(straight,along)+radius*Math.sin(turn));
-    ship.y=544-sign*radius*Math.cos(turn);
-    ship.a=(outbound?0:Math.PI)+turn;
-    ship.v=speed/57;
-    ship.thrust=ship.throttle=.7;
-    ship.turn=turn>0?.7:0;
-    const angle=ship.a+headingAngle();
-    joystick.x=kidsMode?Math.cos(angle)*1.25:ship.turn;
-    joystick.y=kidsMode?Math.sin(angle)*1.25:-ship.throttle;
+    if(!pilotPath.steps.length)planHarbourParking();
+    const step=pilotPath.steps[0],seconds=dt/1000;
+    const angleError=Speedboats.angleDiff(step.a,ship.a);
+    const turning=Math.abs(angleError)>.015;
+    const distance=Math.hypot(step.x-ship.x,step.y-ship.y);
+    ship.turn=0;
+    ship.v=ship.sway=ship.thrust=ship.throttle=0;
+    if(turning){
+      ship.a+=Math.sign(angleError)*Math.min(Math.abs(angleError),seconds*.75);
+      ship.turn=Math.sign(angleError)*.85;
+    }else if(step.pause!==undefined){
+      step.pause-=seconds;
+      if(step.pause<=0)pilotPath.steps.shift();
+    }else if(distance<.5){
+      ship.x=step.x;ship.y=step.y;
+      pilotPath.steps.shift();
+    }else{
+      const motion=Math.min(distance,seconds*Math.min(step.speed,Math.max(8,distance*1.6)));
+      ship.x+=(step.x-ship.x)*motion/distance;
+      ship.y+=(step.y-ship.y)*motion/distance;
+      ship.v=(step.reverse?-1:1)*motion/Math.max(.001,seconds)/57;
+      ship.thrust=ship.throttle=Math.abs(ship.v)*.7;
+    }
+    const angle=ship.a+headingAngle()+(ship.v<0?Math.PI:0);
+    joystick.x=kidsMode?Math.cos(angle)*ship.throttle:ship.turn;
+    joystick.y=kidsMode?Math.sin(angle)*ship.throttle:-Math.sign(ship.v)*ship.throttle;
     showPilotStick();
     updateHud();
   }
@@ -4162,7 +4186,7 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
       releaseControls();
       $('#take-wheel').hidden=false;
       if(marina){
-        pilotPath={distance:0};
+        pilotPath={index:0,steps:[]};
         marina.setDemo(true,ship);
         lastHud='';
         cruiseHarbour(0);

@@ -497,7 +497,11 @@ const Marinas=(()=>{
       water:'#26727b',land:plan?.island?'#99a476':'#8c9794',rightLand:true,
       bank:(x,side)=>entryBanks[side<0?0:1]+Math.sin(Math.min(0,x)*.009)*18
     };
-    return {setDemo,tick,confirm,draw,overview,collision,hull,type,name,parking,start,width,height,difficulty,exterior,
+    return {setDemo,tick,confirm,draw,
+      demoBerth(index){
+        goal=targets[index%targets.length];
+        return {...goal,fairwayY:height/2};
+      },overview,collision,hull,type,name,parking,start,width,height,difficulty,exterior,
       inspectBoat(x,y,padding){
         const boat=inspectTraffic(traffic,x,y,padding);
         if(!boat)return null;
@@ -505,7 +509,7 @@ const Marinas=(()=>{
         return {type:boat.type,status:moving?'Unterwegs':'Am Liegeplatz'};
       },
       get guests(){return carrying?2:0;},
-      get task(){if(demo)return 'Demo · Münzen ab Übernahme';return goal.label+' · '+(parking?'Einparken':carrying?'Gäste absetzen':'Gäste abholen')+' · Anlegen bestätigen';}};
+      get task(){if(demo)return 'Demo · Liegeplatz '+goal.label+' · Münzen ab Übernahme';return goal.label+' · '+(parking?'Einparken':carrying?'Gäste absetzen':'Gäste abholen')+' · Anlegen bestätigen';}};
   }
   function firework(c,burst){
       c.save();c.globalCompositeOperation='lighter';
