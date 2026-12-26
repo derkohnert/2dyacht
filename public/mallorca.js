@@ -306,7 +306,7 @@ const Mallorca=(()=>{
         const {model,speedboat}=entry;
         const option=new Option(speedboat?.name??model[1],String(options.length));
         option.disabled=!!model?.[6];
-        if(option.disabled)option.textContent+=' · 🔒 Level '+model[6];
+        if(option.disabled)option.textContent+=' · 🔒 '+(model[6]==='Premium'?model[6]:'Level '+model[6]);
         section.append(option);options.push({...entry,option});
       }
       picker.append(section);
@@ -320,7 +320,7 @@ const Mallorca=(()=>{
       c.clearRect(0,0,192,76);c.save();c.translate(96,38);c.scale(ratio,ratio);
       const pose={x:0,y:0,a:0};
       if(speedboat)Speedboats.drawBoat(c,pose,speedboat);
-      else Marinas.boat(c,pose,model);
+      else {Marinas.boat(c,pose,model);Luxury.whenReady(model,()=>{if(options[picker.value].model===model)boatPreview();});}
       c.restore();
       dialog.querySelector('.boat-preview output').textContent=speedboat?.glider?'Hydro-Gleiter · hebt ab 40 % Tempo ab':
         speedboat?'Speedboot · '+speedboat.category:model[2]+' · '+(model[4]>1.3?'sehr wendig':model[4]>=1?'wendig':'träge');
@@ -337,7 +337,7 @@ const Mallorca=(()=>{
         for(const {model,option} of options){
           if(!model?.[6])continue;
           option.disabled=!Marinas.unlocked(model,fleetState);
-          option.textContent=model[1]+(option.disabled?' · 🔒 Level '+model[6]+(fleetState.prices?.[model[0]]?' / '+fleetState.prices[model[0]]+' Münzen':''):'');
+          option.textContent=model[1]+(option.disabled?' · 🔒 '+(model[6]==='Premium'?model[6]:'Level '+model[6])+(fleetState.prices?.[model[0]]?' / '+fleetState.prices[model[0]]+' Münzen':''):'');
           if(chosen===model)picker.value=option.value;
         }
         boatPreview();
@@ -350,7 +350,7 @@ const Mallorca=(()=>{
       dialog.showModal();dialog.scrollTop=0;boatPreview();preview();
       fleetState={boats:[]};dialog.querySelector('.premium-status').textContent='';updateShop(null);
       for(const {model,option} of options){
-        if(model?.[6]){option.disabled=true;option.textContent=model[1]+' · 🔒 Level '+model[6];}
+        if(model?.[6]){option.disabled=true;option.textContent=model[1]+' · 🔒 '+(model[6]==='Premium'?model[6]:'Level '+model[6]);}
       }
       if(picker.selectedOptions[0]?.disabled){picker.value='0';boatPreview();}
       try{

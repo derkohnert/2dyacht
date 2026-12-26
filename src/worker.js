@@ -1,5 +1,6 @@
 const rewards = {10:'ferry',15:'yacht',20:'liner'};
-const premium = {ferry:[100,10],yacht:[150,15],liner:[200,20],ocean:[250,15],grande:[350,15],cruise:[500,20]};
+const premium = {ferry:[100,10],yacht:[150,15],liner:[200,20],ocean:[250,15],grande:[350,15],cruise:[500,20],
+  sun100:[450],pred65:[325],hawk55:[225],pershing:[400],princess:[200],wally:[275]};
 const json = (body,status=200) => Response.json(body,{status,headers:{'Cache-Control':'no-store'}});
 
 export class Fleet {

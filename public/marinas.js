@@ -28,7 +28,8 @@ const Marinas=(()=>{
     ['riva','Riva Aquariva Super','Runabout',42,1.52,'#b97841'],
     ['ocean','Sunseeker 90 Ocean','Flybridge',96,.78,'#f1eada',15],
     ['grande','Azimut Grande 36M','Superyacht',118,.69,'#e1e9ee',15],
-    ['cruise','Icon of the Seas','Kreuzfahrtschiff',158,.49,'#97d4ff',20]
+    ['cruise','Icon of the Seas','Kreuzfahrtschiff',158,.49,'#97d4ff',20],
+    ...Luxury.models
   ];
   async function api(data,name=CaptainProfile.currentName()){
     const res=await fetch(data?'/api/fleet':'/api/fleet?name='+encodeURIComponent(name),data?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...data,name})}:{cache:'no-store'});
@@ -37,6 +38,7 @@ const Marinas=(()=>{
     return result;
   }
   function unlocked(type,state){
+    if(type[6]==='Premium')return !!state.purchased?.includes(type[0]);
     return !type[6]||state.boats.includes(fleet.find(b=>b[6]===type[6])[0])||state.purchased?.includes(type[0]);
   }
   function renderShop(dialog,state,onPurchase){
@@ -72,6 +74,7 @@ const Marinas=(()=>{
     const liner=id==='cruise',yacht=['yacht','grande','ocean'].includes(id);
     c.save();c.translate(b.x,b.y);c.rotate(b.a);
     c.scale(length/100,length/100);
+    if(type[7]){Luxury.draw(c,type);c.restore();return;}
     const w=liner?10:yacht?13:17;
     const box=(x,y,width,height,fill,r=0)=>{
       c.fillStyle=fill;c.beginPath();c.roundRect(x,y,width,height,r);c.fill();
@@ -134,6 +137,7 @@ const Marinas=(()=>{
     disc(38,0,1.5,'#657985');c.restore();
   }
   function hullFor(model){
+    if(model[7])return Luxury.hull(model);
     const l=model[3]/2,w=model[3]*(model[0]==='cruise'?.10:model[3]>=71&&model[0]!=='liner'?.13:.17);
     return [[l,0],[l*.58,w],[-l,w],[-l,-w],[l*.58,-w]];
   }
@@ -525,11 +529,12 @@ const Marinas=(()=>{
         preview.width=192;preview.height=76;
         const c=preview.getContext('2d');
         c.translate(96,38);const ratio=Math.min(2.6,176/type[3]);c.scale(ratio,ratio);
-        boat(c,{x:0,y:0,a:0},type);
+        const paint=()=>boat(c,{x:0,y:0,a:0},type);
+        paint();Luxury.whenReady(type,paint);
         button.disabled=!unlocked(type,state);
         button.setAttribute('aria-pressed',String(i===selected));
         const detail=document.createElement('small');
-        detail.textContent=category+' · '+(button.disabled?'🔒 Level '+level+(state.prices?.[id]?' / '+state.prices[id]+' Münzen':''):agility>1.3?'sehr wendig':agility>=1?'wendig':'träge');
+        detail.textContent=category+' · '+(button.disabled?'🔒 '+(level==='Premium'?level:'Level '+level)+(state.prices?.[id]?' / '+state.prices[id]+' Münzen':''):agility>1.3?'sehr wendig':agility>=1?'wendig':'träge');
         button.append(preview,name,detail);
         button.onclick=()=>{selected=i;populate();};
         grid.append(button);
