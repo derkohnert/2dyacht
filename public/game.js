@@ -694,6 +694,7 @@
   }
   let proCurrentAngle=null;
   function resetLevel(){
+    $('#boat-info').hidden=true;
     speedRun=speedChoice?Speedboats.create(speedChoice.index,speedChoice.type,selectedDifficulty):null;
     $('#game-frame').classList.toggle('in-speed',!!speedRun);
     marina=harborChoice?.mallorca?Mallorca.create(harborChoice):harborChoice?Marinas.create(harborChoice.port,harborChoice.type,harborChoice.parking,selectedDifficulty):null;
@@ -1381,6 +1382,12 @@
   canvas.addEventListener('pointerdown',e=>{
     if(mode!=='playing')return;
     const {x,y}=mapPointer(e);
+    if(marina?.inspectBoat){
+      const padding=Math.min(60,Math.max(8,12*(headingView?.width??W)/W));
+      const boat=marina.inspectBoat(x,y,padding);
+      showBoatInfo(boat);return;
+    }
+    if(speedRun)return;
     const target=traffic.find(t=>Math.hypot(t.x-x,t.y-y)<28||(t.tow&&Math.hypot(t.tow.x-x,t.tow.y-y)<24));
     const now=performance.now();
     if(target&&lastTrafficTap&&lastTrafficTap.target===target&&now-lastTrafficTap.time<500){
@@ -2558,6 +2565,18 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
   const zoomButton=$('#zoom-button'),zoomFactor=1.8;
   const perspectiveButton=$('#perspective-button');
   let headingUp=false,headingView=null;
+  let boatInfoTimer;
+  function showBoatInfo(info){
+    const panel=$('#boat-info');clearTimeout(boatInfoTimer);
+    panel.hidden=!info;
+    if(!info)return;
+    const type=info.type,beam=Math.round(Math.max(...Marinas.hullFor(type).map(([x,y])=>Math.abs(y)))*2);
+    $('#boat-info-name').textContent=type[1];
+    $('#boat-info-type').textContent=type[2]+' · '+info.status;
+    const agility=type[4]>=1.3?'sehr wendig':type[4]>=1?'wendig':'träge';
+    $('#boat-info-specs').textContent='Spielmodell (L × B) '+type[3]+' × '+beam+' · '+agility;
+    boatInfoTimer=setTimeout(()=>panel.hidden=true,5500);
+  }
   try{headingUp=localStorage.getItem('harbor.headingUp')==='1';}catch{}
   function headingAngle(){return headingUp?-Math.PI/2-ship.a:0;}
   function updatePerspectiveButton(){
@@ -2586,9 +2605,9 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
     const r=canvas.getBoundingClientRect(),scale=Math.min(r.width/W,r.height/H);
     const x=(e.clientX-r.left-(r.width-W*scale)/2)/scale;
     const y=(e.clientY-r.top-(r.height-H*scale)/2)/scale;
-    if(!headingUp||!headingView)return {x,y};
+    if(!(headingUp||marina||speedRun)||!headingView)return {x,y};
     const v=headingView,dx=(x-W/2)*v.width/W,dy=(y-H/2)*v.height/H;
-    const cos=Math.cos(v.angle),sin=Math.sin(v.angle);
+    const cos=Math.cos(v.angle??0),sin=Math.sin(v.angle??0);
     return {x:v.x+v.width/2+dx*cos+dy*sin,y:v.y+v.height/2-dx*sin+dy*cos};
   }
   function largeMap(){return !!(speedRun||marina?.width>W||marina?.height>H);}
@@ -2808,7 +2827,7 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
       const x=zoomMode?Speedboats.clamp(cameraX-width/2,0,speedRun.route.width-width):0;
       const y=zoomMode?Speedboats.clamp(cameraY-height/2,0,speedRun.route.height-height):0;
       const view=headingUp?rotatedView(width,height):{x,y,width,height};
-      if(headingUp)headingView=view;
+      headingView=view;
       speedRun.draw(ctx,ship,view,drawWake,mode==='victory'||mode==='won');
       drawOverview(view,speedRun.route.width,speedRun.route.height);
       if(mode==='victory')Marinas.firework(ctx,{x:480,y:235,age:victoryTime/1000});
@@ -2826,6 +2845,7 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
       const left=Speedboats.clamp(cameraX-viewW/2,0,marina.width-viewW);
       const top=Speedboats.clamp(cameraY-viewH/2,0,marina.height-viewH);
       const view=headingUp?rotatedView(viewW,viewH):{x:left,y:top,width:viewW,height:viewH};
+      headingView=view;
       if(headingUp)applyHeadingTransform(ctx,view);
       else {ctx.save();ctx.scale(W/viewW,H/viewH);ctx.translate(-left,-top);}
       drawWake();marina.draw(ctx,ship,time,!zoomMode);ctx.restore();
@@ -2835,7 +2855,7 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
     if(headingUp){
       const factor=localZoomFactor(),view=rotatedView(W/factor,H/factor);
       applyHeadingTransform(ctx,view);drawOverview(view,W,H);
-    }
+    }else headingView=null;
     drawWater();
     const l=level(),light=harborLight(l);
     if(zoomMode&&!headingUp){

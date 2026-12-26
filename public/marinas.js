@@ -137,6 +137,20 @@ const Marinas=(()=>{
     const l=model[3]/2,w=model[3]*(model[0]==='cruise'?.10:model[3]>=71&&model[0]!=='liner'?.13:.17);
     return [[l,0],[l*.58,w],[-l,w],[-l,-w],[l*.58,-w]];
   }
+  function inspectTraffic(traffic,x,y,padding=10){
+    let best=null,score=Infinity;
+    for(const boat of traffic){
+      const shape=boat.drawType??boat.type,dx=x-boat.x,dy=y-boat.y;
+      const cos=Math.cos(boat.a),sin=Math.sin(boat.a);
+      const along=Math.abs(dx*cos+dy*sin),across=Math.abs(-dx*sin+dy*cos);
+      const beam=Math.max(...hullFor(shape).map(p=>Math.abs(p[1])));
+      const edgeDistance=Math.hypot(Math.max(0,along-shape[3]/2),Math.max(0,across-beam));
+      if(edgeDistance>padding)continue;
+      const priority=edgeDistance*3+Math.hypot(dx,dy)*.15;
+      if(priority<score){score=priority;best=boat;}
+    }
+    return best;
+  }
   function create(index,type,parking,difficulty=0){
     const [region,name,landmark,style,top,bottom]=ports[index];
     const custom=['soller','andratx','west','fork'].includes(style);
@@ -465,7 +479,14 @@ const Marinas=(()=>{
       }
       c.fillStyle='#ffe184';c.beginPath();c.arc(goal.x,goal.y,width*.012,0,Math.PI*2);c.fill();
     }
-    return {tick,confirm,draw,overview,collision,hull,type,name,parking,start,width,height,difficulty,get guests(){return carrying?2:0;},
+    return {tick,confirm,draw,overview,collision,hull,type,name,parking,start,width,height,difficulty,
+      inspectBoat(x,y,padding){
+        const boat=inspectTraffic(traffic,x,y,padding);
+        if(!boat)return null;
+        const moving=lanes.some(l=>l.moving?.vessel===boat);
+        return {type:boat.type,status:moving?'Unterwegs':'Am Liegeplatz'};
+      },
+      get guests(){return carrying?2:0;},
       get task(){return goal.label+' · '+(parking?'Einparken':carrying?'Gäste absetzen':'Gäste abholen')+' · Anlegen bestätigen';}};
   }
   function firework(c,burst){
@@ -535,5 +556,5 @@ const Marinas=(()=>{
     });
     window.addEventListener('captain-balance',()=>{if(dialog.open)updateShop(null);});
   }
-  return {create,choose,api,fleet,firework,boat,hullFor,unlocked,renderShop};
+  return {create,choose,api,fleet,firework,boat,hullFor,unlocked,renderShop,inspectTraffic};
 })();

@@ -182,6 +182,34 @@ const Mallorca=(()=>{
     type[3]*=scale;
     const outline=(speedboat?Speedboats.hull(speedboat):Marinas.hullFor(model)).map(([x,y])=>[x*scale,y*scale]);
     const topSpeed=3.3*Math.sqrt(type[4]/1.15);
+    // Shipping routes around the island and across the Bay of Palma.
+    const routes=[
+      [[260,550],[760,340],[1250,220],[1850,15],[2360,310],[2600,650],[2520,1100],[2150,1530],[1740,1780],[1150,1720],[640,1470],[250,1240],[160,850]],
+      [[350,1400],[760,1370],[950,1260],[1000,1390],[910,1510],[610,1540]]
+    ].map(route=>route.map(([x,y])=>[x+offsetX,y+offsetY]));
+    function vessel(type,route,index,fraction,speed){
+      const [x,y]=route[index],[X,Y]=route[(index+1)%route.length];
+      return {type,drawType:[...type.slice(0,3),Math.min(56,type[3]),...type.slice(4)],
+        route,index,x:x+(X-x)*fraction,y:y+(Y-y)*fraction,a:Math.atan2(Y-y,X-x),speed};
+    }
+    const traffic=[
+      vessel(Marinas.fleet[5],routes[0],1,.4,58),vessel(Marinas.fleet[10],routes[0],4,.3,44),
+      vessel(Marinas.fleet[4],routes[0],6,.6,36),vessel(Marinas.fleet[7],routes[0],9,.4,48),
+      vessel(Marinas.fleet[6],routes[0],11,.5,52),vessel(Marinas.fleet[8],routes[1],1,.7,68),
+      vessel(Marinas.fleet[2],routes[1],4,.4,37)
+    ];
+    function moveTraffic(dt,ship){
+      for(const v of traffic){
+        const [x,y]=v.route[(v.index+1)%v.route.length],dx=x-v.x,dy=y-v.y,distance=Math.hypot(dx,dy);
+        const angle=Math.atan2(dy,dx),turn=Speedboats.angleDiff(angle,v.a);
+        v.a+=Speedboats.clamp(turn,-dt*1.6,dt*1.6);
+        if(Math.abs(turn)>.15)continue;
+        const step=Math.min(distance,v.speed*dt),nx=v.x+Math.cos(angle)*step,ny=v.y+Math.sin(angle)*step;
+        if([ship,...traffic.filter(b=>b!==v)].some(b=>Math.hypot(nx-b.x,ny-b.y)<60&&Math.hypot(nx-b.x,ny-b.y)<Math.hypot(v.x-b.x,v.y-b.y)))continue;
+        v.x=nx;v.y=ny;
+        if(distance<=step)v.index=(v.index+1)%v.route.length;
+      }
+    }
     let docked=null,burst=null,near=null;
     const distance=(s,p)=>Math.hypot(s.x-offsetX-p.x,s.y-offsetY-p.y);
     const find=s=>ports.find(p=>distance(s,p)<=34);
@@ -199,11 +227,22 @@ const Mallorca=(()=>{
           if(Math.abs(x-offsetX-wall[0][0])>200||Math.abs(y-offsetY-wall[0][1])>200)continue;
           const hit=contact(local,wall);if(hit)return hit;
         }
+        for(const v of traffic){
+          if(Math.hypot(x-v.x,y-v.y)>100)continue;
+          const cos=Math.cos(v.a),sin=Math.sin(v.a);
+          const poly=Marinas.hullFor(v.drawType).map(([a,b])=>[v.x+a*cos-b*sin,v.y+a*sin+b*cos]);
+          const hit=contact(player,poly);if(hit)return hit;
+        }
       },
       tick(dt,ship,reward){
+        moveTraffic(dt,ship);
         if(burst&&(burst.age+=dt)>1.6)burst=null;
         near=find(ship);
         if(docked&&distance(ship,docked)>65){docked=null;reward();}
+      },
+      inspectBoat(x,y,padding){
+        const boat=Marinas.inspectTraffic(traffic,x,y,padding);
+        return boat?{type:boat.type,status:'Unterwegs'}:null;
       },
       confirm(ship){
         const p=find(ship);
@@ -229,9 +268,17 @@ const Mallorca=(()=>{
           c.beginPath();c.arc(port.x,port.y,32,0,Math.PI*2);c.fill();
         }
         c.restore();drawReefs(c,true);
+        for(const boat of traffic){c.fillStyle='#b8e4de';c.beginPath();c.arc(boat.x,boat.y,15,0,Math.PI*2);c.fill();}
       },
       draw(c,ship,time,overview){
         chart(c,map,overview,visited);
+        for(const boat of traffic){
+          c.save();c.translate(boat.x,boat.y);c.rotate(boat.a);c.strokeStyle='#e3faff77';c.lineWidth=1.5;
+          for(const side of [-1,1]){
+            c.beginPath();c.moveTo(-boat.drawType[3]/2,side*4);c.lineTo(-boat.drawType[3]/2-23,side*10);c.stroke();
+          }
+          c.restore();Marinas.boat(c,boat,boat.drawType);
+        }
         if(overview){
           c.beginPath();c.arc(ship.x,ship.y,29,0,Math.PI*2);
           c.strokeStyle='#fff';c.lineWidth=6;c.stroke();
