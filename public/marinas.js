@@ -391,5 +391,5 @@ const Marinas=(()=>{
       parent.append(b);
     });
   }
-  return {create,choose,api,fleet,firework};
+  return {create,choose,api,fleet,firework,boat};
 })();

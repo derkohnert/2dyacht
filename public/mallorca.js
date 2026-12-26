@@ -1,0 +1,213 @@
+// North up. The bays and harbour entrances are widened for the game's hull scale.
+const Mallorca=(()=>{
+  const width=2880,height=1800;
+  const coast=[
+    [447,924],[481,862],[534,824],[601,796],[638,748],[696,736],[740,685],[800,683],
+    [842,632],[910,623],[960,576],[1004,571],[1020,524],[1050,540],[1085,498],
+    [1144,478],[1163,439],[1240,408],[1288,367],[1313,383],[1357,359],[1385,298],
+    [1458,289],[1509,232],[1558,254],[1606,193],[1632,212],[1710,181],[1810,139],
+    [1846,148],[1797,205],[1730,221],[1705,250],[1620,279],[1647,330],[1702,358],
+    [1771,336],[1844,288],[1891,303],[1857,362],[1801,386],[1788,438],[1754,483],
+    [1756,548],[1818,598],[1910,626],[1990,602],[2074,558],[2088,501],[2138,539],
+    [2144,594],[2198,616],[2215,665],[2277,676],[2304,724],[2360,735],[2398,780],
+    [2342,794],[2296,852],[2253,864],[2240,931],[2193,973],[2210,1003],[2145,1025],
+    [2080,1082],[2094,1114],[2011,1164],[1979,1232],[1922,1255],[1915,1317],
+    [1837,1356],[1862,1385],[1804,1410],[1766,1484],[1679,1527],[1634,1584],
+    [1555,1638],[1492,1591],[1458,1602],[1442,1549],[1388,1521],[1370,1482],
+    [1296,1456],[1210,1458],[1116,1432],[1060,1385],[1076,1320],[1101,1276],
+    [1122,1190],[1149,1139],[1101,1091],[1043,1050],[977,1002],[937,996],[896,1024],
+    [879,1078],[818,1094],[763,1131],[760,1188],[723,1241],[685,1196],[629,1201],
+    [647,1142],[599,1119],[571,1060],[533,1073],[505,1038],[481,1024],[473,980],[434,965]
+  ];
+  const dragonera=[[335,974],[347,905],[403,842],[381,905]];
+  // Quay root on the shoreline, outward bearing in degrees.
+  const ports=[
+    ['Palma',937,996,90],['Port d’Andratx',505,1038,145],
+    ['Port de Sóller',1050,540,-117],['Port de Pollença',1620,279,9],
+    ['Port d’Alcúdia',1788,438,21],['Porto Cristo',2080,1082,32],
+    ['Cala d’Or',1837,1356,40],['Colònia de Sant Jordi',1442,1549,140]
+  ].map(([name,x,y,angle])=>{
+    const a=angle*Math.PI/180,u=Math.cos(a),v=Math.sin(a);
+    const point=(d,w)=>[x+d*u-w*v,y+d*v+w*u];
+    const [cx,cy]=point(84,0);
+    return {name,x:cx,y:cy,point,quay:[point(-10,-7),point(42,-7),point(42,7),point(-10,7)]};
+  });
+  const towns=[
+    ['Palma',971,927,95],['Andratx',565,953,31],['Sóller',1092,607,38],
+    ['Pollença',1544,347,34],['Alcúdia',1730,410,27],['Porto Cristo',2017,1060,32],
+    ['Cala d’Or',1790,1322,30],['Ses Salines',1508,1509,35],['Inca',1402,620,50],
+    ['Manacor',1812,990,56],['Artà',2101,758,35],['Deià',976,653,20],
+    ['Valldemossa',870,741,26],['Llucmajor',1320,1094,39],['Santanyí',1653,1371,32],
+    ['Cala Ratjada',2290,760,25],['Magaluf',726,1123,26],['Can Picafort',1860,667,25]
+  ];
+  const lights={
+    Morgen:['#ffa36530','#ffcf8330','#fff2c2'],
+    Mittag:['#007cad19','#ffffdc05','#fff'],
+    Abend:['#cc4e5057','#74224766','#ffcd74'],
+    Nacht:['#001438c9','#051641c9','#ffdb83']
+  };
+  function path(c,points,closed=true){
+    c.beginPath();points.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));
+    if(closed)c.closePath();
+  }
+  function label(c,text,x,y,size,color='#fff',align='center'){
+    c.font='bold '+size+'px system-ui';c.textAlign=align;c.textBaseline='middle';
+    c.lineJoin='round';c.lineWidth=size*.28;c.strokeStyle='#092f40ed';
+    c.strokeText(text,x,y);c.fillStyle=color;c.fillText(text,x,y);
+  }
+  function terrain(light){
+    const map=document.createElement('canvas');map.width=width;map.height=height;
+    const c=map.getContext('2d'),[water,shade,glow]=lights[light];
+    let seed=873;
+    const rand=()=>((seed=seed*16807%2147483647)/2147483647);
+    c.fillStyle=water;c.fillRect(0,0,width,height);
+    c.lineJoin='round';
+    for(const island of [coast,dragonera]){
+      path(c,island);
+      for(const [w,color] of [[85,'#46ffe52f'],[40,'#68ffde55'],[15,'#f8e3ac']]){
+        c.lineWidth=w;c.strokeStyle=color;c.stroke();
+      }
+      c.fillStyle='#a5af69';c.fill();
+    }
+    c.save();path(c,coast);c.clip();
+    for(let i=0;i<3200;i++){
+      const x=rand()*width,y=rand()*height;
+      c.save();c.translate(x,y);c.rotate(Math.sin(x*.01)*.6);
+      c.fillStyle=['#d5b771','#eaca87','#7e9956','#729447','#b8bd73'][i%5];
+      c.fillRect(0,0,20+rand()*55,14+rand()*30);c.restore();
+    }
+    // Tramuntana ridge and the smaller eastern hills.
+    for(let i=0;i<640;i++){
+      const x=400+rand()*1850,y=x<1720?1260-x*.59+rand()*165:3100-x*1.05+rand()*128;
+      const r=20+rand()*58,g=c.createRadialGradient(x-12,y-12,2,x,y,r);
+      g.addColorStop(0,'#c7be98');g.addColorStop(.52,'#648454');g.addColorStop(1,'#33574300');
+      c.fillStyle=g;c.fillRect(x-r,y-r,2*r,2*r);
+    }
+    for(const route of [[1,16,0,12,11,2],[0,8,3,4,17,10,15],[0,9,5],[0,13,7,14,6,9,10],[2,8,9,14]]){
+      path(c,route.map(i=>towns[i].slice(1)),false);c.lineWidth=4;c.strokeStyle='#f9deaa';c.stroke();
+    }
+    const windows=[];
+    for(const [,x,y,r] of towns){
+      for(let i=0;i<r*2;i++){
+        const a=rand()*Math.PI*2,d=Math.sqrt(rand())*r;
+        const X=x+d*Math.cos(a),Y=y+d*Math.sin(a);
+        c.save();c.translate(X,Y);c.rotate(Math.sin(x)*.6);
+        c.fillStyle='#70573c';c.fillRect(2,3,11,8);
+        c.fillStyle='#fff0ce';c.fillRect(0,0,11,8);
+        c.fillStyle=i%3?'#cd7043':'#ecaa75';c.fillRect(1,1,9,5);
+        c.fillStyle='#ffcb9c';c.fillRect(1,2,9,1);
+        c.restore();if(i%3===0)windows.push([X,Y]);
+      }
+    }
+    c.restore();
+    for(const {quay,point} of ports){
+      path(c,quay);c.fillStyle='#b9804c';c.fill();c.strokeStyle='#654127';c.lineWidth=2;c.stroke();
+      for(let i=0;i<42;i+=6){path(c,[point(i,-6),point(i,6)],false);c.stroke();}
+    }
+    c.fillStyle=shade;c.fillRect(0,0,width,height);
+    if(light==='Nacht'||light==='Abend'){
+      c.fillStyle=glow;c.shadowBlur=7;c.shadowColor='#ffad39';
+      for(const [x,y] of windows)c.fillRect(x,y,3,2);
+      for(const {point} of ports)for(const d of [0,20,40])c.fillRect(...point(d,0),5,5);
+    }
+    return map;
+  }
+
+  function chart(c,map,overview,visited){
+    c.drawImage(map,0,0);
+    const size=overview?34:17;
+    for(const [text,x,y,angle] of [
+      ['Serra de Tramuntana',1270,486,-.42],['Pla de Mallorca',1510,862,0],
+      ['Llevant',2010,901,-.35],['Migjorn',1490,1260,0],['Cap de Formentor',1965,100,0],
+      ['Sa Dragonera',251,805,0],['Cap de ses Salines',1690,1694,0]
+    ]){
+      c.save();c.translate(x,y);c.rotate(angle);
+      label(c,text,0,0,size,'#ffeebc');c.restore();
+    }
+    if(!overview){
+      for(const [name,x,y] of towns)if(name!=='Palma')label(c,name,x,y,15);
+      label(c,'La Seu',979,971,16,'#ffe39e');
+      label(c,'Hotel La Residencia · El Olivo',983,678,14,'#ffe39e');
+      label(c,'Badia de Palma',969,1220,17,'#b3f8ff');
+      label(c,'Badia d’Alcúdia',1992,474,17,'#b3f8ff');
+    }else{
+      label(c,'MALLORCA',1430,951,59);
+      label(c,'Inca',1402,620,32);label(c,'Manacor',1812,990,32);
+    }
+    for(const p of ports){
+      const {x,y,name}=p,done=visited?.has(p),color=done?'#71ffbd':'#ffe184';
+      c.beginPath();c.arc(x,y,34,0,Math.PI*2);c.fillStyle='#06384a70';c.fill();
+      c.strokeStyle=color;c.lineWidth=overview?7:3;c.stroke();
+      const side=name==='Port de Sóller'||x<800?-1:x>1600||name==='Palma'?1:0;
+      label(c,(done?'✓ ':'')+name,x+side*48,y+(side?0:overview?64:52),size,color,side===1?'left':side?'right':'center');
+    }
+  }
+  // Narrow convex strips allow collision checks along the concave coast.
+  const walls=ports.map(p=>p.quay);
+  for(const island of [coast,dragonera])island.forEach(([x,y],i)=>{
+    const [X,Y]=island[(i+1)%island.length],k=4/Math.hypot(X-x,Y-y),u=(y-Y)*k,v=(X-x)*k;
+    walls.push([[x+u,y+v],[X+u,Y+v],[X-u,Y-v],[x-u,y-v]]);
+  });
+  function create({light}){
+    const type=Marinas.fleet[0],map=terrain(light),visited=new Set();
+    let docked=null,burst=null,near=null;
+    const distance=(s,p)=>Math.hypot(s.x-p.x,s.y-p.y);
+    const find=s=>ports.find(p=>distance(s,p)<=34);
+    return {
+      name:'Mallorca',light,topSpeed:3.3,turboSpeed:4.8,type,width,height,zoom:3,start:{x:948,y:1160},guests:0,
+      hull:()=>[[22,0],[13,7.5],[-22,7.5],[-22,-7.5],[13,-7.5]],
+      collision(player,contact){
+        const [x,y]=player[0];
+        for(const wall of walls){
+          if(Math.abs(x-wall[0][0])>200||Math.abs(y-wall[0][1])>200)continue;
+          const hit=contact(player,wall);if(hit)return hit;
+        }
+      },
+      tick(dt,ship,reward){
+        if(burst&&(burst.age+=dt)>1.6)burst=null;
+        near=find(ship);
+        if(docked&&distance(ship,docked)>65){docked=null;reward();}
+      },
+      confirm(ship){
+        const p=find(ship);
+        if(!p)return 'Zum Anlegen in einen Hafenring fahren.';
+        if(docked)return 'Schon angelegt · Weiterfahren';
+        if(Math.hypot(ship.v,ship.sway)>.5)return 'Bitte erst abbremsen.';
+        ship.v=ship.sway=ship.thrust=0;
+        docked=p;burst={x:p.x,y:p.y,age:0};
+        const complete=!visited.has(p)&&visited.size===ports.length-1;
+        visited.add(p);
+        return complete?'Alle Häfen besucht! Du kannst weiterfahren.':'Angelegt · '+p.name;
+      },
+      get task(){
+        return (docked?'Ablegen':near?'Anlegen · '+near.name:'Häfen in beliebiger Reihenfolge')+' · '+visited.size+'/'+ports.length;
+      },
+      draw(c,ship,time,overview){
+        chart(c,map,overview,visited);
+        if(overview){
+          c.beginPath();c.arc(ship.x,ship.y,29,0,Math.PI*2);
+          c.strokeStyle='#fff';c.lineWidth=6;c.stroke();
+        }
+        Marinas.boat(c,ship,type);
+        if(burst)Marinas.firework(c,burst);
+      }
+    };
+  }
+  function choose(parent,onStart){
+    const heading=document.createElement('h3'),button=document.createElement('button');
+    heading.textContent='Länder';button.innerHTML='Mallorca<small>Spanien · 8 Häfen</small>';
+    parent.append(heading,button);
+    const dialog=document.querySelector('#mallorca-dialog'),select=dialog.querySelector('select');
+    const preview=()=>{
+      const c=dialog.querySelector('canvas').getContext('2d');
+      c.setTransform(1/3,0,0,1/3,0,0);c.fillStyle='#176e84';c.fillRect(0,0,width,height);
+      chart(c,terrain(select.value),true);
+    };
+    select.onchange=preview;
+    button.onclick=()=>{dialog.showModal();dialog.scrollTop=0;preview();};
+    dialog.querySelector('#mallorca-start').onclick=()=>{
+      dialog.close();parent.close();onStart({mallorca:true,light:select.value});
+    };
+  }
+  return {choose,create};
+})();

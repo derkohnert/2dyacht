@@ -114,6 +114,10 @@
     harborChoice=null;speedChoice=choice;
     picker.value='l0';start();
   });
+  Mallorca.choose(destination,choice=>{
+    speedChoice=null;harborChoice=choice;
+    picker.value='l0';start();
+  });
   Marinas.choose(destination,()=>selectedDifficulty,choice=>{
     speedChoice=null;harborChoice=choice;selectedDifficulty=choice.difficulty;
     picker.value='l0';
@@ -613,12 +617,12 @@
     }
     if(marina){
       $('#level-name').textContent=marina.name;
-      $('#level-count').textContent=marina.parking?'Einparken':'Hafen-Taxi';
+      $('#level-count').textContent=marina.light||(marina.parking?'Einparken':'Hafen-Taxi');
       $('#objective').textContent=marina.task;
       $('#port-task').textContent=marina.task;
       $('#upgrade-title').textContent=marina.type[1];
       $('#upgrade-emblem').textContent='⚓';
-      $('#upgrade-foot').textContent=marina.parking?'Einparken':'Hafen-Taxi';
+      $('#upgrade-foot').textContent=marina.light||(marina.parking?'Einparken':'Hafen-Taxi');
       $('#upgrade-copy').textContent=marina.task;
       $('#upgrade-when').textContent='Eine Münze pro Abfahrt';
       $('#upgrade-progress').style.width='0';
@@ -662,7 +666,7 @@
   function resetLevel(){
     speedRun=speedChoice?Speedboats.create(speedChoice.index,speedChoice.type):null;
     $('#game-frame').classList.toggle('in-speed',!!speedRun);
-    marina=harborChoice?Marinas.create(harborChoice.port,harborChoice.type,harborChoice.parking,selectedDifficulty):null;
+    marina=harborChoice?.mallorca?Mallorca.create(harborChoice):harborChoice?Marinas.create(harborChoice.port,harborChoice.type,harborChoice.parking,selectedDifficulty):null;
     $('#game-frame').classList.toggle('in-port',!!marina);
     lastHud='';
     const current=level(),number=current.n+1;
@@ -2578,7 +2582,7 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
     }
     if(marina){
       drawClassicWater();
-      const magnification=zoomMode?zoomFactor:1;
+      const magnification=zoomMode?(marina.zoom??zoomFactor):1;
       const viewW=marina.width/magnification,viewH=marina.height/magnification;
       if(zoomMode===1){cameraX=ship.x;cameraY=ship.y;}
       if(zoomMode===2){
@@ -2588,7 +2592,7 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
       const left=Speedboats.clamp(cameraX-viewW/2,0,marina.width-viewW);
       const top=Speedboats.clamp(cameraY-viewH/2,0,marina.height-viewH);
       ctx.save();ctx.scale(W/viewW,H/viewH);ctx.translate(-left,-top);
-      drawWake();marina.draw(ctx,ship,time);ctx.restore();drawTransition();return;
+      drawWake();marina.draw(ctx,ship,time,!zoomMode);ctx.restore();drawTransition();return;
     }
     drawWater();
     const l=level(),light=harborLight(l);
@@ -3340,7 +3344,7 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
     const driveTarget=braking&&!kidsMode?0:throttle!==0?Math.abs(throttle):(turbo?.68:0),ramp=kidsMode?1400:ship.sport?220:big?680:290;ship.engineDir=throttle<0?-1:1;ship.thrust+=(driveTarget-ship.thrust)*Math.min(1,dt/ramp);
     if(ship.thrust>.005){ship.v+=ship.engineDir*(ship.sport?.00116:big?.00053:.00094)*dt*ship.thrust*(turbo?2.45:ship.engineDir<0?.65:1);if(turbo){ship.turbo=Math.max(0,ship.turbo-30*dt/1000);ship.turboWait=1900;}}if(!turbo&&ship.turbo<100){ship.turboWait=Math.max(0,ship.turboWait-dt);if(ship.turboWait===0)ship.turbo=Math.min(100,ship.turbo+16*dt/1000);}
     ship.sway+=(ship.rudderDamage?.32:1)*(ship.sideJet*agility*(big?.00072:.00062)+(ship.bowJet+ship.sternJet)*.00031)*dt;ship.sway*=Math.pow(.9968,dt/16);ship.v*=Math.pow(big?.9987:.9974,dt/16);
-    const topSpeed=marina?(turbo?2.3:1.55):turbo?4.73:ship.sport?4.35:big?4.2:3.28;
+    const topSpeed=marina?(turbo?marina.turboSpeed??2.3:marina.topSpeed??1.55):turbo?4.73:ship.sport?4.35:big?4.2:3.28;
     if(direct&&!braking){
       // Preserve world momentum while the hull turns.
       const response=1-Math.exp(-dt/((kidsMode?1800:ship.rudderDamage?1100:ship.sport?370:530)*(1+.55*swell)));
@@ -3700,7 +3704,7 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
   for(const name of ['wheel','gesturestart','gesturechange','touchmove']){
     document.addEventListener(name,e=>{
       if(!full())return;
-      if(e.target.closest?.('.overlay,#destinations,#fleet-dialog,#speed-dialog,#keys-dialog,#cargo-dialog,#restart-dialog,#repair-dialog:not(:has(#repair-stick.active))')&&!e.ctrlKey&&!name.startsWith('gesture')&&!(e.touches?.length>1))return;
+      if(e.target.closest?.('.overlay,#destinations,#mallorca-dialog,#fleet-dialog,#speed-dialog,#keys-dialog,#cargo-dialog,#restart-dialog,#repair-dialog:not(:has(#repair-stick.active))')&&!e.ctrlKey&&!name.startsWith('gesture')&&!(e.touches?.length>1))return;
       e.preventDefault();
     },{passive:false});
   }
