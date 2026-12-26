@@ -715,3 +715,27 @@ body.fullscreen-fallback{overflow:hidden}
 }
 
 #game-frame #right-stick .joystick-axis.nw,#game-frame #right-stick .joystick-axis.ne{font:900 16px/1 system-ui;text-shadow:.5px 0 currentColor,-.5px 0 currentColor}
+
+#speed-dialog{width:min(670px,96vw);max-height:92dvh;background:#113642;color:#fff4dc;border:1px solid #78b7ae;border-radius:16px;padding:14px;overflow:auto}
+#speed-dialog::backdrop{background:#031a20da}
+#speed-dialog form{display:flex;align-items:center;justify-content:space-between}
+#speed-dialog h2{margin:0;font:700 20px system-ui}
+#speed-dialog button{border:1px solid #537d85;border-radius:8px;color:#fff;background:#204953;padding:8px;cursor:pointer}
+#speed-dialog p{font:13px/1.45 system-ui;margin:10px 0}
+#speed-dialog #speed-map{display:block;width:100%;height:auto;max-height:42dvh;object-fit:contain;aspect-ratio:8/5;margin-top:8px;background:#206c7c;border:1px solid #6caca9;border-radius:8px}
+#speed-dialog .fleet-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+#speed-dialog .fleet-grid button{font:700 13px system-ui;padding:5px}
+#speed-dialog .fleet-grid canvas{width:min(100%,120px);height:auto;aspect-ratio:120/44;margin:auto}
+#speed-dialog button[aria-pressed=true],#speed-dialog #speed-start{background:#cfedca;color:#10373f}
+#speed-dialog #speed-start{position:sticky;bottom:0;width:100%;font-weight:700;min-height:42px;margin-top:10px}
+#game-frame.in-speed :is(#ship-scale,#weapon-shop,#weapon-status,#charge-value,#pick-cannon,#pick-torpedo,.special-ammo,#weapon-clock,#load,#dock-button,#level-code){display:none!important}
+#game-frame.in-speed .weapons :is(#aim-stick,#weapon-button,#fire-button),
+#game-frame.in-speed .resource-bars label:has(#charge-value){display:none!important}
+#game-frame.in-speed #zoom-button{display:block}
+
+#game-frame.in-speed #zoom-button{position:absolute;z-index:5;right:10px;top:10px;min-width:44px;min-height:44px;border:1px solid #a4d5c9;border-radius:10px;background:#123d4be8;color:#fff;font-size:21px;touch-action:manipulation}
+#game-frame.in-speed #zoom-button[aria-pressed=true]{background:#a55720}
+
+#game-frame.in-port #zoom-button{position:absolute;display:block;right:10px;top:10px;z-index:5;min-width:44px;min-height:44px;background:#123d4be8;border:1px solid #a4d5c9;border-radius:10px;color:#fff;font-size:21px}
+#game-frame.in-port #zoom-button[aria-pressed=true]{background:#a55720}
+#fleet-dialog label{display:inline-flex;align-items:center;gap:6px;margin:6px 6px 0 0;font:13px system-ui}
