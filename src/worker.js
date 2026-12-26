@@ -78,7 +78,7 @@ export default {
       const normalized=name.toLocaleLowerCase('de');
       const icon=captainIcon(name);
       return Response.json({
-        name:'Hafen-Taxi · '+name,short_name:name,lang:'de',
+        name:'Hafen-Taxi',short_name:'Hafen-Taxi',lang:'de',
         id:'/'+encodeURIComponent(normalized),start_url:start,scope:'/',display:'standalone',
         background_color:'#102e3a',theme_color:'#102e3a',
         icons:[192,512].map(size=>({src:'/assets/'+icon+'-'+size+'.png',sizes:size+'x'+size,type:'image/png',purpose:'any'}))

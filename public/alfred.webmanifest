@@ -1,6 +1,6 @@
 {
-  "name": "Hafen-Taxi · Alfred",
-  "short_name": "Alfred",
+  "name": "Hafen-Taxi",
+  "short_name": "Hafen-Taxi",
   "lang": "de",
   "id": "/alfred",
   "start_url": "/alfred",
