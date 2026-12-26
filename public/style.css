@@ -667,3 +667,20 @@ body.fullscreen-fallback{overflow:hidden}
 #right-stick .kids-right .diagonal{line-height:1}
 #right-stick.kids-right .nw,#right-stick.kids-right .ne{top:16%}
 #right-stick.kids-right .sw,#right-stick.kids-right .se{bottom:22%}
+
+#right-stick .diagonal{font-weight:900;font-size:15px}
+#right-stick.kids-right .nw,#right-stick.kids-right .ne{top:29%}
+#right-stick.kids-right .sw,#right-stick.kids-right .se{bottom:29%}
+@media (orientation:portrait) and (max-width:820px){
+  #game-frame .arsenal{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:4px;padding:4px}
+  #game-frame .arsenal :is(#kids,#dual,#keys-button,#game-difficulty,.tempo-tools){order:-2;margin:0;white-space:nowrap;min-width:0}
+  #game-frame .arsenal .tempo-tools{display:flex;gap:3px;flex:0 1 auto}
+  #game-frame .arsenal :is(#kids,#dual,#game-difficulty){font-size:9px;padding:3px}
+  #game-frame .arsenal #screen-button{font-size:0;padding:3px}
+  #game-frame .arsenal #screen-button::first-letter{font-size:13px}
+  #game-frame .arsenal #tempo-value{font-size:9px;min-width:0}
+  #game-frame .arsenal .tempo button{padding:2px;min-width:20px}
+  #game-frame .arsenal :is(#pick-cannon,#pick-cannon-special,#pick-torpedo,#pick-torpedo-special){order:0}
+  #game-frame .arsenal #weapon-clock{order:1;flex:0 1 auto;text-align:right;min-width:0}
+  #game-frame .arsenal #kids{margin-left:0}
+}
