@@ -164,16 +164,13 @@
   let passengerCount = 0, routeStage=0, lostPassengers=[], ship = {x:150,y:450,a:-.35,v:0,sway:0,energy:2,turbo:100,cannon:3,torpedo:2};
   const joystick = {x:0,y:0,pointerId:null};
   const coinReward=5,repairCost=5,repairDuration=10,repairRequired=.75;
-  let coins=0,repairOffered=false,repairChallenge=null,repairAttempts=0,repairWon=false;
+  let coins=CaptainProfile.balance().coins,totalPoints=CaptainProfile.balance().points,repairOffered=false,repairChallenge=null,repairAttempts=0,repairWon=false;
   let repairLevel=-1;
   const repairPrice=()=>repairCost*(repairAttempts?2:1);
   const specialAmmo={cannon:0,torpedo:0};
   try{const saved=JSON.parse(localStorage.getItem("harbor.specialAmmo")||"{}");for(const key of Object.keys(specialAmmo))if(Number.isSafeInteger(saved[key])&&saved[key]>=0)specialAmmo[key]=saved[key];}catch{}
   let enemyAttackReadyAt=0,lastAttackingEnemy=null;
-  try{
-    const saved=Number(localStorage.getItem('harbor.coins'));
-    if(Number.isSafeInteger(saved)&&saved>=0)coins=saved;
-  }catch{}
+
   const repairDialog=$('#repair-dialog');
   const repairCanvas=$('#repair-track'),repairContext=repairCanvas.getContext('2d');
   const repairStick={x:0,y:0,pointerId:null};
@@ -185,11 +182,12 @@
     $('#coin-count').textContent=coins.toLocaleString('de-DE');
     $('#repair-coins').textContent=coins.toLocaleString('de-DE');
   }
-  function changeCoins(delta){
-    coins=Math.max(0,Math.min(Number.MAX_SAFE_INTEGER,coins+delta));
-    try{localStorage.setItem('harbor.coins',String(coins));}catch{}
-    showCoins();
-  }
+  function changeCoins(delta){CaptainProfile.add(0,delta);}
+  function changeScore(delta){score+=delta;CaptainProfile.add(delta,0);}
+  window.addEventListener('captain-balance',event=>{
+    coins=event.detail.coins;totalPoints=event.detail.points;showCoins();
+    $('#score').textContent=String(totalPoints).padStart(4,'0');
+  });
   let turboHeld=false,fireHeld=false,chargingAt=0,weaponMode='cannon',weaponSpecial=false,weaponAngle=0,score=0,boarding=null,transition=null,sinkingElapsed=0,enemies=[],projectiles=[],effects=[],wakeTrail=[];
   let soundOn = true, musicOn = false, audio = null, musicTimer = null, musicStep=0,aimVisibleUntil=0;
   const level = () => levels[levelIndex];
@@ -603,7 +601,7 @@
       button.title=button.disabled?'Ab Level '+(unlock+1):button.getAttribute('aria-label');
     }
     weaponHud();
-    $('#level-name').textContent=l.name.replace(/ · (Entspannt|Geübt|Profi)$/,'')+' · '+difficultyNames[selectedDifficulty];$('#level-count').textContent=l.mission!==undefined?'Sonderfahrt '+(l.mission+1):l.course!==undefined?'Parcours '+(l.course+1)+' / '+courses.length:`${l.n+1} / 20`;$('#level-code').textContent=l.mission===undefined&&l.n>0?`CODE FÜR LEVEL ${l.n}: ${levelCode(levels[levelIndex-1])}`:'';updateLoad(l);$('#objective').textContent=lostPassengers.length?(l.freight?'Verlorene Ladung langsam anfahren!':'Rettungsring langsam anfahren!'):l.freight?freightObjective():l.training?l.text:routeStage===0?l.text:l.via&&routeStage===1?'Alle an Bord – weiter zum Zwischenstopp B!':l.via&&routeStage===2?'Zwischenstopp erledigt – weiter zum Ziel C!':'Alle an Bord – zum Zielsteg!';$('#timer').textContent=`${String(Math.floor(time/60)).padStart(2,'0')}:${String(Math.floor(time%60)).padStart(2,'0')}`;$('#score').textContent=String(score).padStart(4,'0');$('#damage-label').textContent=ship.rudderDamage?'RUDER DEFEKT':'SCHADEN';$('#energy-value').textContent=Math.round(100-ship.energy*50)+'%';$('#energy-fill').style.width=`${100-ship.energy*50}%`;$('#turbo-value').textContent=`${Math.ceil(ship.turbo)}%`;$('#turbo-fill').style.width=`${ship.turbo}%`;const cannonUnlocked=l.n>=4,torpedoUnlocked=l.n>=7;$('#weapon-status').textContent=!cannonUnlocked?'KANONE · AB LEVEL 5':weaponLabel(weaponMode,weaponSpecial).toUpperCase()+' · '+ammoCount(weaponMode);$('#charge-value').textContent=`${Math.round((fireHeld?Math.min(1,(time*1000-chargingAt)/1800):0)*100)}%`;$('#charge-fill').style.width=$('#charge-value').textContent;$('#weapon-button').querySelector('span').textContent=weaponLabel(weaponMode,weaponSpecial).toUpperCase();$('#fire-button').querySelector('span').textContent='SCHIESSEN';updateUpgradePanel();
+    $('#level-name').textContent=l.name.replace(/ · (Entspannt|Geübt|Profi)$/,'')+' · '+difficultyNames[selectedDifficulty];$('#level-count').textContent=l.mission!==undefined?'Sonderfahrt '+(l.mission+1):l.course!==undefined?'Parcours '+(l.course+1)+' / '+courses.length:`${l.n+1} / 20`;$('#level-code').textContent=l.mission===undefined&&l.n>0?`CODE FÜR LEVEL ${l.n}: ${levelCode(levels[levelIndex-1])}`:'';updateLoad(l);$('#objective').textContent=lostPassengers.length?(l.freight?'Verlorene Ladung langsam anfahren!':'Rettungsring langsam anfahren!'):l.freight?freightObjective():l.training?l.text:routeStage===0?l.text:l.via&&routeStage===1?'Alle an Bord – weiter zum Zwischenstopp B!':l.via&&routeStage===2?'Zwischenstopp erledigt – weiter zum Ziel C!':'Alle an Bord – zum Zielsteg!';$('#timer').textContent=`${String(Math.floor(time/60)).padStart(2,'0')}:${String(Math.floor(time%60)).padStart(2,'0')}`;$('#score').textContent=String(totalPoints).padStart(4,'0');$('#damage-label').textContent=ship.rudderDamage?'RUDER DEFEKT':'SCHADEN';$('#energy-value').textContent=Math.round(100-ship.energy*50)+'%';$('#energy-fill').style.width=`${100-ship.energy*50}%`;$('#turbo-value').textContent=`${Math.ceil(ship.turbo)}%`;$('#turbo-fill').style.width=`${ship.turbo}%`;const cannonUnlocked=l.n>=4,torpedoUnlocked=l.n>=7;$('#weapon-status').textContent=!cannonUnlocked?'KANONE · AB LEVEL 5':weaponLabel(weaponMode,weaponSpecial).toUpperCase()+' · '+ammoCount(weaponMode);$('#charge-value').textContent=`${Math.round((fireHeld?Math.min(1,(time*1000-chargingAt)/1800):0)*100)}%`;$('#charge-fill').style.width=$('#charge-value').textContent;$('#weapon-button').querySelector('span').textContent=weaponLabel(weaponMode,weaponSpecial).toUpperCase();$('#fire-button').querySelector('span').textContent='SCHIESSEN';updateUpgradePanel();
     if(speedRun){
       $('#level-name').textContent=speedRun.route.name;
       $('#level-count').textContent='Speedboot';
@@ -629,7 +627,7 @@
     }
   }
   function beginTransition(){const from=document.createElement('canvas');from.width=canvas.width;from.height=canvas.height;from.getContext('2d').drawImage(canvas,0,0);transition={image:from,elapsed:0,duration:1250};}
-  function start(){if(soundOn)enableAudio();const entry=$('#level-code-input').value.trim().toUpperCase();if(picker.value.startsWith('m'))levelIndex=missionStart+selectedDifficulty*missions.length+Number(picker.value.slice(1));else if(picker.value.startsWith('l'))levelIndex=selectedDifficulty*20+Number(picker.value.slice(1));else if(picker.value!=='')levelIndex=courseStart+selectedDifficulty*courses.length+Number(picker.value);else if(entry){const match=entry.match(/^HT-([EGP])-(\d{2})$/),d=match?['E','G','P'].indexOf(match[1]):-1,n=match?Number(match[2]):-1;if(d<0||n<1||n>20){$('#code-feedback').textContent='Code nicht erkannt. Beispiel: HT-E-04';$('#code-feedback').classList.add('error');$('#code-feedback').classList.add('visible');return;}selectedDifficulty=d;levelIndex=d*20+n-1;document.querySelectorAll('[data-difficulty]').forEach(b=>b.classList.toggle('selected',Number(b.dataset.difficulty)===d));}
+  function start(){CaptainProfile.select();if(soundOn)enableAudio();const entry=$('#level-code-input').value.trim().toUpperCase();if(picker.value.startsWith('m'))levelIndex=missionStart+selectedDifficulty*missions.length+Number(picker.value.slice(1));else if(picker.value.startsWith('l'))levelIndex=selectedDifficulty*20+Number(picker.value.slice(1));else if(picker.value!=='')levelIndex=courseStart+selectedDifficulty*courses.length+Number(picker.value);else if(entry){const match=entry.match(/^HT-([EGP])-(\d{2})$/),d=match?['E','G','P'].indexOf(match[1]):-1,n=match?Number(match[2]):-1;if(d<0||n<1||n>20){$('#code-feedback').textContent='Code nicht erkannt. Beispiel: HT-E-04';$('#code-feedback').classList.add('error');$('#code-feedback').classList.add('visible');return;}selectedDifficulty=d;levelIndex=d*20+n-1;document.querySelectorAll('[data-difficulty]').forEach(b=>b.classList.toggle('selected',Number(b.dataset.difficulty)===d));}
     else levelIndex=selectedDifficulty*20;
     if(firstDeparture){
       firstDeparture=false;
@@ -2934,8 +2932,8 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
     if(base.hp<=0){
       base.alive=false;
       effects.push({x:base.x+27,y:base.y+8,kind:'debris',life:1600,power:1});
-      if(!shot.hostile){score+=250;message('Feindliches Gebäude zerstört · +250 Punkte');}
-    }else if(!shot.hostile){score+=40;message('Gebäude getroffen · noch ein Treffer!');}
+      if(!shot.hostile){changeScore(250);message('Feindliches Gebäude zerstört · +250 Punkte');}
+    }else if(!shot.hostile){changeScore(40);message('Gebäude getroffen · noch ein Treffer!');}
     updateHud();
   }
   function cannonLandImpact(p,x,y){
@@ -3016,7 +3014,7 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
         boat.shotClock=Math.max(boat.shotClock,4000);
       }
       if(credit){
-        ship.cheerUntil=time+2;ship.panicUntil=0;react('cheer');score+=boat.alive?25:150;
+        ship.cheerUntil=time+2;ship.panicUntil=0;react('cheer');changeScore(boat.alive?25:150);
         if(mode==='playing')message(boat.alive?'Gegnerboot getroffen!':'Gegnerboot versenkt · +150 Punkte');
       }
     }
@@ -3096,7 +3094,7 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
           hitBuilding(base,p);blast(p.x,p.y,'blast',Math.max(.7,p.power));struck=true;break;
         }
       }
-      if(!struck&&p.kind==='cannon'){const rockIndex=level().rocks.findIndex(([x,y,r])=>Math.hypot(p.x-x,p.y-y)<r+7);if(rockIndex>=0){const [x,y]=level().rocks.splice(rockIndex,1)[0];effects.push({x,y,kind:'debris',life:1100,power:.8});score+=35;message('Felsen gesprengt · +35 Punkte');jingle('impact');struck=true;}if(!struck){const buoyIndex=level().buoys.findIndex(([x,y])=>Math.hypot(p.x-x,p.y-y)<13);if(buoyIndex>=0){const [x,y]=level().buoys.splice(buoyIndex,1)[0];effects.push({x,y,kind:'splash',life:750,power:.8});score+=20;message('Boje zerstört · +20 Punkte');struck=true;}}}
+      if(!struck&&p.kind==='cannon'){const rockIndex=level().rocks.findIndex(([x,y,r])=>Math.hypot(p.x-x,p.y-y)<r+7);if(rockIndex>=0){const [x,y]=level().rocks.splice(rockIndex,1)[0];effects.push({x,y,kind:'debris',life:1100,power:.8});changeScore(35);message('Felsen gesprengt · +35 Punkte');jingle('impact');struck=true;}if(!struck){const buoyIndex=level().buoys.findIndex(([x,y])=>Math.hypot(p.x-x,p.y-y)<13);if(buoyIndex>=0){const [x,y]=level().buoys.splice(buoyIndex,1)[0];effects.push({x,y,kind:'splash',life:750,power:.8});changeScore(20);message('Boje zerstört · +20 Punkte');struck=true;}}}
       if(!struck)for(const enemy of enemies){
         if(!enemy.alive)continue;
         const hull=enemyHull(enemy);
@@ -3378,7 +3376,7 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
   }
   function tickMarina(dt){
     marina.tick(dt/1000,ship,()=>{
-      changeCoins(1);score+=10;tone(740,.12);message('+1 Münze · '+marina.task);
+      changeCoins(1);changeScore(10);tone(740,.12);message('+1 Münze · '+marina.task);
     });
   }
   function update(dt){if($('#speed-dialog').open)return;anim+=dt;if(transition){transition.elapsed+=dt;if(transition.elapsed>=transition.duration){

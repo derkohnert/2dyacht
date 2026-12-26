@@ -1,26 +1,82 @@
 (() => {
   const key = 'hafen-taxi-captain';
   const field = document.getElementById('captain-name');
+  const normal = name => (name.trim() || 'Klaus').normalize('NFC').toLocaleLowerCase('de');
   try { field.value = localStorage.getItem(key)?.trim() || 'Klaus'; } catch {}
 
   function showCaptain() {
-    const klaus = (field.value.trim() || 'Klaus').toLowerCase() === 'klaus';
-    if (document.documentElement.classList.contains('classic') === !klaus) return;
-    document.documentElement.classList.toggle('classic', !klaus);
+    const name=normal(field.value), klaus=name==='klaus', alfred=name==='alfred';
+    document.documentElement.classList.toggle('classic', !klaus&&!alfred);
+    document.documentElement.classList.toggle('alfred', alfred);
     const icon = klaus ? 'klaus' : 'app-icon';
     document.querySelector('link[rel="icon"]').href = './assets/' + icon + '-48.png';
     document.querySelector('link[rel="apple-touch-icon"]').href = './assets/' + icon + '-180.png';
     document.querySelector('link[rel="manifest"]').href = klaus ? './manifest.webmanifest' : './classic.webmanifest';
   }
 
-  showCaptain();
+  let name=normal(field.value), profiles={};
+  try { profiles=JSON.parse(localStorage.getItem('harbor.captains')||'{}'); } catch {}
+  const busy=new Set();
+  function profile(n){
+    if(!Object.hasOwn(profiles,n))Object.defineProperty(profiles,n,{value:{points:0,coins:0,pending:[]},enumerable:true,writable:true});
+    return profiles[n];
+  }
+  try{
+    const legacy=Number(localStorage.getItem('harbor.coins'));
+    if(!Object.hasOwn(profiles,name)&&Number.isSafeInteger(legacy)&&legacy>0){
+      const p=profile(name);p.seed=legacy;p.coins=legacy;
+    }
+  }catch{}
+  function save(){
+    try{localStorage.setItem('harbor.captains',JSON.stringify(profiles));localStorage.removeItem('harbor.coins');}catch{}
+  }
+  function balance(){
+    const p=profile(name);
+    return p.pending.reduce((b,e)=>({points:b.points+e.points,coins:Math.max(0,b.coins+e.coins)}),{points:p.points,coins:p.coins});
+  }
+  function notify(){
+    const b=balance();
+    document.getElementById('captain-balance').textContent=b.points.toLocaleString('de-DE')+' Punkte · '+b.coins.toLocaleString('de-DE')+' Münzen';
+    window.dispatchEvent(new CustomEvent('captain-balance',{detail:b}));
+  }
+  async function sync(n){
+    if(busy.has(n))return;
+    busy.add(n);
+    const p=profile(n);
+    try{
+      do{
+        const event=p.pending[0];
+        const res=await fetch('/api/captain',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:n,seed:p.seed??0,...event}),keepalive:true});
+        if(!res.ok)throw Error('Spielstand offline');
+        const b=await res.json();
+        if(!Number.isSafeInteger(b.points)||!Number.isSafeInteger(b.coins))throw Error('Ungültiger Spielstand');
+        p.points=b.points;p.coins=b.coins;delete p.seed;
+        if(event)p.pending.shift();
+        save();if(n===name)notify();
+      }while(p.pending.length);
+    }catch{}finally{busy.delete(n);}
+  }
+  function select(){
+    const next=normal(field.value);
+    if(next!==name){name=next;notify();}
+    try{localStorage.setItem(key,field.value.trim()||'Klaus');}catch{}
+    sync(name);
+  }
+  window.CaptainProfile={
+    balance,select,
+    add(points,coins){
+      profile(name).pending.push({id:crypto.randomUUID(),points,coins});
+      save();notify();sync(name);
+    }
+  };
+  showCaptain();save();notify();sync(name);
+  for(const n of Object.keys(profiles))if(profiles[n].pending.length)sync(n);
+  window.addEventListener('online',()=>{for(const n of Object.keys(profiles))sync(n);});
+  setInterval(()=>{for(const n of Object.keys(profiles))if(n===name||profiles[n].pending.length)sync(n);},15000);
   field.addEventListener('focus', () => field.select());
-  field.addEventListener('input', () => {
-    showCaptain();
-    try { localStorage.setItem(key, field.value.trim()); } catch {}
-  });
-  field.addEventListener('blur', () => { field.value = field.value.trim() || 'Klaus'; });
+  field.addEventListener('input', showCaptain);
+  field.addEventListener('blur', () => { field.value = field.value.trim() || 'Klaus';select(); });
   field.addEventListener('keydown', event => {
-    if (event.key === 'Enter' && !event.isComposing) field.blur();
+    if (event.key === 'Enter' && !event.isComposing){event.preventDefault();field.blur();}
   });
 })();
