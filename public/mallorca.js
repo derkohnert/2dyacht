@@ -77,10 +77,10 @@ const Mallorca=(()=>{
   }
   function terrain(light){
     const map=document.createElement('canvas');map.width=islandWidth;map.height=islandHeight;
-    const c=map.getContext('2d'),[water,shade,glow]=lights[light];
+    const c=map.getContext('2d'),[,shade,glow]=lights[light];
+    map.light=light;
     let seed=873;
     const rand=()=>((seed=seed*16807%2147483647)/2147483647);
-    c.fillStyle=water;c.fillRect(0,0,islandWidth,islandHeight);
     c.lineJoin='round';
     for(const island of [coast,dragonera]){
       path(c,island);
@@ -124,7 +124,7 @@ const Mallorca=(()=>{
       path(c,quay);c.fillStyle='#b9804c';c.fill();c.strokeStyle='#654127';c.lineWidth=2;c.stroke();
       for(let i=0;i<42;i+=6){path(c,[point(i,-6),point(i,6)],false);c.stroke();}
     }
-    c.fillStyle=shade;c.fillRect(0,0,islandWidth,islandHeight);
+    c.save();path(c,coast);c.clip();c.fillStyle=shade;c.fillRect(0,0,islandWidth,islandHeight);c.restore();
     if(light==='Nacht'||light==='Abend'){
       c.fillStyle=glow;c.shadowBlur=7;c.shadowColor='#ffad39';
       for(const [x,y] of windows)c.fillRect(x,y,3,2);
@@ -134,6 +134,9 @@ const Mallorca=(()=>{
   }
 
   function chart(c,map,overview,visited){
+    const [water,shade]=lights[map.light];
+    c.fillStyle=water;c.fillRect(0,0,width,height);
+    c.fillStyle=shade;c.fillRect(0,0,width,height);
     c.drawImage(map,offsetX,offsetY);
     c.save();c.translate(offsetX,offsetY);
     const size=overview?34:17;

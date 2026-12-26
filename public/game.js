@@ -1024,7 +1024,8 @@
     boat.lastImpact=time;
     if(boat===ship)navigator.vibrate?.(Math.round(45+Math.min(130,impact*65)));
     const difficulty=boat===ship?[.8,1,1.3][selectedDifficulty]:1;
-    const damage=Math.min(.65,(.025+.075*impact+.025*impact*impact)*difficulty);
+    const multiplier=boat===ship&&speedRun?1.8:1;
+    const damage=Math.min(speedRun&&boat===ship?1:.65,(.025+.075*impact+.025*impact*impact)*difficulty*multiplier);
     if(marina)return;
     hurt(boat,damage,point);
     if(boat===ship&&mode==='playing'&&(passengerCount||freightUsed())&&impact>.85&&
@@ -3340,6 +3341,14 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
     ship.waveTime=(ship.waveTime??0)+seconds;
     const rough=(speedRun?.waveAt(ship.x,ship.y)??0)*(1-.94*ship.lift);
     ship.waveRoll=Math.sin(ship.waveTime*5)*rough;
+    if(type.offshore){
+      const speedFactor=Speedboats.clamp((fraction-.4)/.6,0,1);
+      const wave=(1+Math.sin(ship.waveTime*2.7+ship.x*.006+ship.y*.004))/2;
+      const targetRise=speedFactor*(.22+.35*wave+.3*rough*wave);
+      ship.bowRise+=(targetRise-(ship.bowRise??0))*(1-Math.exp(-seconds*2.5));
+      const targetHop=speedFactor*(.08+.55*rough)*Math.max(0,Math.sin(ship.waveTime*3.2+ship.x*.004))**4;
+      ship.hop+=(targetHop-(ship.hop??0))*(1-Math.exp(-seconds*5));
+    }
     const grip=(1+.22*ship.lift)*(1-.48*rough);
     const oldAngle=ship.a;
     const steering=direct&&!braking

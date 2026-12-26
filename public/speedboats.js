@@ -19,7 +19,7 @@ const Speedboats=(()=>{
   }
   const boats=[
     {name:'Sportboot',category:'Wendig',length:70,width:27,max:9,accel:1.55,turn:1.8,color:'#ffad55'},
-    {name:'Offshore-Racer',category:'Rennboot',length:92,width:31,max:11.5,accel:1.75,turn:1.45,color:'#ec6363'},
+    {name:'Offshore-Racer',category:'Rennboot',length:92,width:31,max:11.5,accel:1.75,turn:1.45,color:'#ec6363',offshore:true},
     {name:'Hydro-Gleiter',category:'Gleitboot',length:94,width:37,max:14.5,accel:1.85,turn:1.32,color:'#78e5db',glider:true}
   ];
   const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
@@ -34,7 +34,8 @@ const Speedboats=(()=>{
     const l=type.length/2,w=type.width/2;
     // The displaced shadow and widening gap make the raised hull readable from above.
     c.fillStyle='rgba(3,28,40,.34)';
-    c.beginPath();c.ellipse(-3+lift*6,7+lift*17,l*.94,w*.83,0,0,Math.PI*2);c.fill();
+    const hop=type.offshore?(ship.hop??0):0;
+    c.beginPath();c.ellipse(-3+lift*6,7+lift*17+hop*5,l*.94,w*.83,0,0,Math.PI*2);c.fill();
     if(type.glider){
       // Two submerged propulsion pods and foil supports remain behind the lifted hull.
       for(const side of [-1,1]){
@@ -61,6 +62,11 @@ const Speedboats=(()=>{
     }
     c.translate(0,-lift*16+(ship.waveRoll??0)*5);
     c.rotate((ship.waveRoll??0)*.09);
+    if(type.offshore){
+      c.translate(0,-hop*5);
+      // Shortening the bow around the stern suggests pitch in a top-down view.
+      c.translate(-l,0);c.scale(1-(ship.bowRise??0)*.14,1);c.translate(l,0);
+    }
     if(type.glider){
       c.strokeStyle='#9caeb1';c.lineWidth=3;
       c.beginPath();c.moveTo(-l*.58,-w*.5);c.lineTo(-l*.64,-w-5);
