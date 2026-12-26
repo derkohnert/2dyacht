@@ -61,21 +61,49 @@ export class Fleet {
   }
 }
 
+function validCaptainName(value){
+  return value&&value.length<=24&&/^[\p{L}\p{M}][\p{L}\p{M} '\u2019-]*$/u.test(value);
+}
+function captainIcon(name){
+  const normalized=name.toLocaleLowerCase('de');
+  return ['alfred','klaus','christian'].includes(normalized)?normalized:'app-icon';
+}
 export default {
-  fetch(request,env) {
+  async fetch(request,env) {
     const url=new URL(request.url);
     if(url.pathname==='/api/manifest'){
       const name=(url.searchParams.get('name')||'').trim().normalize('NFC');
-      if(!name||name.length>24||!/^[\p{L}\p{M}][\p{L}\p{M} '\u2019-]*$/u.test(name))return json({error:'Ungültiger Vorname'},400);
+      if(!validCaptainName(name))return json({error:'Ungültiger Vorname'},400);
       const start='/'+encodeURIComponent(name);
       const normalized=name.toLocaleLowerCase('de');
-      const icon=['alfred','klaus','christian'].includes(normalized)?normalized:'app-icon';
+      const icon=captainIcon(name);
       return Response.json({
         name:'Hafen-Taxi · '+name,short_name:name,lang:'de',
         id:'/'+encodeURIComponent(normalized),start_url:start,scope:'/',display:'standalone',
         background_color:'#102e3a',theme_color:'#102e3a',
         icons:[192,512].map(size=>({src:'/assets/'+icon+'-'+size+'.png',sizes:size+'x'+size,type:'image/png',purpose:'any'}))
       },{headers:{'Content-Type':'application/manifest+json','Cache-Control':'no-store'}});
+    }
+    if(request.method==='GET'){
+      const parts=url.pathname.split('/').filter(Boolean);
+      let name='';
+      try{if(parts.length===1)name=decodeURIComponent(parts[0]).trim().normalize('NFC');}catch{}
+      if(validCaptainName(name)){
+        const home=new URL('/',url);
+        const response=await env.ASSETS.fetch(new Request(home,request));
+        if(response.ok&&response.headers.get('Content-Type')?.includes('text/html')){
+          const icon=captainIcon(name);
+          const html=(await response.text())
+            .replace(/(<link rel="manifest" href=")[^"]+/, '$1/api/manifest?name='+encodeURIComponent(name))
+            .replace(/(<link rel="icon"[^>]*href=")[^"]+/, '$1/assets/'+icon+'-48.png')
+            .replace(/(<link rel="apple-touch-icon"[^>]*href=")[^"]+/, '$1/assets/'+icon+'-180.png');
+          const headers=new Headers(response.headers);
+          for(const header of ['Content-Length','Content-Encoding','ETag','Last-Modified'])headers.delete(header);
+          headers.set('Cache-Control','no-store');
+          return new Response(html,{status:response.status,headers});
+        }
+        return response;
+      }
     }
     if(url.pathname!=='/api/fleet'&&url.pathname!=='/api/captain')return env.ASSETS.fetch(request);
     if(request.method!=='GET'&&(request.method!=='POST'||request.headers.get('Origin')!==url.origin||

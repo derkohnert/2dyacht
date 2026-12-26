@@ -75,6 +75,11 @@
     const next=normal(field.value);
     if(next!==name){name=next;notify();}
     try{localStorage.setItem(key,field.value.trim()||'Klaus');}catch{}
+    const displayName=(field.value.trim()||'Klaus').normalize('NFC');
+    if(displayName.length<=24&&/^[\p{L}\p{M}][\p{L}\p{M} '\u2019-]*$/u.test(displayName)){
+      const path='/'+encodeURIComponent(displayName);
+      if(location.pathname!==path)history.replaceState(history.state,'',path+location.search+location.hash);
+    }
     sync(name);
   }
   window.CaptainProfile={
