@@ -167,6 +167,8 @@ body.fullscreen-fallback{overflow:hidden}
 }
 
 #course,#back-menu{display:block;width:100%;margin:10px auto 0;padding:8px 10px;border:1px solid #90cdb888;border-radius:9px;background:#113943;color:#fff4d8;font:600 13px system-ui;cursor:pointer}
+#replay-level:not([hidden]){display:block;width:100%;margin:8px auto 0;padding:10px;border:1px solid #90cdb8;border-radius:8px;background:#214c56;color:#fff4dc;font:700 14px system-ui;cursor:pointer}
+#replay-level[hidden]{display:none}
 .welcome #back-menu,.welcome.parcours .code-entry,.welcome.parcours #code-feedback{display:none}
 
 #energy-fill{background:linear-gradient(90deg,#ff8775,#ec343d)}

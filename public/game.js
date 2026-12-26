@@ -512,7 +512,7 @@
     document.querySelectorAll('[data-difficulty]').forEach(b=>b.classList.toggle('selected',Number(b.dataset.difficulty)===selectedDifficulty));
   }
   const upgrades=[{level:5,title:'Deckkanone',icon:'◉',copy:'Kugel laden, Zielrichtung wählen und mit gehaltener Taste die Schusskraft dosieren.'},{level:8,title:'Torpedos & Gegner',icon:'◈',copy:'Torpedos fliegen direkt in die gewählte Richtung. Gegnerboote tauchen im Hafen auf.'},{level:10,title:'Gezeitenströmung',icon:'≋',copy:'In Teilen des Hafens ziehen sanfte Strömungen dein Boot sichtbar mit.'},{level:11,title:'Frachtaufträge',icon:'▧',copy:'Kisten und Fahrgäste brauchen Ladeplätze. Plane Lieferungen und wähle, welche Ladung zuerst mitfährt.'},{level:12,title:'Gegnerisches Feuer',icon:'⌖',copy:'Gegner nehmen dich sichtbar ins Visier und eröffnen nach einer Warnphase das Feuer.'},{level:14,title:'Feindtorpedos',icon:'➤',copy:'Nach zwei Kanonenschüssen wechseln Gegner auf Torpedos.'},{level:15,title:'Schwerer Torpedo',icon:'➤',copy:'Eine breitere, wirkungsvollere Torpedoausführung kommt in die Rohre.'},{level:16,title:'Angriffswellen',icon:'✦',copy:'Mehr Gegner patrouillieren und richten ihre Angriffe schneller auf dein Boot.'}];
-  function setOverlay(kicker,title,copy,button,action,stamp='⚓'){const welcome=kicker==='WILLKOMMEN IM HAFEN';$('#overlay').classList.toggle('welcome',welcome);$('#overlay-kicker').textContent=kicker;$('#overlay-title').textContent=title;$('#overlay-copy').textContent=copy;$('#primary-button').innerHTML=button+' <span>→</span>';$('#overlay-stamp').textContent=stamp;$('#primary-button').onclick=action;$('#difficulty-picker').classList.toggle('hidden',!welcome);$('.code-entry').classList.toggle('visible',welcome);$('#code-feedback').classList.toggle('visible',welcome);$('#overlay').classList.remove('hidden');}
+  function setOverlay(kicker,title,copy,button,action,stamp='⚓'){$('#replay-level').hidden=true;const welcome=kicker==='WILLKOMMEN IM HAFEN';$('#overlay').classList.toggle('welcome',welcome);$('#overlay-kicker').textContent=kicker;$('#overlay-title').textContent=title;$('#overlay-copy').textContent=copy;$('#primary-button').innerHTML=button+' <span>→</span>';$('#overlay-stamp').textContent=stamp;$('#primary-button').onclick=action;$('#difficulty-picker').classList.toggle('hidden',!welcome);$('.code-entry').classList.toggle('visible',welcome);$('#code-feedback').classList.toggle('visible',welcome);$('#overlay').classList.remove('hidden');}
   function updateUpgradePanel(){
     if(level().course!==undefined){
       $('#upgrade-emblem').textContent='⚓';
@@ -640,28 +640,58 @@
     }
     introduced.clear();
     applyGraphics();if(speedChoice)transition=null;else beginTransition();$('#level-code-input').value='';$('#code-feedback').textContent='Code nach einem Levelaufstieg notieren und hier eingeben.';$('#code-feedback').classList.remove('error');mode='playing';syncFullscreen();$('#overlay').classList.add('hidden');time=0;score=0;repairLevel=-1;resetLevel();updateHud();message(speedRun?'Fahre zum markierten Ziel.':marina?marina.task:level().text);}
+  function showReplayChoice(){
+    const button=$('#replay-level');
+    button.hidden=false;
+    button.onclick=replayCompletedLevel;
+  }
+  function replayCompletedLevel(){
+    releaseControls();
+    repairLevel=-1;
+    mode='playing';
+    transition=null;
+    resetLevel();updateHud();
+    $('#replay-level').hidden=true;
+    $('#overlay').classList.add('hidden');
+    last=performance.now();
+    message(speedRun?'Fahre zum markierten Ziel.':level().text);
+  }
+  function advanceCampaign(){
+    beginTransition();levelIndex=selectedDifficulty*20+level().n+1;resetLevel();mode='playing';
+    $('#replay-level').hidden=true;
+    $('#overlay').classList.add('hidden');updateHud();last=performance.now();
+    message(`Code für Level ${level().n}: ${levelCode(levels[levelIndex-1])}`);
+  }
   function nextLevel(){
     if(speedRun){
       mode='won';jingle('win');
       const chase=speedRun.chase,index=chase?speedChoice.index:(speedChoice.index+1)%Speedboats.routes.filter(r=>!r.chase).length;
       setOverlay(chase?'SCHLUCHT-JAGD · GEWONNEN':'SPEEDBOOT · ZIEL ERREICHT',speedRun.route.name,
         'Fahrzeit '+time.toFixed(1).replace('.',',')+' s · '+(chase?'Abstand '+Math.round(speedRun.gap(ship))+' m · ':'')+'+'+coinReward+' Goldmünzen',
-        chase?'Noch einmal jagen':'Nächste Strecke',()=>chooseSpeed(index,Speedboats.boats.indexOf(speedChoice.type)),'⚡');
+        chase?'Noch einmal jagen':'Nächste Strecke',chase?replayCompletedLevel:()=>chooseSpeed(index,Speedboats.boats.indexOf(speedChoice.type)),'⚡');
+      if(!chase)showReplayChoice();
       return;
     }
     if(level().mission!==undefined){
       mode='won';jingle('win');
-      setOverlay('SONDERFAHRT GESCHAFFT',level().name,'Alle Aufträge erledigt · '+score+' Punkte','Erneut fahren',start,'✦');
+      setOverlay('SONDERFAHRT GESCHAFFT',level().name,'Alle Aufträge erledigt · '+score+' Punkte','Erneut fahren',replayCompletedLevel,'✦');
       return;
     }
     if(level().course!==undefined){
       mode='won';
       setOverlay('PARCOURS GESCHAFFT',courses[level().course][0],
         'Alle an Bord sicher am Ziel. Fahrzeit '+time.toFixed(1).replace('.',',')+' s · '+score+' Punkte',
-        'Erneut fahren',start,'✦');
+        'Erneut fahren',replayCompletedLevel,'✦');
       return;
     }
-    if(level().n===19){mode='won';jingle('win');setOverlay('HAFEN-TAXI · FERTIG','Was für eine Fahrt!',`Du hast alle 20 Level gemeistert und ${score} Punkte gesammelt.`,'Nochmal spielen',()=>start(),'✦');return;}beginTransition();levelIndex=selectedDifficulty*20+level().n+1;resetLevel();mode='playing';$('#overlay').classList.add('hidden');updateHud();message(`Code für Level ${level().n}: ${levelCode(levels[levelIndex-1])}`);}
+    mode='won';
+    if(level().n===19){
+      jingle('win');setOverlay('HAFEN-TAXI · FERTIG','Was für eine Fahrt!',`Du hast die Hafentour abgeschlossen und ${score} Punkte gesammelt.`,'Neue Hafentour',()=>{picker.value='';start();},'✦');
+    }else{
+      setOverlay('LEVEL GESCHAFFT',level().name,'+'+coinReward+' Goldmünzen · Weiter zu Level '+(level().n+2),'Nächstes Level',advanceCampaign,'✦');
+    }
+    showReplayChoice();
+  }
   let proCurrentAngle=null;
   function resetLevel(){
     speedRun=speedChoice?Speedboats.create(speedChoice.index,speedChoice.type,selectedDifficulty):null;
