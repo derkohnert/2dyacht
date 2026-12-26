@@ -808,8 +808,5 @@ body.fullscreen-fallback{overflow:hidden}
 #game-frame #overview-map[data-corner$="left"]{left:10px;right:auto}
 #game-frame #overview-map[data-corner$="right"]{right:10px;left:auto}
 #mallorca-dialog #mallorca-start{background:#cfedca;color:#10373f;width:100%;min-height:44px}
-.auto-choice{grid-column:1/-1;font:14px system-ui;padding:8px 0;cursor:pointer}
 .auto-badge,#take-wheel{color:white;background:#0964cf;border:1px solid #85caff;font:700 12px system-ui;border-radius:20px;padding:2px 8px;white-space:nowrap}
 #take-wheel{position:absolute;z-index:12;left:50%;bottom:10px;transform:translateX(-50%);padding:10px 14px;cursor:pointer;box-shadow:0 2px 6px #002b4755}
-#speed-dialog label:has(#speed-auto)[hidden]{display:none}
-#auto-start,#speed-auto{accent-color:#1477eb;vertical-align:middle;width:18px;height:18px}

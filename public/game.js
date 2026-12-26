@@ -102,7 +102,7 @@
       if(supportsAuto)button.insertAdjacentHTML('beforeend',' <span class="auto-badge">Auto</span>');
       if(detail){const small=document.createElement('small');small.textContent=detail;button.append(small);}
       button.onclick=()=>{
-        picker.value=value;picker.onchange();destination.close();startScenario(supportsAuto&&$('#auto-start').checked);
+        picker.value=value;picker.onchange();destination.close();startScenario(supportsAuto&&window.confirm('Mit Autopilot starten? OK = Autopilot · Abbrechen = selbst fahren'));
       };
       destination.append(button);
     }
@@ -749,13 +749,13 @@
     const [tx,ty]=pilotPath[0];
     const bearing=Math.atan2(ty-ship.y,tx-ship.x);
     const error=Speedboats.angleDiff(bearing,ship.a);
-    const power=fast?Math.min(.88,6/speedRun.type.max):.89;
+    const power=fast?Math.min(Math.max(.55,1-Math.abs(error)*.9),pilotPath.length===1?Math.max(.25,Math.min(1,distance(pilotPath[0])/650)):1):.89;
     if(kidsMode){
       const angle=bearing+headingAngle(),travel=1.5*Math.sqrt(power);
       joystick.x=travel*Math.cos(angle);
       joystick.y=travel*Math.sin(angle);
     }else{
-      joystick.x=Speedboats.clamp(error*(fast?2:6),-.85,.85);
+      joystick.x=Speedboats.clamp(error*(fast?2.8:6),-.85,.85);
       joystick.y=-Math.min(power,Math.sqrt(1-joystick.x**2));
     }
     const radius=stick.getBoundingClientRect().width*.34/Math.max(1,Math.hypot(joystick.x,joystick.y));
@@ -4111,10 +4111,9 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
   function startScenario(auto=false){
     if(!document.fullscreenElement&&!document.body.classList.contains('fullscreen-fallback'))toggleFullscreen();
     start();
-    $('#auto-start').checked=false;
     if(auto){
       releaseControls();
-      pilotPath=speedRun?[[2150,1920],[2770,1530],[3370,1150],speedRun.route.goal]:[level().drop];
+      pilotPath=speedRun?[[900,2350],[1600,2200],[2220,2020],[2750,1670],[3250,1210],[3760,900],speedRun.route.goal]:[level().drop];
       $('#take-wheel').hidden=false;
     }
   }

@@ -387,9 +387,6 @@ const Speedboats=(()=>{
       index=routeIndex;selected=typeIndex;
       dialog.querySelector('h2').textContent=routes[index].name;
       const chase=routes[index].chase;
-      const pilot=dialog.querySelector('#speed-auto');
-      pilot.parentElement.hidden=index!==0;
-      pilot.checked=index===0&&parent.open&&parent.querySelector('#auto-start').checked;
       const mode=dialog.querySelector('#chase-mode'),ranking=dialog.querySelector('#race-ranking');
       const difficulty=dialog.querySelector('#chase-difficulty');
       difficulty.parentElement.hidden=!chase;
@@ -432,7 +429,7 @@ const Speedboats=(()=>{
       }
       populate();
       dialog.querySelector('#speed-start').onclick=()=>{
-        dialog.close();if(parent.open)parent.close();callback({index,auto:index===0&&pilot.checked,type:boats[selected],difficulty:chase?difficulty.selectedIndex:undefined,timeTrial:chase&&mode.value==='time'});
+        dialog.close();if(parent.open)parent.close();callback({index,auto:index===0&&window.confirm('Mit Autopilot starten? OK = Autopilot · Abbrechen = selbst fahren'),type:boats[selected],difficulty:chase?difficulty.selectedIndex:undefined,timeTrial:chase&&mode.value==='time'});
       };
       dialog.showModal();dialog.scrollTop=0;refreshRanking();
     }
