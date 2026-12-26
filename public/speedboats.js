@@ -17,6 +17,7 @@ const Speedboats=(()=>{
     route.goal=route.goal.map(v=>v*factor);
     route.obstacles=route.obstacles.map(([x,y,r])=>[x*factor,y*factor,r]);
   }
+  routes.push({name:'Schlucht-Jagd',width:9200,height:5750,start:[420,2875],goal:[8700,2875],obstacles:[],chase:true});
   const boats=[
     {name:'Sportboot',category:'Wendig',length:70,width:27,max:9,accel:1.55,turn:1.8,color:'#ffad55'},
     {name:'Offshore-Racer',category:'Rennboot',length:92,width:31,max:11.5,accel:1.75,turn:1.45,color:'#ec6363',offshore:true},
@@ -119,6 +120,57 @@ const Speedboats=(()=>{
   function waveAt(route,x,y){
     return Math.max(0,...waveZones(route).map(([cx,cy,r])=>clamp((1-Math.hypot(x-cx,y-cy)/r)*3,0,1)));
   }
+  function canyon(route,difficulty){
+    const finish=route.goal[0],start=route.start[0],base=route.height/2;
+    function center(x){
+      const d=x-start;
+      return base+(260+difficulty*35)*Math.sin(d*.0008)+(45+difficulty*18)*Math.sin(d*.0022);
+    }
+    function bank(x,side){
+      const t=clamp((x-start)/(finish-start),0,1);
+      const half=450+( [130,100,72][difficulty]-450)*t;
+      return center(x)+side*half;
+    }
+    function paint(c,view,simple=false){
+      // Reuse the same bank coordinates for navigation and scenery.
+      const left=Math.max(0,view.x-80),right=Math.min(route.width,view.x+view.width+80);
+      for(const side of [-1,1]){
+        const edge=side<0?0:route.height;
+        const points=[];
+        for(let x=left;x<right;x+=28)points.push([x,bank(x,side)]);
+        points.push([right,bank(right,side)]);
+        const trace=(offset=0)=>{
+          c.beginPath();points.forEach(([x,y],i)=>i?c.lineTo(x,y+offset*side):c.moveTo(x,y+offset*side));
+        };
+        trace();c.lineTo(right,edge);c.lineTo(left,edge);c.closePath();
+        c.fillStyle=simple?'#9c8d70':'#806b55';c.fill();
+        if(!simple){
+          for(const [offset,width,color] of [[115,180,'#a08b69'],[65,85,'#bda17c'],[25,37,'#d7c09a'],[3,7,'#e1d6b3'],[-8,10,'#7fd0bf55']]){
+            trace(offset);c.lineWidth=width;c.strokeStyle=color;c.stroke();
+          }
+          for(let x=Math.ceil(left/74)*74;x<right;x+=74){
+            const y=bank(x,side)+side*(47+Math.sin(x*.024)*15);
+            c.fillStyle='#594d3d88';c.beginPath();c.ellipse(x,y,20+10*Math.sin(x),10,Math.sin(x*.01),0,Math.PI*2);c.fill();
+            c.fillStyle='#d9bb8a55';c.beginPath();c.ellipse(x-4,y-side*4,15,5,0,0,Math.PI*2);c.fill();
+          }
+        }
+      }
+      c.strokeStyle='#ffe184';c.lineWidth=simple?24:5;c.setLineDash(simple?[]:[12,9]);
+      c.beginPath();c.moveTo(finish,bank(finish,-1));c.lineTo(finish,bank(finish,1));c.stroke();c.setLineDash([]);
+    }
+    function collision(poly){
+      let collision=null;
+      for(const [x,y] of poly)for(const side of [-1,1]){
+        const depth=side*(y-bank(x,side));
+        if(depth<=0||collision&&collision.depth>=depth)continue;
+        const slope=(bank(x+1,side)-bank(x-1,side))/2;
+        const length=Math.hypot(slope,1);
+        collision={nx:side*slope/length,ny:-side/length,depth:depth/length};
+      }
+      return collision;
+    }
+    return {center,bank,paint,collision};
+  }
   function paintMap(c,route,view,preview,pro=false,time=0){
     const {x,y,width,height}=view;
     c.fillStyle='#206c7c';c.fillRect(x,y,width,height);
@@ -156,22 +208,49 @@ const Speedboats=(()=>{
       if(ox+r+25>=x&&ox-r-25<=x+width&&oy+r+25>=y&&oy-r-25<=y+height)island(c,obstacle);
     }
     const radius=preview?140:100;
-    marker(c,route.start,'START',false,radius);
-    marker(c,route.goal,'ZIEL',true,radius);
+    if(!route.chase){
+      marker(c,route.start,'START',false,radius);
+      marker(c,route.goal,'ZIEL',true,radius);
+    }
   }
-  function overview(canvas,route){
+  function overview(canvas,route,difficulty=0){
     const c=canvas.getContext('2d'),scale=canvas.width/route.width;
     c.save();c.scale(scale,scale);
-    paintMap(c,route,{x:0,y:0,width:route.width,height:route.height},true);
+    const view={x:0,y:0,width:route.width,height:route.height};
+    paintMap(c,route,view,!route.chase);
+    if(route.chase)canyon(route,difficulty).paint(c,view,true);
     c.restore();
   }
   function create(index,type,difficulty=0){
-    const route=routes[index],obstacles=route.obstacles.map(([x,y,r])=>
+    const route=routes[index],course=route.chase?canyon(route,difficulty):null,obstacles=route.obstacles.map(([x,y,r])=>
       Array.from({length:32},(_,i)=>[x+Math.cos(i*Math.PI/16)*r,y+Math.sin(i*Math.PI/16)*r]));
     const start={x:route.start[0],y:route.start[1],a:Math.atan2(route.goal[1]-route.start[1],route.goal[0]-route.start[0])};
-    const distance=ship=>Math.hypot(ship.x-route.goal[0],ship.y-route.goal[1]);
-    return {route,type,start,distance,
+    const rivalType={...boats[1],color:'#b8ee7b'};
+    const leader=course?{x:start.x+[300,380,460][difficulty],y:0,a:0,v:0,thrust:1}:null;
+    const limit=[520,350,240][difficulty];
+    if(course){
+      start.y=course.center(start.x);start.a=Math.atan2(course.center(start.x+1)-start.y,1);
+      leader.y=course.center(leader.x);
+    }
+    const distance=ship=>course?Math.max(0,route.goal[0]-ship.x):Math.hypot(ship.x-route.goal[0],ship.y-route.goal[1]);
+    function gap(ship){return leader&&leader.x>ship.x?Math.hypot(leader.x-ship.x,leader.y-ship.y):0;}
+    function tick(seconds){
+      if(!leader)return;
+      // Continue measuring the rival's progress beyond the finish so waiting cannot win.
+      const ratio=[.61,.68,.73][difficulty]-(type.glider?.04:0);
+      const speed=type.max*ratio*57;
+      const slope=(course.center(leader.x+1)-course.center(leader.x-1))/2;
+      leader.x+=speed*seconds/Math.hypot(1,slope);
+      leader.y=course.center(leader.x);
+      leader.a=Math.atan2(slope,1);
+    }
+    return {route,type,start,distance,chase:!!course,leader,limit,gap,tick,
       overview(c){
+        if(course){
+          course.paint(c,{x:0,y:0,width:route.width,height:route.height},true);
+          c.fillStyle='#b8ee7b';c.beginPath();c.arc(Math.min(leader.x,route.width),leader.y,route.width*.009,0,Math.PI*2);c.fill();
+          return;
+        }
         c.fillStyle='#98ad72';
         for(const [x,y,r] of route.obstacles){
           c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fill();
@@ -180,7 +259,7 @@ const Speedboats=(()=>{
           c.fillStyle=color;c.beginPath();c.arc(...point,route.width*.012,0,Math.PI*2);c.fill();
         }
       },
-      waveAt:(x,y)=>difficulty===2?waveAt(route,x,y):0,
+      waveAt:(x,y)=>course?0:difficulty===2?waveAt(route,x,y):0,
       hull:()=>hull(type),
       collision(poly,contact){
         for(const [x,y] of poly){
@@ -190,15 +269,30 @@ const Speedboats=(()=>{
           if(y>route.height-24)return {nx:0,ny:-1,depth:y-route.height+24};
         }
         for(const obstacle of obstacles){const hit=contact(poly,obstacle);if(hit)return hit;}
+        if(course)return course.collision(poly);
         return null;
       },
       draw(c,ship,view,drawWake,victory){
         const scale=960/view.width;
         c.save();c.scale(scale,scale);c.translate(-view.x,-view.y);
-        paintMap(c,route,view,false,difficulty===2,ship.waveTime??0);drawWake();
+        paintMap(c,route,view,false,!course&&difficulty===2,ship.waveTime??0);
+        if(course){
+          course.paint(c,view);
+          if(leader.x<route.width){
+            c.save();c.translate(leader.x,leader.y);c.rotate(leader.a);
+            c.strokeStyle='#b8f6df99';c.lineWidth=3;
+            for(const side of [-1,1]){
+              c.beginPath();c.moveTo(-35,side*10);c.lineTo(-125,side*28);c.stroke();
+            }
+            c.restore();drawBoat(c,leader,rivalType);
+            c.fillStyle='#dfffaf';c.font='bold 18px system-ui';c.textAlign='center';c.fillText('VERFOLGTES BOOT',leader.x,leader.y-35);
+          }
+        }
+        drawWake();
         drawBoat(c,ship,type,ship.lift??0);c.restore();
         const sx=(ship.x-view.x)*scale,sy=(ship.y-view.y)*scale;
-        const gx=(route.goal[0]-view.x)*scale,gy=(route.goal[1]-view.y)*scale;
+        const target=course&&leader.x<route.goal[0]?[leader.x,leader.y]:course?[route.goal[0],course.center(route.goal[0])]:route.goal;
+        const gx=(target[0]-view.x)*scale,gy=(target[1]-view.y)*scale;
         if(!victory&&(gx<58||gx>902||gy<72||gy>528)){
           // Intersect the actual screen edge with the bearing from the boat.
           const dx=gx-sx,dy=gy-sy,originX=clamp(sx,70,890),originY=clamp(sy,84,516);
@@ -209,7 +303,8 @@ const Speedboats=(()=>{
           c.fillStyle='#ffe28b';c.strokeStyle='#173e4c';c.lineWidth=3;
           c.beginPath();c.moveTo(20,0);c.lineTo(-13,-12);c.lineTo(-7,0);c.lineTo(-13,12);c.closePath();c.fill();c.stroke();c.restore();
           c.font='bold 14px system-ui';c.textAlign='center';c.fillStyle='#fff4c9';
-          c.strokeStyle='#173e4c';c.lineWidth=4;c.strokeText('ZIEL',px,py-18);c.fillText('ZIEL',px,py-18);
+          const text=course&&leader.x<route.goal[0]?'BOOT':'ZIEL';
+          c.strokeStyle='#173e4c';c.lineWidth=4;c.strokeText(text,px,py-18);c.fillText(text,px,py-18);
         }
         if(victory){
           c.fillStyle='#103947e8';c.fillRect(315,258,330,84);
@@ -218,13 +313,22 @@ const Speedboats=(()=>{
       }
     };
   }
-  function choose(parent,onStart){
+  function choose(parent,onStart,getDifficulty=()=>0){
     const dialog=document.querySelector('#speed-dialog'),grid=dialog.querySelector('.fleet-grid');
     let index=0,selected=0;
     function open(routeIndex,typeIndex=0,callback=onStart){
       index=routeIndex;selected=typeIndex;
       dialog.querySelector('h2').textContent=routes[index].name;
-      overview(dialog.querySelector('#speed-map'),routes[index]);
+      const chase=routes[index].chase;
+      const difficulty=dialog.querySelector('#chase-difficulty');
+      difficulty.parentElement.hidden=!chase;
+      difficulty.selectedIndex=getDifficulty();
+      const previewMap=()=>overview(dialog.querySelector('#speed-map'),routes[index],difficulty.selectedIndex);
+      difficulty.onchange=previewMap;
+      previewMap();
+      dialog.querySelector('#speed-description').textContent=chase?
+        'Hole das grüne Computerboot ein. Die Schlucht wird enger. Am Ziel muss der Abstand im grünen Bereich liegen.':
+        'Wähle dein Boot. Nach dem Start folgt die vergrößerte Karte deinem Boot. Der gelbe Pfeil zeigt Richtung Ziel.';
       function populate(){
         grid.replaceChildren();
         boats.forEach((type,i)=>{
@@ -240,14 +344,14 @@ const Speedboats=(()=>{
       }
       populate();
       dialog.querySelector('#speed-start').onclick=()=>{
-        dialog.close();if(parent.open)parent.close();callback({index,type:boats[selected]});
+        dialog.close();if(parent.open)parent.close();callback({index,type:boats[selected],difficulty:chase?difficulty.selectedIndex:undefined});
       };
       dialog.showModal();dialog.scrollTop=0;
     }
     const heading=document.createElement('h3');heading.textContent='Speedboot';parent.append(heading);
     routes.forEach((route,i)=>{
       const b=document.createElement('button'),detail=document.createElement('small');
-      b.textContent=route.name;detail.textContent=['Lange Gerade mit Inseln','Weite Inselpassage','Längste Strecke · Riffe'][i];
+      b.textContent=route.name;detail.textContent=['Lange Gerade mit Inseln','Weite Inselpassage','Längste Strecke · Riffe','Verfolgung · 3 Schwierigkeitsgrade'][i];
       b.append(detail);b.onclick=()=>open(i);parent.append(b);
     });
     return open;

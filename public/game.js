@@ -112,8 +112,9 @@
   let speedChoice=null,speedRun=null;
   const chooseSpeed=Speedboats.choose(destination,choice=>{
     harborChoice=null;speedChoice=choice;
+    if(choice.difficulty!==undefined)selectedDifficulty=choice.difficulty;
     picker.value='l0';startScenario();
-  });
+  },()=>selectedDifficulty);
   Mallorca.choose(destination,choice=>{
     speedChoice=null;harborChoice=choice;
     picker.value='l0';startScenario();
@@ -605,7 +606,7 @@
     if(speedRun){
       $('#level-name').textContent=speedRun.route.name;
       $('#level-count').textContent='Speedboot';
-      $('#objective').textContent=mode==='victory'||mode==='won'?'Ziel erreicht!':'Fahre zum Ziel · Hindernisse umfahren';
+      $('#objective').textContent=mode==='victory'||mode==='won'?'Ziel erreicht!':speedRun.chase?'Hole das grüne Boot ein · Zielabstand höchstens '+speedRun.limit+' m':'Fahre zum Ziel · Hindernisse umfahren';
       $('#upgrade-title').textContent=speedRun.type.name;
       $('#upgrade-emblem').textContent='⚡';
       $('#upgrade-foot').textContent='Speedboot';
@@ -641,10 +642,10 @@
   function nextLevel(){
     if(speedRun){
       mode='won';jingle('win');
-      const index=(speedChoice.index+1)%Speedboats.routes.length;
-      setOverlay('SPEEDBOOT · ZIEL ERREICHT',speedRun.route.name,
-        'Fahrzeit '+time.toFixed(1).replace('.',',')+' s · +'+coinReward+' Goldmünzen',
-        'Nächste Strecke',()=>chooseSpeed(index,Speedboats.boats.indexOf(speedChoice.type)),'⚡');
+      const chase=speedRun.chase,index=chase?speedChoice.index:(speedChoice.index+1)%Speedboats.routes.filter(r=>!r.chase).length;
+      setOverlay(chase?'SCHLUCHT-JAGD · GEWONNEN':'SPEEDBOOT · ZIEL ERREICHT',speedRun.route.name,
+        'Fahrzeit '+time.toFixed(1).replace('.',',')+' s · '+(chase?'Abstand '+Math.round(speedRun.gap(ship))+' m · ':'')+'+'+coinReward+' Goldmünzen',
+        chase?'Noch einmal jagen':'Nächste Strecke',()=>chooseSpeed(index,Speedboats.boats.indexOf(speedChoice.type)),'⚡');
       return;
     }
     if(level().mission!==undefined){
@@ -2547,6 +2548,17 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
   const speedGauge=$('#speed-gauge'),speedMeter=$('#speed-meter'),speedFill=$('#speed-fill'),
     speedValue=$('#speed-value'),speedCaption=$('#speed-caption'),liftMarker=$('#lift-marker');
   function updateSpeedGauge(){
+    const chaseGauge=$('#chase-gauge');
+    const chasing=!!speedRun?.chase&&mode!=='title';
+    chaseGauge.hidden=!chasing;
+    if(chasing){
+      const gap=speedRun.gap(ship),limit=speedRun.limit,max=limit*3;
+      $('#chase-value').textContent=gap?Math.round(gap)+' m':'Voraus';
+      $('#chase-fill').style.width=Math.min(100,gap/max*100)+'%';
+      $('#chase-meter').setAttribute('aria-valuemax',String(max));
+      $('#chase-meter').setAttribute('aria-valuenow',String(Math.min(max,Math.round(gap))));
+      chaseGauge.classList.toggle('within-limit',gap<=limit);
+    }
     const large=mode!=='title'&&(speedRun||marina?.width>W||marina?.height>H);
     speedGauge.hidden=!large;
     if(!large)return;
@@ -3373,6 +3385,7 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
   }
   function updateSpeed(dt){
     const type=speedRun?.type??marina.speedboat,seconds=dt/1000;
+    if(speedRun?.chase)speedRun.tick(seconds);
     const axis=(positive,negative)=>Number(positive.some(k=>keys.has(k)))-Number(negative.some(k=>keys.has(k)));
     const kx=axis(['ArrowRight','d'],['ArrowLeft','a']),ky=axis(['ArrowDown','s'],['ArrowUp','w']);
     const x=kx+joystick.x,y=ky+joystick.y;
@@ -3434,7 +3447,17 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
     const steps=Math.max(1,Math.ceil(Math.hypot(ship.v,ship.sway)*step/18));
     for(let i=0;i<steps&&mode==='playing';i++){
       moveHull((c*ship.v-s*ship.sway)*step/steps,(s*ship.v+c*ship.sway)*step/steps,step/steps);
-      if(speedRun&&mode==='playing'&&speedRun.distance(ship)<=100){completeLevel();return;}
+      if(speedRun&&mode==='playing'&&speedRun.distance(ship)<=(speedRun.chase?0:100)){
+        if(speedRun.chase&&speedRun.gap(ship)>speedRun.limit){
+          const gap=Math.round(speedRun.gap(ship));
+          mode='lost';releaseControls();ship.v=ship.sway=ship.thrust=0;
+          setOverlay('SCHLUCHT-JAGD · VERLOREN','Das Boot ist entkommen',
+            'Abstand am Ziel '+gap+' m · erlaubt sind '+speedRun.limit+' m.',
+            'Erneut versuchen',()=>chooseSpeed(speedChoice.index,Speedboats.boats.indexOf(speedChoice.type)),'⚡');
+          updateHud();return;
+        }
+        completeLevel();return;
+      }
     }
     if(marina)tickMarina(dt);
     updateWake(dt);updateHud();

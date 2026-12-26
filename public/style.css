@@ -736,6 +736,8 @@ body.fullscreen-fallback{overflow:hidden}
 #speed-dialog .fleet-grid canvas{width:min(100%,120px);height:auto;aspect-ratio:120/44;margin:auto}
 #speed-dialog button[aria-pressed=true],#speed-dialog #speed-start{background:#cfedca;color:#10373f}
 #speed-dialog #speed-start{position:sticky;bottom:0;width:100%;font-weight:700;min-height:42px;margin-top:10px}
+#speed-dialog #chase-difficulty-row:not([hidden]){display:flex;align-items:center;justify-content:space-between;margin:9px 0;font-weight:700}
+#speed-dialog #chase-difficulty{padding:7px;border-radius:6px;border:1px solid #78b7ae;background:#204953;color:white}
 #game-frame.in-speed :is(#ship-scale,#weapon-shop,#weapon-status,#charge-value,#pick-cannon,#pick-torpedo,.special-ammo,#weapon-clock,#load,#dock-button,#level-code){display:none!important}
 #game-frame.in-speed .weapons :is(#aim-stick,#weapon-button,#fire-button),
 #game-frame.in-speed .resource-bars label:has(#charge-value){display:none!important}
@@ -761,6 +763,13 @@ body.fullscreen-fallback{overflow:hidden}
 #game-frame #speed-gauge[hidden],#game-frame #overview-button[hidden],#game-frame #overview-map[hidden],#lift-marker[hidden]{display:none!important}
 #game-frame #speed-gauge{min-width:76px;color:#dcf7ed}
 #game-frame #speed-meter{position:relative;width:100%;min-width:76px;height:7px;overflow:visible}
+#game-frame #chase-gauge[hidden]{display:none!important}
+#game-frame #chase-gauge{min-width:85px;color:#ffddad}
+#game-frame #chase-meter{position:relative;width:100%;height:7px;background:linear-gradient(90deg,#1a6350 33.333%,#092932 33.333%);overflow:visible}
+#chase-fill{background:#ff9865}
+#chase-gauge.within-limit{color:#a5f2b2}
+#chase-gauge.within-limit #chase-fill{background:#9df0b1}
+#chase-limit{position:absolute;left:33.333%;top:-2px;bottom:-2px;width:2px;background:#fff2c6;box-shadow:0 0 2px #122d38}
 #speed-fill{background:linear-gradient(90deg,#f5ab55,#ffe28b)}
 #speed-gauge.gliding #speed-fill{background:#80edd6}
 #lift-marker{position:absolute;left:40%;top:-3px;bottom:-3px;width:2px;background:#fff;box-shadow:0 0 2px 1px #163540}
