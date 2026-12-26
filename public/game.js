@@ -2592,10 +2592,10 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
   });
   updatePerspectiveButton();
   function rotatedView(width,height){
-    return {x:ship.x-width/2,y:ship.y-height/2,width,height,angle:headingAngle()};
+    return {x:ship.x-width/2,y:ship.y-height/2,width,height,angle:headingAngle(),heading:true};
   }
   function applyHeadingTransform(c,view){
-    c.save();c.fillStyle='#102e3a';c.fillRect(0,0,W,H);
+    c.save();c.fillStyle='#26727b';c.fillRect(0,0,W,H);
     c.translate(W/2,H/2);c.scale(W/view.width,H/view.height);c.rotate(view.angle);
     c.translate(-ship.x,-ship.y);
     headingView=view;
@@ -2846,15 +2846,31 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
       const top=Speedboats.clamp(cameraY-viewH/2,0,marina.height-viewH);
       const view=headingUp?rotatedView(viewW,viewH):{x:left,y:top,width:viewW,height:viewH};
       headingView=view;
-      if(headingUp)applyHeadingTransform(ctx,view);
+      if(headingUp){
+        applyHeadingTransform(ctx,view);
+        MapEdges.outside(ctx,view,marina.width,marina.height,marina.exterior);
+      }
       else {ctx.save();ctx.scale(W/viewW,H/viewH);ctx.translate(-left,-top);}
-      drawWake();marina.draw(ctx,ship,time,!zoomMode);ctx.restore();
+      drawWake();marina.draw(ctx,ship,time,!zoomMode);
+      if(headingUp)MapEdges.boundary(ctx,view,marina.width,marina.height);
+      ctx.restore();
       drawOverview(view,marina.width,marina.height);
       drawTransition();return;
     }
     if(headingUp){
       const factor=localZoomFactor(),view=rotatedView(W/factor,H/factor);
-      applyHeadingTransform(ctx,view);drawOverview(view,W,H);
+      applyHeadingTransform(ctx,view);
+      const shores=level().shores;
+      const light=harborLight(level());
+      const bank=(x,side)=>{
+        const points=shores[side<0?0:1].points;
+        const px=Speedboats.clamp(x,0,W),i=Math.min(points.length-2,Math.floor(px/8));
+        const y=points[i][1]+(points[i+1][1]-points[i][1])*(px/8-i);
+        return y+Math.sin((x-px)*.018)*12;
+      };
+      MapEdges.outside(ctx,view,W,H,{bank,land:light==='night'?'#345346':'#8d9f72',water:light==='night'?'#194052':'#26727b',
+        tints:light==='night'?['#00143830']:light==='dusk'?['#cc4e5027']:[]});
+      drawOverview(view,W,H);
     }else headingView=null;
     drawWater();
     const l=level(),light=harborLight(l);
@@ -2896,7 +2912,7 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
     drawCoastLife(ctx,l,light,time,anim);
     drawLandFires(ctx,l,time,anim);
     for(const enemy of enemies)if(enemy.alive||time-enemy.sunkAt<2.6)drawEnemy(enemy);if(!l.freight&&routeStage===0&&!boarding){for(let i=0;i<l.count;i++){const [x,y]=personPosition(l.pickup,i);drawShorePerson(x,y,i);}}
-    drawAim();drawPorts(ship);drawShip();drawPassengers();if(time<(ship.panicUntil||0)&&(passengerCount||freightOnboard().some(item=>item.person))){ctx.save();ctx.font="bold 12px system-ui";ctx.textAlign="center";ctx.fillStyle="#fff2bd";ctx.strokeStyle="#17313a";ctx.lineWidth=3;const cry="Hilfe!";ctx.strokeText(cry,ship.x,ship.y-42);ctx.fillText(cry,ship.x,ship.y-42);ctx.restore();}drawDockGuide();drawRescue();drawCombat();drawWildlife();drawHighlights();if(headingUp){drawTimers();ctx.restore();}if(mode==='victory')drawVictory();drawTransition();if(!headingUp)drawTimers();
+    drawAim();drawPorts(ship);drawShip();drawPassengers();if(time<(ship.panicUntil||0)&&(passengerCount||freightOnboard().some(item=>item.person))){ctx.save();ctx.font="bold 12px system-ui";ctx.textAlign="center";ctx.fillStyle="#fff2bd";ctx.strokeStyle="#17313a";ctx.lineWidth=3;const cry="Hilfe!";ctx.strokeText(cry,ship.x,ship.y-42);ctx.fillText(cry,ship.x,ship.y-42);ctx.restore();}drawDockGuide();drawRescue();drawCombat();drawWildlife();drawHighlights();if(headingUp){MapEdges.boundary(ctx,headingView,W,H);drawTimers();ctx.restore();}if(mode==='victory')drawVictory();drawTransition();if(!headingUp)drawTimers();
   }
   let readyAt=0,pendingWeapon=null,victoryTime=0,landCheerUntil=0;
   function selectWeapon(name,special=false){

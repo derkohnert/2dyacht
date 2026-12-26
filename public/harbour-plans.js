@@ -171,7 +171,7 @@ const HarbourPlans=(()=>{
       }
       c.restore();
     }
-    return {draw,animate,groups,walks,route,island};
+    return {draw,animate,groups,walks,route,island,entryBanks:[banks[0][0][1],banks[1][0][1]]};
   }
   return {build};
 })();

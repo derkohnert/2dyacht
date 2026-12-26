@@ -479,7 +479,12 @@ const Marinas=(()=>{
       }
       c.fillStyle='#ffe184';c.beginPath();c.arc(goal.x,goal.y,width*.012,0,Math.PI*2);c.fill();
     }
-    return {tick,confirm,draw,overview,collision,hull,type,name,parking,start,width,height,difficulty,
+    const entryBanks=plan?.entryBanks??[Math.min(top[0]*scale,120),height-Math.min(bottom[0]*scale,120)];
+    const exterior={
+      water:'#26727b',land:plan?.island?'#99a476':'#8c9794',rightLand:true,
+      bank:(x,side)=>entryBanks[side<0?0:1]+Math.sin(Math.min(0,x)*.009)*18
+    };
+    return {tick,confirm,draw,overview,collision,hull,type,name,parking,start,width,height,difficulty,exterior,
       inspectBoat(x,y,padding){
         const boat=inspectTraffic(traffic,x,y,padding);
         if(!boat)return null;

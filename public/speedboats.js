@@ -282,6 +282,10 @@ const Speedboats=(()=>{
         }:view;
         if(angle){bounds.x=cx-bounds.width/2;bounds.y=cy-bounds.height/2;}
         c.save();c.translate(480,300);c.scale(scale,scale);c.rotate(angle);c.translate(-cx,-cy);
+        if(view.heading){
+          MapEdges.outside(c,view,route.width,route.height,course?{water:'#206c7c',bank:course.bank,land:'#806b55',cliff:true}:{water:'#206c7c'});
+          c.save();c.beginPath();c.rect(0,0,route.width,route.height);c.clip();
+        }
         paintMap(c,route,bounds,false,!course&&difficulty===2,ship.waveTime??0);
         if(course){
           course.paint(c,bounds);
@@ -296,7 +300,9 @@ const Speedboats=(()=>{
           }
         }
         drawWake();
-        drawBoat(c,ship,type,ship.lift??0);c.restore();
+        drawBoat(c,ship,type,ship.lift??0);
+        if(view.heading){c.restore();MapEdges.boundary(c,view,route.width,route.height,24);}
+        c.restore();
         const project=(x,y)=>[480+((x-cx)*cos-(y-cy)*sin)*scale,300+((x-cx)*sin+(y-cy)*cos)*scale];
         const [sx,sy]=project(ship.x,ship.y);
         const target=course&&leader.x<route.goal[0]?[leader.x,leader.y]:course?[route.goal[0],course.center(route.goal[0])]:route.goal;
