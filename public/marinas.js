@@ -31,6 +31,12 @@ const Marinas=(()=>{
     ['cruise','Icon of the Seas','Kreuzfahrtschiff',158,.49,'#97d4ff',20],
     ...Luxury.models
   ];
+  function orderedFleet(){
+    return [
+      ...fleet.filter(type=>!type[6]),
+      ...fleet.filter(type=>type[6]).sort((a,b)=>a[3]-b[3] || a[1].localeCompare(b[1],'de'))
+    ];
+  }
   async function api(data,name=CaptainProfile.currentName()){
     const res=await fetch(data?'/api/fleet':'/api/fleet?name='+encodeURIComponent(name),data?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...data,name})}:{cache:'no-store'});
     const result=await res.json();
@@ -47,7 +53,7 @@ const Marinas=(()=>{
     const wallet=document.createElement('p');
     wallet.textContent='Verfügbar · '+CaptainProfile.balance().coins.toLocaleString('de-DE')+' Goldmünzen';
     items.append(wallet);
-    for(const type of fleet.filter(type=>type[6])){
+    for(const type of orderedFleet().filter(type=>type[6])){
       const price=state.prices?.[type[0]];
       if(!price||unlocked(type,state))continue;
       const b=document.createElement('button');
@@ -537,7 +543,8 @@ const Marinas=(()=>{
     }
     function populate(){
       grid.replaceChildren();
-      fleet.forEach((type,i)=>{
+      orderedFleet().forEach(type=>{
+        const i=fleet.indexOf(type);
         const [id,name,category,,agility,,level]=type;
         const button=document.createElement('button'),preview=document.createElement('canvas');
         preview.width=192;preview.height=76;
@@ -583,5 +590,5 @@ const Marinas=(()=>{
     });
     window.addEventListener('captain-balance',()=>{if(dialog.open)updateShop(null);});
   }
-  return {create,choose,api,fleet,firework,boat,hullFor,unlocked,renderShop,inspectTraffic};
+  return {create,choose,orderedFleet,api,fleet,firework,boat,hullFor,unlocked,renderShop,inspectTraffic};
 })();
