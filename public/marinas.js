@@ -288,7 +288,15 @@ const Marinas=(()=>{
       lane.moving={vessel:v,inbound:true,steps};
     }
     let activeRow=0;
+    // The demonstration reserves the fairway. Traffic resumes at handover.
+    let demo=false;
+    function setDemo(active,ship){
+      demo=active;
+      previous={x:ship.x,y:ship.y};
+      departing=false;
+    }
     function tick(dt,ship,reward){
+      if(demo)return;
       if(!departing&&Math.hypot(ship.x-previous.x,ship.y-previous.y)>65){
         departing=true;reward();
       }
@@ -305,6 +313,7 @@ const Marinas=(()=>{
       }
     }
     function confirm(ship){
+      if(demo)return "Zum Anlegen bitte zuerst selbst steuern.";
       if(Math.hypot(ship.x-goal.x,ship.y-goal.y)>[26,18,11][difficulty])return 'Fahre in den markierten Liegeplatz '+goal.label+'.';
       if(Math.hypot(ship.v,ship.sway)>.5)return 'Bitte langsam anhalten.';
       if(parking&&Math.abs(Math.cos(ship.a))>[.56,.38,.22][difficulty])return 'Richte das Boot längs zum Steg aus.';
@@ -488,7 +497,7 @@ const Marinas=(()=>{
       water:'#26727b',land:plan?.island?'#99a476':'#8c9794',rightLand:true,
       bank:(x,side)=>entryBanks[side<0?0:1]+Math.sin(Math.min(0,x)*.009)*18
     };
-    return {tick,confirm,draw,overview,collision,hull,type,name,parking,start,width,height,difficulty,exterior,
+    return {setDemo,tick,confirm,draw,overview,collision,hull,type,name,parking,start,width,height,difficulty,exterior,
       inspectBoat(x,y,padding){
         const boat=inspectTraffic(traffic,x,y,padding);
         if(!boat)return null;
@@ -496,7 +505,7 @@ const Marinas=(()=>{
         return {type:boat.type,status:moving?'Unterwegs':'Am Liegeplatz'};
       },
       get guests(){return carrying?2:0;},
-      get task(){return goal.label+' · '+(parking?'Einparken':carrying?'Gäste absetzen':'Gäste abholen')+' · Anlegen bestätigen';}};
+      get task(){if(demo)return 'Demo · Münzen ab Übernahme';return goal.label+' · '+(parking?'Einparken':carrying?'Gäste absetzen':'Gäste abholen')+' · Anlegen bestätigen';}};
   }
   function firework(c,burst){
       c.save();c.globalCompositeOperation='lighter';
@@ -514,6 +523,7 @@ const Marinas=(()=>{
       }
       c.restore();
   }
+  const demoPort=2; // Marina Ibiza
   function choose(parent,getDifficulty,onStart){
     const dialog=document.querySelector('#fleet-dialog'),grid=dialog.querySelector('.fleet-grid');
     let state={boats:[]},selected=0,port=0;
@@ -551,12 +561,15 @@ const Marinas=(()=>{
     }
     dialog.querySelector('#sail').onclick=()=>{
       dialog.close();parent.close();
-      onStart({port,difficulty:dialog.querySelector('#port-density').selectedIndex,type:fleet[selected],parking:dialog.querySelector('select').value==='park'});
+      const auto=port===demoPort&&window.confirm('Endlose Hafen-Demo starten? Münzen gibt es ab der Übernahme. OK = Demo · Abbrechen = selbst fahren');
+      onStart({port,auto,difficulty:dialog.querySelector('#port-density').selectedIndex,type:fleet[selected],parking:dialog.querySelector('select').value==='park'});
     };
     const title=document.createElement('h3');title.textContent='Häfen';parent.append(title);
     ports.forEach(([region,name],i)=>{
       const b=document.createElement('button'),small=document.createElement('small');
-      b.textContent=name;small.textContent=region+(['west','fork'].includes(ports[i][3])?' · enge Gabelung':'');b.append(small);
+      b.textContent=name;
+      if(i===demoPort)b.insertAdjacentHTML('beforeend',' <span class="auto-badge">Demo</span>');
+      small.textContent=region+(['west','fork'].includes(ports[i][3])?' · enge Gabelung':'');b.append(small);
       b.onclick=()=>{
         selected=0;port=i;state={boats:[]};dialog.querySelector('#port-density').selectedIndex=getDifficulty();dialog.querySelector('h2').textContent=name;
         dialog.querySelector('.premium-status').textContent='';updateShop(null);

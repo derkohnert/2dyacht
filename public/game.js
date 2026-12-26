@@ -99,7 +99,7 @@
       const button=document.createElement('button');
       button.type='button';button.textContent=name;
       const supportsAuto=value==='l0'||value==='l1';
-      if(supportsAuto)button.insertAdjacentHTML('beforeend',' <span class="auto-badge">Auto</span>');
+      if(supportsAuto)button.insertAdjacentHTML('beforeend',' <span class="auto-badge">Demo</span>');
       if(detail){const small=document.createElement('small');small.textContent=detail;button.append(small);}
       button.onclick=()=>{
         picker.value=value;picker.onchange();destination.close();startScenario(supportsAuto&&window.confirm('Mit Autopilot starten? OK = Autopilot · Abbrechen = selbst fahren'));
@@ -125,7 +125,7 @@
   Marinas.choose(destination,()=>selectedDifficulty,choice=>{
     speedChoice=null;harborChoice=choice;selectedDifficulty=choice.difficulty;
     picker.value='l0';
-    startScenario();
+    startScenario(choice.auto);
   });
   function fleetNews(text){
     const news=$('#fleet-news');
@@ -738,11 +738,19 @@
   let pilotPath=null;
   function takeWheel(){
     if(!pilotPath)return;
+    if(marina){
+      marina.setDemo(false,ship);
+      lastHud='';
+    }
     pilotPath=null;
     $('#take-wheel').hidden=true;
     releaseControls();
   }
   $('#take-wheel').onclick=takeWheel;
+  function showPilotStick(){
+    const radius=stick.getBoundingClientRect().width*.34/Math.max(1,Math.hypot(joystick.x,joystick.y));
+    $('#joystick-knob').style.transform='translate(calc(-50% + '+joystick.x*radius+'px),calc(-50% + '+joystick.y*radius+'px))';
+  }
   function steerPilot(){
     const fast=!!speedRun;
     if(pilotPath.length>1&&distance(pilotPath[0])<310)pilotPath.shift();
@@ -758,8 +766,7 @@
       joystick.x=Speedboats.clamp(error*(fast?2.8:6),-.85,.85);
       joystick.y=-Math.min(power,Math.sqrt(1-joystick.x**2));
     }
-    const radius=stick.getBoundingClientRect().width*.34/Math.max(1,Math.hypot(joystick.x,joystick.y));
-    $('#joystick-knob').style.transform='translate(calc(-50% + '+joystick.x*radius+'px),calc(-50% + '+joystick.y*radius+'px))';
+    showPilotStick();
   }
   function resetLevel(){
     takeWheel();
@@ -3690,6 +3697,7 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
       return;
     }
     if(mode!=='playing')return;time+=dt/1000;
+    if(pilotPath&&marina)return cruiseHarbour(dt);
     if(pilotPath)steerPilot();
     if(speedRun||marina?.speedboat){updateSpeed(dt);return;}
     const lock=level().lock;
@@ -4108,13 +4116,42 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
   compactScreen.addEventListener('change',syncFullscreen);
   syncFullscreen();
   async function toggleFullscreen(){const active=!!document.fullscreenElement||document.body.classList.contains('fullscreen-fallback');try{if(active){if(document.fullscreenElement)await document.exitFullscreen();else document.body.classList.remove('fullscreen-fallback');}else if(frame.requestFullscreen){await frame.requestFullscreen();if(matchMedia('(pointer:coarse)').matches&&screen.orientation?.lock)screen.orientation.lock('landscape').catch(()=>{});}else document.body.classList.add('fullscreen-fallback');}catch(_){document.body.classList.toggle('fullscreen-fallback',!active&&!document.fullscreenElement);}syncFullscreen();}
+  // Two straights joined by semicircles in Ibiza's central fairway.
+  function cruiseHarbour(dt){
+    const radius=76,straight=1130,half=straight+Math.PI*radius;
+    const speed=62;
+    pilotPath.distance=(pilotPath.distance+speed*dt/1000)%(2*half);
+    const outbound=pilotPath.distance<half;
+    const along=pilotPath.distance%half;
+    const turn=Math.max(0,along-straight)/radius;
+    const sign=outbound?1:-1;
+    ship.x=(outbound?360:1490)+sign*(Math.min(straight,along)+radius*Math.sin(turn));
+    ship.y=544-sign*radius*Math.cos(turn);
+    ship.a=(outbound?0:Math.PI)+turn;
+    ship.v=speed/57;
+    ship.thrust=ship.throttle=.7;
+    ship.turn=turn>0?.7:0;
+    const angle=ship.a+headingAngle();
+    joystick.x=kidsMode?Math.cos(angle)*1.25:ship.turn;
+    joystick.y=kidsMode?Math.sin(angle)*1.25:-ship.throttle;
+    showPilotStick();
+    updateHud();
+  }
   function startScenario(auto=false){
     if(!document.fullscreenElement&&!document.body.classList.contains('fullscreen-fallback'))toggleFullscreen();
     start();
     if(auto){
       releaseControls();
-      pilotPath=speedRun?[[900,2350],[1600,2200],[2220,2020],[2750,1670],[3250,1210],[3760,900],speedRun.route.goal]:[level().drop];
       $('#take-wheel').hidden=false;
+      if(marina){
+        pilotPath={distance:0};
+        marina.setDemo(true,ship);
+        lastHud='';
+        cruiseHarbour(0);
+        message(marina.task);
+        return;
+      }
+      pilotPath=speedRun?[[900,2350],[1600,2200],[2220,2020],[2750,1670],[3250,1210],[3760,900],speedRun.route.goal]:[level().drop];
     }
   }
   $('#start-full').onclick=()=>{

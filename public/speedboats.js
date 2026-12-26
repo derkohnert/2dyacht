@@ -437,7 +437,7 @@ const Speedboats=(()=>{
     routes.forEach((route,i)=>{
       const b=document.createElement('button'),detail=document.createElement('small');
       b.textContent=route.name;detail.textContent=route.chase?['Verfolgung oder Zeitfahrt','Kurvenreicher Fluss','Enge Kurve mit Warnschild','Zwei enge Kurven mit Warnschildern'][route.variant]:['Lange Gerade mit Inseln','Weite Inselpassage','Längste Strecke · Riffe'][i];
-      if(i===0)b.insertAdjacentHTML('beforeend',' <span class="auto-badge">Auto</span>');
+      if(i===0)b.insertAdjacentHTML('beforeend',' <span class="auto-badge">Demo</span>');
       b.append(detail);b.onclick=()=>open(i);parent.append(b);
     });
     return open;
