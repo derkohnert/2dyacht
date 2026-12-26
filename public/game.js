@@ -907,10 +907,43 @@
     changeCoins(-price);
     repairAttempts++;
     releaseControls();
-    repairChallenge={elapsed:0,correct:0,position:.5,points:[.5,...Array.from({length:8},()=>.18+Math.random()*.64)]};
+    const now=new Date();
+    const day=[now.getFullYear(),now.getMonth()+1,now.getDate()].join('-');
+    const storageKey='harbor.repair.daily.'+encodeURIComponent(CaptainProfile.currentName());
+    let daily={day,count:0};
+    try{
+      const saved=JSON.parse(localStorage.getItem(storageKey)||'null');
+      if(saved?.day===day&&Number.isSafeInteger(saved.count)&&saved.count>=0)daily=saved;
+    }catch{}
+    daily.count++;
+    try{localStorage.setItem(storageKey,JSON.stringify(daily));}catch{}
+    const difficulty=daily.count-1;
+    const interval=1.5/(1+.08*difficulty);
+    const count=Math.ceil(repairDuration/interval)+1;
+    const patterns=[
+      (i)=>.5+.25*Math.sin(i*1.1),
+      (i)=>.5+.23*Math.sin(i*.68)+.1*Math.sin(i*1.8),
+      (i)=>[.5,.25,.25,.68,.75,.44,.27,.68][i%8],
+      (i)=>.5+.28*Math.sin(i*1.55),
+      ()=>.18+Math.random()*.64,
+      (i)=>i%4<2?.25+Math.random()*.12:.64+Math.random()*.12
+    ];
+    const pattern=patterns[Math.floor(Math.random()*patterns.length)];
+    const points=[.5,...Array.from({length:count},(_,i)=>Math.max(.16,Math.min(.84,pattern(i+1))))];
+    const tolerance=.065+.04/(1+difficulty*.16);
+    const obstacles=[];
+    if(daily.count>=3&&Math.random()<.65){
+      const count=daily.count>=5&&Math.random()<.5?2:1;
+      const start=3.1+Math.random()*1.1;
+      obstacles.push(start);
+      if(count===2)obstacles.push(start+2.7+Math.random()*.8);
+    }
+    repairChallenge={elapsed:0,correct:0,position:.5,points,interval,tolerance,obstacles,jumpUntil:0,hitObstacle:false};
     mode='repair-play';
     $('#repair-title').textContent='Folge der Spur';
-    $('#repair-copy').textContent='Steuere den Marker nach oben und unten. Für die Reparatur brauchst du mindestens 75 % Genauigkeit.';
+    $('#repair-copy').textContent='Versuch '+daily.count+' heute. Steuere den Marker in der Spur. Für die Reparatur brauchst du mindestens 75 % Genauigkeit.'+
+      (obstacles.length?' Springe über die Hindernisse, bevor sie den Marker erreichen.':'');
+    $('#repair-jump').hidden=!obstacles.length;
     $('#repair-challenge').hidden=false;
     $('#repair-accept').hidden=true;
     $('#repair-decline').hidden=true;
@@ -919,15 +952,23 @@
   }
 
   function repairPath(seconds){
-    const position=Math.max(0,Math.min(repairDuration,seconds))/1.5;
+    const position=Math.max(0,Math.min(repairDuration,seconds))/repairChallenge.interval;
     const index=Math.min(repairChallenge.points.length-2,Math.floor(position));
     const t=Math.min(1,position-index),smooth=t*t*(3-2*t);
     return repairChallenge.points[index]*(1-smooth)+repairChallenge.points[index+1]*smooth;
   }
 
+  function jumpRepair(){
+    if(mode!=='repair-play'||!repairChallenge.obstacles.length)return;
+    const r=repairChallenge;
+    if(r.elapsed<r.jumpUntil)return;
+    r.jumpUntil=r.elapsed+.85;
+    drawRepair();
+  }
+
   function drawRepair(){
     const r=repairChallenge,c=repairContext,w=repairCanvas.width,h=repairCanvas.height;
-    const markerX=156,scrollSpeed=160,tolerance=.105;
+    const markerX=156,scrollSpeed=160,tolerance=r.tolerance;
     const target=repairPath(r.elapsed),aligned=Math.abs(r.position-target)<=tolerance;
     c.fillStyle='#0a2632';c.fillRect(0,0,w,h);
     c.strokeStyle='#224451';c.lineWidth=1;
@@ -952,9 +993,20 @@
       trace(edge);c.strokeStyle='#74e9c7';c.lineWidth=2;c.stroke();
     }
     trace(0);c.setLineDash([6,7]);c.strokeStyle='#c1ffe4';c.lineWidth=1.5;c.stroke();c.setLineDash([]);
+    for(const obstacle of r.obstacles){
+      const x=markerX+(obstacle-r.elapsed)*scrollSpeed;
+      if(x<0||x>w)continue;
+      const y=repairPath(obstacle)*h;
+      c.fillStyle='#ffae57';c.strokeStyle='#672d20';c.lineWidth=3;
+      c.beginPath();c.moveTo(x-12,y+tolerance*h);c.lineTo(x-12,y-tolerance*h);
+      c.lineTo(x+12,y-tolerance*h);c.lineTo(x+12,y+tolerance*h);c.closePath();c.fill();c.stroke();
+      c.fillStyle='#6b3122';c.fillRect(x-8,y-3,16,6);
+    }
     c.strokeStyle='#e2f6ec88';c.lineWidth=1;
     c.beginPath();c.moveTo(markerX,0);c.lineTo(markerX,h);c.stroke();
-    c.beginPath();c.arc(markerX,r.position*h,10,0,Math.PI*2);
+    const jumping=r.jumpUntil>r.elapsed;
+    if(jumping){c.beginPath();c.ellipse(markerX,r.position*h+10,12,4,0,0,Math.PI*2);c.fillStyle='#05151b88';c.fill();}
+    c.beginPath();c.arc(markerX,r.position*h-(jumping?12:0),jumping?12:10,0,Math.PI*2);
     c.fillStyle=aligned?'#32ed78':'#ff3345';c.fill();
     c.strokeStyle='#fff4dc';c.lineWidth=3;c.stroke();
     $('#repair-time').textContent=Math.max(0,repairDuration-r.elapsed).toFixed(1).replace('.',',')+' s';
@@ -971,8 +1023,12 @@
     while(remaining>1e-8){
       const step=Math.min(remaining,1/120);
       r.position=Math.max(.06,Math.min(.94,r.position+direction*step*.92));
+      const before=r.elapsed;
       r.elapsed+=step;
-      if(Math.abs(r.position-repairPath(r.elapsed))<=.105)r.correct+=step;
+      if(r.obstacles.some(t=>before<t&&r.elapsed>=t&&r.jumpUntil<=t)){
+        r.hitObstacle=true;finishRepair();return;
+      }
+      if(Math.abs(r.position-repairPath(r.elapsed))<=r.tolerance)r.correct+=step;
       remaining-=step;
     }
     drawRepair();
@@ -980,8 +1036,8 @@
   }
 
   function finishRepair(){
-    const r=repairChallenge,accuracy=r.correct/repairDuration;
-    const won=accuracy>=repairRequired-1e-7;
+    const r=repairChallenge,accuracy=r.correct/(r.hitObstacle?Math.max(r.elapsed,.001):repairDuration);
+    const won=!r.hitObstacle&&accuracy>=repairRequired-1e-7;
     repairWon=won;
     mode='repair-result';
     releaseControls();
@@ -994,7 +1050,7 @@
     }else jingle('bump');
     $('#repair-title').textContent=won?'Reparatur gelungen!':'Reparatur fehlgeschlagen';
     const canRetry=!won&&coins>=repairPrice();
-    $('#repair-copy').textContent=Math.floor(accuracy*100+1e-5)+' % Genauigkeit. '+(won?'Das Boot hat wieder 80 % Rumpfgesundheit.':canRetry?'Ein weiterer Versuch kostet '+repairPrice()+' Goldmünzen.':!won?'Für einen weiteren Versuch fehlen '+Math.max(0,repairPrice()-coins)+' Goldmünzen.':ship.energy?'Dein Boot bleibt beschädigt.':'Das Boot kann nicht mehr gerettet werden.');
+    $('#repair-copy').textContent=(r.hitObstacle?'Hindernis getroffen. ':'')+Math.floor(accuracy*100+1e-5)+' % Genauigkeit. '+(won?'Das Boot hat wieder 80 % Rumpfgesundheit.':canRetry?'Ein weiterer Versuch kostet '+repairPrice()+' Goldmünzen.':!won?'Für einen weiteren Versuch fehlen '+Math.max(0,repairPrice()-coins)+' Goldmünzen.':ship.energy?'Dein Boot bleibt beschädigt.':'Das Boot kann nicht mehr gerettet werden.');
     $('#repair-challenge').hidden=true;
     $('#repair-accept').textContent=canRetry?'Erneut versuchen · '+repairPrice()+' Münzen':ship.energy?'Weiterfahren':'Weiter';
     $('#repair-accept').hidden=false;
@@ -3555,6 +3611,7 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
   window.addEventListener('keydown',e=>{
     if(mode==='repair-play'){
       const key=e.key.length===1?e.key.toLowerCase():e.key;
+      if(key===' '&&!e.repeat){e.preventDefault();jumpRepair();return;}
       if(['ArrowUp','ArrowDown','w','s'].includes(key)){
         e.preventDefault();keys.add(key);
       }
@@ -3746,6 +3803,8 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
   bindStick(stick,joystick);
   bindStick($('#right-stick'),rightStick);
   bindStick($('#repair-stick'),repairStick,'repair-play');
+  $('#repair-jump').addEventListener('pointerdown',e=>{e.preventDefault();jumpRepair();});
+  $('#repair-jump').addEventListener('click',e=>{if(e.detail===0)jumpRepair();});
   $('#repair-accept').addEventListener('click',()=>{
     if(mode==='repair-offer')beginRepair();
     else if(mode==='repair-result'){
