@@ -746,6 +746,16 @@ body.fullscreen-fallback{overflow:hidden}
 #speed-dialog #speed-start{position:sticky;bottom:0;width:100%;font-weight:700;min-height:42px;margin-top:10px}
 #speed-dialog #chase-difficulty-row:not([hidden]){display:flex;align-items:center;justify-content:space-between;margin:9px 0;font-weight:700}
 #speed-dialog #chase-difficulty{padding:7px;border-radius:6px;border:1px solid #78b7ae;background:#204953;color:white}
+#speed-dialog #chase-mode-row:not([hidden]){display:flex;align-items:center;justify-content:space-between;margin:9px 0;font-weight:700}
+#speed-dialog #chase-mode{padding:7px;border-radius:6px;border:1px solid #78b7ae;background:#204953;color:white}
+#race-ranking,#race-result-ranking{margin:8px 0;padding:8px 12px;border:1px solid #6caca9;border-radius:8px;background:#102e3a;color:#def5e9;font:13px/1.35 system-ui;text-align:left}
+#race-ranking[hidden],#race-result-ranking[hidden],#race-save-retry[hidden]{display:none}
+#race-list,#race-result-list{margin:5px 0;padding-left:22px;max-height:120px;overflow:auto}
+#race-ranking-status{margin:4px 0!important}
+#race-save-retry{padding:8px;border:1px solid #e6ca82;border-radius:8px;background:#294b56;color:#ffe7a4;cursor:pointer}
+#curve-warning{position:absolute;left:10px;top:58px;z-index:3;max-width:70%;padding:8px 10px;border:2px solid #ffca7b;border-radius:8px;background:#4b3522e8;color:#ffeab3;font:700 13px/1.3 system-ui;pointer-events:none}
+#curve-warning.overspeed{background:#803a2be8;border-color:#ff8c75;color:#fff4dc}
+#curve-warning[hidden]{display:none}
 #game-frame.in-speed :is(#ship-scale,#weapon-shop,#weapon-status,#charge-value,#pick-cannon,#pick-torpedo,.special-ammo,#weapon-clock,#load,#dock-button,#level-code){display:none!important}
 #game-frame.in-speed .weapons :is(#aim-stick,#weapon-button,#fire-button),
 #game-frame.in-speed .resource-bars label:has(#charge-value){display:none!important}

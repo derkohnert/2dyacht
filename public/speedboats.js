@@ -17,7 +17,13 @@ const Speedboats=(()=>{
     route.goal=route.goal.map(v=>v*factor);
     route.obstacles=route.obstacles.map(([x,y,r])=>[x*factor,y*factor,r]);
   }
-  routes.push({name:'Schlucht-Jagd',width:9200,height:5750,start:[420,2875],goal:[8700,2875],obstacles:[],chase:true});
+  const canyons=[
+    {name:'Schlucht-Jagd',variant:0,width:9200},
+    {name:'Schlucht-Jagd 2 · Schlangenfluss',variant:1,width:10000},
+    {name:'Schlucht-Jagd 3 · Felsknick',variant:2,width:10400,slow:[{from:3850,to:4750,limit:.45}]},
+    {name:'Schlucht-Jagd 4 · Doppelkehre',variant:3,width:11600,slow:[{from:3000,to:3800,limit:.40},{from:7200,to:8050,limit:.40}]}
+  ].map(r=>({...r,height:r.width*5/8,start:[420,r.width*5/16],goal:[r.width-500,r.width*5/16],obstacles:[],chase:true}));
+  routes.push(...canyons);
   const boats=[
     {name:'Sportboot',category:'Wendig',length:70,width:27,max:9,accel:1.55,turn:1.8,color:'#ffad55'},
     {name:'Offshore-Racer',category:'Rennboot',length:92,width:31,max:11.5,accel:1.75,turn:1.45,color:'#ec6363',offshore:true},
@@ -122,13 +128,23 @@ const Speedboats=(()=>{
   }
   function canyon(route,difficulty){
     const finish=route.goal[0],start=route.start[0],base=route.height/2;
+    const shift=(x,a,b,amount)=>{
+      const t=clamp((x-a)/(b-a),0,1);
+      return amount*t*t*(3-2*t);
+    };
     function center(x){
       const d=x-start;
+      if(route.variant===1)return base+360*Math.sin(d*.0015)+135*Math.sin(d*.0032);
+      if(route.variant===2)return base+160*Math.sin(d*.001)+shift(x,3850,4750,1250)-shift(x,6500,8200,820);
+      if(route.variant===3)return base+180*Math.sin(d*.0012)-shift(x,3000,3800,1050)+shift(x,7200,8050,1450);
       return base+(260+difficulty*35)*Math.sin(d*.0008)+(45+difficulty*18)*Math.sin(d*.0022);
     }
+    const slope=x=>(center(x+1)-center(x-1))/2;
+    const zone=x=>route.slow?.find(z=>x>=z.from&&x<=z.to);
+    const warning=x=>route.slow?.find(z=>x>=z.from-1400&&x<=z.to);
     function bank(x,side){
       const t=clamp((x-start)/(finish-start),0,1);
-      const half=450+( [130,100,72][difficulty]-450)*t;
+      const half=(450+([130,100,72][difficulty]-450)*t)*(route.variant?Math.hypot(1,slope(x)):1);
       return center(x)+side*half;
     }
     function paint(c,view,simple=false){
@@ -157,6 +173,17 @@ const Speedboats=(()=>{
       }
       c.strokeStyle='#ffe184';c.lineWidth=simple?24:5;c.setLineDash(simple?[]:[12,9]);
       c.beginPath();c.moveTo(finish,bank(finish,-1));c.lineTo(finish,bank(finish,1));c.stroke();c.setLineDash([]);
+      for(const z of route.slow??[]){
+        const x=z.from-900,y=center(x);
+        c.save();c.translate(x,y);
+        c.fillStyle='#ffcf73';c.strokeStyle='#533c24';c.lineWidth=simple?12:3;
+        const size=simple?65:26;
+        c.beginPath();c.moveTo(0,-size);c.lineTo(size,size*.8);c.lineTo(-size,size*.8);c.closePath();c.fill();c.stroke();
+        c.fillStyle='#463019';c.font='bold '+(simple?38:18)+'px system-ui';c.textAlign='center';c.fillText('!',0,size*.48);
+        if(!simple){c.fillStyle='#fff0bb';c.strokeStyle='#173944';c.lineWidth=4;c.font='bold 20px system-ui';
+          c.strokeText('KURVE · '+Math.round(z.limit*100)+' %',0,size+22);c.fillText('KURVE · '+Math.round(z.limit*100)+' %',0,size+22);}
+        c.restore();
+      }
     }
     function collision(poly){
       let collision=null;
@@ -169,7 +196,7 @@ const Speedboats=(()=>{
       }
       return collision;
     }
-    return {center,bank,paint,collision};
+    return {center,bank,paint,collision,slope,zone,warning};
   }
   function paintMap(c,route,view,preview,pro=false,time=0){
     const {x,y,width,height}=view;
@@ -221,34 +248,43 @@ const Speedboats=(()=>{
     if(route.chase)canyon(route,difficulty).paint(c,view,true);
     c.restore();
   }
-  function create(index,type,difficulty=0){
+  function create(index,type,difficulty=0,timeTrial=false){
     const route=routes[index],course=route.chase?canyon(route,difficulty):null,obstacles=route.obstacles.map(([x,y,r])=>
       Array.from({length:32},(_,i)=>[x+Math.cos(i*Math.PI/16)*r,y+Math.sin(i*Math.PI/16)*r]));
     const start={x:route.start[0],y:route.start[1],a:Math.atan2(route.goal[1]-route.start[1],route.goal[0]-route.start[0])};
     const rivalType={...boats[1],color:'#b8ee7b'};
-    const leader=course?{x:start.x+[300,380,460][difficulty],y:0,a:0,v:0,thrust:1}:null;
+    const leader=course&&!timeTrial?{x:start.x+[300,380,460][difficulty],y:0,a:0,v:0,thrust:1}:null;
     const limit=[520,350,240][difficulty];
     if(course){
       start.y=course.center(start.x);start.a=Math.atan2(course.center(start.x+1)-start.y,1);
-      leader.y=course.center(leader.x);
+      if(leader)leader.y=course.center(leader.x);
     }
     const distance=ship=>course?Math.max(0,route.goal[0]-ship.x):Math.hypot(ship.x-route.goal[0],ship.y-route.goal[1]);
     function gap(ship){return leader&&leader.x>ship.x?Math.hypot(leader.x-ship.x,leader.y-ship.y):0;}
-    function tick(seconds){
+    let penalty=0;
+    function tick(seconds,ship){
+      const currentZone=course?.zone(ship?.x);
+      if(timeTrial&&currentZone&&ship){
+        penalty+=seconds*Math.max(0,Math.abs(ship.v)/type.max-currentZone.limit)*3;
+      }
       if(!leader)return;
       // Continue measuring the rival's progress beyond the finish so waiting cannot win.
-      const ratio=[.61,.68,.73][difficulty]-(type.glider?.04:0);
+      const baseRatio=[.61,.68,.73][difficulty]-(type.glider?.04:0)-(route.variant?.05:0);
+      const slow=course.zone(leader.x);
+      const ratio=slow?Math.min(baseRatio,slow.limit*.85):baseRatio;
       const speed=type.max*ratio*57;
       const slope=(course.center(leader.x+1)-course.center(leader.x-1))/2;
       leader.x+=speed*seconds/Math.hypot(1,slope);
       leader.y=course.center(leader.x);
       leader.a=Math.atan2(slope,1);
     }
-    return {route,type,start,distance,chase:!!course,leader,limit,gap,tick,
+    return {route,type,start,distance,chase:!!leader,timeTrial:!!course&&timeTrial,leader,limit,gap,tick,
+      get penalty(){return penalty;},
+      slowLimit:x=>course?.zone(x)?.limit,warning:x=>course?.warning(x),
       overview(c){
         if(course){
           course.paint(c,{x:0,y:0,width:route.width,height:route.height},true);
-          c.fillStyle='#b8ee7b';c.beginPath();c.arc(Math.min(leader.x,route.width),leader.y,route.width*.009,0,Math.PI*2);c.fill();
+          if(leader){c.fillStyle='#b8ee7b';c.beginPath();c.arc(Math.min(leader.x,route.width),leader.y,route.width*.009,0,Math.PI*2);c.fill();}
           return;
         }
         c.fillStyle='#98ad72';
@@ -289,7 +325,7 @@ const Speedboats=(()=>{
         paintMap(c,route,bounds,false,!course&&difficulty===2,ship.waveTime??0);
         if(course){
           course.paint(c,bounds);
-          if(leader.x<route.width){
+          if(leader&&leader.x<route.width){
             c.save();c.translate(leader.x,leader.y);c.rotate(leader.a);
             c.strokeStyle='#b8f6df99';c.lineWidth=3;
             for(const side of [-1,1]){
@@ -305,7 +341,7 @@ const Speedboats=(()=>{
         c.restore();
         const project=(x,y)=>[480+((x-cx)*cos-(y-cy)*sin)*scale,300+((x-cx)*sin+(y-cy)*cos)*scale];
         const [sx,sy]=project(ship.x,ship.y);
-        const target=course&&leader.x<route.goal[0]?[leader.x,leader.y]:course?[route.goal[0],course.center(route.goal[0])]:route.goal;
+        const target=leader&&leader.x<route.goal[0]?[leader.x,leader.y]:course?[route.goal[0],course.center(route.goal[0])]:route.goal;
         const [gx,gy]=project(...target);
         if(!victory&&(gx<58||gx>902||gy<72||gy>528)){
           // Intersect the actual screen edge with the bearing from the boat.
@@ -317,7 +353,7 @@ const Speedboats=(()=>{
           c.fillStyle='#ffe28b';c.strokeStyle='#173e4c';c.lineWidth=3;
           c.beginPath();c.moveTo(20,0);c.lineTo(-13,-12);c.lineTo(-7,0);c.lineTo(-13,12);c.closePath();c.fill();c.stroke();c.restore();
           c.font='bold 14px system-ui';c.textAlign='center';c.fillStyle='#fff4c9';
-          const text=course&&leader.x<route.goal[0]?'BOOT':'ZIEL';
+          const text=leader&&leader.x<route.goal[0]?'BOOT':'ZIEL';
           c.strokeStyle='#173e4c';c.lineWidth=4;c.strokeText(text,px,py-18);c.fillText(text,px,py-18);
         }
         if(victory){
@@ -327,22 +363,57 @@ const Speedboats=(()=>{
       }
     };
   }
+  async function raceApi(data,method='GET'){
+    const url='/api/canyon-race'+(method==='GET'?'?'+new URLSearchParams(data):'');
+    const res=await fetch(url,method==='GET'?{cache:'no-store'}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
+    const result=await res.json();
+    if(!res.ok)throw Error(result.error||'Bestzeiten sind gerade nicht erreichbar.');
+    return result;
+  }
+  function showTimes(list,times){
+    list.replaceChildren();
+    if(!times?.length){const row=document.createElement('li');row.textContent='Noch keine Bestzeit.';list.append(row);return;}
+    for(const entry of times){
+      const row=document.createElement('li');
+      const name=entry.name.charAt(0).toUpperCase()+entry.name.slice(1);
+      row.textContent=name+' · '+(entry.millis/1000).toFixed(2).replace('.',',')+' s · '+entry.boat;
+      list.append(row);
+    }
+  }
   function choose(parent,onStart,getDifficulty=()=>0){
     const dialog=document.querySelector('#speed-dialog'),grid=dialog.querySelector('.fleet-grid');
     let index=0,selected=0;
-    function open(routeIndex,typeIndex=0,callback=onStart){
+    function open(routeIndex,typeIndex=0,callback=onStart,trial=false){
       index=routeIndex;selected=typeIndex;
       dialog.querySelector('h2').textContent=routes[index].name;
       const chase=routes[index].chase;
+      const mode=dialog.querySelector('#chase-mode'),ranking=dialog.querySelector('#race-ranking');
       const difficulty=dialog.querySelector('#chase-difficulty');
       difficulty.parentElement.hidden=!chase;
+      mode.parentElement.hidden=!chase;
+      mode.value=trial?'time':'chase';
       difficulty.selectedIndex=getDifficulty();
       const previewMap=()=>overview(dialog.querySelector('#speed-map'),routes[index],difficulty.selectedIndex);
-      difficulty.onchange=previewMap;
+      const refreshRanking=async()=>{
+        const timeTrial=chase&&mode.value==='time';
+        ranking.hidden=!timeTrial;
+        dialog.querySelector('#speed-description').textContent=timeTrial?
+          'Fahre diese Schlucht ohne Gegner auf Bestzeit. Je schneller, desto mehr Goldmünzen. Zu hohes Tempo in Langsamfahrstellen kostet Strafzeit.':chase?
+          'Hole das grüne Computerboot ein. Die Schlucht wird enger. Am Ziel muss der Abstand im grünen Bereich liegen.':
+          'Wähle dein Boot. Nach dem Start folgt die vergrößerte Karte deinem Boot. Der gelbe Pfeil zeigt Richtung Ziel.';
+        if(!timeTrial)return;
+        const status=dialog.querySelector('#race-ranking-status'),list=dialog.querySelector('#race-list');
+        const track=routes[index].variant,d=difficulty.selectedIndex;
+        list.replaceChildren();status.textContent='Bestzeiten werden geladen …';
+        try{
+          const result=await raceApi({track,difficulty:d});
+          if(!dialog.open||mode.value!=='time'||routes[index].variant!==track||difficulty.selectedIndex!==d)return;
+          showTimes(list,result.times);status.textContent='';
+        }catch(e){if(dialog.open)status.textContent=e.message;}
+      };
+      difficulty.onchange=()=>{previewMap();refreshRanking();};
+      mode.onchange=refreshRanking;
       previewMap();
-      dialog.querySelector('#speed-description').textContent=chase?
-        'Hole das grüne Computerboot ein. Die Schlucht wird enger. Am Ziel muss der Abstand im grünen Bereich liegen.':
-        'Wähle dein Boot. Nach dem Start folgt die vergrößerte Karte deinem Boot. Der gelbe Pfeil zeigt Richtung Ziel.';
       function populate(){
         grid.replaceChildren();
         boats.forEach((type,i)=>{
@@ -358,17 +429,17 @@ const Speedboats=(()=>{
       }
       populate();
       dialog.querySelector('#speed-start').onclick=()=>{
-        dialog.close();if(parent.open)parent.close();callback({index,type:boats[selected],difficulty:chase?difficulty.selectedIndex:undefined});
+        dialog.close();if(parent.open)parent.close();callback({index,type:boats[selected],difficulty:chase?difficulty.selectedIndex:undefined,timeTrial:chase&&mode.value==='time'});
       };
-      dialog.showModal();dialog.scrollTop=0;
+      dialog.showModal();dialog.scrollTop=0;refreshRanking();
     }
     const heading=document.createElement('h3');heading.textContent='Speedboot';parent.append(heading);
     routes.forEach((route,i)=>{
       const b=document.createElement('button'),detail=document.createElement('small');
-      b.textContent=route.name;detail.textContent=['Lange Gerade mit Inseln','Weite Inselpassage','Längste Strecke · Riffe','Verfolgung · 3 Schwierigkeitsgrade'][i];
+      b.textContent=route.name;detail.textContent=route.chase?['Verfolgung oder Zeitfahrt','Kurvenreicher Fluss','Enge Kurve mit Warnschild','Zwei enge Kurven mit Warnschildern'][route.variant]:['Lange Gerade mit Inseln','Weite Inselpassage','Längste Strecke · Riffe'][i];
       b.append(detail);b.onclick=()=>open(i);parent.append(b);
     });
     return open;
   }
-  return {create,choose,boats,routes,angleDiff,clamp,hull,drawBoat};
+  return {create,choose,boats,routes,angleDiff,clamp,hull,drawBoat,raceApi,showTimes};
 })();

@@ -75,21 +75,22 @@
       }while(p.pending.length);
     }catch{}
   }
-  async function buyBoat(boat){
-    const n=name;
+  async function walletAction(path,data,n=name){
     await sync(n);
     const p=profile(n);
     if(p.pending.length)throw Error('Spielstand konnte nicht synchronisiert werden.');
     const task=(async()=>{
-      const res=await fetch('/api/fleet',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:n,action:'buy',boat})});
+      const res=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...data,name:n}),keepalive:true});
       const result=await res.json();
-      if(!res.ok)throw Error(result.error||'Kauf fehlgeschlagen.');
+      if(!res.ok)throw Error(result.error||'Vorgang fehlgeschlagen.');
       p.points=result.points;p.coins=result.coins;save();if(n===name)notify();
       return result;
     })();
     busy.set(n,task.catch(()=>{}));
     try{return await task;}finally{busy.delete(n);if(p.pending.length)sync(n);}
   }
+  const buyBoat=boat=>walletAction('/api/fleet',{action:'buy',boat});
+  const finishRace=(data,n)=>walletAction('/api/canyon-race',{action:'finish',...data},n);
   function select(){
     const next=normal(field.value);
     if(next!==name){name=next;notify();}
@@ -102,7 +103,7 @@
     sync(name);
   }
   window.CaptainProfile={
-    balance,select,currentName:()=>name,buyBoat,
+    balance,select,currentName:()=>name,buyBoat,finishRace,
     add(points,coins){
       profile(name).pending.push({id:crypto.randomUUID(),points,coins});
       save();notify();sync(name);

@@ -110,6 +110,7 @@
   group('Einfache Einstiegslevel',[['l0','1 · Erste Fahrt','Freies Wasser, direkt zum Ziel'],['l1','2 · Weite Bucht','Große Karte mit wenigen Bojen'],['l2','3 · Bojenübung','Sanfter Slalom im freien Wasser']]);
   let harborChoice=null,marina=null,runTicket=null,newsTimeout;
   let speedChoice=null,speedRun=null;
+  let raceTicket=null,raceFinish=null;
   const chooseSpeed=Speedboats.choose(destination,choice=>{
     harborChoice=null;speedChoice=choice;
     if(choice.difficulty!==undefined)selectedDifficulty=choice.difficulty;
@@ -154,6 +155,7 @@
   $('#back-menu').onclick=()=>{
     harborChoice=marina=null;
     speedChoice=speedRun=null;zoomMode=0;updateZoomButton();
+    showTempo();
     $('#game-frame').classList.remove('in-port','in-speed');
     picker.value='';
     picker.onchange();
@@ -512,7 +514,7 @@
     document.querySelectorAll('[data-difficulty]').forEach(b=>b.classList.toggle('selected',Number(b.dataset.difficulty)===selectedDifficulty));
   }
   const upgrades=[{level:5,title:'Deckkanone',icon:'◉',copy:'Kugel laden, Zielrichtung wählen und mit gehaltener Taste die Schusskraft dosieren.'},{level:8,title:'Torpedos & Gegner',icon:'◈',copy:'Torpedos fliegen direkt in die gewählte Richtung. Gegnerboote tauchen im Hafen auf.'},{level:10,title:'Gezeitenströmung',icon:'≋',copy:'In Teilen des Hafens ziehen sanfte Strömungen dein Boot sichtbar mit.'},{level:11,title:'Frachtaufträge',icon:'▧',copy:'Kisten und Fahrgäste brauchen Ladeplätze. Plane Lieferungen und wähle, welche Ladung zuerst mitfährt.'},{level:12,title:'Gegnerisches Feuer',icon:'⌖',copy:'Gegner nehmen dich sichtbar ins Visier und eröffnen nach einer Warnphase das Feuer.'},{level:14,title:'Feindtorpedos',icon:'➤',copy:'Nach zwei Kanonenschüssen wechseln Gegner auf Torpedos.'},{level:15,title:'Schwerer Torpedo',icon:'➤',copy:'Eine breitere, wirkungsvollere Torpedoausführung kommt in die Rohre.'},{level:16,title:'Angriffswellen',icon:'✦',copy:'Mehr Gegner patrouillieren und richten ihre Angriffe schneller auf dein Boot.'}];
-  function setOverlay(kicker,title,copy,button,action,stamp='⚓'){$('#replay-level').hidden=true;const welcome=kicker==='WILLKOMMEN IM HAFEN';$('#overlay').classList.toggle('welcome',welcome);$('#overlay-kicker').textContent=kicker;$('#overlay-title').textContent=title;$('#overlay-copy').textContent=copy;$('#primary-button').innerHTML=button+' <span>→</span>';$('#overlay-stamp').textContent=stamp;$('#primary-button').onclick=action;$('#difficulty-picker').classList.toggle('hidden',!welcome);$('.code-entry').classList.toggle('visible',welcome);$('#code-feedback').classList.toggle('visible',welcome);$('#overlay').classList.remove('hidden');}
+  function setOverlay(kicker,title,copy,button,action,stamp='⚓'){$('#replay-level').hidden=true;$('#race-result-ranking').hidden=true;$('#race-result-list').replaceChildren();const welcome=kicker==='WILLKOMMEN IM HAFEN';$('#overlay').classList.toggle('welcome',welcome);$('#overlay-kicker').textContent=kicker;$('#overlay-title').textContent=title;$('#overlay-copy').textContent=copy;$('#primary-button').innerHTML=button+' <span>→</span>';$('#overlay-stamp').textContent=stamp;$('#primary-button').onclick=action;$('#difficulty-picker').classList.toggle('hidden',!welcome);$('.code-entry').classList.toggle('visible',welcome);$('#code-feedback').classList.toggle('visible',welcome);$('#overlay').classList.remove('hidden');}
   function updateUpgradePanel(){
     if(level().course!==undefined){
       $('#upgrade-emblem').textContent='⚓';
@@ -607,7 +609,7 @@
     if(speedRun){
       $('#level-name').textContent=speedRun.route.name;
       $('#level-count').textContent='Speedboot';
-      $('#objective').textContent=mode==='victory'||mode==='won'?'Ziel erreicht!':speedRun.chase?'Hole das grüne Boot ein · Zielabstand höchstens '+speedRun.limit+' m':'Fahre zum Ziel · Hindernisse umfahren';
+      $('#objective').textContent=mode==='victory'||mode==='won'?'Ziel erreicht!':speedRun.timeTrial?'Fahre auf Bestzeit'+(speedRun.penalty>0?' · +'+speedRun.penalty.toFixed(1).replace('.',',')+' s Strafe':''):speedRun.chase?'Hole das grüne Boot ein · Zielabstand höchstens '+speedRun.limit+' m':'Fahre zum Ziel · Hindernisse umfahren';
       $('#upgrade-title').textContent=speedRun.type.name;
       $('#upgrade-emblem').textContent='⚡';
       $('#upgrade-foot').textContent='Speedboot';
@@ -651,7 +653,7 @@
     mode='playing';
     transition=null;
     resetLevel();updateHud();
-    $('#replay-level').hidden=true;
+    $('#replay-level').hidden=true;$('#race-result-ranking').hidden=true;
     $('#overlay').classList.add('hidden');
     last=performance.now();
     message(speedRun?'Fahre zum markierten Ziel.':level().text);
@@ -665,11 +667,22 @@
   function nextLevel(){
     if(speedRun){
       mode='won';jingle('win');
+      if(speedRun.timeTrial){
+        const index=Speedboats.routes.findIndex(r=>r.chase&&r.variant===(speedRun.route.variant+1)%4);
+        const result=raceFinish;
+        setOverlay('ZEITFAHRT · ZIEL ERREICHT',speedRun.route.name,
+          'Zeit '+(result.millis/1000).toFixed(2).replace('.',',')+' s · Bestzeit wird gespeichert …',
+          'Nächste Zeitfahrt',()=>chooseSpeed(index,Speedboats.boats.indexOf(speedChoice.type),undefined,true),'⚡');
+        showReplayChoice();
+        $('#race-result-ranking').hidden=false;
+        renderRaceResult(result);
+        return;
+      }
       const chase=speedRun.chase,index=chase?speedChoice.index:(speedChoice.index+1)%Speedboats.routes.filter(r=>!r.chase).length;
       setOverlay(chase?'SCHLUCHT-JAGD · GEWONNEN':'SPEEDBOOT · ZIEL ERREICHT',speedRun.route.name,
         'Fahrzeit '+time.toFixed(1).replace('.',',')+' s · '+(chase?'Abstand '+Math.round(speedRun.gap(ship))+' m · ':'')+'+'+coinReward+' Goldmünzen',
-        chase?'Noch einmal jagen':'Nächste Strecke',chase?replayCompletedLevel:()=>chooseSpeed(index,Speedboats.boats.indexOf(speedChoice.type)),'⚡');
-      if(!chase)showReplayChoice();
+        'Nächste Strecke',()=>chooseSpeed(chase?Speedboats.routes.findIndex(r=>r.chase&&r.variant===(speedRun.route.variant+1)%4):index,Speedboats.boats.indexOf(speedChoice.type)),'⚡');
+      showReplayChoice();
       return;
     }
     if(level().mission!==undefined){
@@ -692,10 +705,44 @@
     }
     showReplayChoice();
   }
+  function submitRace(result){
+    result.submission=(async()=>{
+      const ticket=result.ticket??await result.ticketPromise;
+      if(!ticket)throw Error('Keine Verbindung beim Start der Zeitfahrt.');
+      result.ticket=ticket;
+      return CaptainProfile.finishRace({ticket:ticket.ticket,track:ticket.track,difficulty:ticket.difficulty,
+        millis:result.millis,driveMillis:result.driveMillis},ticket.name);
+    })().then(data=>({data}),error=>({error:error.message}));
+    return result.submission;
+  }
+  function renderRaceResult(result){
+    const retry=$('#race-save-retry');
+    retry.hidden=true;
+    result.submission.then(({data,error})=>{
+      if(raceFinish!==result||mode!=='won')return;
+      const timeText='Zeit '+(result.millis/1000).toFixed(2).replace('.',',')+' s'+
+        (result.penalty?' (inkl. '+(result.penalty/1000).toFixed(1).replace('.',',')+' s Strafe)':'');
+      if(data){
+        $('#overlay-copy').textContent=timeText+' · +'+data.reward+' Goldmünzen · Persönliche Bestzeit '+(data.best/1000).toFixed(2).replace('.',',')+' s';
+        Speedboats.showTimes($('#race-result-list'),data.times);
+      }else{
+        $('#overlay-copy').textContent=timeText+' · '+error;
+        retry.hidden=!result.ticket;
+        retry.onclick=()=>{submitRace(result);renderRaceResult(result);};
+      }
+    });
+  }
   let proCurrentAngle=null;
   function resetLevel(){
     $('#boat-info').hidden=true;
-    speedRun=speedChoice?Speedboats.create(speedChoice.index,speedChoice.type,selectedDifficulty):null;
+    speedRun=speedChoice?Speedboats.create(speedChoice.index,speedChoice.type,selectedDifficulty,speedChoice.timeTrial):null;
+    showTempo();
+    raceFinish=null;raceTicket=null;
+    if(speedRun?.timeTrial){
+      const name=CaptainProfile.currentName(),track=speedRun.route.variant,difficulty=selectedDifficulty;
+      raceTicket=Speedboats.raceApi({action:'start',name,track,difficulty,boat:speedRun.type.name},'POST')
+        .then(result=>({...result,name,track,difficulty})).catch(()=>null);
+    }
     $('#game-frame').classList.toggle('in-speed',!!speedRun);
     marina=harborChoice?.mallorca?Mallorca.create(harborChoice):harborChoice?Marinas.create(harborChoice.port,harborChoice.type,harborChoice.parking,selectedDifficulty):null;
     $('#game-frame').classList.toggle('in-port',!!marina);
@@ -2639,6 +2686,13 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
   const speedGauge=$('#speed-gauge'),speedMeter=$('#speed-meter'),speedFill=$('#speed-fill'),
     speedValue=$('#speed-value'),speedCaption=$('#speed-caption'),liftMarker=$('#lift-marker');
   function updateSpeedGauge(){
+    const warning=$('#curve-warning'),zone=speedRun?.warning(ship.x);
+    warning.hidden=!zone||mode!=='playing';
+    if(zone&&!warning.hidden){
+      const active=ship.x>=zone.from&&ship.x<=zone.to,overspeed=active&&Math.max(0,ship.v)/speedRun.type.max>zone.limit;
+      warning.classList.toggle('overspeed',overspeed);
+      warning.textContent=(active?'⚠ Langsamfahrt':'⚠ Kurve voraus')+' · max. '+Math.round(zone.limit*100)+' % Tempo';
+    }
     const chaseGauge=$('#chase-gauge');
     const chasing=!!speedRun?.chase&&mode!=='title';
     chaseGauge.hidden=!chasing;
@@ -3477,10 +3531,14 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
     if(runTicket)awardFleet(runTicket,level().n+1);
     passengerCount=0;mode='victory';victoryTime=0;releaseControls();
     projectiles=[];effects=[];jingle('arrival');
-    changeCoins(coinReward);
+    if(speedRun?.timeTrial){
+      const driveMillis=Math.round(time*1000),penalty=Math.round(speedRun.penalty*1000);
+      raceFinish={driveMillis,penalty,millis:driveMillis+penalty,ticketPromise:raceTicket};
+      submitRace(raceFinish);
+    }else changeCoins(coinReward);
     const wallet=$('#coin-wallet');
     wallet.classList.remove('coin-award');void wallet.offsetWidth;wallet.classList.add('coin-award');
-    message((speedRun?'Ziel erreicht!':level().freight?'Alle Aufträge geliefert!':'Alle sicher angekommen!')+' · +'+coinReward+' Goldmünzen');
+    message(speedRun?.timeTrial?'Ziel erreicht! Bestzeit wird gespeichert.':(speedRun?'Ziel erreicht!':level().freight?'Alle Aufträge geliefert!':'Alle sicher angekommen!')+' · +'+coinReward+' Goldmünzen');
     updateHud();$('#objective').textContent='Fahrt abgeschlossen';
   }
   function finishBoarding(){
@@ -3506,7 +3564,7 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
   }
   function updateSpeed(dt){
     const type=speedRun?.type??marina.speedboat,seconds=dt/1000;
-    if(speedRun?.chase)speedRun.tick(seconds);
+    if(speedRun?.route.chase)speedRun.tick(seconds,ship);
     const axis=(positive,negative)=>Number(positive.some(k=>keys.has(k)))-Number(negative.some(k=>keys.has(k)));
     const kx=axis(['ArrowRight','d'],['ArrowLeft','a']),ky=axis(['ArrowDown','s'],['ArrowUp','w']);
     const x=kx+joystick.x,y=ky+joystick.y;
@@ -3539,7 +3597,9 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
       const targetHop=speedFactor*(.08+.55*rough)*Math.max(0,Math.sin(ship.waveTime*3.2+ship.x*.004))**4;
       ship.hop+=(targetHop-(ship.hop??0))*(1-Math.exp(-seconds*5));
     }
-    const grip=(1+.22*ship.lift)*(1-.48*rough);
+    const slow=speedRun?.slowLimit(ship.x);
+    const excess=slow?Math.max(0,fraction-slow):0;
+    const grip=(1+.22*ship.lift)*(1-.48*rough)*(1-Math.min(.48,excess*.85));
     const oldAngle=ship.a;
     const steering=direct&&!braking
       ?Speedboats.clamp(Speedboats.angleDiff(inputBearing(y,x),ship.a)*1.7,-1,1)
@@ -3568,7 +3628,7 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
     const steps=Math.max(1,Math.ceil(Math.hypot(ship.v,ship.sway)*step/18));
     for(let i=0;i<steps&&mode==='playing';i++){
       moveHull((c*ship.v-s*ship.sway)*step/steps,(s*ship.v+c*ship.sway)*step/steps,step/steps);
-      if(speedRun&&mode==='playing'&&speedRun.distance(ship)<=(speedRun.chase?0:100)){
+      if(speedRun&&mode==='playing'&&speedRun.distance(ship)<=(speedRun.route.chase?0:100)){
         if(speedRun.chase&&speedRun.gap(ship)>speedRun.limit){
           const gap=Math.round(speedRun.gap(ship));
           mode='lost';releaseControls();ship.v=ship.sway=ship.thrust=0;
@@ -3591,7 +3651,7 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
   function update(dt){if($('#speed-dialog').open)return;anim+=dt;if(transition){transition.elapsed+=dt;if(transition.elapsed>=transition.duration){
       transition=null;if(!marina&&!speedRun)introduceFeatures();
     }else return;}
-    if(mode==='sinking'){sinkingElapsed+=dt;for(const fx of effects)fx.life-=dt;effects=effects.filter(f=>f.life>0);if(sinkingElapsed>=2600){mode='sunk';setOverlay('SCHIFF GESUNKEN','Noch eine Runde?',`Der Hafen ist gefährlich. Du sammelst ${score} Punkte. Repariert und neu gestartet geht es weiter.`,'Level neu starten',()=>{if(speedRun){chooseSpeed(speedChoice.index,Speedboats.boats.indexOf(speedChoice.type));return;}beginTransition();$('#overlay').classList.add('hidden');mode='playing';time=0;resetLevel();message('Boot repariert. Pass auf die Zielmarkierung auf!');},'⚓');}return;}
+    if(mode==='sinking'){sinkingElapsed+=dt;for(const fx of effects)fx.life-=dt;effects=effects.filter(f=>f.life>0);if(sinkingElapsed>=2600){mode='sunk';setOverlay('SCHIFF GESUNKEN','Noch eine Runde?',`Der Hafen ist gefährlich. Du sammelst ${score} Punkte. Repariert und neu gestartet geht es weiter.`,'Level neu starten',()=>{if(speedRun){chooseSpeed(speedChoice.index,Speedboats.boats.indexOf(speedChoice.type),undefined,!!speedChoice.timeTrial);return;}beginTransition();$('#overlay').classList.add('hidden');mode='playing';time=0;resetLevel();message('Boot repariert. Pass auf die Zielmarkierung auf!');},'⚓');}return;}
     if(mode==='victory'){
       victoryTime+=dt;
       if(speedRun){ship.v=ship.sway=ship.thrust=0;}else coast(dt,480);
@@ -3708,14 +3768,16 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
     updateWake(dt);updateHud();
   }
   let tempo=1;
-  const gameSpeed=()=>.75*tempo;
+  const gameSpeed=()=>speedRun?.timeTrial ? .75 : .75*tempo;
   function showTempo(){
-    const label=tempo.toLocaleString('de-DE',{minimumFractionDigits:1,maximumFractionDigits:2})+'×';
+    const fixed=!!speedRun?.timeTrial;
+    const label=(fixed?1:tempo).toLocaleString('de-DE',{minimumFractionDigits:1,maximumFractionDigits:2})+'×';
     $('#tempo-value').textContent=label;
-    $('#tempo-down').disabled=tempo<=.5;
-    $('#tempo-up').disabled=tempo>=2;
+    $('#tempo-down').disabled=fixed||tempo<=.5;
+    $('#tempo-up').disabled=fixed||tempo>=2;
   }
   function changeTempo(delta){
+    if(speedRun?.timeTrial)return;
     tempo=Math.min(2,Math.max(.5,tempo+delta));
     showTempo();
   }
@@ -3829,7 +3891,7 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
     closeRestart();
     if(speedRun){
       releaseControls();
-      chooseSpeed(speedChoice.index,Speedboats.boats.indexOf(speedChoice.type));
+      chooseSpeed(speedChoice.index,Speedboats.boats.indexOf(speedChoice.type),undefined,!!speedChoice.timeTrial);
       return;
     }
     transition=null;

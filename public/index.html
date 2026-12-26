@@ -11,7 +11,7 @@
     <link rel="manifest" href="./manifest.webmanifest" />
     <meta name="description" content="Fahre durch 60 Hafenlevel, zünde Turbo, ziele mit Kanone und Torpedo und weiche gegnerischem Feuer aus." />
     <title>Hafen-Taxi — Kleine Fahrten, großer Hafen</title>
-    <link rel="stylesheet" href="./style.css?v=1.3.20" />
+    <link rel="stylesheet" href="./style.css?v=1.3.21" />
   </head>
   <body>
     <main class="shell">
@@ -103,6 +103,8 @@
             <canvas id="speed-map" width="640" height="400" aria-label="Streckenübersicht mit Start, Ziel und Hindernissen"></canvas>
             <p id="speed-description">Wähle dein Boot. Nach dem Start folgt die vergrößerte Karte deinem Boot. Der gelbe Pfeil zeigt Richtung Ziel.</p>
             <label id="chase-difficulty-row" hidden>Schwierigkeit <select id="chase-difficulty"><option>Entspannt</option><option>Geübt</option><option>Profi</option></select></label>
+            <label id="chase-mode-row" hidden>Spieltyp <select id="chase-mode"><option value="chase">Schlucht-Jagd</option><option value="time">Zeitfahrt</option></select></label>
+            <section id="race-ranking" hidden><strong>Bestzeiten aller Kapitäne</strong><ol id="race-list"></ol><p id="race-ranking-status"></p></section>
             <div class="fleet-grid"></div>
             <button id="speed-start" type="button">Fahrt starten</button>
           </dialog>
@@ -118,6 +120,7 @@
             <output id="fleet-news" hidden aria-live="polite"></output>
             <output id="fps" hidden></output>
             <div id="toast" class="toast" aria-live="polite"></div>
+            <div id="curve-warning" hidden></div>
             <aside id="boat-info" hidden aria-live="polite"><strong id="boat-info-name"></strong><span id="boat-info-type"></span><span id="boat-info-specs"></span></aside>
             <div id="overlay" class="overlay welcome">
               <div class="overlay-card">
@@ -125,7 +128,7 @@
                 <p id="overlay-kicker" class="eyebrow">WILLKOMMEN IM HAFEN</p>
                 <label class="captain">Kapitän <input id="captain-name" aria-label="Vorname ändern" maxlength="24" autocomplete="off" value="Klaus" spellcheck="false" /><span aria-hidden="true">✎</span></label>
                 <output id="captain-balance"></output>
-                <script src="./captain.js?v=9"></script>
+                <script src="./captain.js?v=10"></script>
                 <h2 id="overlay-title">Hafen-Taxi</h2>
                 <p id="overlay-copy">Dein Boot wartet schon. Nimm deine Fahrgäste am markierten Steg auf und bring sie sicher ans andere Ufer.</p>
                 <div id="difficulty-picker" class="difficulty-picker"><span class="picker-label">SCHWIERIGKEIT WÄHLEN</span><div><button type="button" data-difficulty="0" class="selected">Entspannt</button><button type="button" data-difficulty="1">Geübt</button><button type="button" data-difficulty="2">Profi</button></div><select id="course" aria-label="Kampagne oder Hindernisparcours"><option value="">Hafentour · 20 Level</option></select></div>
@@ -141,6 +144,7 @@
                 <button type="button" class="primary-button" id="start-full">⛶ Im Vollbild starten <span>→</span></button>
                 <button id="primary-button" class="primary-button" type="button">Leinen los <span>→</span></button>
                 <button id="replay-level" type="button" hidden>↻ Level erneut spielen</button>
+                <section id="race-result-ranking" hidden><strong>Bestzeiten aller Kapitäne</strong><ol id="race-result-list"></ol><button id="race-save-retry" type="button" hidden>Speicherung erneut versuchen</button></section>
                 <button type="button" id="back-menu">Zur Streckenauswahl</button><p class="overlay-foot">GEMÜTLICH FAHREN IST AUCH FAHREN.</p>
               </div>
             </div>
@@ -266,7 +270,7 @@
     <script src="./marinas.js?v=11"></script>
     <script src="./mallorca.js?v=10"></script>
     <script src="./map-edges.js?v=1"></script>
-    <script src="./speedboats.js?v=8"></script>
+    <script src="./speedboats.js?v=9"></script>
     <script src="./game.js?v=1.3.47"></script>
   </body>
 </html>

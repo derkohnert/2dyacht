@@ -1,6 +1,8 @@
 const rewards = {10:'ferry',15:'yacht',20:'liner'};
 const premium = {ferry:[100,10],yacht:[150,15],liner:[200,20],ocean:[250,15],grande:[350,15],cruise:[500,20],
   sun100:[450],pred65:[325],hawk55:[225],pershing:[400],princess:[200],wally:[275]};
+const raceTargets=[22,26,32,38];
+const raceBoats=['Sportboot','Offshore-Racer','Hydro-Gleiter'];
 const json = (body,status=200) => Response.json(body,{status,headers:{'Cache-Control':'no-store'}});
 
 export class Fleet {
@@ -15,8 +17,45 @@ export class Fleet {
     this.db.exec('CREATE TABLE IF NOT EXISTS captain_purchases (name TEXT NOT NULL, id TEXT NOT NULL, PRIMARY KEY(name,id))');
     this.db.exec('CREATE TABLE IF NOT EXISTS captains (name TEXT PRIMARY KEY, points INTEGER NOT NULL, coins INTEGER NOT NULL)');
     this.db.exec('CREATE TABLE IF NOT EXISTS captain_events (name TEXT, id TEXT, PRIMARY KEY(name,id))');
+    this.db.exec('CREATE TABLE IF NOT EXISTS canyon_times (track INTEGER,difficulty INTEGER,name TEXT,boat TEXT,millis INTEGER,PRIMARY KEY(track,difficulty,name))');
+    this.db.exec('CREATE TABLE IF NOT EXISTS canyon_runs (ticket TEXT PRIMARY KEY,track INTEGER,difficulty INTEGER,name TEXT,boat TEXT,started INTEGER,millis INTEGER,reward INTEGER)');
+  }
+  async canyonRace(request){
+    const url=new URL(request.url),data=request.method==='GET'?Object.fromEntries(url.searchParams):await request.json().catch(()=>null);
+    if(!data)return json({},400);
+    const track=Number(data.track),difficulty=Number(data.difficulty);
+    if(!Number.isInteger(track)||!raceTargets[track]||!Number.isInteger(difficulty)||difficulty<0||difficulty>2)return json({},400);
+    const rankings=()=>this.db.exec('SELECT name,boat,millis FROM canyon_times WHERE track=? AND difficulty=? ORDER BY millis,name LIMIT 10',track,difficulty).toArray();
+    if(request.method==='GET')return json({times:rankings()});
+    const name=typeof data.name==='string'?data.name.trim().normalize('NFC').toLocaleLowerCase('de'):'';
+    if(!validCaptainName(name))return json({},400);
+    if(data.action==='start'){
+      if(!raceBoats.includes(data.boat))return json({},400);
+      const ticket=crypto.randomUUID();
+      this.db.exec('DELETE FROM canyon_runs WHERE started<?',Date.now()-86400000*7);
+      this.db.exec('INSERT INTO canyon_runs (ticket,track,difficulty,name,boat,started) VALUES (?,?,?,?,?,?)',ticket,track,difficulty,name,data.boat,Date.now());
+      return json({ticket});
+    }
+    if(data.action!=='finish'||typeof data.ticket!=='string'||!Number.isInteger(data.millis)||data.millis<7000||data.millis>3600000||
+      !Number.isInteger(data.driveMillis)||data.driveMillis<7000||data.driveMillis>data.millis)return json({error:'Ungültige Fahrzeit.'},400);
+    return this.storage.transactionSync(()=>{
+      const run=this.db.exec('SELECT * FROM canyon_runs WHERE ticket=? AND name=? AND track=? AND difficulty=?',data.ticket,name,track,difficulty).toArray()[0];
+      if(!run||Date.now()-run.started<data.driveMillis-4000)return json({error:'Fahrt konnte nicht bestätigt werden.'},403);
+      if(run.millis===null){
+        const reward=Math.max(3,Math.min(60,Math.floor(20*raceTargets[track]*1000/data.millis)));
+        this.db.exec('INSERT INTO canyon_times VALUES (?,?,?,?,?) ON CONFLICT(track,difficulty,name) DO UPDATE SET boat=excluded.boat,millis=excluded.millis WHERE excluded.millis<canyon_times.millis',track,difficulty,name,run.boat,data.millis);
+        this.db.exec('INSERT OR IGNORE INTO captains VALUES (?,0,0)',name);
+        this.db.exec('UPDATE captains SET coins=MIN(9007199254740991,coins+?) WHERE name=?',reward,name);
+        this.db.exec('UPDATE canyon_runs SET millis=?,reward=? WHERE ticket=?',data.millis,reward,data.ticket);
+        run.millis=data.millis;run.reward=reward;
+      }
+      const wallet=this.db.exec('SELECT points,coins FROM captains WHERE name=?',name).one();
+      const best=this.db.exec('SELECT millis FROM canyon_times WHERE track=? AND difficulty=? AND name=?',track,difficulty,name).one().millis;
+      return json({...wallet,millis:run.millis,reward:run.reward,best,times:rankings()});
+    });
   }
   async fetch(request) {
+    if(new URL(request.url).pathname==='/api/canyon-race')return this.canyonRace(request);
     if(new URL(request.url).pathname==='/api/captain'){
       const data=await request.json().catch(()=>null);
       if(!data||typeof data.name!=='string')return json({},400);
@@ -125,7 +164,7 @@ export default {
         return response;
       }
     }
-    if(url.pathname!=='/api/fleet'&&url.pathname!=='/api/captain')return env.ASSETS.fetch(request);
+    if(!['/api/fleet','/api/captain','/api/canyon-race'].includes(url.pathname))return env.ASSETS.fetch(request);
     if(request.method!=='GET'&&(request.method!=='POST'||request.headers.get('Origin')!==url.origin||
       request.headers.get('Content-Type')!=='application/json'))return json({},403);
     return env.FLEET.get(env.FLEET.idFromName('global')).fetch(request);
