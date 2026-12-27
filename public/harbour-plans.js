@@ -250,7 +250,16 @@ const HarbourPlans=(()=>{
       const start=bay?709:800;
       for(let x=start+12;x<start+690;x+=140)walks.push([x,y,Math.min(x+126,start+700),y]);
     }
-    function lighting(c,t,light){
+    function lighting(c,t,light,dayLayer){
+      if(dayLayer&&light.lamps>.01){
+        c.save();c.beginPath();
+        for(const [x,y,X,Y] of walks){
+          if(!Luxury.visibleSegment(x,y,X,Y,35))continue;
+          const a=Math.atan2(Y-y,X-x),nx=-Math.sin(a)*18,ny=Math.cos(a)*18;
+          c.moveTo(x+nx,y+ny);c.lineTo(X+nx,Y+ny);c.lineTo(X-nx,Y-ny);c.lineTo(x-nx,y-ny);c.closePath();
+        }
+        c.clip();c.globalAlpha=Math.min(.85,light.lamps*light.dark*1.25);c.drawImage(dayLayer,0,0);c.restore();
+      }
       for(const [x,y,r] of windowLights){
         if(!Luxury.visible(x,y,r))continue;
         const strength=light.lamps*(.72+.28*Math.sin(x*3+y)**2);

@@ -734,7 +734,13 @@ const Marinas=(()=>{
       bank:(x,side)=>entryBanks[side<0?0:1]+Math.sin(Math.min(0,x)*.009)*18
     };
     function drawLighting(c,t,light){
-      if(plan)plan.lighting(c,t,light);
+      if(quayLayer&&light.lamps>.01){
+        c.save();c.beginPath();
+        for(const [x,y,w,h] of pontoons){if(Luxury.visible(x+w/2,y+h/2,h))c.rect(x,y,w,h);}
+        for(const slot of slots){const y=slot.edge+(slot.row?19:-19);if(Luxury.visible(slot.x,y,pitch))c.rect(slot.x-pitch/2,y-14,pitch,28);}
+        c.clip();c.globalAlpha=Math.min(.85,light.lamps*light.dark*1.25);c.drawImage(quayLayer,0,0);c.restore();
+      }
+      if(plan)plan.lighting(c,t,light,quayLayer);
       for(const slot of slots){
         const y=slot.edge+(slot.row?19:-19);
         if(Luxury.visible(slot.x,y,18)){

@@ -255,7 +255,7 @@ const Mallorca=(()=>{
       map.waterColor=`rgb(${r},${g},${b})`;
     }
     // Replace the previous frame with an opaque water color before drawing the chart.
-    c.fillStyle=map.waterColor;c.fillRect(0,0,width,height);
+    c.fillStyle=map.waterColor;c.fillRect(-width,-height,width*3,height*3);
     c.drawImage(map,offsetX,offsetY);
     labelCull=!!visited;
     c.save();c.translate(offsetX,offsetY);chartLabels(c,overview,visited);c.restore();
@@ -354,7 +354,7 @@ const Mallorca=(()=>{
   }
   function create({light,model=Marinas.fleet[0],size=1,speedboat,visited=new Set()}){
     const map=terrain('Mittag');
-    const waterPath=new Path2D();waterPath.rect(0,0,width,height);
+    const waterPath=new Path2D();waterPath.rect(-width,-height,width*3,height*3);
     for(const island of [coast,dragonera]){
       island.forEach(([x,y],i)=>i?waterPath.lineTo(x+offsetX,y+offsetY):waterPath.moveTo(x+offsetX,y+offsetY));
       waterPath.closePath();
@@ -488,6 +488,14 @@ const Mallorca=(()=>{
       },
       drawLighting(c,time,light,overview){
         const strength=light.lamps;
+        if(strength>.01){
+          c.save();c.beginPath();
+          for(const pier of piers){if(Luxury.visible(pier[0][0],pier[0][1],180)){pier.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.closePath();}}
+          for(const p of ports){const [x,y]=p.point(10,0),[X,Y]=p.point(50,0);const a=Math.atan2(Y-y,X-x),nx=-Math.sin(a)*14,ny=Math.cos(a)*14;
+            c.moveTo(x+offsetX+nx,y+offsetY+ny);c.lineTo(X+offsetX+nx,Y+offsetY+ny);c.lineTo(X+offsetX-nx,Y+offsetY-ny);c.lineTo(x+offsetX-nx,y+offsetY-ny);c.closePath();}
+          c.clip();c.globalAlpha=Math.min(.85,strength*light.dark*1.25);c.drawImage(map,offsetX,offsetY);
+          c.fillStyle='#be9364';for(const pier of piers){path(c,pier);c.fill();}c.restore();
+        }
         if(light.dark>.02||light.warm>.02){
           c.save();c.translate(offsetX,offsetY);
           c.globalAlpha=Math.min(1,light.dark*1.7+light.warm);

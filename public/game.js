@@ -1367,6 +1367,13 @@
     if(marina?.ski)return;
     if(mode!=='playing'||!marina)return;
     if(marina.gates){
+      const dx=ship.x<0?marina.width:ship.x>=marina.width?-marina.width:0;
+      const dy=ship.y<0?marina.height:ship.y>=marina.height?-marina.height:0;
+      if(dx||dy){
+        ship.x+=dx;ship.y+=dy;cameraX+=dx;cameraY+=dy;
+        for(const p of wakeTrail){p.x+=dx;p.y+=dy;}
+        from.x+=dx;from.y+=dy;overviewPaint=null;
+      }
       const gate=Mallorca.crossing(from,ship);
       if(gate)changeChart(gate);
     }else if(marina.connected&&ship.x<from.x&&Math.min(...boatHull().map(p=>p[0]))<=24)changeChart();
@@ -1486,6 +1493,7 @@
     if(speedRun)return speedRun.collision(hull,contact);
     const maxX=marina?.width??W,maxY=marina?.height??H;
     for(const [x,y] of hull){
+      if(marina?.name==='Mallorca')break;
       // The detail harbour has open water beyond the western edge.
       if(x<15&&!marina?.connected)return {nx:1,ny:0,depth:15-x};
       if(x>maxX-15)return {nx:-1,ny:0,depth:x-maxX+15};
@@ -3675,6 +3683,7 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
     c.save();c.translate(focus.x*scale,focus.y*scale);c.rotate(focus.a);
     c.beginPath();c.moveTo(8,0);c.lineTo(-5,-5);c.lineTo(-3,0);c.lineTo(-5,5);c.closePath();
     c.fillStyle='#fffbec';c.strokeStyle='#102c38';c.lineWidth=2.5;c.stroke();c.fill();c.restore();
+    if(marina?.name==='Mallorca'){c.fillStyle='#fff3c6';c.font='bold 10px system-ui';c.fillText('↔ Kartenrand verbindet sich ↕',4,h-4);}
     // Choose the corner furthest from the boat in the current camera view.
     // The top strip is reserved for zoom and overview controls.
     const wrapElement=overviewMap.parentElement,wrap=wrapElement.getBoundingClientRect();
@@ -3881,6 +3890,11 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
   function drawHarborLights(l,houses,light,strength){
     if(strength<=.005)return;
     ctx.save();
+    ctx.globalAlpha=Math.min(.42,strength*.34);
+    ctx.fillStyle='#b9aa89';
+    for(const [x,y] of l.docks)ctx.fillRect(x-39,y-62,78,48);
+    ctx.restore();
+    ctx.save();
     ctx.globalCompositeOperation='lighter';
     for(const {x,y,damage=0} of houses){
       if(damage>=.7||l.bases.some(b=>b.x===x&&b.y===y&&!b.alive))continue;
@@ -3962,8 +3976,8 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
       }
       if(pedestrian){cameraX=pedestrian.x;cameraY=pedestrian.y;}
       else if(!zoomMode&&autoZoomScale>1.001){cameraX=ship.x;cameraY=ship.y;}
-      const left=!pedestrian&&islandOverview?960:Speedboats.clamp(cameraX-viewW/2,0,marina.width-viewW);
-      const top=!pedestrian&&islandOverview?600:Speedboats.clamp(cameraY-viewH/2,0,marina.height-viewH);
+      const left=!pedestrian&&islandOverview?960:marina.name==='Mallorca'?cameraX-viewW/2:Speedboats.clamp(cameraX-viewW/2,0,marina.width-viewW);
+      const top=!pedestrian&&islandOverview?600:marina.name==='Mallorca'?cameraY-viewH/2:Speedboats.clamp(cameraY-viewH/2,0,marina.height-viewH);
       const useHeading=!pedestrian&&headingUp&&!islandOverview;
       const view=useHeading?rotatedView(viewW,viewH):{x:left,y:top,width:viewW,height:viewH};
       headingView=view;
@@ -3987,7 +4001,7 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
         ctx.fillStyle='#ffd35b';ctx.beginPath();ctx.moveTo(-3,3);ctx.quadraticCurveTo(-4,-2,0,-9);ctx.quadraticCurveTo(4,-2,3,3);ctx.fill();ctx.restore();
       }
       if(pedestrian)drawWalker();else drawArmament();
-      if(useHeading)MapEdges.boundary(ctx,view,marina.width,marina.height);
+      if(useHeading&&marina.name!=='Mallorca')MapEdges.boundary(ctx,view,marina.width,marina.height);
       Daylight.shade(ctx,view,lightCycle);
       marina.drawLighting?.(ctx,time,lightCycle,islandOverview||!zoomMode);
       for(const boat of marina.traffic){
