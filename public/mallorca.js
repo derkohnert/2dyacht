@@ -52,7 +52,7 @@ const Mallorca=(()=>{
     const [cx,cy]=point(84,0);
     // Each fictional passage has its own coastal site, clear of the docking basin.
     const [sx,sy,bearing]=[
-      [1149,1139,160],[629,1201,130],[910,623,-125],[1558,254,-90],
+      [1149,1139,160],[629,1201,130],[910,623,-125],[1509,232,-100],
       [1818,598,-55],[2240,931,0],[1922,1255,25],[1296,1456,100]
     ][i];
     const direction=bearing*Math.PI/180;
@@ -73,54 +73,91 @@ const Mallorca=(()=>{
       return Math.abs((from.y-y+t*(to.y-from.y))*u-(from.x-x+t*(to.x-from.x))*v)<47;
     });
   }
+  // Paint a single architectural sprite, reused at every coastal passage.
+  const gateSprites=new Map();
+  function gateSprite(night){
+    if(gateSprites.has(night))return gateSprites.get(night);
+    const canvas=document.createElement('canvas');
+    canvas.width=440;canvas.height=440;
+    const c=canvas.getContext('2d');c.translate(272,220);c.scale(2,2);
+    const stone=night?'#8b8072':'#c6af8b';
+    function shape(points,color,stroke,width=1){
+      path(c,points);c.fillStyle=color;c.fill();
+      if(stroke){c.strokeStyle=stroke;c.lineWidth=width;c.stroke();}
+    }
+    for(const side of [-1,1]){
+      c.save();c.scale(1,side);
+      // Rounded rubble embankment with a continuous dressed-stone parapet.
+      c.beginPath();c.moveTo(-137,24);c.bezierCurveTo(-98,33,-92,48,-62,48);
+      c.lineTo(12,48);c.quadraticCurveTo(32,52,29,79);
+      c.bezierCurveTo(-18,92,-82,76,-137,58);c.closePath();
+      c.lineWidth=9;c.strokeStyle='#76d4cb70';c.stroke();
+      c.fillStyle=stone;c.fill();c.strokeStyle='#726756';c.lineWidth=2;c.stroke();
+      c.save();c.clip();
+      for(let j=0;j<8;j++)for(let i=0;i<19;i++){
+        const x=-137+i*9+(j%2)*4,y=27+j*7;
+        c.fillStyle=['#a79277','#d7c3a2','#bca589','#95836b'][(i*7+j*3)%4];
+        c.fillRect(x+1,y+1,8,6);
+      }
+      c.restore();
+      c.beginPath();c.moveTo(-130,36);c.bezierCurveTo(-90,39,-78,58,-32,58);c.lineTo(22,58);
+      c.strokeStyle='#6c5e4d';c.lineWidth=8;c.stroke();c.strokeStyle='#e2cba8';c.lineWidth=5;c.stroke();
+      // Architectural pedestal and continuous pilaster moldings.
+      shape([[-18,47],[23,47],[32,53],[32,77],[-18,77]],'#87725a','#53483c');
+      shape([[-20,47],[22,47],[25,51],[25,69],[-20,69]],stone,'#655746');
+      for(const y of [48,65]){
+        c.fillStyle='#e0cba6';c.fillRect(-22,y,48,3);
+      }
+      c.fillStyle='#85725b';c.fillRect(-12,53,28,2);c.fillRect(-12,61,28,2);
+      c.restore();
+    }
+    // Rounded vault with a single silhouette, depth, inset molding and fine mortar.
+    // Draw the two outlines as a closed curved ribbon.
+    function vault(outer,inner,depth,inside,offset){
+      c.beginPath();
+      c.ellipse(8+offset,0,depth,outer,0,Math.PI/2,Math.PI*1.5);
+      c.ellipse(8+offset,0,inside,inner,0,Math.PI*1.5,Math.PI/2,true);
+      c.closePath();
+    }
+    vault(76,48,58,34,-8);c.fillStyle='#6c6050';c.fill();
+    vault(76,48,58,34,0);
+    const gradient=c.createLinearGradient(-55,-65,15,65);
+    gradient.addColorStop(0,night?'#b8aa91':'#f3e0bb');
+    gradient.addColorStop(.55,stone);gradient.addColorStop(1,'#9b8162');
+    c.fillStyle=gradient;c.fill();c.strokeStyle='#635747';c.lineWidth=1.6;c.stroke();
+    c.save();c.clip();
+    for(let i=1;i<13;i++){
+      const b=-Math.PI/2+i*Math.PI/13;
+      c.beginPath();c.moveTo(8-34*Math.cos(b),48*Math.sin(b));
+      c.lineTo(8-58*Math.cos(b),76*Math.sin(b));
+      c.strokeStyle='#887458';c.lineWidth=.85;c.stroke();
+    }
+    c.restore();
+    for(const [r,d,color,w] of [[74,56,'#e7d4b1',3],[50,36,'#806c55',2],[53,39,'#f0dcb8',2]]){
+      c.beginPath();c.ellipse(8,0,d,r,0,Math.PI/2,Math.PI*1.5);
+      c.lineWidth=w;c.strokeStyle=color;c.stroke();
+    }
+    shape([[-53,-7],[-34,-5],[-34,5],[-53,7]],'#ead3a9','#897254');
+    for(const side of [-1,1]){
+      c.save();c.translate(23,side*60);
+      const glow=c.createRadialGradient(5,0,1,5,0,night?38:20);
+      glow.addColorStop(0,'#ffecbacc');glow.addColorStop(1,'#ffb74c00');
+      c.fillStyle=glow;c.fillRect(-39,-39,88,78);
+      c.strokeStyle='#3e352c';c.lineWidth=2.5;c.beginPath();c.moveTo(-8,0);c.lineTo(7,0);c.stroke();
+      shape([[1,-7],[12,-7],[14,6],[0,6]],'#372f29','#1d1b18');
+      c.fillStyle='#ffdc8c';c.fillRect(3,-5,8,9);
+      c.strokeStyle='#765235';c.lineWidth=1;c.beginPath();c.moveTo(7,-5);c.lineTo(7,4);c.stroke();
+      shape([[-1,-7],[7,-13],[15,-7]],'#514333','#2b2621');
+      c.restore();
+    }
+    gateSprites.set(night,canvas);return canvas;
+  }
   function drawGates(c,t,overview,light='Mittag'){
-    const night=light==='Nacht'||light==='Abend';
+    const sprite=gateSprite(light==='Nacht'||light==='Abend');
     for(const {x,y,a} of gates){
       c.save();c.translate(x,y);c.rotate(a);
-      // Limestone causeways tie both abutments into the coast.
-      for(const side of [-1,1]){
-        c.save();c.scale(1,side);
-        const rock=[[-126,18],[-94,36],[-69,58],[-24,55],[12,53],[22,68],[5,89],[-37,99],[-92,76],[-135,56]];
-        path(c,rock);c.lineWidth=13;c.strokeStyle='#76e2cf70';c.stroke();
-        c.lineWidth=5;c.strokeStyle='#695b49';c.stroke();c.fillStyle='#b9a17c';c.fill();
-        for(let i=0;i<19;i++){
-          const px=-120+i*6,py=50+17*Math.sin(i*.27);
-          c.fillStyle=['#a38b69','#d2ba92','#8b795e'][i%3];
-          c.beginPath();c.ellipse(px,py,8,5,.3*Math.sin(i),0,7);c.fill();
-        }
-        // Squared abutment, masonry courses and coping.
-        c.fillStyle='#594d3d';c.fillRect(-21,45,46,34);
-        c.fillStyle='#d2bd98';c.fillRect(-24,43,44,32);
-        for(let i=0;i<4;i++){
-          c.strokeStyle='#927d60';c.lineWidth=1.5;
-          c.beginPath();c.moveTo(-24,45+i*8);c.lineTo(20,45+i*8);c.stroke();
-          for(let j=0;j<4;j++)c.strokeRect(-24+j*12+(i%2)*4,45+i*8,12,8);
-        }
-        c.fillStyle='#f0dbad';c.fillRect(-27,42,49,5);
-        // Lanterns sit on iron brackets facing the water.
-        const g=c.createRadialGradient(27,58,2,27,58,night?42:25);
-        g.addColorStop(0,'#fff0aecc');g.addColorStop(1,'#ffb74c00');
-        c.fillStyle=g;c.fillRect(-18,13,90,90);
-        c.strokeStyle='#362e27';c.lineWidth=3;c.beginPath();c.moveTo(17,58);c.lineTo(31,58);c.stroke();
-        c.fillStyle='#49382c';c.fillRect(23,51,13,15);c.fillStyle='#ffdc89';c.fillRect(25,53,9,10);
-        c.strokeStyle='#634728';c.lineWidth=1.5;c.strokeRect(25,53,9,10);
-        c.beginPath();c.moveTo(21,51);c.lineTo(29.5,46);c.lineTo(38,51);c.closePath();c.fillStyle='#342e29';c.fill();
-        c.restore();
-      }
-      // A projected stone arch spans the navigable opening. Individual
-      // wedge-shaped voussoirs follow the curve, with a central keystone.
-      c.save();c.translate(8,0);c.scale(1,.98);
-      const inner=49,outer=65;
-      for(let i=0;i<15;i++){
-        const angle=Math.PI*i/15-Math.PI/2,end=angle+Math.PI/15-.022;
-        const p=(r,b)=>[-r*Math.cos(b)*.72,r*Math.sin(b)];
-        const block=[p(inner,angle),p(outer,angle),p(outer,end),p(inner,end)];
-        path(c,block);c.fillStyle=i===7?'#f4dfb6':['#d8c29b','#c4ab82','#e3cda5'][i%3];c.fill();
-        c.strokeStyle='#78664e';c.lineWidth=1.3;c.stroke();
-      }
+      c.drawImage(sprite,-136,-110,220,220);
       c.restore();
-      c.restore();
-      label(c,'Detailhafen',x+Math.cos(a)*38,y+Math.sin(a)*38-18,overview?21:13,'#fff0c4');
     }
   }
   const towns=[
