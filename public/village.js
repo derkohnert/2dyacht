@@ -226,6 +226,8 @@ function drawVillage(c,l,ship,traffic,anim,light,time,flee,cheer){
       oval(x,y-2,2.8,2.8,'#53382e');
       const a=Math.atan2(nearest.y-y,nearest.x-x);
       oval(x+1.6*Math.cos(a),y-2+1.6*Math.sin(a),1.9,1.9,'#ffd3a3');
+      const id=Math.abs(Math.round(plot.x+table*3+side));
+      if(!running&&BoatCrew.activity(t,id,'land')==='smoke')BoatCrew.smoke(c,x+2,y-2,t,id);
     }
   }
 }

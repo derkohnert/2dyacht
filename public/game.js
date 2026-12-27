@@ -1139,13 +1139,13 @@
       if(!Luxury.visible(guest.x,guest.y,12))continue;
       const nearby=Math.hypot(guest.x-ship.x,guest.y-ship.y)<95;
       const wave=nearby&&BoatCrew.waveBriefly(time,guest.id);
-      BoatCrew.guest(ctx,guest.x,guest.y,wave?Math.atan2(ship.y-guest.y,ship.x-guest.x):guest.a,time,guest.id,wave?'wave':'walk');
+      BoatCrew.guest(ctx,guest.x,guest.y,wave?Math.atan2(ship.y-guest.y,ship.x-guest.x):guest.a,time,guest.id,wave?'wave':BoatCrew.activity(time,guest.id,'land'));
     }
     for(const [i,guest] of (ship.socialGuests??[]).entries()){
       const age=Math.max(0,time-guest.joined),p=Math.min(1,age/3);
       const along=-marina.type[3]*(.30-i*.12),side=(i%2?1:-1)*marina.type[3]*.055;
       const x=ship.x+along*Math.cos(ship.a)-side*Math.sin(ship.a),y=ship.y+along*Math.sin(ship.a)+side*Math.cos(ship.a);
-      const activity=age>3&&age%37>12&&age%37<14?'kiss':age>3&&BoatCrew.waveBriefly(age,i)?'wave':'look';
+      const activity=age>3?BoatCrew.activity(age,guest.id,'deck'):'look';
       const leg=guest.land??guest,first=p<.65;
       const f=first?p/.65:(p-.65)/.35;
       const from=first?guest:leg,to=first?leg:{x,y};
@@ -3738,6 +3738,27 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
     spray(580,.19,.28*power);
     spray(2450,.26,.09*power,.018);
   }
+  function anchorSound(raising){
+    if(!soundOn||!enableAudio())return;
+    if(raising){
+      voice(92,1.25,'triangle',.022,125);
+      for(let i=0;i<8;i++){
+        const delay=i*.155;
+        voice(760+(i%3)*130,.07,'triangle',.012,420,delay);
+        spray(1750,.075,.035,delay);
+      }
+      voice(185,.22,'sine',.032,110,1.15);
+    }else{
+      voice(180,.18,'triangle',.035,85);
+      for(let i=0;i<10;i++){
+        const delay=.06+i*.095;
+        voice(1100-(i%4)*125,.045,'triangle',.014,520,delay);
+        spray(2350,.055,.05,delay);
+      }
+      spray(1100,.55,.18,.72);
+      voice(120,.24,'sine',.04,48,.78);
+    }
+  }
   const anchorButton=$('#anchor-toggle');
   function canAnchor(){
     return mode==='playing'&&!transition&&!pedestrian&&!pilotPath&&(marina||speedRun?.route.sea);
@@ -3747,10 +3768,12 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
     if(!canAnchor())return;
     if(ship.anchor){
       ship.anchor.hauling=true;
+      anchorSound(true);
       message('Anker wird eingeholt');
     }else if(Math.hypot(ship.v,ship.sway)<=.12){
       releaseControls();
       ship.anchor={x:ship.x,y:ship.y,a:ship.a,depth:0,elapsed:0};
+      anchorSound(false);
       Object.assign(ship,{v:0,sway:0,turn:0,thrust:0,propellerDrive:0,sideJet:0,bowJet:0,sternJet:0,turboing:false});
       message('Anker fällt');
     }
@@ -3778,7 +3801,7 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
       viewHint=true;
     }
     if(inSeaView()&&!seaLoading){
-      seaLoading=import('./sea.bundle.js?v=7').then(module=>{
+      seaLoading=import('./sea.bundle.js?v=8').then(module=>{
         seaRenderer=module.createSea();
       }).catch(error=>{
         console.error(error);seaLoading=null;seaCamera.selectedIndex=0;

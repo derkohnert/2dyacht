@@ -624,10 +624,15 @@ const Marinas=(()=>{
       if(i%12===2)guestPaths.push([x+w/2,y+5,x+w/2,y+h-5]);
     });
     function walker(c,t,i,x,y,X,Y,size=1){
-      const phase=(t*(10+i%6)/Math.hypot(X-x,Y-y)+i*.683)%2;
-      const f=1-Math.abs(1-phase),stride=Math.sin(t*9+i)*1.6;
+      const walkTime=Math.max(2,Math.hypot(X-x,Y-y)/(10+i%6));
+      const pause=8+(i%4)*4,period=2*(walkTime+pause),phase=(t+i*13.7)%period;
+      const returning=phase>=walkTime+pause;
+      const progress=returning?phase-walkTime-pause:phase;
+      const moving=progress<walkTime;
+      const f=returning?1-Math.min(1,progress/walkTime):Math.min(1,progress/walkTime);
+      const stride=moving?Math.sin(t*9+i)*1.6:0;
       c.save();c.translate(x+(X-x)*f,y+(Y-y)*f);
-      c.rotate(Math.atan2(Y-y,X-x)+(phase>1?Math.PI:0));c.scale(size,size);
+      c.rotate(Math.atan2(Y-y,X-x)+(returning?Math.PI:0));c.scale(size,size);
       c.fillStyle='#13222f77';c.beginPath();c.ellipse(-1,1,4,3,0,0,7);c.fill();
       for(const side of [-1,1]){
         c.fillStyle='#192e43';c.fillRect(side*stride-1,side*1.1-.7,3,1.4);
@@ -636,7 +641,9 @@ const Marinas=(()=>{
       c.fillStyle=['#fff9e8','#ff6551','#34cfea','#ffc934','#593f97'][i%5];
       c.beginPath();c.ellipse(0,0,2.1,3,0,0,7);c.fill();
       c.fillStyle=i%3?'#522d20':'#f0bf74';c.beginPath();c.arc(.6,0,1.65,0,7);c.fill();
-      c.fillStyle='#f6c499';c.fillRect(1.6,-.9,1,1.8);c.restore();
+      c.fillStyle='#f6c499';c.fillRect(1.6,-.9,1,1.8);
+      if(!moving&&BoatCrew.activity(t,i,'land')==='smoke')BoatCrew.smoke(c,2,0,t,i,size);
+      c.restore();
     }
     function crew(c,v,model,t,i){
       const length=model[3];

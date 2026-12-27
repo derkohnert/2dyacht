@@ -299,7 +299,7 @@ export function createSea(){
     const visit=t%58,relaxed=speed<=.30&&visit>12&&visit<23;
     crew.group.visible=true;
     for(let i=0;i<crew.people.length;i++){
-      const {person,torso,arms,suit}=crew.people[i],waveHand=(t+i*8.3)%29>10&&(t+i*8.3)%29<11.8;
+      const {person,torso,arms,suit}=crew.people[i],waveHand=(()=>{const clock=t+i*11.37,cycle=Math.floor(clock/68),phase=clock-cycle*68;return (cycle+i*3)%5===0&&phase>=8&&phase<10;})();
       const target=ship.anchor||speed>.30||relaxed&&(i===0||visit>18)?1:0;
       person.userData.appear=(person.userData.appear??0)+(target-(person.userData.appear??0))*(1-Math.exp(-dt*2));
       const appear=person.userData.appear;
@@ -313,8 +313,8 @@ export function createSea(){
       suit.scale.y=ship.anchor?.34:1;
       suit.position.y=ship.anchor?.73:.56;
       if(ship.anchor){
-        const phase=ship.anchor.elapsed%23;
-        const kiss=T.MathUtils.smoothstep(phase,18,20)*(1-T.MathUtils.smoothstep(phase,22,23));
+        const phase=ship.anchor.elapsed%94;
+        const kiss=T.MathUtils.smoothstep(phase,48,50)*(1-T.MathUtils.smoothstep(phase,53,55));
         const z=T.MathUtils.lerp(type.yacht?.34:.27,.165*bodyScale,kiss);
         person.position.set(type.yacht?2.16:2.22,type.yacht?1:.91,i?-z:z);
         person.rotation.y=kiss*(i?-1:1)*Math.PI/2;
