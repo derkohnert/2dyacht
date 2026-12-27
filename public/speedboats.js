@@ -85,8 +85,14 @@ const Speedboats=(()=>{
     }
     const poly=hull(type);
     c.beginPath();poly.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.closePath();
-    c.fillStyle='#f8f6e5';c.fill();c.strokeStyle='#173e4c';c.lineWidth=1.6;c.stroke();
-    c.fillStyle=type.color;
+    const shell=c.createLinearGradient(0,-w,0,w);
+    for(const [stop,color] of [[0,'#587780'],[.11,'#ebf5f2'],[.34,'#ffffff'],[.78,'#f3f5e9'],[1,'#78929b']])shell.addColorStop(stop,color);
+    c.fillStyle=shell;c.fill();c.strokeStyle='#173e4c';c.lineWidth=1.1;c.stroke();
+    c.save();c.clip();
+    const deck=c.createLinearGradient(0,-w,0,w);
+    deck.addColorStop(0,'#234050');deck.addColorStop(.28,type.color);
+    deck.addColorStop(.65,type.color);deck.addColorStop(1,'#1b3847');
+    c.fillStyle=deck;
     c.beginPath();c.moveTo(l*.84,0);c.lineTo(l*.24,w*.62);c.lineTo(-l*.85,w*.55);
     c.lineTo(-l*.85,-w*.55);c.lineTo(l*.24,-w*.62);c.closePath();c.fill();
     c.fillStyle='#173d52';c.beginPath();c.ellipse(-l*.05,0,l*.28,w*.48,0,0,Math.PI*2);c.fill();
@@ -111,7 +117,48 @@ const Speedboats=(()=>{
       }
       c.restore();
     }
-    c.fillStyle='#ecf2f1';c.fillRect(-l*.27,-.55,l*.55,1.1);
+    const panel=(x,y,width,height,color,r=1.2)=>{
+      c.fillStyle=color;c.beginPath();c.roundRect(x,y,width,height,r);c.fill();
+    };
+    // Fine seams, deck hardware and a different cockpit arrangement for each model.
+    for(const side of [-1,1]){
+      c.save();c.scale(1,side);
+      c.strokeStyle='#ffffffbd';c.lineWidth=.65;c.beginPath();
+      c.moveTo(l*.9,0);c.lineTo(l*.35,w*.52);c.lineTo(-l*.65,w*.82);c.stroke();
+      for(const x of [-l*.86,-l*.35,l*.30]){
+        panel(x,w*.72,l*.055,1.05,'#344e5d',.5);
+        panel(x,w*.69,l*.053,.55,'#edf6f6',.3);
+      }
+      panel(-l*.50,w*.39,l*.30,w*.20,'#202f3b',1.2);
+      for(let j=0;j<7;j++)panel(-l*.49+j*l*.039,w*.43,.6,w*.12,'#8ba4ac',.2);
+      if(!type.offshore&&!type.glider){
+        panel(-l*.39,w*.10,l*.27,w*.32,'#d7c8b3',1.6);
+        panel(-l*.38,w*.12,l*.07,w*.28,'#fff6dd',1);
+        panel(-l*.27,w*.12,l*.12,w*.27,'#f4f0e2',1);
+        panel(-l*.08,w*.09,l*.17,w*.24,'#303f4b',1.3);
+      }else{
+        panel(-l*.20,w*.10,l*.37,w*.23,'#102b3c',1.8);
+        const canopy=c.createLinearGradient(-l*.2,0,l*.2,w*.35);
+        canopy.addColorStop(0,'#182a3b');canopy.addColorStop(.4,'#6da1b4');
+        canopy.addColorStop(.54,'#b3dae6');canopy.addColorStop(.72,'#33566d');canopy.addColorStop(1,'#183544');
+        panel(-l*.16,w*.11,l*.29,w*.18,canopy,1.2);
+      }
+      if(type.glider){
+        panel(l*.32,w*.37,l*.14,w*.18,'#aedce0',.7);
+        panel(-l*.82,w*.58,l*.26,w*.22,'#1b5367',.9);
+      }
+      c.restore();
+    }
+    c.fillStyle='#f1f8f7';c.fillRect(l*.36,-.45,l*.49,.9);
+    panel(l*.54,-1.7,l*.14,3.4,'#e7edf1',1);
+    panel(l*.57,-.8,l*.065,1.6,'#627c88',.55);
+    if(type.offshore){
+      panel(-l*.72,-w*.16,l*.12,w*.32,'#f4e3b2',1);
+      panel(-l*.68,-w*.11,l*.045,w*.22,'#293948',.6);
+      c.fillStyle='#eee';c.font='bold '+Math.max(4,w*.42)+'px system-ui';c.textAlign='center';c.textBaseline='middle';
+      c.fillText('08',l*.43,0);
+    }
+    c.restore();
     if(type.glider&&lift>.1){
       c.strokeStyle='rgba(219,255,255,.82)';c.lineWidth=2;
       for(const side of [-1,1]){c.beginPath();c.moveTo(-l*.62,side*w*.9);c.lineTo(-l*1.35,side*w*1.25);c.stroke();}

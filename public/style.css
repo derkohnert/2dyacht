@@ -814,3 +814,6 @@ body.fullscreen-fallback{overflow:hidden}
 #game-frame .inertia-option[hidden]{display:none}
 #game-frame .inertia-option:not([hidden]){display:flex;align-items:center;justify-content:flex-start;gap:8px;margin:10px 0;font:600 14px system-ui}
 #game-frame .inertia-option input{accent-color:#1477eb;width:18px;height:18px;flex:none}
+
+#normal-speed-marker{position:absolute;top:-2px;bottom:-2px;width:2px;background:#d4fcf2;box-shadow:0 0 2px #173a42}
+#speed-gauge.boosting #speed-fill{background:linear-gradient(90deg,#f9c46e,#ff8055)}

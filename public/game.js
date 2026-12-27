@@ -2750,6 +2750,15 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
   }
   const speedGauge=$('#speed-gauge'),speedMeter=$('#speed-meter'),speedFill=$('#speed-fill'),
     speedValue=$('#speed-value'),speedCaption=$('#speed-caption'),liftMarker=$('#lift-marker');
+  const speedboatTurboFactor=1.35;
+  function normalTopSpeed(){
+    const type=speedRun?.type??marina?.speedboat;
+    return type?.max??(marina?(marina.topSpeed??1.55):ship.sport?4.35:level().n>=3?4.2:3.28);
+  }
+  function turboTopSpeed(){
+    if(speedRun||marina?.speedboat)return normalTopSpeed()*speedboatTurboFactor;
+    return Math.max(normalTopSpeed()*1.3,marina?(marina.turboSpeed??2.3):4.73);
+  }
   function updateSpeedGauge(){
     const warning=$('#curve-warning'),zone=speedRun?.warning(ship.x);
     warning.hidden=!zone||mode!=='playing';
@@ -2773,16 +2782,20 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
     speedGauge.hidden=!large;
     if(!large)return;
     const type=speedRun?.type??marina?.speedboat;
-    const max=type?.max??marina?.turboSpeed??2.3;
+    const normal=normalTopSpeed(),max=turboTopSpeed();
     const speed=type?Math.max(0,ship.v):Math.hypot(ship.v,ship.sway);
-    const pct=Math.min(100,Math.round(speed/max*100));
+    const pct=Math.round(speed/normal*100),limit=Math.round(max/normal*100);
     speedValue.textContent=pct+'%';
-    speedFill.style.width=pct+'%';
-    speedMeter.setAttribute('aria-valuenow',String(pct));
+    speedFill.style.width=Math.min(100,speed/max*100)+'%';
+    speedMeter.setAttribute('aria-valuemax',String(limit));
+    speedMeter.setAttribute('aria-valuenow',String(Math.min(limit,pct)));
+    $('#normal-speed-marker').style.left=(normal/max*100)+'%';
+    liftMarker.style.left=(normal/max*40)+'%';
     liftMarker.hidden=!type?.glider;
+    speedGauge.classList.toggle('boosting',pct>100);
     const lifted=!!type?.glider&&ship.lift>.12;
     speedGauge.classList.toggle('gliding',lifted);
-    speedCaption.textContent=type?.glider?(ship.lift>.85?'GLEITFAHRT':ship.lift>.05?'HEBT AB':'TEMPO · AB 40%'):'TEMPO';
+    speedCaption.textContent=pct>100?'TURBO':type?.glider?(ship.lift>.85?'GLEITFAHRT':ship.lift>.05?'HEBT AB':'TEMPO · AB 40%'):'TEMPO';
   }
   function drawLocalOverview(c){
     const l=level();
@@ -3662,9 +3675,9 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
       const speedFactor=Speedboats.clamp((fraction-.4)/.6,0,1);
       const wave=(1+Math.sin(ship.waveTime*2.7+ship.x*.006+ship.y*.004))/2;
       const targetRise=speedFactor*(.22+.35*wave+.3*rough*wave);
-      ship.bowRise+=(targetRise-(ship.bowRise??0))*(1-Math.exp(-seconds*2.5));
+      ship.bowRise=(ship.bowRise??0)+(targetRise-(ship.bowRise??0))*(1-Math.exp(-seconds*2.5));
       const targetHop=speedFactor*(.08+.55*rough)*Math.max(0,Math.sin(ship.waveTime*3.2+ship.x*.004))**4;
-      ship.hop+=(targetHop-(ship.hop??0))*(1-Math.exp(-seconds*5));
+      ship.hop=(ship.hop??0)+(targetHop-(ship.hop??0))*(1-Math.exp(-seconds*5));
     }
     const slow=speedRun?.slowLimit(ship.x);
     const excess=slow?Math.max(0,fraction-slow):0;
@@ -3681,7 +3694,8 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
     const demand=braking&&!kidsMode?0:Math.abs(throttle);
     ship.thrust+=(demand-ship.thrust)*(1-Math.exp(-seconds/(kidsMode?.75:.38)));
     const acceleration=type.accel*(1+1.15*ship.lift)*(turbo?1.32:1);
-    const target=throttle<0?-2.8:type.max*Math.max(0,throttle)*(1-.28*rough);
+    const max=turbo?turboTopSpeed():normalTopSpeed();
+    const target=throttle<0?-2.8:max*Math.max(0,throttle)*(1-.28*rough);
     const difference=target-ship.v;
     const maxChange=(difference<0?acceleration*1.35:acceleration)*seconds;
     ship.v+=Speedboats.clamp(difference,-maxChange,maxChange)*Math.max(.15,ship.thrust);
@@ -3792,7 +3806,7 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
     const driveTarget=braking&&!kidsMode?0:throttle!==0?Math.abs(throttle):(turbo?.68:0),ramp=kidsMode?1400:ship.sport?220:big?680:290;ship.engineDir=throttle<0?-1:1;ship.thrust+=(driveTarget-ship.thrust)*Math.min(1,dt/(ramp*inertia));
     if(ship.thrust>.005){ship.v+=ship.engineDir*(ship.sport?.00116:big?.00053:.00094)*dt*ship.thrust/inertia*(turbo?2.45:ship.engineDir<0?.65:1);if(turbo){ship.turbo=Math.max(0,ship.turbo-30*dt/1000);ship.turboWait=1900;}}if(!turbo&&ship.turbo<100){ship.turboWait=Math.max(0,ship.turboWait-dt);if(ship.turboWait===0)ship.turbo=Math.min(100,ship.turbo+16*dt/1000);}
     ship.sway+=(ship.rudderDamage?.32:1)*(ship.sideJet*agility*(big?.00072:.00062)+(ship.bowJet+ship.sternJet)*.00031)*dt;ship.sway*=Math.pow(.9968,dt/(16*inertia));ship.v*=Math.pow(big?.9987:.9974,dt/(16*inertia));
-    const topSpeed=marina?(turbo?marina.turboSpeed??2.3:marina.topSpeed??1.55):turbo?4.73:ship.sport?4.35:big?4.2:3.28;
+    const topSpeed=turbo?turboTopSpeed():normalTopSpeed();
     if(direct&&!braking){
       // Preserve world momentum while the hull turns.
       const response=1-Math.exp(-dt/((kidsMode?1800:ship.rudderDamage?1100:ship.sport?370:530)*(1+.55*swell)*inertia));
@@ -3803,7 +3817,7 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
       ship.v=forward+(speed*Math.cos(heading)-forward)*response;
       ship.sway=lateralSpeed+(speed*Math.sin(heading)+ship.sideJet*(ship.rudderDamage?.32:1)-lateralSpeed)*response;
     }else if(ship.v>topSpeed){
-      ship.v=topSpeed+Math.max(0,oldV-topSpeed)*Math.exp(-dt/350);
+      ship.v=topSpeed+Math.max(0,oldV-topSpeed)*Math.exp(-dt/(850*inertia));
     }else if(ship.v< -1.55){
       ship.v=-1.55+Math.min(0,oldV+1.55)*Math.exp(-dt/350);
     }
