@@ -910,3 +910,6 @@ body.fullscreen-fallback{overflow:hidden}
 #game-frame .map-toolbar{flex-wrap:wrap;justify-content:flex-end}
 
 #game-frame #game{touch-action:none}
+
+#game-frame #auto-zoom{min-height:36px;padding:4px 8px;white-space:nowrap;border:1px solid #a4d5c9;border-radius:8px;background:#a55720;color:white;font-size:12px;cursor:pointer;touch-action:manipulation}
+#game-frame #auto-zoom[aria-pressed=false]{background:#123d4b}
