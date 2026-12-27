@@ -297,56 +297,129 @@
     const radius=vehicle.kind?20:48;
     return Math.abs(vehicle.x-x)<halfW+radius&&Math.abs(vehicle.y-y)<halfH+radius;
   }
+  // Idle and full-load firing frequencies, response time and engine family.
+  const motorProfiles={
+    taxi:[42,132,.21,'diesel'],tug:[29,83,.39,'heavy'],ferry:[34,107,.36,'heavy'],
+    liner:[27,88,.43,'heavy'],cruise:[24,70,.55,'heavy'],aurora:[30,97,.47,'heavy'],
+    launch:[112,440,.17,'electric'],sail:[37,103,.29,'diesel'],rib:[65,263,.12,'outboard'],
+    yacht:[43,159,.25,'diesel'],ocean:[39,151,.29,'diesel'],grande:[35,125,.34,'heavy'],
+    sun100:[38,143,.32,'diesel'],pred65:[50,202,.18,'sport'],hawk55:[56,228,.16,'sport'],
+    riva:[51,212,.16,'sport'],pershing:[48,196,.2,'sport'],princess:[46,178,.23,'diesel'],
+    wally:[61,244,.14,'outboard'],sport:[62,250,.13,'outboard'],offshore:[53,285,.12,'sport'],
+    glider:[78,325,.16,'turbine'],patrol:[45,165,.23,'diesel'],ski:[78,310,.09,'outboard']
+  };
+  const harmonics={
+    heavy:[.8,1,.62,.34,.42,.19,.27,.12,.08,.15,.07,.06],
+    diesel:[1,.62,.34,.48,.19,.26,.1,.13,.06,.05],
+    sport:[.87,.34,1,.22,.46,.15,.23,.09,.11],
+    outboard:[1,.75,.22,.34,.13,.17,.07,.08],
+    turbine:[1,.22,.08,.16,.03,.07],electric:[1,.12,.04,.025]
+  };
+  const motorWaves=new Map();
+  function motorId(type){
+    if(Array.isArray(type))return type[0];
+    if(type?.offshore)return 'offshore';
+    if(type?.glider)return 'glider';
+    return 'sport';
+  }
+  function createMotor(id,output){
+    const profile=motorProfiles[id]??motorProfiles.taxi;
+    const family=profile[3];
+    if(!motorWaves.has(family)){
+      const partials=Float32Array.from([0,...harmonics[family]]);
+      motorWaves.set(family,audio.createPeriodicWave(new Float32Array(partials.length),partials));
+    }
+    const primary=audio.createOscillator(),secondary=audio.createOscillator();
+    primary.setPeriodicWave(motorWaves.get(family));
+    secondary.setPeriodicWave(motorWaves.get(family));
+    const resonance=audio.createBiquadFilter(),layer=audio.createGain();
+    resonance.type='lowpass';resonance.Q.value=.55;
+    layer.gain.value=family==='electric'?.12:.42;
+    primary.connect(resonance);secondary.connect(layer).connect(resonance);resonance.connect(output);
+    const noise=audio.createBufferSource(),filter=audio.createBiquadFilter(),wash=audio.createGain();
+    noise.buffer=waves;noise.loop=true;filter.type='bandpass';filter.Q.value=.65;
+    noise.connect(filter).connect(wash).connect(output);
+    primary.start();secondary.start();noise.start(0,Math.random()*1.9);
+    return {id,profile,primary,secondary,resonance,filter,wash,noise,
+      stop(){primary.stop();secondary.stop();noise.stop();resonance.disconnect();wash.disconnect();}};
+  }
+  function tuneMotor(motor,rpm,load,now,reverse=false){
+    const [idle,full,response,family]=motor.profile;
+    const electric=family==='electric',heavy=family==='heavy';
+    const flutter=(electric?.002:.011)*(Math.sin(now*13.7)+.4*Math.sin(now*31.1));
+    const frequency=(idle+(full-idle)*rpm)*(1+flutter);
+    motor.primary.frequency.setTargetAtTime(frequency,now,response);
+    const ratio=electric?2.02:family==='turbine'?1.994:heavy?.504:1.012;
+    motor.secondary.frequency.setTargetAtTime(frequency*ratio,now,response*1.14);
+    motor.resonance.frequency.setTargetAtTime((heavy?270:470)+(heavy?550:1650)*load,now,.14);
+    motor.filter.frequency.setTargetAtTime(360+rpm*1350+(reverse?430:0),now,.18);
+    motor.wash.gain.setTargetAtTime((electric?.6:.26)+load*1.15,now,.12);
+  }
+  const motionSamples=new WeakMap();
+  function trafficSpeed(boat){
+    let sample=motionSamples.get(boat);
+    if(!sample){
+      sample={x:boat.x,y:boat.y,time:anim,speed:0};
+      motionSamples.set(boat,sample);
+    }
+    const dt=anim-sample.time;
+    if(dt>=90){
+      sample.speed=Math.min(1,Math.hypot(boat.x-sample.x,boat.y-sample.y)*1000/dt/76);
+      Object.assign(sample,{x:boat.x,y:boat.y,time:anim});
+    }
+    return sample.speed;
+  }
   function vehicleSounds(){
     const now=audio.currentTime;
     const active=soundOn&&mode==='playing'&&!guide.open&&!transition&&!document.hidden&&audio.state==='running';
-    const audible=active?[...traffic,...enemies.filter(e=>e.alive)].filter(vehicleSoundVisible):[];
+    const vessels=marina?marina.traffic:speedRun?(speedRun.leader?[speedRun.leader]:[]):[...traffic,...enemies.filter(e=>e.alive)];
     const targets=[];
-    for(const boat of audible){
-      const paddle=boat.kind==='canoe'||boat.kind==='swimmer';
-      const speed=boat.kind?Math.min(1,boat.drive??1):Math.min(1,Math.hypot(boat.v,boat.sway)*1.3);
+    if(active)for(const boat of vessels){
       const distance=Math.hypot(boat.x-ship.x,boat.y-ship.y);
-      const attenuation=1/(1+Math.pow(distance/135,1.8));
+      if(distance>850)continue;
+      const paddle=boat.kind==='canoe'||boat.kind==='swimmer';
+      const speed=trafficSpeed(boat);
+      if(!paddle&&speed<.025)continue;
+      const attenuation=1/(1+Math.pow(distance/170,1.8));
       const rhythm=.38+.62*Math.pow(Math.max(0,Math.sin(anim*.008+boat.x*.04)),3);
-      const volume=paddle?(boat.kind==='swimmer'?.003:.006)*rhythm:
-        (.0018+.011*speed);
+      const volume=paddle?(boat.kind==='swimmer'?.003:.006)*rhythm:(.004+.017*speed);
       targets.push({boat,paddle,speed,volume:volume*attenuation});
     }
-    // Keep the combined background traffic quieter than our own engine.
+    targets.sort((a,b)=>b.volume-a.volume);
+    targets.splice(6);
     const total=targets.reduce((sum,t)=>sum+t.volume,0);
-    const mix=Math.min(1,.024/Math.max(.001,total));
+    const mix=Math.min(1,.026/Math.max(.001,total));
     for(const {boat,paddle,speed,volume} of targets){
       let voice=vehicleVoices.get(boat);
       if(!voice){
-        const gain=audio.createGain(),water=audio.createBufferSource(),filter=audio.createBiquadFilter();
-        gain.gain.value=0;water.buffer=waves;water.loop=true;
-        filter.type='bandpass';filter.Q.value=.75;
-        water.connect(filter).connect(gain);
-        const pan=audio.createStereoPanner?.();
+        const gain=audio.createGain(),pan=audio.createStereoPanner?.();
+        gain.gain.value=0;
         if(pan)gain.connect(pan).connect(audio.destination);else gain.connect(audio.destination);
-        let motor=null;
-        if(!paddle){
-          motor=audio.createOscillator();motor.type='triangle';motor.connect(gain);motor.start();
+        voice={gain,pan};
+        if(paddle){
+          const water=audio.createBufferSource(),filter=audio.createBiquadFilter();
+          water.buffer=waves;water.loop=true;filter.type='bandpass';filter.frequency.value=1250;
+          water.connect(filter).connect(gain);water.start();voice.water=water;
+        }else{
+          const id=marina?motorId(boat.type):speedRun?'offshore':boat.kind==='ski'?'ski':boat.kind?'sport':'patrol';
+          voice.motor=createMotor(id,gain);
         }
-        water.start();
-        voice={gain,filter,water,motor,pan,lastSeen:now};
         vehicleVoices.set(boat,voice);
       }
       voice.lastSeen=now;
       voice.gain.gain.setTargetAtTime(volume*mix,now,.13);
-      voice.filter.frequency.setTargetAtTime(paddle?1250:550+speed*950,now,.15);
-      if(voice.motor){
-        const base=boat.kind==='ski'?82:boat.kind==='sport'?70:boat.kind==='banana'?57:43;
-        voice.motor.frequency.setTargetAtTime(base+speed*36+2*Math.sin(anim*.005+boat.y),now,.17);
+      if(voice.motor)tuneMotor(voice.motor,speed,speed,now);
+      if(voice.pan){
+        const angle=headingAngle();
+        const lateral=(boat.x-ship.x)*Math.cos(angle)-(boat.y-ship.y)*Math.sin(angle);
+        voice.pan.pan.setTargetAtTime(Math.max(-.85,Math.min(.85,lateral/250)),now,.15);
       }
-      if(voice.pan)voice.pan.pan.setTargetAtTime(Math.max(-.8,Math.min(.8,(boat.x-ship.x)/250)),now,.15);
     }
     for(const [boat,voice] of vehicleVoices){
-      if(audible.includes(boat))continue;
+      if(targets.some(t=>t.boat===boat))continue;
       voice.gain.gain.setTargetAtTime(0,now,.08);
       if(now-voice.lastSeen>.7){
-        voice.water.stop();voice.motor?.stop();
-        voice.water.disconnect();voice.motor?.disconnect();voice.filter.disconnect();
+        voice.water?.stop();voice.motor?.stop();
         voice.gain.disconnect();voice.pan?.disconnect();
         vehicleVoices.delete(boat);
       }
@@ -356,21 +429,29 @@
     if(!audio)return;
     nightSounds();
     vehicleSounds();
-    const active=soundOn&&mode==='playing'&&!guide.open&&!transition&&!boarding&&!document.hidden;
-    const load=active?Math.min(1,ship.thrust+.45*Math.abs(ship.sideJet)+.35*Math.abs(ship.bowJet)):0;
-    if(!engine){
-      if(!load)return;
-      const motor=audio.createOscillator(),water=audio.createBufferSource(),filter=audio.createBiquadFilter(),gain=audio.createGain();
-      motor.type='triangle';water.buffer=waves;water.loop=true;
-      filter.type='bandpass';filter.frequency.value=1300;
-      gain.gain.value=0;
-      water.connect(filter).connect(gain);motor.connect(gain);gain.connect(audio.destination);
-      motor.start();water.start();engine={motor,gain,filter};
-    }
     const now=audio.currentTime;
-    engine.motor.frequency.setTargetAtTime(ship.turboing?178+load*140+Math.abs(ship.v)*55+12*Math.sin(anim*.023):49+load*29+Math.abs(ship.v)*9,now,.14);
-    engine.filter.frequency.setTargetAtTime(720+load*1650,now,.16);
-    engine.gain.gain.setTargetAtTime(load*(ship.turboing ? .092 : .031),now,.08);
+    const active=soundOn&&mode==='playing'&&!guide.open&&!transition&&!boarding&&!document.hidden;
+    if(!active){
+      engine?.gain.gain.setTargetAtTime(0,now,.035);
+      return;
+    }
+    const type=speedRun?.type??marina?.speedboat??marina?.type;
+    const id=type?motorId(type):ship.sport?'sport':level().n>=7?'patrol':level().n>=3?'ferry':'taxi';
+    if(engine?.motor.id!==id){
+      const previous=engine;
+      if(previous){
+        previous.gain.gain.setTargetAtTime(0,now,.025);
+        setTimeout(()=>{previous.motor.stop();previous.gain.disconnect();},200);
+      }
+      const gain=audio.createGain();gain.gain.value=0;gain.connect(audio.destination);
+      engine={gain,motor:createMotor(id,gain)};
+    }
+    const speed=Math.min(1.5,Math.abs(ship.v)/normalTopSpeed());
+    const load=Math.min(1,ship.thrust+.45*Math.abs(ship.sideJet)+.35*Math.abs(ship.bowJet));
+    const rpm=Math.min(1.36,.62*speed+.38*load+(ship.turboing?.13:0));
+    tuneMotor(engine.motor,rpm,load,now,ship.v<-.05);
+    const volume=(.009+.031*load+.012*speed+(ship.turboing?.012:0))*(id==='launch'?.48:1);
+    engine.gain.gain.setTargetAtTime(volume,now,.085);
   }
 
   // Two eight-bar themes, with a different turnaround on the second phrase.

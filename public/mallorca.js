@@ -214,7 +214,7 @@ const Mallorca=(()=>{
     const distance=(s,p)=>Math.hypot(s.x-offsetX-p.x,s.y-offsetY-p.y);
     const find=s=>ports.find(p=>distance(s,p)<=Math.max(34,type[3]*.56));
     return {
-      name:'Mallorca',originalLength:model[3],light,topSpeed,turboSpeed:topSpeed*4.8/3.3,type,speedboat,width,height,zoom:5,start:{x:948+offsetX,y:1160+offsetY},guests:0,
+      name:'Mallorca',traffic,originalLength:model[3],light,topSpeed,turboSpeed:topSpeed*4.8/3.3,type,speedboat,width,height,zoom:5,start:{x:948+offsetX,y:1160+offsetY},guests:0,
       exterior:{water:'#26727b',tints:lights[light].slice(0,2)},
       hull:()=>outline,
       collision(player,contact){
