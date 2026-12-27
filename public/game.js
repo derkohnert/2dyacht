@@ -194,9 +194,9 @@
     $('#score').textContent=String(totalPoints).padStart(4,'0');
   });
   let turboHeld=false,fireHeld=false,chargingAt=0,weaponMode='cannon',weaponSpecial=false,weaponAngle=0,score=0,boarding=null,transition=null,sinkingElapsed=0,enemies=[],projectiles=[],effects=[],wakeTrail=[];
-  let soundOn = true, musicOn = false, audio = null, musicTimer = null, musicStep=0,aimVisibleUntil=0;
+  let soundOn = true, musicOn = false, audio = null, musicTimer = null,aimVisibleUntil=0;
   const level = () => levels[levelIndex];
-  let waves, musicBus,engine, nextBeat=0;
+  let waves, musicBus,engine;
   function enableAudio(){
     try{
       audio ||= new (window.AudioContext||window.webkitAudioContext)();
@@ -206,6 +206,7 @@
         const samples=waves.getChannelData(0);
         for(let i=0;i<samples.length;i++)samples[i]=Math.random()*2-1;
         musicBus=audio.createGain();
+        musicBus.gain.value=0;
         musicBus.connect(audio.destination);
       }
       return true;
@@ -571,11 +572,16 @@
     engine.gain.gain.setTargetAtTime(volume,now,.085);
   }
 
-  // Two eight-bar themes, with a different turnaround on the second phrase.
+  // Three original instrumental arrangements, each with a complete eight-bar phrase.
   const themes=[
-    {bass:[48,43,45,41,48,40,41,43],lead:[76,0,79,81,0,79,76,0,74,0,71,0,67,0,71,74,72,76,0,79,0,76,72,0,69,0,72,0,77,76,74,0],end:[69,72,77,0,76,0,72,0,71,74,0,79,0,74,71,0]},
-    {bass:[45,41,48,43,45,40,41,40],lead:[69,72,0,76,0,81,0,79,77,0,76,72,0,69,0,72,67,0,72,76,79,0,76,0,74,71,0,67,0,71,74,0],end:[77,0,72,69,0,72,76,77,76,0,71,0,68,71,0,0]}
+    {tempo:76,chords:[[48,52,55,59],[43,47,50,57],[45,48,52,55],[41,45,48,52],[48,52,55,62],[40,43,47,50],[41,45,48,55],[43,47,50,57]],
+      lead:[76,0,0,79,74,0,0,0,72,0,76,0,79,0,0,0,77,0,76,0,72,0,74,0,71,0,0,74,72,0,0,0]},
+    {tempo:102,chords:[[50,53,57,60],[46,50,53,57],[48,52,55,60],[45,48,52,55],[50,53,57,64],[46,50,53,60],[43,46,50,57],[45,49,52,55]],
+      lead:[74,77,0,81,79,0,77,0,74,0,77,79,81,0,84,0,83,0,79,0,76,79,0,0,74,77,0,81,76,0,73,0]},
+    {tempo:122,chords:[[45,48,52,59],[41,45,48,55],[43,46,50,57],[40,44,47,50],[45,48,52,55],[38,41,45,52],[41,45,48,55],[40,44,47,50]],
+      lead:[69,0,76,0,72,0,76,79,77,0,72,0,69,72,0,0,74,0,77,0,70,0,74,0,76,0,71,0,68,71,0,0]}
   ];
+  let musicMood=-1,musicLayers=[],dangerUntil=0;
   const pitch=n=>440*2**((n-69)/12);
   let openingBus=null,firstDeparture=true,introPlayed=false;
   function fadeOpening(){
@@ -662,26 +668,60 @@
     }
     document.addEventListener('visibilitychange',tryIntro);
   }
+  function musicalTone(note,duration,volume,delay,bus,type='sine',attack=.045){
+    const t=audio.currentTime+delay,osc=audio.createOscillator(),gain=audio.createGain();
+    osc.type=type;osc.frequency.value=pitch(note);
+    gain.gain.setValueAtTime(0,t);
+    gain.gain.linearRampToValueAtTime(volume,t+attack);
+    gain.gain.setTargetAtTime(.0001,t+attack+duration*.22,duration*.18);
+    osc.connect(gain).connect(bus);osc.start(t);osc.stop(t+duration);
+  }
+  function desiredMusic(){
+    if(mode==='title'){dangerUntil=0;return 0;}
+    if(mode==='paused')return musicMood<0?0:musicMood;
+    if(mode==='won'||mode==='victory')return 0;
+    if(mode==='repair-play'||mode==='sinking'||speedRun?.chase||speedRun?.timeTrial)return 2;
+    const now=audio.currentTime;
+    if(mode==='playing'&&!marina&&!speedRun&&enemies.some(e=>e.alive&&Math.hypot(e.x-ship.x,e.y-ship.y)<250))dangerUntil=now+7;
+    if(mode==='playing'&&!marina&&!speedRun&&now<dangerUntil)return 2;
+    if(speedRun||harborChoice?.mallorca||(!marina&&level().n>=3))return 1;
+    return 0;
+  }
   function musicNote(){
     if(!musicOn||audio.state!=='running')return;
-    if(nextBeat<audio.currentTime)nextBeat=audio.currentTime+.02;
-    while(nextBeat<audio.currentTime+.13){
-      const index=Math.floor(musicStep/64)%2,song=themes[index],i=musicStep%64;
-      const beat=i%8,root=song.bass[Math.floor(i/8)],delay=nextBeat-audio.currentTime;
-      const note=i>=48?song.end[i-48]:song.lead[i%32];
-      if(note){
-        voice(pitch(note),.57,index?'triangle':'sine',.032, pitch(note),delay,musicBus);
-        voice(pitch(note+12),.23,'sine',.008,pitch(note+12),delay+.009,musicBus);
+    const now=audio.currentTime,mood=desiredMusic();
+    if(mood!==musicMood){
+      musicMood=mood;
+      for(const layer of musicLayers){
+        if(Number.isFinite(layer.until))continue;
+        layer.bus.gain.setTargetAtTime(0,now,1.05);
+        layer.until=now+5;
       }
-      if(beat===0||beat===4)voice(pitch(root-12),.85,'triangle',.038,pitch(root-12),delay,musicBus);
-      if(beat%2){
-        const chord=root+[12,19,24,19][(beat-1)/2];
-        voice(pitch(chord),.35,'sine',.014,pitch(chord),delay,musicBus);
-        spray(6900,.085,.023,delay,musicBus);
-      }
-      if(beat===2||beat===6)spray(2200,.19,.035,delay,musicBus);
-      musicStep++;nextBeat+=index ? .235 : .265;
+      const bus=audio.createGain();bus.gain.value=0;bus.connect(musicBus);
+      bus.gain.setTargetAtTime(1,now,1.05);
+      musicLayers.push({mood,bus,beat:0,next:now+.03,until:Infinity});
     }
+    for(const layer of musicLayers){
+      if(now>=layer.until){layer.bus.disconnect();continue;}
+      const song=themes[layer.mood],step=30/song.tempo,bus=layer.bus;
+      if(layer.next<now)layer.next=now+.02;
+      while(layer.next<now+.14){
+        const i=layer.beat%64,beat=i%8,chord=song.chords[Math.floor(i/8)],delay=layer.next-now;
+        const note=song.lead[i%32],energetic=layer.mood!==0;
+        if(beat===0){
+          for(const n of chord)musicalTone(n,step*8.6,.013,delay,bus,'sine',.26);
+          musicalTone(chord[0]-12,step*5,.042,delay,bus,'triangle',.065);
+        }
+        if(note){musicalTone(note,step*(energetic?1.9:3.3),.032,delay,bus,'sine',.035);
+          musicalTone(note+12,step*.9,.008,delay,bus,'sine',.018);}
+        if(beat%2===1||layer.mood===2)musicalTone(chord[(beat+1)%4]+12,step*1.6,.014,delay,bus,'triangle',.025);
+        if(energetic&&beat===4)musicalTone(chord[0]-12,step*3,.035,delay,bus,'triangle',.04);
+        if(energetic&&(beat===2||beat===6))spray(4200,.12,.012,delay,bus);
+        if(layer.mood===2&&(beat===0||beat===4))musicalTone(30,step*.9,.022,delay,bus,'sine',.02);
+        layer.beat++;layer.next+=step;
+      }
+    }
+    musicLayers=musicLayers.filter(layer=>now<layer.until);
   }
   function jingle(kind='success'){
     if(!soundOn||!enableAudio())return;
@@ -4336,8 +4376,8 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
     musicOn=!musicOn;
     e.currentTarget.setAttribute('aria-pressed',String(musicOn));
     e.currentTarget.innerHTML=(musicOn?'♫':'♪')+' <span>'+(musicOn?'MUSIK AN':'MUSIK AUS')+'</span>';
-    musicBus.gain.setTargetAtTime(musicOn?1:0,audio.currentTime,.035);
-    if(musicOn){fadeOpening();nextBeat=0;musicNote();musicTimer=setInterval(musicNote,70);}
+    musicBus.gain.setTargetAtTime(musicOn ? .85 : 0,audio.currentTime,.45);
+    if(musicOn){fadeOpening();musicNote();musicTimer=setInterval(musicNote,70);}
     else clearInterval(musicTimer);
   });
   document.querySelectorAll('[data-difficulty]').forEach(button=>button.addEventListener('click',()=>{selectedDifficulty=Number(button.dataset.difficulty);document.querySelectorAll('[data-difficulty]').forEach(b=>b.classList.toggle('selected',b===button));$('#level-code-input').value='';$('#code-feedback').textContent='Code nach einem Levelaufstieg notieren und hier eingeben.';$('#code-feedback').classList.remove('error');}));
