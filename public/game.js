@@ -1347,16 +1347,21 @@
     }
   }
   function updateWake(dt){
-    if(marina?.type[7]){Luxury.update(wakeTrail,ship,marina.type,dt);return;}
+    if(marina||speedRun){
+      if(mode!=='playing')ship.propellerDrive=0;
+      const length=marina?.type[3]??speedRun.type.length;
+      Luxury.update(wakeTrail,ship,length,marina?.type[7],dt);
+      return;
+    }
     for(const p of wakeTrail)p.age+=dt;wakeTrail=wakeTrail.filter(p=>p.age<1700);if(Math.abs(ship.v)<.12&&!ship.turboing&&Math.abs(ship.sideJet)<.06&&Math.abs(ship.bowJet)<.06&&Math.abs(ship.sternJet)<.06)return;const {halfL,halfB}=boatSize(),c=Math.cos(ship.a),s=Math.sin(ship.a),stern=halfL*.88,side=halfB*.53,age=0,common={age,turn:ship.turn??0,speed:Math.abs(ship.v)};if(Math.abs(ship.v)>.12||ship.turboing)wakeTrail.push({x:ship.x-c*stern,y:ship.y-s*stern,kind:'main',...common});if(level().n>=3){for(const sign of [-1,1])if(Math.abs(ship.v)>.12||Math.abs(ship.sideJet)>.06)wakeTrail.push({x:ship.x-c*stern-s*side*sign,y:ship.y-s*stern+c*side*sign,kind:sign<0?'port':'starboard',...common});if(Math.abs(ship.bowJet)>.06)wakeTrail.push({x:ship.x+c*halfL*.74,y:ship.y+s*halfL*.74,kind:'bow',...common});if(Math.abs(ship.sternJet)>.06)wakeTrail.push({x:ship.x-c*halfL*.76,y:ship.y-s*halfL*.76,kind:'stern',...common});}if(wakeTrail.length>300)wakeTrail.splice(0,wakeTrail.length-300);}
   function drawWake(){
     if(largeMap()){
       const length=marina?.type[3]??speedRun.type.length;
       Luxury.foam(ctx,ship,length,anim*.001);
       Luxury.bowWave(ctx,ship,length,anim*.001);
-      if(!marina?.type[7])return;
+
     }
-    if(marina?.type[7]){Luxury.water(ctx,wakeTrail);return;}
+    if(marina||speedRun){Luxury.water(ctx,wakeTrail);return;}
     for(const kind of ['main','port','starboard','bow','stern']){const pts=wakeTrail.filter(p=>p.kind===kind);if(pts.length<2)continue;for(let i=1;i<pts.length;i++){const a=pts[i-1],b=pts[i],fade=Math.max(0,1-b.age/1700),dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy);if(!fade||len<.2)continue;ctx.strokeStyle=kind==='main'?`rgba(205,255,242,${fade*.53})`:`rgba(215,255,247,${fade*.31})`;ctx.lineWidth=(kind==='main'?2.8:1.8)*fade;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.quadraticCurveTo((a.x+b.x)/2-dy*.18,(a.y+b.y)/2+dx*.18,b.x,b.y);ctx.stroke();if(i%4===0){const spin=anim*.006+b.turn*1.6,r=2+Math.min(3,b.speed);ctx.strokeStyle=`rgba(231,255,248,${fade*.54})`;ctx.lineWidth=1.35;ctx.beginPath();ctx.ellipse(b.x,b.y,r*1.55,r*.62,spin,spin*.45,spin*.45+Math.PI*1.48);ctx.stroke();}}}ctx.lineCap='butt';}
   const rescueLimit=30000;
   function losePassenger(point){
@@ -3785,6 +3790,7 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
     ship.sway=oldV*Math.sin(angle)+oldSway*Math.cos(angle);
     ship.engineDir=throttle<0?-1:1;
     const demand=braking&&!kidsMode?0:Math.abs(throttle);
+    ship.propellerDrive=demand;
     ship.thrust+=(demand-ship.thrust)*(1-Math.exp(-seconds/(kidsMode?.75:.38)));
     const acceleration=type.accel*(1+1.15*ship.lift)*(turbo?1.32:1);
     const max=turbo?turboTopSpeed():normalTopSpeed();
@@ -3897,6 +3903,7 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
     if(rotation)turnHull(rotation*(ship.rudderDamage?.28:1));
     weaponAngle+=ship.a-oldAngle;
     const driveTarget=braking&&!kidsMode?0:throttle!==0?Math.abs(throttle):(turbo?.68:0),ramp=kidsMode?1400:ship.sport?220:big?680:290;ship.engineDir=throttle<0?-1:1;ship.thrust+=(driveTarget-ship.thrust)*Math.min(1,dt/(ramp*inertia));
+    ship.propellerDrive=driveTarget;
     if(ship.thrust>.005){ship.v+=ship.engineDir*(ship.sport?.00116:big?.00053:.00094)*dt*ship.thrust/inertia*(turbo?2.45:ship.engineDir<0?.65:1);if(turbo){ship.turbo=Math.max(0,ship.turbo-30*dt/1000);ship.turboWait=1900;}}if(!turbo&&ship.turbo<100){ship.turboWait=Math.max(0,ship.turboWait-dt);if(ship.turboWait===0)ship.turbo=Math.min(100,ship.turbo+16*dt/1000);}
     ship.sway+=(ship.rudderDamage?.32:1)*(ship.sideJet*agility*(big?.00072:.00062)+(ship.bowJet+ship.sternJet)*.00031)*dt;ship.sway*=Math.pow(.9968,dt/(16*inertia));ship.v*=Math.pow(big?.9987:.9974,dt/(16*inertia));
     const topSpeed=turbo?turboTopSpeed():normalTopSpeed();
@@ -4295,6 +4302,9 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
       ship.v=(step.reverse?-1:1)*motion/Math.max(.001,seconds)/57;
       ship.thrust=ship.throttle=Math.abs(ship.v)*.7;
     }
+    ship.propellerDrive=ship.throttle;
+    ship.engineDir=ship.v<0?-1:1;
+    updateWake(dt);
     const angle=ship.a+headingAngle()+(ship.v<0?Math.PI:0);
     joystick.x=kidsMode?Math.cos(angle)*ship.throttle:ship.turn;
     joystick.y=kidsMode?Math.sin(angle)*ship.throttle:-Math.sign(ship.v)*ship.throttle;

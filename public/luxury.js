@@ -105,20 +105,37 @@ const Luxury=(()=>{
     }
   }
   // Store each outlet in world space so the wake follows earlier turns.
-  function update(trail,b,type,dt){
-    const p=type[7],k=type[3]/100;
+  const twinDrive={beam:14,ports:[-6,6],spread:.18,jet:36,swirl:3.8,life:1900};
+  const singleDrive={beam:16,ports:[0],spread:0,jet:27,swirl:4,life:1350};
+  function update(trail,b,length,drive,dt){
+    const p=drive??(length>=60?twinDrive:singleDrive);
+    const k=length/100;
     for(const point of trail)point.age+=dt;
     while(trail.length&&trail[0].age>=p.life)trail.shift();
-    if(trail.length&&trail.at(-1).age<24)return;
+    // RPM responds to the throttle long before a heavy hull gathers speed.
+    const demand=Math.min(1,b.propellerDrive??0);
+    const power=demand*(b.turboing?1.22:1);
+    const reverse=b.engineDir<0;
+    const starting=power>.02&&(!b.washOn||b.washReverse!==reverse);
+    b.washOn=power>.02;
+    b.washReverse=reverse;
+    if(!starting&&trail.length&&trail.at(-1).age<32)return;
     const cos=Math.cos(b.a),sin=Math.sin(b.a);
-    function emit(key,x,y,vx,vy,power,spin){
+    function emit(key,x,y,vx,vy,power,spin,propeller=false){
       trail.push({key,x:b.x+k*(x*cos-y*sin),y:b.y+k*(x*sin+y*cos),
-        dx:vx*cos-vy*sin,dy:vx*sin+vy*cos,age:0,life:p.life,power,spin,r:p.swirl*k});
+        dx:vx*cos-vy*sin,dy:vx*sin+vy*cos,age:0,life:p.life,power,spin,r:p.swirl*k,propeller,seed:Math.random()*Math.PI*2});
     }
-    const power=Math.min(1,Math.abs(b.v)/1.8);
-    if(power>.045)for(const y of p.ports){
-      const thrust=p.jet*power,sign=Math.sign(y);
-      emit(y,-50,y,-Math.sign(b.v)*thrust,thrust*(p.spread*y/6+.35*b.turn),power,sign);
+    if(power>.02){
+      const thrust=(p.jet+length*.21)*Math.sqrt(power);
+      const outlets=reverse&&p.ports.length===1?[-4,4]:p.ports;
+      for(const y of outlets){
+        const sign=Math.sign(y)||1;
+        const lateral=reverse?sign*.78:p.spread*y/6+.30*(b.turn||0);
+        const vx=reverse?thrust*.78:-thrust;
+        const vy=thrust*lateral;
+        // Reverse jets split around the transom and run forward along the hull.
+        emit(reverse?'reverse'+y:y,-50,reverse?sign*(p.beam+1):y,vx,vy,power,sign,true);
+      }
     }
     for(const x of [-38,33]){
       const force=(b.sideJet||0)+(x<0?b.sternJet:b.bowJet);
@@ -132,6 +149,27 @@ const Luxury=(()=>{
       const t=q.age/q.life,fade=1-t,d=t*(2-t),r=q.r*(.45+1.6*t);
       const phase=t*15*q.spin,drift=Math.sin(phase)*t;
       const x=q.x+q.dx*d-q.dy*.08*drift,y=q.y+q.dy*d+q.dx*.08*drift;
+      if(q.propeller){
+        const radius=q.r*(.85+1.9*Math.sqrt(t))*(.55+.65*q.power);
+        const angle=Math.atan2(q.dy,q.dx);
+        c.save();c.translate(x,y);c.rotate(angle);
+        // Overlapping plumes break up into small counter-rotating bubbles.
+        const alpha=q.power*fade*fade;
+        c.globalAlpha=alpha*.23;
+        c.fillStyle='#78dfde';c.beginPath();
+        c.ellipse(radius*.65,0,radius*1.9,radius,0,0,Math.PI*2);c.fill();
+        c.globalAlpha=alpha*(.37+.4*Math.exp(-q.age/60));
+        c.fillStyle='#efffff';c.beginPath();
+        c.ellipse(radius*.55,0,radius*1.15,radius*.53,0,0,Math.PI*2);c.fill();
+        for(let i=0;i<7;i++){
+          const a=q.seed+i*2.4+phase;
+          const spread=radius*(.52+i*.125);
+          c.globalAlpha=alpha*(.8-i*.09);
+          c.beginPath();c.arc(Math.cos(a)*spread+radius*.65,Math.sin(a)*spread,
+            Math.max(.35,radius*(.046+.014*i)),0,Math.PI*2);c.fill();
+        }
+        c.restore();
+      }
       const prev=last.get(q.key);
       last.set(q.key,{x,y,age:q.age});
       if(!prev||prev.age-q.age>80)continue;
