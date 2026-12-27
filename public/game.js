@@ -879,7 +879,7 @@
         .then(result=>({...result,name,track,difficulty})).catch(()=>null);
     }
     $('#game-frame').classList.toggle('in-speed',!!speedRun);
-    marina=harborChoice?.mallorca?Mallorca.create(harborChoice):harborChoice?Marinas.create(harborChoice.port,harborChoice.type,harborChoice.parking,selectedDifficulty):null;
+    marina=harborChoice?.mallorca?Mallorca.create(harborChoice):harborChoice?.practice!=null?Mallorca.createPractice(harborChoice):harborChoice?Marinas.create(harborChoice.port,harborChoice.type,harborChoice.parking,selectedDifficulty):null;
     $('#game-frame').classList.toggle('in-port',!!marina);
     lastHud='';
     const current=level(),number=current.n+1;
@@ -3105,7 +3105,7 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
       }
       else {ctx.save();ctx.scale(W/viewW,H/viewH);ctx.translate(-left,-top);}
       // Mallorca redraws the water with its chart, so paint wakes on top of it.
-      if(marina.name!=='Mallorca')drawWake();
+      if(marina.name!=='Mallorca'&&!marina.practice)drawWake();
       marina.draw(ctx,ship,time,!zoomMode||islandOverview,drawWake);
       if(useHeading)MapEdges.boundary(ctx,view,marina.width,marina.height);
       ctx.restore();

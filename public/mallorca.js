@@ -306,13 +306,73 @@ const Mallorca=(()=>{
       }
     };
   }
+  const practiceMaps=[
+    {name:'Freie See',detail:'Viel freies Wasser · 2 kleine Inseln',obstacles:[[790,320,120,95],[2650,1690,125,85]]},
+    {name:'Ruhige Lagune',detail:'Geschützte Bucht · weite Fahrflächen',obstacles:[[1600,-30,1430,260],[2720,510,260,170],[470,1630,180,145]]},
+    {name:'Inselbogen',detail:'Drei übersichtliche Inseln zum Umfahren',obstacles:[[850,610,175,145],[1660,1000,220,155],[2390,1420,170,135]]},
+    {name:'Weite Flussmündung',detail:'Breite Wasserstraße · sanfte Ufer',obstacles:[[800,-80,1040,360],[2630,40,870,285],[1650,2050,1510,300],[2600,1370,110,80]]}
+  ];
+  const practiceWidth=3200,practiceHeight=2000;
+  function practiceChart(c,index,light,overview=false){
+    const [water,shade]=lights[light];c.fillStyle=water;c.fillRect(0,0,practiceWidth,practiceHeight);
+    c.fillStyle=shade;c.fillRect(0,0,practiceWidth,practiceHeight);
+    for(const [x,y,rx,ry] of practiceMaps[index].obstacles){
+      for(const [padding,color] of [[22,'#95c9b8'],[0,'#e3cf9d'],[-12,'#8ba873']]){
+        c.fillStyle=color;c.beginPath();c.ellipse(x,y,rx+padding,ry+padding,0,0,Math.PI*2);c.fill();
+      }
+      if(!overview){
+        for(let i=0;i<18;i++){
+          const a=i*2.39996,r=.35+.33*(i%4)/3;
+          c.fillStyle=i%2?'#4c8059':'#668d52';c.beginPath();
+          c.arc(x+Math.cos(a)*rx*r,y+Math.sin(a)*ry*r,Math.min(rx,ry)*(.045+i%3*.009),0,Math.PI*2);c.fill();
+        }
+      }
+    }
+  }
+  function createPractice({practice,light,model=Marinas.fleet[0],size=1,speedboat}){
+    const map=practiceMaps[practice],length=speedboat?.length??model[3];
+    const type=speedboat?['speed',speedboat.name,speedboat.category,length,speedboat.turn,speedboat.color]:[...model];
+    type[3]*=size;
+    const outline=(speedboat?Speedboats.hull(speedboat):Marinas.hullFor(model)).map(([x,y])=>[x*size,y*size]);
+    const walls=map.obstacles.map(([x,y,rx,ry])=>Array.from({length:36},(_,i)=>{
+      const a=i*Math.PI*2/36;return [x+Math.cos(a)*rx,y+Math.sin(a)*ry];
+    }));
+    const topSpeed=3.3*Math.sqrt(type[4]/1.15);
+    return {
+      name:map.name,practice:true,light,type,speedboat,originalLength:length,topSpeed,turboSpeed:topSpeed*4.8/3.3,
+      width:practiceWidth,height:practiceHeight,zoom:practiceWidth/1200,start:{x:380,y:1000},
+      traffic:[],guests:0,exterior:{water:'#26727b'},hull:()=>outline,
+      collision(player,contact){for(const wall of walls){const hit=contact(player,wall);if(hit)return hit;}},
+      tick(){},inspectBoat(){return null;},
+      confirm(){return 'Freie Übungsfahrt · Du kannst jederzeit weiterfahren.';},
+      get task(){return 'Freie Übungsfahrt · Boot ausprobieren';},
+      overview(c){practiceChart(c,practice,light,true);},
+      draw(c,ship,time,overview,drawWake){
+        practiceChart(c,practice,light,overview);
+        c.save();const water=new Path2D();water.rect(0,0,practiceWidth,practiceHeight);
+        for(const [x,y,rx,ry] of map.obstacles){water.moveTo(x+rx,y);water.ellipse(x,y,rx,ry,0,0,Math.PI*2);}
+        c.clip(water,'evenodd');drawWake?.();c.restore();
+        if(speedboat){
+          c.save();c.translate(ship.x,ship.y);c.scale(size,size);
+          Speedboats.drawBoat(c,{...ship,x:0,y:0},speedboat,ship.lift??0);c.restore();
+        }else Marinas.boat(c,ship,type);
+      }
+    };
+  }
   function choose(parent,onStart){
     const heading=document.createElement('h3'),button=document.createElement('button');
     heading.textContent='Länder';button.innerHTML='Mallorca<small>Spanien · 8 Häfen</small>';
+    const practiceHeading=document.createElement('h3');
+    practiceHeading.textContent='Einfache Karten';parent.append(practiceHeading);
+    practiceMaps.forEach((map,index)=>{
+      const entry=document.createElement('button');entry.textContent=map.name;
+      const small=document.createElement('small');small.textContent=map.detail;entry.append(small);
+      entry.onclick=()=>open(index);parent.append(entry);
+    });
     parent.append(heading,button);
     const dialog=document.querySelector('#mallorca-dialog'),select=dialog.querySelector('select');
     const picker=dialog.querySelector('#mallorca-boat'),options=[];
-    let fleetState={boats:[]};
+    let fleetState={boats:[]},practice=null;
     function group(label,boats){
       const section=document.createElement('optgroup');section.label=label;
       for(const entry of boats){
@@ -343,7 +403,8 @@ const Mallorca=(()=>{
     const preview=()=>{
       const c=dialog.querySelector(':scope > canvas').getContext('2d');
       c.setTransform(960/width,0,0,600/height,0,0);c.fillStyle='#176e84';c.fillRect(0,0,width,height);
-      chart(c,terrain(select.value),true);
+      if(practice===null)chart(c,terrain(select.value),true);
+      else {c.setTransform(960/practiceWidth,0,0,600/practiceHeight,0,0);practiceChart(c,practice,select.value,true);}
     };
     function updateShop(result,chosen){
       if(result){
@@ -360,7 +421,15 @@ const Mallorca=(()=>{
     }
     window.addEventListener('captain-balance',()=>{if(dialog.open)updateShop(null);});
     select.onchange=preview;
-    button.onclick=async()=>{
+    button.onclick=()=>open(null);
+    async function open(index){
+      practice=index;
+      const title=index===null?'Mallorca':practiceMaps[index].name;
+      dialog.querySelector('h2').textContent=title;
+      dialog.setAttribute('aria-label',title);
+      dialog.querySelector(':scope > canvas').setAttribute('aria-label',title);
+      dialog.querySelector(':scope > p').textContent=index===null?'Starte vor Palma und umrunde die Insel in beliebiger Richtung. Im Hafenring abbremsen und „Anlegen“ drücken. Jede Abfahrt bringt eine Münze.':'Freie Fahrt auf einer großen, einfachen Karte. Übe das Steuern und Manövrieren oder probiere ein neues Boot aus.';
+
       dialog.showModal();dialog.scrollTop=0;boatPreview();preview();
       fleetState={boats:[]};dialog.querySelector('.premium-status').textContent='';updateShop(null);
       for(const {model,option} of options){
@@ -372,11 +441,11 @@ const Mallorca=(()=>{
         if(name!==CaptainProfile.currentName()||!dialog.open)return;
         updateShop(result);
       }catch{/* The standard fleet and speedboats also work offline. */}
-    };
+    }
     dialog.querySelector('#mallorca-start').onclick=()=>{
       const {model,speedboat}=options[picker.value];
-      dialog.close();parent.close();onStart({mallorca:true,size:Number(dialog.querySelector("#mallorca-size").value),light:select.value,model,speedboat});
+      dialog.close();parent.close();onStart({mallorca:practice===null,practice,size:Number(dialog.querySelector("#mallorca-size").value),light:select.value,model,speedboat});
     };
   }
-  return {choose,create};
+  return {choose,create,createPractice};
 })();
