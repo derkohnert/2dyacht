@@ -65,6 +65,27 @@ const Marinas=(()=>{
   const catalogPrices={taxi:420000,rib:85000,launch:125000,tug:1800000,sail:580000,ferry:2500000,yacht:3100000,liner:24000000,riva:650000,ocean:8500000,grande:16000000,cruise:1850000000,sun100:11000000,pred65:2800000,hawk55:1550000,pershing:6400000,princess:1300000,wally:1250000,aurora:78000000,patrol:6500000,assault:12000000,mini:16000,skiff:65000,classic:38000,sport:115000,offshore:290000,glider:380000,jet:18000,tow:145000};
   function catalogId(type){return Array.isArray(type)?type[0]:type.yacht??(type.jet?'jet':type.tow?'tow':type.armed??(type.glider?'glider':type.offshore?'offshore':'sport'));}
   function catalogPrice(type){return new Intl.NumberFormat('de-DE',{style:'currency',currency:'EUR',maximumFractionDigits:0}).format(catalogPrices[catalogId(type)]??115000);}
+  // Catalogue specifications. Real models retain the load condition and engine variant where relevant.
+  const catalogFacts={
+    pershing:{source:'https://www.pershing-yacht.com/en-us/Yachts/Model/p/6-279-417-PUB/n/Pershing-8X',beam:5.86,draft:1.4,fuel:6200,water:1300,power:'2 × 2.638 PS',cruise:'41 kn',range:'310 sm bei 41 kn',cabins:'4 (optional 3) + 2 Crew',people:'16 Personen',material:'Carbonfaser',extras:[['Wasserlinienlänge','19,60 m'],['Rumpflänge','22,85 m'],['Verdrängung voll beladen','67 t'],['Bäder','3 + 1 Crew']]},
+    pred65:{source:'https://www.sunseeker.com/range/predator-65',beam:5.1,draft:1.6,fuel:3500,water:800,power:'2 × 900 oder 2 × 1.000 PS',range:'750 sm bei 10 kn',cabins:'3 (optional 4)',extras:[['Schwarzwasser','200 l'],['Generator','13,5 kW'],['Bäder','4'],['Antriebsoptionen','Volvo Penta IPS 1200 / 1350']]},
+    hawk55:{source:'https://www.sunseeker.com/es/range/superhawk-55',beam:4.93,draft:1.43,fuel:1800,water:430,power:'2 × 725 PS',people:'4 Gäste',extras:[['Schwarzwasser','150 l'],['Motoren','Volvo Penta IPS 950'],['Generator','11–11,5 kW']]},
+    ocean:{source:'https://www.sunseeker.com/range/90-ocean',beam:7.16,draft:1.94,fuel:13000,water:1500,power:'bis 2 × 2.000 PS',range:'1.100 sm bei 12 kn',people:'bis 10 Gäste + 4 Crew',extras:[['Schwarzwasser','800 l'],['Verdrängungszustand','Halblast'],['Deckkonzept','Flybridge und Beach Club']]},
+    sun100:{source:'https://www.sunseeker.com/range/100-yacht',beam:7,draft:2.1,fuel:12800,water:1800,power:'2 × 1.950 bis 2 × 2.640 PS',range:'1.300 sm bei 12 kn',cabins:'5',extras:[['Bäder','6'],['Motoren','MTU 12V oder 16V 2000'],['Generatoren','2 × 35 kW oder 2 × 32 kW']]},
+    grande:{source:'https://azimutyachts.com/en/grande-series/grande-36m/',beam:7.5,draft:1.96,fuel:19000,water:3700,power:'2 × 2.200 oder 2 × 2.400 hp',cruise:'18–19 kn',cabins:'5 + 4 Crew',people:'10 Gäste + 6 Crew (Kojen)',material:'GFK und Carbonfaser',extras:[['Bäder','6 + 4 Crew'],['Rumpf','D2P, Verdränger bis Gleitfahrt'],['Verdrängungszustand','Voll beladen'],['Exterieurdesign','Alberto Mancini']]},
+    princess:{source:'https://de.princessyachts.com/our-yachts/v-class/v50/',beam:4.08,draft:1.09,fuel:1550,water:345,power:'2 × 480 mhp',cabins:'2',people:'4 Gäste',extras:[['Schwarzwasser','170 l'],['Motoren','Volvo IPS 650'],['Rumpfform','Tiefer V-Rumpf']]},
+    wally:{source:'https://www.wally.com/en-us/Fleet/Model/p/20-294-677-PUB/n/Wally-wallytender48X',beam:4.4,draft:1.2,fuel:2800,water:240,power:'4 × 425 oder 4 × 500 hp',cruise:'34 / 36 kn',range:'360 / 320 sm',people:'12 Personen',cabins:'1',extras:[['Wasserlinienlänge','13,40 m'],['Rumpflänge','14,20 m'],['Verdrängung leer / beladen','11,5 / 15,3 t'],['Höchsttempo je Motorisierung','50 / 56 kn']]},
+    riva:{source:'https://www.leemarine.com/content/uploads/brochures/riva-aquariva-super-brochure-2012-2013.pdf#page=6',beam:2.8,draft:.96,fuel:480,water:130,power:'2 × 370 mhp',people:'8 Personen',cabins:'1',extras:[['Wasserlinienlänge','8,40 m'],['Motoren','Yanmar 8LV'],['Getriebe','2 Gänge']]},
+    cruise:{source:'https://www.royalcaribbean.com/cruise-ships/icon-of-the-seas/deck-plans',beam:48.46,draft:9.14,people:'2.350 Crew',extras:[['Indienststellung','2024'],['Decks','20 insgesamt'],['Bruttoraumzahl','250.800 GT laut Deckplan']]}
+  };
+  // Illustrative values for fictional craft, deliberately separate from manufacturer figures.
+  const fictionalFacts={taxi:[3.8,1,420,120,'2 × 160 PS','12 Personen'],rib:[2.7,.45,180,25,'200 PS','8 Personen'],launch:[3.1,.65,0,45,'25 kW elektrisch','8 Personen'],tug:[5.5,2.1,3500,450,'900 PS','4 Crew'],sail:[4.8,2.3,300,450,'80 PS Hilfsmotor','8 Personen'],ferry:[6.5,1.9,4500,600,'2 × 600 PS','80 Personen'],yacht:[5.3,1.65,3500,750,'2 × 850 PS','8 Gäste'],liner:[8.8,2.8,18000,5500,'2 × 1.400 PS','120 Gäste'],aurora:[12.5,4,125000,22000,'2 × 2.500 PS','12 Gäste + Crew'],patrol:[5.8,1.8,4500,600,'2 × 1.200 PS','8 Crew'],assault:[6.2,2,6500,900,'2 × 1.600 PS','10 Crew'],sport:[2.9,.55,240,40,'2 × 150 PS','6 Personen'],offshore:[3.5,.75,550,60,'2 × 450 PS','4 Personen'],glider:[3.7,1.2,700,70,'2 × 500 PS','4 Personen'],jet:[1.2,.3,65,0,'170 PS','2 Personen'],tow:[2.9,.55,200,30,'350 PS','6 Personen'],mini:[1.45,.25,25,0,'20 PS','3 Personen'],skiff:[2.1,.65,90,25,'65 PS','4 Personen'],classic:[2.2,.48,110,30,'150 PS','4 Personen']};
+  function detailedFacts(type){
+    const id=catalogId(type),real=catalogFacts[id];
+    if(real)return real;
+    const [beam,draft,fuel,water,power,people]=fictionalFacts[id]??fictionalFacts.sport;
+    return {beam,draft,fuel,water,power,people};
+  }
   function catalogDetails(container,type,locked=false){
     const name=type.name??type[1],category=type.category??type[2]??'Wassersport';
     const header=document.createElement('div');header.className='catalog-detail-header';
@@ -74,8 +95,17 @@ const Marinas=(()=>{
     const price=document.createElement('p');price.className='catalog-price';price.textContent='≈ '+catalogPrice(type)+' · fiktiver Kaufpreis';
     const more=document.createElement('div');more.className='catalog-more';more.hidden=true;
     const [length,drive,knots,mass,real]=dataFor(type),handling=Array.isArray(type)?type[4]:type.turn;
-    const entries=[['Bootsklasse',category],['Antrieb',drive],['Höchsttempo',Math.round(knots*1.852)+' km/h'],['Fahrverhalten',handling>=1.3?'Wendig und direkt':handling>=1?'Ausgewogen':'Ruhig, größerer Wendekreis'],['Einsatz',length<12?'Tagesausflüge und Hafenmanöver':length<30?'Küstenfahrten und längere Ausflüge':'Große Fahrten und vorausschauende Hafenmanöver'],['Preisgrundlage','Gerundeter Spielwert, orientiert an neueren vergleichbaren Schiffen.'],['Verfügbarkeit',locked?'Im Spiel freischaltbar':'Fahrbereit']];
-    const list=document.createElement('dl');for(const [key,value] of entries){const term=document.createElement('dt'),description=document.createElement('dd');term.textContent=key;description.textContent=value;list.append(term,description);}more.append(list);
+    const facts=detailedFacts(type),fmt=n=>n.toLocaleString('de-DE',{maximumFractionDigits:2});
+    const entries=[['Bootsklasse',category],['Gesamtlänge',fmt(length)+' m'],['Breite',fmt(facts.beam)+' m'],['Tiefgang',fmt(facts.draft)+' m'],['Verdrängung',mass==null?'Nicht veröffentlicht':fmt(mass)+' t'],['Antrieb',drive],['Motorleistung',facts.power],['Höchsttempo',knots+' kn · '+Math.round(knots*1.852)+' km/h'],['Reisegeschwindigkeit',facts.cruise],['Reichweite',facts.range],['Kraftstofftank',facts.fuel==null?undefined:fmt(facts.fuel)+' l'],['Frischwassertank',facts.water==null?undefined:fmt(facts.water)+' l'],['Kabinen',facts.cabins],['Kapazität',facts.people],['Baumaterial',facts.material],...(facts.extras??[])];
+    const section=document.createElement('h4');section.textContent=facts.source?'Technische Daten · Hersteller / Datenblatt':'Technische Daten · fiktive Spielwerte';more.append(section);
+    function appendList(rows){
+      const list=document.createElement('dl');
+      for(const [key,value] of rows){if(value==null)continue;const term=document.createElement('dt'),description=document.createElement('dd');term.textContent=key;description.textContent=value;list.append(term,description);}more.append(list);
+    }
+    appendList(entries);
+    if(facts.source){const source=document.createElement('a');source.href=facts.source;source.target='_blank';source.rel='noopener noreferrer';source.textContent='Original-Datenblatt ansehen ↗';source.className='catalog-source';more.append(source);}
+    const game=document.createElement('h4');game.textContent='Im Spiel';more.append(game);
+    appendList([['Fahrverhalten',handling>=1.3?'Wendig und direkt':handling>=1?'Ausgewogen':'Ruhig, größerer Wendekreis'],['Einsatz',length<12?'Tagesausflüge und Hafenmanöver':length<30?'Küstenfahrten und längere Ausflüge':'Große Fahrten und vorausschauende Hafenmanöver'],['Preisgrundlage','Geschätzter, fiktiver Kaufpreis.'],['Verfügbarkeit',locked?'Im Spiel freischaltbar':'Fahrbereit']]);
     info.onclick=()=>{more.hidden=!more.hidden;info.setAttribute('aria-expanded',String(!more.hidden));};
     container.replaceChildren(header,specPanel(type),price,more);
   }

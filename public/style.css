@@ -915,7 +915,7 @@ body.fullscreen-fallback{overflow:hidden}
 #game-frame #anchor-3d{pointer-events:auto;background:#123d4be8;color:white;border:1px solid #a4d5c9;border-radius:9px;padding:0 7px;min-height:38px;white-space:nowrap;touch-action:manipulation}
 #game-frame #anchor-3d[aria-pressed=true]{background:#a55720}
 
-.random-start{display:none}.welcome .random-start{display:block;width:90%;margin:12px auto 4px;padding:8px 10px;border:1px solid #80b7aa80;border-radius:10px;background:#0d3542a8;color:#d9efe5}.random-start>span{display:block;font:700 12px system-ui;margin-bottom:6px}.random-start>div{display:flex;gap:6px}.random-start button{flex:1;min-height:36px;border:1px solid #84b9a9;border-radius:6px;background:#1a5661;color:#f4ffef;cursor:pointer;font-weight:700;font-size:12px}.random-start button:hover,.random-start button:focus-visible{background:#33756e;outline:2px solid #f5d894;outline-offset:1px}@media (max-height:700px){.welcome .random-start{margin:5px auto;padding:5px}.random-start>span{margin-bottom:3px}.random-start button{min-height:30px}}
+.random-start{display:none}.welcome .random-start{display:block;width:90%;margin:8px auto 0;border-radius:9px;background:#1a5661;color:#f4ffef;border:1px solid #84b9a9;font-size:14px}.welcome .random-start:hover,.welcome .random-start:focus-visible{background:#33756e;outline:2px solid #f5d894;outline-offset:1px}
 
 /* Shared boat catalogue for ports, Mallorca and speed scenarios. */
 :is(#fleet-dialog,#mallorca-dialog,#speed-dialog){width:min(920px,96vw);padding:clamp(12px,2vw,24px);background:linear-gradient(145deg,#173e49,#0d2937);border-color:#6b9b9d}
@@ -943,3 +943,7 @@ body.fullscreen-fallback{overflow:hidden}
 #game-frame #auto-zoom::-webkit-slider-runnable-track{height:8px;border:1px solid #679c96;border-radius:8px;background:linear-gradient(to right,#dc9b4e var(--zoom-strength,50%),#123d4b var(--zoom-strength,50%))}
 #game-frame #auto-zoom::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;margin-top:-6px;background:#d6edca;border:2px solid #356065;border-radius:50%}
 #game-frame #auto-zoom::-moz-range-track{height:8px;background:#123d4b;border:1px solid #679c96;border-radius:8px}#game-frame #auto-zoom::-moz-range-progress{height:8px;background:#dc9b4e;border-radius:8px}#game-frame #auto-zoom::-moz-range-thumb{width:16px;height:16px;border:2px solid #356065;border-radius:50%;background:#d6edca}
+
+.catalog-selection:has(.catalog-more:not([hidden])){position:relative;top:auto}.catalog-more h4{font:700 13px system-ui;color:#f5d399;margin:15px 0 3px}.catalog-more .catalog-source{display:inline-block;color:#a8e8d8;font:600 12px system-ui;margin-top:10px}
+
+#game-frame #fuel-total[hidden]{display:none!important}#game-frame #fuel-total{min-width:0;color:#e8d6a5}#fuel-total-value{white-space:normal;overflow-wrap:anywhere;font-size:10px}

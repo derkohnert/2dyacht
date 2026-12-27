@@ -991,6 +991,17 @@
     button.onclick=replayCompletedLevel;
   }
   function replayCompletedLevel(){
+    if(speedRun){
+      chooseSpeed(speedChoice.index,Speedboats.boats.indexOf(speedChoice.type),choice=>{
+        speedChoice=choice;
+        if(choice.difficulty!==undefined)selectedDifficulty=choice.difficulty;
+        restartCompletedLevel();
+      },!!speedChoice.timeTrial);
+      return;
+    }
+    restartCompletedLevel();
+  }
+  function restartCompletedLevel(){
     releaseControls();
     repairLevel=-1;
     mode='playing';
@@ -1087,31 +1098,27 @@
     $('#take-wheel').hidden=true;
     releaseControls();
   }
-  document.querySelectorAll('[data-random-difficulty]').forEach(button=>{
-    button.addEventListener('click',()=>{
-      selectedDifficulty=Number(button.dataset.randomDifficulty);
-      document.querySelectorAll('[data-difficulty]').forEach(b=>b.classList.toggle('selected',Number(b.dataset.difficulty)===selectedDifficulty));
-      const pick=items=>items[Math.floor(Math.random()*items.length)];
-      const kind=pick(['level','harbor','mallorca','speed']);
-      harborChoice=null;speedChoice=null;
-      if(kind==='level'){
-        const ranges=[[0,1,2,3,4,5],[3,4,5,6,7,8,9,10,11,12],[8,9,10,11,12,13,14,15,16,17,18,19]];
-        picker.value='l'+pick(ranges[selectedDifficulty]);
-      }else if(kind==='harbor'){
-        harborChoice={port:Math.floor(Math.random()*Marinas.portCount),type:Marinas.fleet[0],parking:Math.random()<.5};
-        picker.value='l0';
-      }else if(kind==='mallorca'){
-        harborChoice={mallorca:true,model:Marinas.fleet[0],light:pick(['Morgen','Mittag','Abend','Nacht']),size:1};
-        picker.value='l0';
-      }else{
-        const available=Speedboats.boats.filter(boat=>!boat.armed&&!boat.yacht);
-        const routes=Speedboats.routes.map((route,index)=>({route,index})).filter(({route})=>!route.chase&&!route.sea);
-        speedChoice={index:pick(routes).index,type:pick(available)};
-        picker.value='l0';
-      }
-      $('#level-code-input').value='';
-      start();
-    });
+  $('#random-start').addEventListener('click',()=>{
+    const pick=items=>items[Math.floor(Math.random()*items.length)];
+    const kind=pick(['level','harbor','mallorca','speed']);
+    harborChoice=null;speedChoice=null;
+    if(kind==='level'){
+      const ranges=[[0,1,2,3,4,5],[3,4,5,6,7,8,9,10,11,12],[8,9,10,11,12,13,14,15,16,17,18,19]];
+      picker.value='l'+pick(ranges[selectedDifficulty]);
+    }else if(kind==='harbor'){
+      harborChoice={port:Math.floor(Math.random()*Marinas.portCount),type:Marinas.fleet[0],parking:Math.random()<.5};
+      picker.value='l0';
+    }else if(kind==='mallorca'){
+      harborChoice={mallorca:true,model:Marinas.fleet[0],light:pick(['Morgen','Mittag','Abend','Nacht']),size:1};
+      picker.value='l0';
+    }else{
+      const available=Speedboats.boats.filter(boat=>!boat.armed&&!boat.yacht);
+      const routes=Speedboats.routes.map((route,index)=>({route,index})).filter(({route})=>!route.chase&&!route.sea);
+      speedChoice={index:pick(routes).index,type:pick(available)};
+      picker.value='l0';
+    }
+    $('#level-code-input').value='';
+    start();
   });
   $('#take-wheel').onclick=takeWheel;
   function showPilotStick(){
@@ -3614,20 +3621,58 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
     sport:120,offshore:260,glider:210};
   const fuelGauge=$('#fuel-gauge'),fuelValue=$('#fuel-value'),fuelFill=$('#fuel-fill'),fuelMeter=$('#fuel-meter');
   let fuelSample=null;
-  function updateFuelGauge(now){
-    const visible=mode!=='title'&&marina?.name==='Mallorca';
-    if(fuelGauge.hidden===visible)fuelGauge.hidden=!visible;
-    if(!visible){fuelSample=null;return;}
-    const boat=marina.speedboat;
-    const id=boat?(boat.armed??(boat.glider?'glider':boat.offshore?'offshore':'sport')):marina.type[0];
-    const full=fuelRates[id]??80;
+  const fuelTotal=$('#fuel-total'),fuelTotalValue=$('#fuel-total-value');
+  const fuelTotals={diesel:0,petrol:0,electric:0};
+  try{const saved=JSON.parse(localStorage.getItem('harbor-fuel-totals')||'{}');for(const key of Object.keys(fuelTotals))if(Number.isFinite(saved[key])&&saved[key]>=0)fuelTotals[key]=saved[key];}catch{}
+  let fuelSaveElapsed=0;
+  function saveFuelTotals(){try{localStorage.setItem('harbor-fuel-totals',JSON.stringify(fuelTotals));}catch{}}
+  function fuelConsumption(){
+    const boat=speedRun?.type??marina?.speedboat??marina?.type;
+    const id=boat?.tow?'tow':motorId(boat);
+    const kind=id==='launch'?'electric':['rib','mini','classic','wally','sport','offshore','ski','tow'].includes(id)?'petrol':'diesel';
+    const full=kind==='electric'?25:id==='ski'?35:id==='tow'?85:fuelRates[id]??80;
     const demand=Math.max(0,Math.min(1,Math.max(ship.thrust??0,(ship.propellerDrive??0)*.75,
       Math.abs(ship.sideJet??0)*.35,Math.abs(ship.bowJet??0)*.25)));
     const speed=Math.min(1.35,Math.abs(ship.v)/normalTopSpeed());
-    const idle=full?Math.max(.4,full*.025):0;
-    const target=idle+(full-idle)*Math.pow(demand,1.65)*(.72+.28*Math.min(1,speed))*(ship.turboing?1.38:1);
-    if(fuelSample?.source!==marina){
-      fuelSample={source:marina,last:now,shown:now,average:target};
+    const active=!pedestrian&&!ship.anchor&&(demand>.015||speed>.045);
+    const idle=kind==='electric'?0:Math.max(.4,full*.025);
+    const target=active?idle+(full-idle)*Math.pow(demand,1.65)*(.72+.28*Math.min(1,speed))*(ship.turboing?1.38:1):0;
+    return {kind,full,target};
+  }
+  function addFuelUsage(dt){
+    if(!marina&&!speedRun)return;
+    const {kind,target}=fuelConsumption();
+    fuelTotals[kind]+=target*dt/3600000;
+    fuelSaveElapsed+=dt;
+    if(fuelSaveElapsed>=1000){fuelSaveElapsed=0;saveFuelTotals();}
+  }
+  function formatFuelTotal(kind,amount){
+    const fmt=n=>n.toLocaleString('de-DE',{maximumFractionDigits:2});
+    if(kind==='electric')return amount>=1000?fmt(amount/1000)+' MWh':fmt(amount)+' kWh';
+    const mass=amount*(kind==='diesel'?.835:.745);
+    return mass>=1000?fmt(mass/1000)+' t':fmt(amount)+' l';
+  }
+  function showFuelTotals(){
+    const visible=mode!=='title'&&!!(marina||speedRun);
+    fuelTotal.hidden=!visible;
+    const current=visible?fuelConsumption().kind:'diesel';
+    const names={diesel:'Diesel',petrol:'Benzin',electric:'Strom'};
+    const text=Object.keys(fuelTotals).filter(k=>fuelTotals[k]>0||k===current).map(k=>names[k]+' '+formatFuelTotal(k,fuelTotals[k])).join(' · ');
+    if(fuelTotalValue.textContent!==text)fuelTotalValue.textContent=text;
+  }
+  $('#reset-fuel-total').onclick=()=>{
+    for(const key of Object.keys(fuelTotals))fuelTotals[key]=0;
+    saveFuelTotals();showFuelTotals();message('Verbrauchszähler zurückgesetzt');
+  };
+  window.addEventListener('pagehide',saveFuelTotals);
+  function updateFuelGauge(now){
+    showFuelTotals();
+    const visible=mode!=='title'&&!!(marina||speedRun);
+    if(fuelGauge.hidden===visible)fuelGauge.hidden=!visible;
+    if(!visible){fuelSample=null;return;}
+    const {kind,full,target}=fuelConsumption(),source=marina??speedRun;
+    if(fuelSample?.source!==source||fuelSample.kind!==kind){
+      fuelSample={source,kind,last:now,shown:now,average:target};
     }else{
       const elapsed=Math.min(250,Math.max(0,now-fuelSample.last));
       fuelSample.last=now;
@@ -3636,7 +3681,7 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
       fuelSample.shown=now;
     }
     const litres=Math.max(0,Math.round(fuelSample.average));
-    const text='≈ '+litres.toLocaleString('de-DE')+' l/h';
+    const text='≈ '+litres.toLocaleString('de-DE')+(kind==='electric'?' kW':' l/h');
     if(fuelValue.textContent!==text)fuelValue.textContent=text;
     const percent=full?Math.min(100,fuelSample.average/(full*1.38)*100):0;
     fuelFill.style.width=percent.toFixed(1)+'%';
@@ -5014,6 +5059,7 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
       return;
     }
     if(mode!=='playing')return;time+=dt/1000;
+    addFuelUsage(dt);
     updateRepairCrew(dt);
     if(transportAnimation){
       transportAnimation.elapsed+=dt/1000;

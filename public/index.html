@@ -11,7 +11,7 @@
     <link rel="manifest" href="./manifest.webmanifest" />
     <meta name="description" content="Fahre durch 60 Hafenlevel, zünde Turbo, ziele mit Kanone und Torpedo und weiche gegnerischem Feuer aus." />
     <title>Hafen-Taxi — Kleine Fahrten, großer Hafen</title>
-    <link rel="stylesheet" href="./style.css?v=1.3.38" />
+    <link rel="stylesheet" href="./style.css?v=1.3.41" />
   </head>
   <body>
     <main class="shell">
@@ -34,7 +34,7 @@
         <div id="game-frame" class="game-frame">
           <div class="hud">
             <div class="hud-level"><span class="hud-label">HAFENRUNDE</span><strong id="level-name">Anleger 1</strong><span id="level-count" class="level-count">1 / 20</span><span id="level-code" class="level-code"></span></div>
-            <div class="hud-goal"><span class="hud-label">FAHRTAUFTRAG</span><strong id="objective">Lade deine Fahrgäste ein.</strong><div class="resource-bars"><label><span id="damage-label">SCHADEN</span> <b id="energy-value">0%</b><span class="meter"><i id="energy-fill"></i></span></label><label><span id="boost-label">TURBO</span> <b id="turbo-value">100%</b><span class="meter turbo-meter"><i id="turbo-fill"></i></span></label><label>KANONE <b id="charge-value">0%</b><span class="meter charge-meter"><i id="charge-fill"></i></span></label><label id="speed-gauge" hidden><span id="speed-caption">TEMPO</span><b id="speed-value">0,0 kn</b><span id="speed-meter" class="meter" role="meter" aria-label="Geschwindigkeit" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="speed-fill"></i><span id="normal-speed-marker" title="Normale Höchstgeschwindigkeit"></span><span id="lift-marker" hidden title="Ab 20,8 kn hebt der Hydro-Gleiter ab"></span></span></label><label id="fuel-gauge" hidden><span>VERBRAUCH</span><b id="fuel-value">≈ 0 l/h</b><span id="fuel-meter" class="meter" role="meter" aria-label="Geschätzter Kraftstoffverbrauch pro Stunde" aria-valuemin="0"><i id="fuel-fill"></i></span></label><label id="chase-gauge" hidden><span>ABSTAND</span><b id="chase-value">0 m</b><span id="chase-meter" class="meter" role="meter" aria-label="Abstand zum Computerboot" aria-valuemin="0"><i id="chase-fill"></i><span id="chase-limit"></span></span></label><strong id="weapon-status">KANONE · GESPERRT</strong></div></div>
+            <div class="hud-goal"><span class="hud-label">FAHRTAUFTRAG</span><strong id="objective">Lade deine Fahrgäste ein.</strong><div class="resource-bars"><label><span id="damage-label">SCHADEN</span> <b id="energy-value">0%</b><span class="meter"><i id="energy-fill"></i></span></label><label><span id="boost-label">TURBO</span> <b id="turbo-value">100%</b><span class="meter turbo-meter"><i id="turbo-fill"></i></span></label><label>KANONE <b id="charge-value">0%</b><span class="meter charge-meter"><i id="charge-fill"></i></span></label><label id="speed-gauge" hidden><span id="speed-caption">TEMPO</span><b id="speed-value">0,0 kn</b><span id="speed-meter" class="meter" role="meter" aria-label="Geschwindigkeit" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="speed-fill"></i><span id="normal-speed-marker" title="Normale Höchstgeschwindigkeit"></span><span id="lift-marker" hidden title="Ab 20,8 kn hebt der Hydro-Gleiter ab"></span></span></label><label id="fuel-gauge" hidden><span>VERBRAUCH</span><b id="fuel-value">≈ 0 l/h</b><span id="fuel-meter" class="meter" role="meter" aria-label="Geschätzter Kraftstoffverbrauch pro Stunde" aria-valuemin="0"><i id="fuel-fill"></i></span></label><label id="fuel-total" hidden><span>GESAMTVERBRAUCH ≈</span><b id="fuel-total-value">0 l</b></label><label id="chase-gauge" hidden><span>ABSTAND</span><b id="chase-value">0 m</b><span id="chase-meter" class="meter" role="meter" aria-label="Abstand zum Computerboot" aria-valuemin="0"><i id="chase-fill"></i><span id="chase-limit"></span></span></label><strong id="weapon-status">KANONE · GESPERRT</strong></div></div>
             <div class="hud-stats"><div id="load"><span id="load-label">AN BORD</span><strong id="passengers">0 / 2</strong><span id="load-slots" aria-hidden="true"></span></div><div><span class="hud-label">PUNKTE</span><strong id="score">0000</strong></div><div><span class="hud-label">ZEIT</span><strong id="timer">00:00</strong></div><div id="coin-wallet" aria-label="Goldmünzen"><i class="gold-coin" aria-hidden="true">★</i><strong id="coin-count">0</strong></div><label class="auto-zoom-control"><span>A− Zoom</span><input id="auto-zoom" type="range" min="0" max="100" step="1" value="50" aria-label="Dynamik des automatischen Zooms" /></label><button id="fullscreen-hud-button" class="pause-button fullscreen-inline" type="button" aria-label="Vollbild verlassen">⛶</button><button id="pause-button" class="pause-button" type="button" aria-label="Spiel pausieren">☕</button></div>
           </div>
           <div class="arsenal" role="group" aria-label="Waffenwahl">
@@ -77,7 +77,7 @@
             <button type="button" id="next-daylight">Nächste Tageszeit · in 15 Sekunden</button>
             <button type="button" id="menu-repair">Reparaturspiel</button>
             <button type="button" id="ship-scale">Schiffsgröße 1,00×</button>
-            <button type="button" id="restart-level">Level neu starten</button>
+            <button type="button" id="reset-fuel-total">Verbrauchszähler nullen</button><button type="button" id="restart-level">Level neu starten</button>
             <button type="button" id="restart-game">Zur Startseite</button>
             <button type="button" id="restart-screen">Vollbild verlassen</button>
             <button type="button" id="restart-cancel">Weiterfahren</button>
@@ -162,10 +162,7 @@
                 <p id="code-feedback" class="code-feedback" aria-live="polite">Code nach einem Levelaufstieg notieren und hier eingeben.</p>
                 <div class="overlay-controls"><span>↑ / W <small>Vorwärts</small></span><span>← → / A D <small>Lenken</small></span><span>Q / E <small>Seitenstrahl</small></span><span>Y / X <small>Bug / Heckstrahl großer Boote</small></span><span>LEERTASTE <small>Turbo mit kurzer Ladepause</small></span><span>, / . <small>Am Steg 1 s stillhalten</small></span><span>Ö / Ä <small>Waffe ausrichten</small></span><span>ENTER halten <small>Kanone laden & feuern</small></span><span>1 / 2 <small>Kanone / Torpedo</small></span></div>
                 <p class="touch-instructions">Joystick fährt und lenkt. Zum Zielen den Zielregler ziehen; im Kindermodus auch direkt auf die Karte tippen oder ziehen.</p>
-                <section class="random-start" aria-label="Zufälliges Szenario">
-                  <span>Zufällig starten</span>
-                  <div><button type="button" data-random-difficulty="0">Leicht</button><button type="button" data-random-difficulty="1">Mittel</button><button type="button" data-random-difficulty="2">Schwer</button></div>
-                </section>
+                <button type="button" class="primary-button random-start" id="random-start">Zufallsspiel</button>
                 <button type="button" class="primary-button" id="go-to" aria-haspopup="dialog">Szenario wählen</button>
                 <button type="button" class="primary-button" id="start-full">⛶ Im Vollbild starten <span>→</span></button>
                 <button id="primary-button" class="primary-button" type="button">Leinen los <span>→</span></button>
@@ -307,11 +304,11 @@
     <script src="./luxury.js?v=17"></script>
     <script src="./crew.js?v=8"></script>
     <script src="./watersports.js?v=3"></script>
-    <script src="./marinas.js?v=46"></script>
+    <script src="./marinas.js?v=47"></script>
     <script src="./mallorca.js?v=46"></script>
     <script src="./map-edges.js?v=1"></script>
     <script src="./speedboats.js?v=35"></script>
     <script src="./energy.js?v=2"></script>
-    <script src="./game.js?v=1.3.108"></script>
+    <script src="./game.js?v=1.3.111"></script>
   </body>
 </html>
