@@ -214,7 +214,7 @@ const Mallorca=(()=>{
     const distance=(s,p)=>Math.hypot(s.x-offsetX-p.x,s.y-offsetY-p.y);
     const find=s=>ports.find(p=>distance(s,p)<=Math.max(34,type[3]*.56));
     return {
-      name:'Mallorca',traffic,originalLength:model[3],light,topSpeed,turboSpeed:topSpeed*4.8/3.3,type,speedboat,width,height,zoom:5,start:{x:948+offsetX,y:1160+offsetY},guests:0,
+      name:'Mallorca',traffic,shorelines:[...([coast,dragonera].map(points=>points.map(([x,y])=>[x+offsetX,y+offsetY]))),...reefWalls],originalLength:model[3],light,topSpeed,turboSpeed:topSpeed*4.8/3.3,type,speedboat,width,height,zoom:5,start:{x:948+offsetX,y:1160+offsetY},guests:0,
       exterior:{water:'#26727b',tints:lights[light].slice(0,2)},
       hull:()=>outline,
       collision(player,contact){
@@ -314,45 +314,189 @@ const Mallorca=(()=>{
     {name:'Weite Flussmündung',detail:'Breite Wasserstraße · sanfte Ufer',obstacles:[[800,-80,1040,360],[2630,40,870,285],[1650,2050,1510,300],[2600,1370,110,80]]}
   ];
   const practiceWidth=3200,practiceHeight=2000;
+  // Irregular, deterministic shorelines shared by the artwork, collision strips and surf audio.
+  const practiceCoasts=practiceMaps.map((map,index)=>map.obstacles.map(([x,y,rx,ry],j)=>{
+    const phase=index*2.7+j*1.9;
+    const points=Array.from({length:72},(_,i)=>{
+      const a=i/72*Math.PI*2;
+      const r=1+.09*Math.sin(3*a+phase)+.055*Math.cos(5*a-phase)
+        +.025*Math.sin(9*a+phase*2)+.012*Math.cos(17*a+phase);
+      return [x+Math.cos(a)*rx*r,y+Math.sin(a)*ry*r];
+    });
+    return {x,y,rx,ry,phase,points};
+  }));
   function practiceChart(c,index,light,overview=false){
-    const [water,shade]=lights[light];c.fillStyle=water;c.fillRect(0,0,practiceWidth,practiceHeight);
-    c.fillStyle=shade;c.fillRect(0,0,practiceWidth,practiceHeight);
-    for(const [x,y,rx,ry] of practiceMaps[index].obstacles){
-      for(const [padding,color] of [[22,'#95c9b8'],[0,'#e3cf9d'],[-12,'#8ba873']]){
-        c.fillStyle=color;c.beginPath();c.ellipse(x,y,rx+padding,ry+padding,0,0,Math.PI*2);c.fill();
-      }
-      if(!overview){
-        for(let i=0;i<18;i++){
-          const a=i*2.39996,r=.35+.33*(i%4)/3;
-          c.fillStyle=i%2?'#4c8059':'#668d52';c.beginPath();
-          c.arc(x+Math.cos(a)*rx*r,y+Math.sin(a)*ry*r,Math.min(rx,ry)*(.045+i%3*.009),0,Math.PI*2);c.fill();
-        }
+    const [water,shade,glow]=lights[light],w=practiceWidth,h=practiceHeight;
+    c.fillStyle='#26727b';c.fillRect(0,0,w,h);
+    c.fillStyle=water;c.fillRect(0,0,w,h);
+    let seed=1271+index*877;
+    const rand=()=>((seed=seed*16807%2147483647)/2147483647);
+    if(!overview){
+      const depths=c.createLinearGradient(0,0,w,h);
+      depths.addColorStop(0,'#1b4e7424');depths.addColorStop(.46,'#71cec815');
+      depths.addColorStop(1,'#0c496b26');c.fillStyle=depths;c.fillRect(0,0,w,h);
+      for(let i=0;i<32;i++){
+        const x=rand()*w,y=rand()*h,r=180+rand()*380;
+        const gradient=c.createRadialGradient(x,y,0,x,y,r);
+        gradient.addColorStop(0,i%3?'#3aa5b517':'#82d9c31d');
+        gradient.addColorStop(1,'#2a899600');
+        c.fillStyle=gradient;c.fillRect(x-r,y-r,r*2,r*2);
       }
     }
+    for(const coast of practiceCoasts[index]){
+      const {x,y,rx,ry,points,phase}=coast;
+      c.save();c.lineJoin='round';path(c,points);
+      // Layered translucent shallows, pale wet sand and the dry beach.
+      for(let width=148;width>=24;width-=9){
+        const alpha=.012+.027*(1-width/148);
+        c.strokeStyle='rgba(113,225,199,'+alpha+')';c.lineWidth=width;c.stroke();
+      }
+      c.lineWidth=14;c.strokeStyle='#dcdfb9aa';c.stroke();
+      c.lineWidth=5;c.strokeStyle='#fff0c8';c.stroke();
+      const soil=c.createLinearGradient(x-rx,y-ry,x+rx,y+ry);
+      for(const [stop,color] of [[0,'#677f51'],[.28,'#a0af72'],[.59,'#b3b77b'],[1,'#768d55']])soil.addColorStop(stop,color);
+      c.fillStyle=soil;c.fill();
+      if(!overview){
+        // Dry coastal sand with naturally varying width and occasional exposed stone ledges.
+        for(let i=0;i<points.length;i++){
+          const a=points[i],b=points[(i+1)%points.length];
+          const sandy=.5+.5*Math.sin(i*.27+phase);
+          path(c,[a,b],false);c.lineCap='round';
+          c.strokeStyle=sandy>.32?'#e6d2a3':'#9b9b84';c.lineWidth=9+12*sandy;c.stroke();
+          c.strokeStyle=sandy>.32?'#fbf0c69e':'#c6c3a48a';c.lineWidth=2;c.stroke();
+        }
+        c.save();path(c,points);c.clip();
+        // Dunes, scrub, pine woodland and texture variation painted once into the map.
+        const area=rx*ry;
+        for(let i=0;i<Math.min(380,Math.ceil(area/600));i++){
+          const X=x+(rand()*2-1)*rx,Y=y+(rand()*2-1)*ry,r=7+rand()*43;
+          const g=c.createRadialGradient(X-3,Y-3,1,X,Y,r);
+          g.addColorStop(0,['#e2cb8c66','#426a4788','#c4c58c80','#5c844e90'][i%4]);
+          g.addColorStop(1,'#718b5b00');c.fillStyle=g;c.fillRect(X-r,Y-r,r*2,r*2);
+        }
+        const trees=Math.min(620,Math.max(55,Math.round(area/310)));
+        for(let i=0;i<trees;i++){
+          const a=rand()*Math.PI*2,r=.12+.77*Math.sqrt(rand());
+          const X=x+rx*Math.cos(a)*r,Y=y+ry*Math.sin(a)*r;
+          const size=3+rand()*7;
+          if(Math.sin(X*.022+phase)+Math.cos(Y*.027)>-.05){
+            c.fillStyle='#243f3455';c.beginPath();c.ellipse(X+3,Y+4,size*1.2,size*.9,.4,0,Math.PI*2);c.fill();
+            c.fillStyle=['#486e48','#5e854f','#789950','#396447'][i%4];
+            c.beginPath();c.arc(X,Y,size,0,Math.PI*2);c.fill();
+            c.fillStyle='#b9cc9b55';c.beginPath();c.arc(X-size*.26,Y-size*.3,size*.54,0,Math.PI*2);c.fill();
+          }else{
+            c.fillStyle='#899c57';c.beginPath();c.ellipse(X,Y,3+size*.4,2+size*.2,a,0,Math.PI*2);c.fill();
+          }
+        }
+        // Fine ground texture gives the meadows, dry scrub and dunes subtle relief.
+        for(let i=0;i<Math.min(1900,Math.ceil(area/80));i++){
+          const X=x+(rand()*2-1)*rx,Y=y+(rand()*2-1)*ry;
+          c.fillStyle=['#e6d7a353','#56774a48','#c3bc8450','#8c9c5d66'][i%4];
+          c.beginPath();c.ellipse(X,Y,1.3+rand()*3,.6+rand()*1.8,rand()*Math.PI,0,Math.PI*2);c.fill();
+        }
+        // A winding footpath and small coastal buildings give the islands a human scale.
+        c.beginPath();c.moveTo(x-rx*.63,y+ry*.19);
+        c.bezierCurveTo(x-rx*.27,y-ry*.42,x+rx*.21,y+ry*.44,x+rx*.60,y-ry*.15);
+        c.strokeStyle='#b8ad7b';c.lineWidth=5;c.stroke();
+        c.strokeStyle='#f0dfa9';c.lineWidth=2.5;c.stroke();
+        for(let i=0;i<(rx>300?12:3);i++){
+          const X=x+rx*(.13+.28*(rand()-.5)),Y=y+ry*(.05+.28*(rand()-.5));
+          c.save();c.translate(X,Y);c.rotate(.3+rand()*.6);
+          c.fillStyle='#4b4c3866';c.fillRect(2,3,14,10);
+          c.fillStyle='#f5ecd4';c.fillRect(0,0,13,9);
+          c.fillStyle=i%2?'#b76849':'#cf895b';c.fillRect(1,1,11,7);
+          c.fillStyle='#edb78b';c.fillRect(1,1,11,2);c.restore();
+        }
+        c.restore();
+        // Rock shelves and scattered stones inside the visible coastline.
+        for(let i=0;i<points.length;i+=3){
+          if(Math.sin(i*.27+phase)>.15)continue;
+          const [X,Y]=points[i],a=Math.atan2(Y-y,X-x);
+          const R=4+rand()*10;
+          c.save();c.translate(X-Math.cos(a)*R,Y-Math.sin(a)*R);
+          c.rotate(a);
+          c.fillStyle='#777e70';c.beginPath();c.ellipse(0,0,R,R*.58,0,0,Math.PI*2);c.fill();
+          c.fillStyle='#d5d0b6';c.beginPath();c.ellipse(-R*.22,-R*.16,R*.66,R*.36,0,0,Math.PI*2);c.fill();c.restore();
+        }
+        if(rx<300&&index!==1){
+          const X=x+rx*.43,Y=y-ry*.36;
+          c.fillStyle='#344c4055';c.beginPath();c.ellipse(X+8,Y+5,16,6,.45,0,Math.PI*2);c.fill();
+          c.fillStyle='#f1eddd';c.beginPath();c.arc(X,Y,10,0,Math.PI*2);c.fill();
+          c.fillStyle='#b34f41';c.beginPath();c.arc(X,Y,6,0,Math.PI*2);c.fill();
+          c.fillStyle=glow;c.beginPath();c.arc(X,Y,2.4,0,Math.PI*2);c.fill();
+        }
+      }
+      c.restore();
+    }
+    if(!overview){
+      c.save();c.lineCap='round';
+      for(let i=0;i<850;i++){
+        const x=rand()*w,y=rand()*h;
+        c.strokeStyle=i%3?'#d9fff40d':'#b0e8ef18';c.lineWidth=.6+rand()*1.1;
+        c.beginPath();c.moveTo(x,y);c.quadraticCurveTo(x+7,y-1.6,x+12+rand()*16,y+.8);c.stroke();
+      }
+      c.restore();
+    }
+    c.fillStyle=shade;c.fillRect(0,0,w,h);
+  }
+  function practiceLayer(index,light){
+    const layer=document.createElement('canvas');layer.width=practiceWidth;layer.height=practiceHeight;
+    practiceChart(layer.getContext('2d'),index,light);return layer;
+  }
+  function practiceSurf(c,index,time){
+    c.save();c.lineCap='round';
+    for(const coast of practiceCoasts[index]){
+      const {x,y,points,phase}=coast;
+      for(let i=0;i<points.length;i+=3){
+        if(Math.sin(i*.27+phase)<-.4)continue;
+        const a=points[i],b=points[(i+2)%points.length];
+        if(!Luxury.visibleSegment(a[0],a[1],b[0],b[1],48))continue;
+        const pulse=(time*.48+i*.13)%1,spread=3+18*pulse;
+        const offset=p=>{
+          const dx=p[0]-x,dy=p[1]-y,d=Math.max(1,Math.hypot(dx,dy));
+          return [p[0]+dx/d*spread,p[1]+dy/d*spread];
+        };
+        const A=offset(a),B=offset(b);
+        c.strokeStyle='rgba(232,255,248,'+(.34*Math.sin(Math.PI*pulse))+')';
+        c.lineWidth=1.5+2*pulse;
+        c.beginPath();c.moveTo(...A);c.lineTo(...B);c.stroke();
+      }
+    }
+    c.restore();
   }
   function createPractice({practice,light,model=Marinas.fleet[0],size=1,speedboat}){
     const map=practiceMaps[practice],length=speedboat?.length??model[3];
     const type=speedboat?['speed',speedboat.name,speedboat.category,length,speedboat.turn,speedboat.color]:[...model];
     type[3]*=size;
     const outline=(speedboat?Speedboats.hull(speedboat):Marinas.hullFor(model)).map(([x,y])=>[x*size,y*size]);
-    const walls=map.obstacles.map(([x,y,rx,ry])=>Array.from({length:36},(_,i)=>{
-      const a=i*Math.PI*2/36;return [x+Math.cos(a)*rx,y+Math.sin(a)*ry];
+    const shorelines=practiceCoasts[practice].map(coast=>coast.points);
+    const walls=shorelines.flatMap(points=>points.map(([x,y],i)=>{
+      const [X,Y]=points[(i+1)%points.length],k=5/Math.max(1,Math.hypot(X-x,Y-y)),u=(y-Y)*k,v=(X-x)*k;
+      return {x,y,X,Y,poly:[[x+u,y+v],[X+u,Y+v],[X-u,Y-v],[x-u,y-v]]};
     }));
+    const terrain=practiceLayer(practice,light);
+    const water=new Path2D();water.rect(0,0,practiceWidth,practiceHeight);
+    for(const points of shorelines){points.forEach(([x,y],i)=>i?water.lineTo(x,y):water.moveTo(x,y));water.closePath();}
     const topSpeed=3.3*Math.sqrt(type[4]/1.15);
     return {
       name:map.name,practice:true,light,type,speedboat,originalLength:length,topSpeed,turboSpeed:topSpeed*4.8/3.3,
       width:practiceWidth,height:practiceHeight,zoom:practiceWidth/1200,start:{x:380,y:1000},
-      traffic:[],guests:0,exterior:{water:'#26727b'},hull:()=>outline,
-      collision(player,contact){for(const wall of walls){const hit=contact(player,wall);if(hit)return hit;}},
+      traffic:[],shorelines,guests:0,exterior:{water:'#26727b'},hull:()=>outline,
+      collision(player,contact){
+        const [px,py]=player[0],margin=type[3]+12;
+        for(const wall of walls){
+          if(Math.min(wall.x,wall.X)>px+margin||Math.max(wall.x,wall.X)<px-margin||
+             Math.min(wall.y,wall.Y)>py+margin||Math.max(wall.y,wall.Y)<py-margin)continue;
+          const hit=contact(player,wall.poly);if(hit)return hit;
+        }
+      },
       tick(){},inspectBoat(){return null;},
       confirm(){return 'Freie Übungsfahrt · Du kannst jederzeit weiterfahren.';},
       get task(){return 'Freie Übungsfahrt · Boot ausprobieren';},
       overview(c){practiceChart(c,practice,light,true);},
       draw(c,ship,time,overview,drawWake){
-        practiceChart(c,practice,light,overview);
-        c.save();const water=new Path2D();water.rect(0,0,practiceWidth,practiceHeight);
-        for(const [x,y,rx,ry] of map.obstacles){water.moveTo(x+rx,y);water.ellipse(x,y,rx,ry,0,0,Math.PI*2);}
-        c.clip(water,'evenodd');drawWake?.();c.restore();
+        c.drawImage(terrain,0,0);
+        c.save();c.clip(water,'evenodd');practiceSurf(c,practice,time);drawWake?.();c.restore();
         if(speedboat){
           c.save();c.translate(ship.x,ship.y);c.scale(size,size);
           Speedboats.drawBoat(c,{...ship,x:0,y:0},speedboat,ship.lift??0);c.restore();
@@ -405,7 +549,7 @@ const Mallorca=(()=>{
       const c=dialog.querySelector(':scope > canvas').getContext('2d');
       c.setTransform(960/width,0,0,600/height,0,0);c.fillStyle='#176e84';c.fillRect(0,0,width,height);
       if(practice===null)chart(c,terrain(select.value),true);
-      else {c.setTransform(960/practiceWidth,0,0,600/practiceHeight,0,0);practiceChart(c,practice,select.value,true);}
+      else {c.setTransform(960/practiceWidth,0,0,600/practiceHeight,0,0);practiceChart(c,practice,select.value,false);}
     };
     function updateShop(result,chosen){
       if(result){

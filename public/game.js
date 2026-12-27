@@ -246,9 +246,24 @@
     nextCall=0;
     nightStep=0;
   }
+  function coastalBirdCall(bus,volume=.005){
+    const f=3500+Math.random()*700;
+    for(let i=0;i<3;i++)for(let j=0;j<4;j++)
+      voice(f,.055,'sine',volume,f*1.07,i*.55+j*.074,bus);
+  }
+  function harborHorn(bus,volume=.065,delay=0){
+    // Reuse the game's original two-tone harbour greeting.
+    for(const key of [50,57]){
+      const hz=pitch(key);
+      voice(hz,.76,'triangle',volume,hz,delay,bus);
+    }
+  }
+  function isNightWater(){
+    return marina?marina.light==='Nacht':!speedRun&&harborLight(level())==='night';
+  }
   function nightSounds(){
     if(!soundOn||mode!=='playing'||guide.open||transition||document.hidden||
-       audio.state!=='running'||harborLight(level())!=='night'){
+       audio.state!=='running'||!isNightWater()){
       if(nightBus)stopNight();
       return;
     }
@@ -273,18 +288,16 @@
         osc.connect(gain).connect(nightBus);
         osc.start(t);osc.stop(t+length);
       }
-    }else if(step===2&&l.mission===2){
+    }else if(step===2&&!marina&&!speedRun&&l.mission===2){
       // Glass lanterns at the festival.
       [1046,1568,1318].forEach((f,i)=>{
         voice(f,1.3,'sine',.018,f,i*.32,nightBus);
         voice(f*2.7,.35,'sine',.004,f*2.7,i*.32,nightBus);
       });
-    }else if(step===2&&l.n>=18){
+    }else if(step===2&&!marina&&!speedRun&&l.n>=18){
       for(const f of [110,164,220])voice(f,1.9,'sine',.022,f*.98,0,nightBus);
     }else{
-      const f=3500+Math.random()*700;
-      for(let i=0;i<3;i++)for(let j=0;j<4;j++)
-        voice(f,.055,'sine',.005,f*1.07,i*.55+j*.074,nightBus);
+      coastalBirdCall(nightBus);
       spray(850,1.7,.026,.1,nightBus);
     }
     nextCall=now+4+Math.random()*4;
@@ -425,10 +438,111 @@
       }
     }
   }
+  // Position-aware ambience using the project's existing live motor/water audio engine.
+  let coastalAudio=null;
+  function closestShore(){
+    let best={distance:Infinity,x:ship.x,y:ship.y};
+    function segment(a,b){
+      const dx=b[0]-a[0],dy=b[1]-a[1];
+      const ratio=Math.max(0,Math.min(1,((ship.x-a[0])*dx+(ship.y-a[1])*dy)/Math.max(1,dx*dx+dy*dy)));
+      const x=a[0]+ratio*dx,y=a[1]+ratio*dy,distance=Math.hypot(x-ship.x,y-ship.y);
+      if(distance<best.distance)best={distance,x,y};
+    }
+    const paths=marina?.shorelines??speedRun?.shorelines??level().shores.map(bank=>bank.points);
+    for(const points of paths){
+      if(points.length<2)continue;
+      for(let i=1;i<points.length;i++)segment(points[i-1],points[i]);
+      if(marina||speedRun)segment(points.at(-1),points[0]);
+    }
+    if(speedRun?.shoreBank){
+      for(const side of [-1,1]){
+        for(let x=ship.x-240;x<ship.x+240;x+=48){
+          segment([x,speedRun.shoreBank(x,side)],[x+48,speedRun.shoreBank(x+48,side)]);
+        }
+      }
+    }
+    return best;
+  }
+  function coastalPan(x,y){
+    const a=headingAngle(),dx=x-ship.x,dy=y-ship.y;
+    return Math.max(-.8,Math.min(.8,(dx*Math.cos(a)-dy*Math.sin(a))/420));
+  }
+  function createCoastalAudio(){
+    const bus=audio.createGain();bus.gain.value=0;bus.connect(audio.destination);
+    function noiseLayer(frequency){
+      const source=audio.createBufferSource(),filter=audio.createBiquadFilter(),gain=audio.createGain();
+      const panner=audio.createStereoPanner?.();
+      source.buffer=waves;source.loop=true;filter.type='bandpass';filter.frequency.value=frequency;filter.Q.value=.45;
+      gain.gain.value=0;source.connect(filter).connect(gain);
+      if(panner)gain.connect(panner).connect(bus);else gain.connect(bus);
+      source.start(0,Math.random()*1.8);
+      return {gain,filter,panner};
+    }
+    return {bus,surf:noiseLayer(850),wind:noiseLayer(340),next:0,nextBird:0,nextHorn:0,nextSwash:0,
+      encounters:new WeakMap(),scene:null,active:false};
+  }
+  function ambientEvent(bus,x,y,play,duration){
+    const gain=audio.createGain(),pan=audio.createStereoPanner?.();
+    if(pan){pan.pan.value=coastalPan(x,y);gain.connect(pan).connect(bus);}
+    else gain.connect(bus);
+    play(gain);
+    setTimeout(()=>{gain.disconnect();pan?.disconnect();},duration*1000+200);
+  }
+  function coastalSounds(){
+    const now=audio.currentTime;
+    const active=soundOn&&mode==='playing'&&!guide.open&&!transition&&!document.hidden&&audio.state==='running';
+    if(!active){
+      if(coastalAudio?.active){coastalAudio.bus.gain.setTargetAtTime(0,now,.08);coastalAudio.active=false;}
+      return;
+    }
+    const scene=marina??speedRun??level();
+    coastalAudio??=createCoastalAudio();
+    const ambient=coastalAudio;
+    if(!ambient.active){ambient.bus.gain.setTargetAtTime(1,now,.35);ambient.active=true;}
+    if(ambient.scene!==scene){
+      ambient.scene=scene;ambient.next=0;ambient.nextBird=now+1.5+Math.random()*3;
+      ambient.nextHorn=now+2;ambient.nextSwash=now+1;ambient.encounters=new WeakMap();
+    }
+    if(now<ambient.next)return;
+    ambient.next=now+.16;
+    const shore=closestShore(),coast=1/(1+Math.pow(shore.distance/170,2));
+    const sheltered=marina&&!marina.practice&&marina.name!=='Mallorca'?.56:1;
+    const swell=.65+.23*Math.sin(now*1.32)+.12*Math.sin(now*.81+1.8);
+    ambient.surf.gain.gain.setTargetAtTime((.011+.14*coast)*swell*sheltered,now,.28);
+    ambient.surf.filter.frequency.setTargetAtTime(610+460*coast+180*swell,now,.24);
+    ambient.surf.panner?.pan.setTargetAtTime(coastalPan(shore.x,shore.y)*coast,now,.22);
+    const speed=Math.min(1,Math.hypot(ship.v,ship.sway)/normalTopSpeed());
+    ambient.wind.gain.gain.setTargetAtTime((.018+.022*speed+.008*Math.sin(now*.37))*(1-.5*coast),now,.4);
+    if(now>=ambient.nextSwash){
+      ambient.nextSwash=now+3+Math.random()*4;
+      if(coast>.16){
+        ambientEvent(ambient.bus,shore.x,shore.y,bus=>spray(850,1.7,.026*coast*sheltered,.1,bus),2);
+      }
+    }
+    if(now>=ambient.nextBird){
+      ambient.nextBird=now+8+Math.random()*13;
+      if(!isNightWater()&&coast>.12){
+        ambientEvent(ambient.bus,shore.x,shore.y,bus=>coastalBirdCall(bus,.006*Math.min(1,coast+.2)),2);
+      }
+    }
+    const boats=marina?marina.traffic:speedRun?(speedRun.leader?[speedRun.leader]:[]):traffic;
+    for(const boat of boats){
+      if(boat.kind==='canoe'||boat.kind==='swimmer')continue;
+      const distance=Math.hypot(boat.x-ship.x,boat.y-ship.y);
+      const wasNear=ambient.encounters.get(boat)??false;
+      if(distance>360){ambient.encounters.set(boat,false);continue;}
+      if(distance>260||trafficSpeed(boat)<.06||wasNear)continue;
+      ambient.encounters.set(boat,true);
+      if(now<ambient.nextHorn||Math.random()>.45)continue;
+      ambient.nextHorn=now+14+Math.random()*12;
+      ambientEvent(ambient.bus,boat.x,boat.y,bus=>harborHorn(bus,.028/(1+distance/180)),1.2);
+    }
+  }
   function engineSound(){
     if(!audio)return;
     nightSounds();
     vehicleSounds();
+    coastalSounds();
     const now=audio.currentTime;
     const active=soundOn&&mode==='playing'&&!guide.open&&!transition&&!boarding&&!document.hidden;
     if(!active){
@@ -519,7 +633,7 @@
     };
     if(departure){
       // A low two-tone harbor horn followed by a rising brass call.
-      for(const key of [50,57])note(key,0,.76,.065,'triangle');
+      harborHorn(bus,.065,leadIn);
       [62,66,69,74].forEach((key,i)=>note(key,.28+i*.15,i===3?.85:.35,.068,'triangle'));
       spray(2200,1.35,.105,leadIn+.18,bus);
       return;

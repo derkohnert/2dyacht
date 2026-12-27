@@ -346,7 +346,7 @@ const Speedboats=(()=>{
       leader.a=Math.atan2(slope,1);
       leader.v=speed/57;
     }
-    return {route,type,start,distance,chase:!!leader,timeTrial:!!course&&timeTrial,leader,limit,gap,tick,
+    return {route,type,start,distance,chase:!!leader,timeTrial:!!course&&timeTrial,leader,limit,gap,tick,shorelines:obstacles,shoreBank:course?.bank,
       get penalty(){return penalty;},
       slowLimit:x=>course?.zone(x)?.limit,warning:x=>course?.warning(x),
       overview(c){

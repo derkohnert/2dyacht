@@ -582,7 +582,7 @@ const Marinas=(()=>{
       water:'#26727b',land:plan?.island?'#99a476':'#8c9794',rightLand:true,
       bank:(x,side)=>entryBanks[side<0?0:1]+Math.sin(Math.min(0,x)*.009)*18
     };
-    return {setDemo,tick,confirm,draw,traffic,
+    return {setDemo,tick,confirm,draw,traffic,shorelines:walls,
       demoBerth(index){
         goal=targets[index%targets.length];
         return {...goal,fairwayY:height/2};
