@@ -1187,9 +1187,9 @@
       message(guestNames[guest.id%guestNames.length]+': '+lines[Math.floor(Math.random()*lines.length)],3500);
     }
   }
-  function nearestGround(x,y){
+  function nearestGround(x,y,polygons=marina.ground){
     let best={distance:Infinity};
-    for(const poly of marina.ground){
+    for(const poly of polygons){
       let inside=false;
       for(let i=0,j=poly.length-1;i<poly.length;j=i++){
         const [a,b]=poly[j],[u,v]=poly[i],dx=u-a,dy=v-b;
@@ -3469,38 +3469,45 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
     }
   }
   let zoomMode=0,cameraX=W/2,cameraY=H/2;
-  let autoZoom=1,autoZoomScale=1,autoZoomTime=0,autoZoomNear=false,autoZoomSample=0;
-  try{const saved=localStorage.getItem('harbor-auto-zoom');autoZoom=saved==='off'?0:saved==='dynamic'?2:1;}catch{}
-  const autoZoomButton=$('#auto-zoom');
-  function syncAutoZoomButton(){
-    autoZoomButton.setAttribute('aria-pressed',String(autoZoom>0));
-    autoZoomButton.dataset.level=String(autoZoom);
-    autoZoomButton.title=['Auto-Zoom aus','Auto-Zoom normal','Auto-Zoom dynamisch'][autoZoom];
+  let autoZoom=50,autoZoomScale=1,autoZoomTime=0,autoZoomNear=false,autoZoomSample=0;
+  try{
+    const saved=localStorage.getItem('harbor-auto-zoom');
+    if(saved!==null)autoZoom=saved==='off'?0:saved==='on'?50:saved==='dynamic'?100:Math.max(0,Math.min(100,Number(saved)||0));
+  }catch{}
+  const autoZoomControl=$('#auto-zoom');
+  function syncAutoZoomControl(){
+    autoZoomControl.value=autoZoom;
+    autoZoomControl.style.setProperty('--zoom-strength',autoZoom+'%');
+    autoZoomControl.title='Auto-Zoom: '+autoZoom+' %';
+    autoZoomControl.setAttribute('aria-valuetext',autoZoom?autoZoom+' Prozent':'Aus');
   }
-  syncAutoZoomButton();
-  autoZoomButton.addEventListener('click',()=>{
-    autoZoom=(autoZoom+1)%3;syncAutoZoomButton();autoZoomButton.blur();
-    try{localStorage.setItem('harbor-auto-zoom',['off','on','dynamic'][autoZoom]);}catch{}
+  syncAutoZoomControl();
+  autoZoomControl.addEventListener('input',()=>{
+    autoZoom=Number(autoZoomControl.value);syncAutoZoomControl();
+    try{localStorage.setItem('harbor-auto-zoom',String(autoZoom));}catch{}
   });
   function updateAutoZoom(){
     const now=performance.now(),dt=Math.min(.1,Math.max(0,(now-(autoZoomTime||now))/1000));
     autoZoomTime=now;
-    const eligible=autoZoom&&mode==='playing'&&!pedestrian&&!transition;
+    const intensity=autoZoom/100;
+    const eligible=intensity>0&&mode==='playing'&&!pedestrian&&!transition;
     const speed=Math.hypot(ship.v||0,ship.sway||0)/Math.max(.1,normalTopSpeed());
-    if(eligible&&marina?.ground&&marina.name!=='Mallorca'&&now-autoZoomSample>250){
+    if(eligible&&marina?.ground&&now-autoZoomSample>180){
       autoZoomSample=now;
-      const ground=nearestGround(ship.x,ship.y);
+      const ground=nearestGround(ship.x,ship.y,marina.zoomGround??marina.ground);
       const approach=(ground.x-ship.x)*Math.cos(ship.a)+(ground.y-ship.y)*Math.sin(ship.a);
-      if(!autoZoomNear)autoZoomNear=ground.distance<(autoZoom===2?200:125)&&speed<(autoZoom===2?.42:.32)&&(approach*ship.v>0||speed<.04);
-      else autoZoomNear=ground.distance<(autoZoom===2?245:175)&&speed<(autoZoom===2?.52:.46)&&!(approach*ship.v<-.2&&speed>.07);
-    }else if(!eligible||!marina||marina.name==='Mallorca')autoZoomNear=false;
+      const range=110+intensity*290;
+      const limit=.24+intensity*.36;
+      if(!autoZoomNear)autoZoomNear=ground.distance<range&&speed<limit&&(approach*ship.v>0||speed<.04);
+      else autoZoomNear=ground.distance<range+60&&speed<limit+.12&&!(approach*ship.v<-.2&&speed>.07);
+    }else if(!eligible||!marina)autoZoomNear=false;
     let target=1;
     if(eligible){
-      const dynamic=autoZoom===2;
-      if(speed>(dynamic?.28:.52))target=1-(dynamic?.58:.36)*Math.min(1,(speed-(dynamic?.28:.52))/(dynamic?.55:.38));
-      else if(autoZoomNear&&zoomMode!==5)target=dynamic?1.65:1.3;
+      const speedThreshold=.72-intensity*.44;
+      if(autoZoomNear&&zoomMode!==5)target=1+intensity*.72;
+      else if(speed>speedThreshold)target=1-intensity*.65*Math.min(1,(speed-speedThreshold)/.48);
     }
-    autoZoomScale+=(target-autoZoomScale)*(1-Math.exp(-dt*(autoZoom===2?3.5:2)));
+    autoZoomScale+=(target-autoZoomScale)*(1-Math.exp(-dt*(1.4+intensity*2.7)));
     if(Math.abs(autoZoomScale-1)<.001)autoZoomScale=1;
   }
   const walkingZoomWidths=[900,720,600,480,400,320,280,240];
@@ -4105,6 +4112,7 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
         const outline=boat.speedboat?Speedboats.hull(boat.speedboat):Marinas.hullFor(model);
         const paint=()=>boat.speedboat?Speedboats.drawBoat(ctx,boat,boat.speedboat,boat.lift??0):Marinas.boat(ctx,boat,model);
         Daylight.boat(ctx,boat,length,lightCycle,parked,1,activity,paint,outline);
+        Marinas.markings(ctx,boat,outline,lightCycle);
         if(boat.damage>0){
           ctx.save();ctx.translate(boat.x,boat.y);ctx.rotate(boat.a);
           const beam=Math.max(...outline.map(p=>Math.abs(p[1])));

@@ -160,6 +160,44 @@ const Marinas=(()=>{
     }
     if(items.children.length===1){const note=document.createElement('p');note.textContent=state.prices?'Alle Premium-Boote freigeschaltet.':'Preise werden geladen …';items.append(note);}
   }
+  const liveries=new WeakMap();
+  const hullColors=['#cd6d54','#407c99','#304f78','#287d72','#b69553','#8e759e','#e7e0ca','#465d63','#c4d2d3','#a74448'];
+  const flags=[['#c51e32','#ffc843','#c51e32'],['#252525','#c82732','#ffc43d'],['#bc2537','#faf5e8','#24549a'],['#197a50','#faf5e8','#bf303b'],['#264b86','#fff9ed','#c52f46'],['#e3eff4','#326eaa','#d9edf3'],['#266d95','#f3d54b','#266d95']];
+  function markings(c,v,outline,light){
+    if(!outline?.length)return;
+    if(!liveries.has(v)){
+      const color=hullColors[Math.floor(Math.random()*hullColors.length)];
+      const flag=Math.random()<.78?Math.floor(Math.random()*flags.length):-1;
+      liveries.set(v,{color,style:Math.floor(Math.random()*4),flag,accent:Math.random()<.5?'#f2ede1':'#203d56'});
+    }
+    const {color,style,flag,accent}=liveries.get(v);
+    const length=Math.max(...outline.map(([x])=>Math.abs(x)))*2;
+    const beam=Math.max(...outline.map(([,y])=>Math.abs(y)));
+    if(length<12||beam<2)return;
+    c.save();c.translate(v.x,v.y);c.rotate(v.a);
+    c.globalAlpha=1-light.dark*.62;
+    c.beginPath();outline.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.closePath();c.clip();
+    c.strokeStyle=color;c.lineCap='round';
+    const trace=(side,inset,width,paint,short=false)=>{
+      c.strokeStyle=paint;c.lineWidth=width;c.beginPath();
+      const points=outline.filter(([x,y])=>side*y>0).sort((a,b)=>a[0]-b[0]);
+      if(!points.length)return;
+      points.forEach(([x,y],i)=>{const X=short?x*.72:x*.96,Y=y*inset;i?c.lineTo(X,Y):c.moveTo(X,Y);});c.stroke();
+    };
+    for(const side of [-1,1]){
+      trace(side,.88,Math.max(1.3,beam*.22),color,style===3);
+      if(style===1||style===2)trace(side,.69,Math.max(.7,beam*.08),accent,style===2);
+    }
+    if(style===2){c.fillStyle=color;c.fillRect(-length*.43,-beam*.42,length*.045,beam*.84);}
+    if(style===3){c.fillStyle=color;c.fillRect(length*.21,-beam*.18,length*.17,beam*.36);}
+    if(flag>=0){
+      const stripes=flags[flag],w=Math.max(2.4,Math.min(7,length*.09)),h=w*.62,x=-length*.4,y=beam*.17;
+      c.fillStyle='#192e43';c.fillRect(x-.4,y-.4,w+.8,h+.8);
+      stripes.forEach((stripe,i)=>{c.fillStyle=stripe;if(flag===3||flag===4)c.fillRect(x+w*i/3,y,w/3,h);else c.fillRect(x,y+h*i/3,w,h/3);});
+      if(flag===5||flag===6){c.fillStyle=stripes[1];c.fillRect(x+w*.29,y,w*.18,h);}
+    }
+    c.restore();
+  }
   function boat(c,b,type){
     const [id,,,length,,color]=type;
     const liner=id==='cruise',yacht=['yacht','grande','ocean','aurora'].includes(id);
@@ -903,5 +941,5 @@ const Marinas=(()=>{
     });
     window.addEventListener('captain-balance',()=>{if(dialog.open)updateShop(null);});
   }
-  return {catalogDetails,catalogCard,islandPort,portCount:ports.length,localBoats,create,choose,orderedFleet,dataFor,specPanel,showInertia,inertia,api,fleet,firework,boat,hullFor,unlocked,renderShop,inspectTraffic};
+  return {markings,catalogDetails,catalogCard,islandPort,portCount:ports.length,localBoats,create,choose,orderedFleet,dataFor,specPanel,showInertia,inertia,api,fleet,firework,boat,hullFor,unlocked,renderShop,inspectTraffic};
 })();

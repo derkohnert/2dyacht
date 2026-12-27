@@ -431,7 +431,7 @@ const Mallorca=(()=>{
     return {
       name:'Mallorca',guestPaths,waveAt:(x,y)=>difficulty===2?Math.min(1,.34+waveAt(x,y)*1.25):waveAt(x,y),wavePhase,visited,gates,traffic,shorelines:[...([coast,dragonera].map(points=>points.map(([x,y])=>[x+offsetX,y+offsetY]))),...reefWalls],originalLength:length,light,topSpeed,turboSpeed:topSpeed*4.8/3.3,type,speedboat,width,height,zoom:5,start:{x:948+offsetX,y:1160+offsetY},guests:0,
       exterior:{water:'#26727b'},
-      ground,walkingObstacles:map.buildings.map(world),atPort:s=>!!find(s),available:v=>!v.route,
+      ground,zoomGround:[...ports.map(p=>world(p.quay)),...piers],walkingObstacles:map.buildings.map(world),atPort:s=>!!find(s),available:v=>!v.route,
       board(v){
         this.type=activeType=v.type;this.speedboat=v.speedboat;
         this.originalLength=v.originalLength??v.type[3];
