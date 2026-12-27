@@ -2856,6 +2856,18 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
     if(speedRun||marina?.speedboat)return normalTopSpeed()*speedboatTurboFactor;
     return Math.max(normalTopSpeed()*1.3,marina?(marina.turboSpeed??2.3):4.73);
   }
+  // Game distances are stylized; these reference speeds calibrate the display for each boat.
+  function normalSpeedKnots(){
+    const type=speedRun?.type??marina?.speedboat;
+    if(type)return type.glider?52:type.offshore?48:32;
+    if(marina){
+      const id=marina.type[0];
+      return ({taxi:16,rib:32,launch:8,tug:10,sail:9,ferry:14,yacht:22,liner:18,
+        riva:36,ocean:26,grande:24,cruise:22,aurora:20,sun100:26,pred65:30,
+        hawk55:38,pershing:42,princess:28,wally:40})[id]??18;
+    }
+    return ship.sport?30:level().n>=7?18:level().n>=3?16:22;
+  }
   function updateSpeedGauge(){
     const warning=$('#curve-warning'),zone=speedRun?.warning(ship.x);
     warning.hidden=!zone||mode!=='playing';
@@ -2875,17 +2887,20 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
       $('#chase-meter').setAttribute('aria-valuenow',String(Math.min(max,Math.round(gap))));
       chaseGauge.classList.toggle('within-limit',gap<=limit);
     }
-    const large=mode!=='title'&&(speedRun||marina?.width>W||marina?.height>H);
+    const large=mode!=='title'&&(speedRun||marina||level().mapScale<1);
     speedGauge.hidden=!large;
     if(!large)return;
     const type=speedRun?.type??marina?.speedboat;
     const normal=normalTopSpeed(),max=turboTopSpeed();
-    const speed=type?Math.max(0,ship.v):Math.hypot(ship.v,ship.sway);
-    const pct=Math.round(speed/normal*100),limit=Math.round(max/normal*100);
-    speedValue.textContent=pct+'%';
+    const speed=Math.hypot(ship.v,ship.sway);
+    const pct=Math.round(speed/normal*100);
+    const knots=speed/normal*normalSpeedKnots();
+    const maxKnots=max/normal*normalSpeedKnots();
+    speedValue.textContent=knots.toLocaleString('de-DE',{minimumFractionDigits:1,maximumFractionDigits:1})+' kn';
+    speedMeter.setAttribute('aria-valuetext',speedValue.textContent+' · '+pct+' % der normalen Höchstgeschwindigkeit');
     speedFill.style.width=Math.min(100,speed/max*100)+'%';
-    speedMeter.setAttribute('aria-valuemax',String(limit));
-    speedMeter.setAttribute('aria-valuenow',String(Math.min(limit,pct)));
+    speedMeter.setAttribute('aria-valuemax',maxKnots.toFixed(1));
+    speedMeter.setAttribute('aria-valuenow',Math.min(maxKnots,knots).toFixed(1));
     $('#normal-speed-marker').style.left=(normal/max*100)+'%';
     liftMarker.style.left=(normal/max*40)+'%';
     liftMarker.hidden=!type?.glider;
