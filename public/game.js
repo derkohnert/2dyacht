@@ -391,6 +391,7 @@
     }
     return sample.speed;
   }
+  const maxVehicleVoices=10;
   function vehicleSounds(){
     const now=audio.currentTime;
     const active=soundOn&&mode==='playing'&&!guide.open&&!transition&&!document.hidden&&audio.state==='running';
@@ -404,15 +405,22 @@
       if(!paddle&&speed<.025)continue;
       const inView=headingView&&(marina||speedRun)?Luxury.visible(boat.x,boat.y,35):vehicleSoundVisible(boat);
       if(!inView&&distance>850)continue;
-      const attenuation=1/(1+Math.pow(distance/210,1.65));
+      const attenuation=1/(1+Math.pow(distance/310,1.8));
       const rhythm=.38+.62*Math.pow(Math.max(0,Math.sin(anim*.008+boat.x*.04)),3);
-      const volume=paddle?(boat.kind==='swimmer'?.003:.006)*rhythm:(.004+.014*speed);
+      const volume=paddle?(boat.kind==='swimmer'?.004:.008)*rhythm:(.011+.018*speed);
       targets.push({boat,paddle,speed,volume:volume*attenuation});
     }
     targets.sort((a,b)=>b.volume-a.volume);
-    targets.splice(10);
+    targets.splice(maxVehicleVoices);
+    // Free displaced voices before allocating replacements, even during heavy traffic.
+    for(const [boat,voice] of vehicleVoices){
+      if(targets.some(t=>t.boat===boat))continue;
+      voice.water?.stop();voice.motor?.stop();
+      voice.gain.disconnect();voice.pan?.disconnect();
+      vehicleVoices.delete(boat);
+    }
     const total=targets.reduce((sum,t)=>sum+t.volume,0);
-    const mix=Math.min(1,.021/Math.max(.001,total));
+    const mix=Math.min(1,.048/Math.max(.001,total));
     for(const {boat,paddle,speed,volume} of targets){
       let voice=vehicleVoices.get(boat);
       if(!voice){
@@ -439,15 +447,7 @@
         voice.pan.pan.setTargetAtTime(Math.max(-.85,Math.min(.85,lateral/250)),now,.15);
       }
     }
-    for(const [boat,voice] of vehicleVoices){
-      if(targets.some(t=>t.boat===boat))continue;
-      voice.gain.gain.setTargetAtTime(0,now,.08);
-      if(now-voice.lastSeen>.7){
-        voice.water?.stop();voice.motor?.stop();
-        voice.gain.disconnect();voice.pan?.disconnect();
-        vehicleVoices.delete(boat);
-      }
-    }
+
   }
   // Position-aware ambience using the project's existing live motor/water audio engine.
   let coastalAudio=null;
