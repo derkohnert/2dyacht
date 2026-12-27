@@ -1040,14 +1040,26 @@
     }
     return best;
   }
+  function pedestrianBlocked(x,y){
+    for(const poly of marina.walkingObstacles??[]){
+      if(poly.every(p=>p[0]<x)||poly.every(p=>p[0]>x)||poly.every(p=>p[1]<y)||poly.every(p=>p[1]>y))continue;
+      let inside=false;
+      for(let i=0,j=poly.length-1;i<poly.length;j=i++){
+        const [ax,ay]=poly[j],[bx,by]=poly[i];
+        if((ay>y)!==(by>y)&&x<ax+(y-ay)*(bx-ax)/(by-ay))inside=!inside;
+      }
+      if(inside)return true;
+    }
+    return false;
+  }
   function landing(){
     if(Math.hypot(ship.v,ship.sway)>.15)return;
     let best;
     for(const [x,y] of marina.hull()){
       const p=nearestGround(ship.x+x*Math.cos(ship.a)-y*Math.sin(ship.a),ship.y+x*Math.sin(ship.a)+y*Math.cos(ship.a));
-      if(!best||p.distance<best.distance)best=p;
+      if(!pedestrianBlocked(p.x,p.y)&&(!best||p.distance<best.distance))best=p;
     }
-    if(best.distance<=18||marina.name==='Mallorca'&&best.distance<=43&&marina.atPort(ship))return best;
+    if(best&&(best.distance<=18||marina.name==='Mallorca'&&best.distance<=43&&marina.atPort(ship)))return best;
   }
   function nearbyBoat(){
     let best,range=23;
@@ -1117,6 +1129,13 @@
       }else message('Zu Fuß · Pfeiltasten, WASD oder linker Stick · F zum Einsteigen');
     }else{
       if(target!==ship){
+        if(soundOn&&enableAudio()){
+          for(const delay of [0,.28]){
+            voice(880,.48,'sine',.032,870,delay);
+            voice(1760,.25,'sine',.012,1730,delay);
+            voice(2380,.18,'sine',.006,2350,delay);
+          }
+        }
         const type=marina.type;
         marina.traffic.splice(marina.traffic.indexOf(target),1);
         marina.traffic.push({...ship,type,drawType:type,speedboat:marina.speedboat,originalLength:marina.originalLength,speed:0,saved:ship});
@@ -1140,8 +1159,12 @@
     if(power>.1){
       p.a=Math.atan2(y,x);
       const step=dt*.085*power,dx=Math.cos(p.a)*step,dy=Math.sin(p.a)*step;
-      const next=nearestGround(p.x+dx,p.y+dy);
-      if(next.distance<=step+.01){p.x=next.x;p.y=next.y;}
+      const pieces=Math.max(1,Math.ceil(step/3));
+      for(let i=0;i<pieces;i++){
+        const next=nearestGround(p.x+dx/pieces,p.y+dy/pieces);
+        if(next.distance>step/pieces+.01||pedestrianBlocked(next.x,next.y))break;
+        p.x=next.x;p.y=next.y;
+      }
       p.step+=step*.42;
     }else p.step=0;
     updateHud();
@@ -3396,15 +3419,20 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
     const sx=bounds.left-wrap.left+(bounds.width-W*size)/2+(focus.x-screenView.x)/screenView.width*W*size;
     const sy=bounds.top-wrap.top+(bounds.height-H*size)/2+(focus.y-screenView.y)/screenView.height*H*size;
     const mapW=overviewMap.offsetWidth,mapH=overviewMap.offsetHeight;
+    const topInset=wrap.querySelector('.map-toolbar').offsetHeight+16;
+    const obstacles=[...wrap.querySelectorAll('.map-notices > :not([hidden]), #shore-action:not([hidden]), #take-wheel:not([hidden]), #fps:not([hidden])')]
+      .filter(el=>el.getClientRects().length&&(!el.matches('#toast')||el.classList.contains('show')))
+      .map(el=>{const r=el.getBoundingClientRect();return {x:r.left-wrap.left,y:r.top-wrap.top,w:r.width,h:r.height};});
     const corners=[
-      ['top-left',10,58],['top-right',wrap.width-mapW-10,58],
+      ['top-left',10,topInset],['top-right',wrap.width-mapW-10,topInset],
       ['bottom-left',10,wrap.height-mapH-10],['bottom-right',wrap.width-mapW-10,wrap.height-mapH-10]
     ];
     let best=null,bestScore=-Infinity;
     for(const [name,x,y] of corners){
       if(y<0||y+mapH>wrap.height||x<0)continue;
       const dx=Math.max(x-sx,0,sx-x-mapW),dy=Math.max(y-sy,0,sy-y-mapH);
-      const score=Math.hypot(dx,dy)+(name===overviewMap.dataset.corner?24:0);
+      const overlap=obstacles.reduce((sum,r)=>sum+Math.max(0,Math.min(x+mapW,r.x+r.w)-Math.max(x,r.x))*Math.max(0,Math.min(y+mapH,r.y+r.h)-Math.max(y,r.y)),0);
+      const score=Math.hypot(dx,dy)+(name===overviewMap.dataset.corner?24:0)-overlap*2;
       if(score>bestScore){bestScore=score;best=name;}
     }
     overviewMap.dataset.corner=best??'top-left';

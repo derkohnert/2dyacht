@@ -207,7 +207,7 @@ const Mallorca=(()=>{
     for(const route of [[1,16,0,12,11,2],[0,8,3,4,17,10,15],[0,9,5],[0,13,7,14,6,9,10],[2,8,9,14]]){
       path(c,route.map(i=>towns[i].slice(1)),false);c.lineWidth=4;c.strokeStyle='#f9deaa';c.stroke();
     }
-    const windows=[];
+    const windows=[],buildings=[];
     for(const [,x,y,r] of towns){
       for(let i=0;i<r*2;i++){
         const a=rand()*Math.PI*2,d=Math.sqrt(rand())*r;
@@ -217,7 +217,10 @@ const Mallorca=(()=>{
         c.fillStyle='#fff0ce';c.fillRect(0,0,11,8);
         c.fillStyle=i%3?'#cd7043':'#ecaa75';c.fillRect(1,1,9,5);
         c.fillStyle='#ffcb9c';c.fillRect(1,2,9,1);
-        c.restore();if(i%3===0)windows.push([X,Y]);
+        c.restore();
+        const angle=Math.sin(x)*.6,cos=Math.cos(angle),sin=Math.sin(angle);
+        buildings.push([[0,0],[11,0],[11,8],[0,8]].map(([u,v])=>[X+u*cos-v*sin,Y+u*sin+v*cos]));
+        if(i%3===0)windows.push([X,Y]);
       }
     }
     c.restore();
@@ -231,7 +234,7 @@ const Mallorca=(()=>{
       for(const [x,y] of windows)c.fillRect(x,y,3,2);
       for(const {point} of ports)for(const d of [0,20,40])c.fillRect(...point(d,0),5,5);
     }
-    map.windows=windows;
+    map.windows=windows;map.buildings=buildings;
     return map;
   }
 
@@ -359,7 +362,7 @@ const Mallorca=(()=>{
     return {
       name:'Mallorca',visited,gates,traffic,shorelines:[...([coast,dragonera].map(points=>points.map(([x,y])=>[x+offsetX,y+offsetY]))),...reefWalls],originalLength:length,light,topSpeed,turboSpeed:topSpeed*4.8/3.3,type,speedboat,width,height,zoom:5,start:{x:948+offsetX,y:1160+offsetY},guests:0,
       exterior:{water:'#26727b'},
-      ground,atPort:s=>!!find(s),available:v=>!v.route,
+      ground,walkingObstacles:map.buildings.map(world),atPort:s=>!!find(s),available:v=>!v.route,
       board(v){
         this.type=activeType=v.type;this.speedboat=v.speedboat;
         this.originalLength=v.originalLength??v.type[3];

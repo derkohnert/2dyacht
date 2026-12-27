@@ -104,9 +104,15 @@ const HarbourPlans=(()=>{
     }
     const moleWalks=walks.slice();
     const tram=shores[1].filter(([x])=>x>=1040).map(([x,y])=>[x+38,y+34]);
-    const windowLights=[],terraceLights=[];
+    const windowLights=[],terraceLights=[],walkingObstacles=[],clipContext=document.createElement('canvas').getContext('2d');
+    let clippedToLand=false;
+    const obstacle=(x,y,w,h,a=0)=>{
+      const cos=Math.cos(a),sin=Math.sin(a);
+      if(clippedToLand&&!clipContext.isPointInPath(x+(w*cos-h*sin)/2,y+(w*sin+h*cos)/2))return;
+      walkingObstacles.push([[0,0],[w,0],[w,h],[0,h]].map(([u,v])=>[x+u*cos-v*sin,y+u*sin+v*cos]));
+    };
     function draw(c){
-      windowLights.length=terraceLights.length=0;
+      windowLights.length=terraceLights.length=walkingObstacles.length=0;
       let seed=bay?head:127;
       const rand=()=>((seed=seed*16807%2147483647)/2147483647);
       const box=(x,y,w,h,color)=>{c.fillStyle=color;c.fillRect(x,y,w,h);};
@@ -116,6 +122,7 @@ const HarbourPlans=(()=>{
         c.lineWidth=w;c.strokeStyle=color;c.stroke();
       }
       function roof(x,y,a,w,h){
+        obstacle(x,y,w,h,a);
         c.save();c.translate(x,y);c.rotate(a);
         box(4,6,w,h,'#23343666');box(0,0,w,h,'#fff2d6');
         box(2,2,w-4,h-4,island?'#b4603d':'#435b68');
@@ -127,6 +134,8 @@ const HarbourPlans=(()=>{
       box(0,0,1920,1200,island?'#008a982c':'#203d5250');
       const coast=[...shores[0],...shores[1].slice().reverse(),[-100,banks[1][0][1]],[-100,1300],[2020,1300],[2020,-100],[-100,-100],[-100,banks[0][0][1]],shores[0][0]];
       for(const [w,color] of [[152,'#54dfca27'],[80,'#74f3cc40'],[26,'#d0fff368'],[8,'#213d46']])line(coast,w,color);
+      clipContext.beginPath();coast.forEach(([x,y],i)=>i?clipContext.lineTo(x,y):clipContext.moveTo(x,y));clipContext.closePath();
+      clippedToLand=true;
       c.save();c.clip();box(0,0,1920,1200,island?'#818849':'#a79c86');
       for(let i=0;i<3200;i++){
         const x=rand()*1920,y=rand()*1200;
@@ -157,6 +166,7 @@ const HarbourPlans=(()=>{
         for(let i=0;i<8;i++){
           const k=(i+(head||0)/10)%8,ink=['#167674','#ab4636','#32567c','#66823d'][k%4];
           const x=start+i*88,y=edge-87-(k%3)*3,w=74+(i%3)*4,h=35+9*(k%3);
+          obstacle(x,y-h-9,w,h+29);
           c.save();c.translate(x,y);
           box(5,-h+6,w,84,'#50382655');
           box(0,-h,w,h+22,['#fff0c8','#f4bf92','#efddb9','#fffcdf'][k%4]);
@@ -177,11 +187,14 @@ const HarbourPlans=(()=>{
           box(9,-2,w-18,11,ink);c.fillStyle='#fffae5';c.textAlign='center';c.font='bold 8px system-ui';c.fillText(names[k],w/2,6);
           if(k===1||k===3||k===6){
             // Shopfronts with a produce stand, crates and a potted citrus tree.
+            obstacle(x+8,y+28,33,12);
+            obstacle(x+48,y+24,16,16);
             box(8,28,33,12,'#8e5a36');
             for(let u=0;u<7;u++)for(let v=0;v<2;v++)circle(12+4*u,32+4*v,2,['#edab38','#b6c353','#ce5840'][u%3]);
             circle(58,34,10,'#4e473866');circle(56,32,8,'#b56340');circle(56,32,7,'#406340');
             circle(54,30,5,'#85a545');circle(53,31,1.8,'#ffc056');circle(58,28,1.6,'#ffd055');
           }else for(const j of [16,54]){
+            obstacle(x+j-9,y+27,18,18);
             for(const side of [-1,1])box(j+side*9-2,33,5,6,'#885031');
             circle(j,36,6,'#fff6dc');circle(j+4,39,9,'#53372855');
             for(let l=0;l<8;l++){
@@ -199,7 +212,7 @@ const HarbourPlans=(()=>{
         line(tram,12,'#837363');line(tram,8,'#ded2ab');line(tram,5,'#847566');
         for(const [x,y] of tram){circle(x-14,y-14,6,'#ad7645');circle(x-16,y-16,6,'#fff4d8');}
       }
-      c.restore();
+      c.restore();clippedToLand=false;
       for(const p of blocks){
         line([...p,p[0]],5,'#354852');c.fillStyle='#b9ae98';c.fill();
         line([...p,p[0]],2,'#efe5c8');
@@ -262,7 +275,7 @@ const HarbourPlans=(()=>{
       }
       c.restore();
     }
-    return {draw,animate,lighting,groups,walks,route,island,entryBanks:[banks[0][0][1],banks[1][0][1]]};
+    return {draw,animate,lighting,walkingObstacles,groups,walks,route,island,entryBanks:[banks[0][0][1],banks[1][0][1]]};
   }
   return {build};
 })();

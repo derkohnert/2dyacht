@@ -839,3 +839,47 @@ body.fullscreen-fallback{overflow:hidden}
 #helm-zone,#helm-needle{position:absolute;inset-block:0;background:#39ba87;border-inline:2px solid #afffcd;box-sizing:border-box}
 #helm-needle{inset-block:-6px;background:white;width:5px;border:none;border-radius:4px;transform:translateX(-50%);box-shadow:0 0 5px #081621}
 #helm-hit{background:#ffda75;color:#103644;flex:1;touch-action:manipulation}
+
+/* Map controls share a row, so longer zoom captions cannot cover other buttons. */
+#game-frame .map-toolbar {
+  position:absolute; inset:8px 8px auto auto; z-index:5;
+  display:flex; align-items:center; gap:5px; max-width:calc(100% - 16px);
+  pointer-events:none; line-height:normal;
+}
+#game-frame .map-toolbar :is(#zoom-button,#overview-button,#perspective-button) {
+  position:static; inset:auto; min-width:44px; min-height:40px;
+  padding:0 8px; background:#123d4bb8; border-color:#a4d5c9b0;
+  white-space:nowrap; pointer-events:auto; font-size:clamp(12px,1.8vw,16px);
+}
+#game-frame .map-toolbar :is(#zoom-button,#overview-button,#perspective-button)[aria-pressed="true"] {background:#a55720bd}
+#game-frame .map-toolbar button:hover,#game-frame .map-toolbar button:focus-visible {background:#123d4bf2}
+#game-frame .map-toolbar button[aria-pressed="true"]:is(:hover,:focus-visible) {background:#a55720f2}
+#game-frame:has(.overlay:not(.hidden)) .map-toolbar {visibility:hidden}
+#game-frame .map-notices {
+  position:absolute; top:56px; left:50%; transform:translateX(-50%); z-index:6;
+  width:min(440px,65%); display:flex; flex-direction:column; align-items:center;
+  gap:4px; pointer-events:none; line-height:normal;
+}
+#game-frame .map-notices :is(#toast,#boat-info,#fleet-news,#curve-warning) {
+  position:static; inset:auto; transform:none; max-width:100%;
+  width:auto; margin:0; text-align:center; white-space:normal;
+  overflow-wrap:anywhere; padding:6px 9px; font-size:clamp(10px,1.5vw,13px);
+}
+#game-frame .map-notices #toast:not(.show),
+#game-frame .map-notices :is(#boat-info,#fleet-news,#curve-warning)[hidden] {display:none}
+#game-frame .map-notices #boat-info strong {font-size:clamp(11px,1.7vw,15px)}
+#game-frame .map-notices #boat-info span {font-size:inherit}
+#game-frame #fps {top:auto;bottom:8px;left:8px;background:#082a32b8}
+#game-frame #overview-map {opacity:.85}
+#game-frame #shore-action:not([hidden]),#game-frame #take-wheel:not([hidden]) {
+  top:auto;bottom:8px;max-width:calc(100% - 16px);white-space:normal;
+  line-height:1.2;text-align:center;padding:8px 12px;font-size:clamp(11px,1.8vw,15px)
+}
+#game-frame #shore-action:not([hidden]) {background:#ffda75dd}
+#game-frame #take-wheel:not([hidden]) {background:#0964cfc5}
+@media (max-width:540px), (max-height:500px) and (orientation:landscape) {
+  #game-frame .map-toolbar :is(#overview-button,#perspective-button) span {display:none}
+  #game-frame .map-toolbar :is(#zoom-button,#overview-button,#perspective-button) {min-height:36px;min-width:36px;padding:0 6px}
+  #game-frame .map-notices {top:48px;width:min(360px,68%)}
+  #game-frame #overview-map[data-corner^="top"] {top:48px}
+}

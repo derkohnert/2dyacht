@@ -284,7 +284,7 @@ const Marinas=(()=>{
     const custom=connected||['west','fork'].includes(style);
     const large=custom||['elbe','park','glass','track','palace','med'].includes(style)||type[3]>90;
     const scale=large?2:1,width=960*scale,height=600*scale;
-    const slots=[],walls=[],pontoons=[],traffic=[];
+    const slots=[],walls=[],pontoons=[],traffic=[],walkingObstacles=[];
     const rect=(x,y,w,h)=>[[x,y],[x+w,y],[x+w,y+h],[x,y+h]];
     const wall=(...args)=>walls.push(rect(...args));
     const shore=(...args)=>wall(...args.map(v=>v*scale));
@@ -485,6 +485,7 @@ const Marinas=(()=>{
       }
     }
     function drawQuays(c){
+      walkingObstacles.length=0;
       const gulf=['track','palace'].includes(style),south=gulf||style==='med';
       const box=(x,y,w,h,fill)=>{c.fillStyle=fill;c.fillRect(x,y,w,h);};
       c.save();
@@ -525,12 +526,14 @@ const Marinas=(()=>{
         for(let j=0;j<2;j++){
           const x=s.x+(j-.5)*pitch*.47,h=13+(s.i*9+j*11)%16,base=s.row?height-h-4:5;
           if(style==='park'){
+            walkingObstacles.push(rect(x-15,base,30,26));
             for(let k=0;k<6;k++){
               const a=k*2.4;
               c.fillStyle=['#365636','#527b42','#839b48'][k%3];c.beginPath();
               c.arc(x+Math.cos(a)*6,base+12+Math.sin(a)*6,8-k*.45,0,Math.PI*2);c.fill();
             }
           }else{
+            walkingObstacles.push(rect(x-12,base,24,h));
             box(x-10,base+4,24,h,'#1c344c66');
             box(x-12,base,24,h,style==='brick'?'#9d5243':south?'#fff1d2':'#c6d4d7');
             box(x-10,base+3,19,h-6,south?'#ce8668':style==='brick'?'#733e31':'#637e93');
@@ -541,6 +544,7 @@ const Marinas=(()=>{
         }
         if(Math.abs(y-(s.row?height:0))>60){
           const py=y+(s.row?26:-26);
+          walkingObstacles.push(rect(s.x-13,py-7,24,10));
           box(s.x-13,py-5,26,10,'#40545866');box(s.x-13,py-7,24,10,'#ddd1b8');
           box(s.x-9,py-6,13,8,'#365363');box(s.x-6,py-6,8,8,'#a8563b');
         }
@@ -681,7 +685,7 @@ const Marinas=(()=>{
       Daylight.lighthouse(c,54,entryBanks[0]-18,1.05,t,light,index*.7);
       if(connected)Daylight.lighthouse(c,67,entryBanks[1]+24,.73,t,light,index*.7+2);
     }
-    return {connected,index,speedboat,drawLighting,setDemo,tick,confirm,draw,traffic,shorelines:walls,ground:walls,
+    return {connected,index,speedboat,walkingObstacles:plan?plan.walkingObstacles:walkingObstacles,drawLighting,setDemo,tick,confirm,draw,traffic,shorelines:walls,ground:walls,
       available:v=>!lanes.some(l=>l.moving?.vessel===v),
       board(v){
         for(const lane of lanes)lane.eligible=lane.eligible.filter(b=>b!==v);
