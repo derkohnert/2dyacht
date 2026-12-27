@@ -135,10 +135,30 @@ const Mallorca=(()=>{
 
   function chart(c,map,overview,visited){
     const [water,shade]=lights[map.light];
-    c.fillStyle=water;c.fillRect(0,0,width,height);
-    c.fillStyle=shade;c.fillRect(0,0,width,height);
-    c.drawImage(map,offsetX,offsetY);
-    c.save();c.translate(offsetX,offsetY);
+    if(!map.waterColor){
+      const pixel=document.createElement('canvas');pixel.width=pixel.height=1;
+      const paint=pixel.getContext('2d');
+      for(const color of ['#26727b',water,shade]){
+        paint.fillStyle=color;paint.fillRect(0,0,1,1);
+      }
+      const [r,g,b]=paint.getImageData(0,0,1,1).data;
+      map.waterColor=`rgb(${r},${g},${b})`;
+    }
+    // Replace the previous frame with an opaque water color before drawing the chart.
+    c.fillStyle=map.waterColor;c.fillRect(0,0,width,height);
+    const padding=160,key=`${overview}:${visited?.size??0}`;
+    if(map.chartKey!==key){
+      const layer=map.chartLayer??document.createElement('canvas');
+      layer.width=islandWidth+padding*2;layer.height=islandHeight+padding*2;
+      const paint=layer.getContext('2d');paint.translate(padding,padding);
+      paint.drawImage(map,0,0);
+      chartLabels(paint,overview,visited);
+      map.chartLayer=layer;map.chartKey=key;
+    }
+    c.drawImage(map.chartLayer,offsetX-padding,offsetY-padding);
+    drawReefs(c,overview);
+  }
+  function chartLabels(c,overview,visited){
     const size=overview?34:17;
     for(const [text,x,y,angle] of [
       ['Serra de Tramuntana',1270,486,-.42],['Pla de Mallorca',1510,862,0],
@@ -165,8 +185,6 @@ const Mallorca=(()=>{
       const side=name==='Port de Sóller'||x<800?-1:x>1600||name==='Palma'?1:0;
       label(c,(done?'✓ ':'')+name,x+side*48,y+(side?0:overview?64:52),size,color,side===1?'left':side?'right':'center');
     }
-    c.restore();
-    drawReefs(c,overview);
   }
   // Narrow convex strips allow collision checks along the concave coast.
   const walls=ports.map(p=>p.quay);
@@ -176,6 +194,11 @@ const Mallorca=(()=>{
   });
   function create({light,model=Marinas.fleet[0],size=1,speedboat}){
     const map=terrain(light),visited=new Set();
+    const waterPath=new Path2D();waterPath.rect(0,0,width,height);
+    for(const island of [coast,dragonera]){
+      island.forEach(([x,y],i)=>i?waterPath.lineTo(x+offsetX,y+offsetY):waterPath.moveTo(x+offsetX,y+offsetY));
+      waterPath.closePath();
+    }
     // Keep the largest hulls within the island chart's harbour rings.
     const length=speedboat?.length??model[3],scale=size*(length>56?(56+(length-56)*.65)/length:1);
     const type=speedboat?['speed',speedboat.name,speedboat.category,length,speedboat.turn,speedboat.color]:[...model];
@@ -274,16 +297,11 @@ const Mallorca=(()=>{
       draw(c,ship,time,overview,drawWake){
         chart(c,map,overview,visited);
         c.save();
-        const water=new Path2D();water.rect(0,0,width,height);
-        for(const island of [coast,dragonera]){
-          island.forEach(([x,y],i)=>i?water.lineTo(x+offsetX,y+offsetY):water.moveTo(x+offsetX,y+offsetY));
-          water.closePath();
-        }
-        c.clip(water,"evenodd");
+        c.clip(waterPath,'evenodd');
         drawWake?.();
         for(const boat of traffic){
           Luxury.updatePitch(boat,boat.type[3],boat.speed/57,time);
-          Luxury.foam(c,boat,boat.drawType[3],time);
+          Luxury.foam(c,boat,boat.drawType[3],time,true);
           Luxury.bowWave(c,boat,boat.drawType[3],time);
         }
         c.restore();

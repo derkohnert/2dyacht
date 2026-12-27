@@ -334,7 +334,7 @@ const Luxury=(()=>{
     }
     return foamCloud;
   }
-  function foam(c,boat,length,time){
+  function foam(c,boat,length,time,traffic=false){
     let wake=wakes.get(boat);
     if(!wake||time<wake.time){
       wake={x:boat.x,y:boat.y,time,points:[]};
@@ -344,7 +344,7 @@ const Luxury=(()=>{
     const maxLifetime=22;
     while(points.length&&time-points[0].time>maxLifetime)points.shift();
     const dx=boat.x-wake.x,dy=boat.y-wake.y,elapsed=time-wake.time;
-    if(elapsed>=.075){
+    if(elapsed>=(traffic ? .26 : .12)){
       const distance=Math.hypot(dx,dy),speed=distance/elapsed;
       if(distance>.65&&speed<1800){
         const angle=Math.atan2(dy,dx),power=Math.min(1,speed/170);
@@ -363,12 +363,12 @@ const Luxury=(()=>{
     }
     for(let i=1;i<points.length;i++){
       const a=points[i-1],b=points[i];
-      if(b.time-a.time>.24)continue;
+      if(b.time-a.time>(traffic ? .75 : .40))continue;
       const age=time-b.time;
       if(age>=b.life||!visibleSegment(a.x,a.y,b.x,b.y,length+age*(13+length*.18)))continue;
       const segmentLength=Math.hypot(b.x-a.x,b.y-a.y);
       // Fixed sampling in world space prevents visible jumps as the foam ages.
-      const count=Math.max(1,Math.min(16,Math.ceil(segmentLength/Math.max(4,length*.075))));
+      const count=Math.max(1,Math.min(16,Math.ceil(segmentLength/Math.max(traffic?12:7,length*(traffic ? .23 : .14)))));
       const spacing=Math.max(1,segmentLength/count);
       const angleChange=Math.atan2(Math.sin(b.angle-a.angle),Math.cos(b.angle-a.angle));
       for(let j=0;j<count;j++){
@@ -383,8 +383,13 @@ const Luxury=(()=>{
         const spread=length*.055+age*(4.5+length*.065)*power;
         const core=length*.07+3+age*(2.5+length*.038);
         const ripple=Math.sin((a.time+(b.time-a.time)*f)*8.6)*Math.min(3,age*.35)*power;
-        stamp(x+nx*ripple,y+ny*ripple,core*1.35,fade,spacing,.56);
         const edge=length*.046+2+age*(2.2+length*.025);
+        // A single broad cloud keeps distant traffic inexpensive, even in the full-island view.
+        if(traffic){
+          stamp(x+nx*ripple,y+ny*ripple,Math.max(core*1.35,spread+edge*.85),fade,spacing,.8);
+          continue;
+        }
+        stamp(x+nx*ripple,y+ny*ripple,core*1.35,fade,spacing,.56);
         for(const side of [-1,1]){
           const offset=side*spread+ripple;
           stamp(x+nx*offset,y+ny*offset,edge,fade,spacing,.38);
