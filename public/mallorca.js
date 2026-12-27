@@ -531,7 +531,7 @@ const Mallorca=(()=>{
           if(!Luxury.visible(boat.x,boat.y,boat.drawType[3]))continue;
           c.save();
           Luxury.rock(c,boat,ship,this.type[3],time);
-          if(boat.speedboat){drawFast(c,boat);BoatCrew.leisure(c,boat,boat.drawType[3],boat.drawType[3]*.35,boat.speedboat.max,time,[ship,...traffic],false);}else {Marinas.boat(c,boat,boat.drawType);BoatCrew.leisure(c,boat,boat.drawType[3],boat.drawType[3]*.26,68,time,[ship,...traffic],boat.type[3]>=70);}
+          if(boat.speedboat){drawFast(c,boat);BoatCrew.leisure(c,boat,boat.drawType[3],boat.drawType[3]*.35,boat.speedboat.max,time,[ship,...traffic],false);}else {Marinas.boat(c,boat,boat.drawType);if(boat.route)BoatCrew.leisure(c,boat,boat.drawType[3],boat.drawType[3]*.26,68,time,[ship,...traffic],boat.type[3]>=70);}
           c.restore();
         }
         if(overview){

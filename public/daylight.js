@@ -75,11 +75,11 @@ const Daylight=(()=>{
     }
     c.restore();
   }
-  function boat(c,v,length,light,parked=false,headlight=1){
+  function boat(c,v,length,light,parked=false,headlight=1,mooredLight=0){
     if(!v||!Number.isFinite(v.x)||!Number.isFinite(v.y)||!Number.isFinite(v.a))return;
     const strength=Math.max(0,Math.min(1,(light.dark-.30)/.18));
     const tail=Math.max(0,Math.min(1,(light.dark-.08)/.12));
-    const deck=length>=70?Math.max(0,Math.min(1,(light.lamps-.32)/.4)):0;
+    const deck=parked?mooredLight:(length>=70?Math.max(0,Math.min(1,(light.lamps-.32)/.4)):0);
     if(tail<=.005&&strength<=.005&&deck<=.005)return;
     const L=Math.max(20,Math.min(200,length)),range=L*1.6+45,beam=L*.31+12;
     c.save();c.translate(v.x,v.y);c.rotate(v.a);
@@ -102,7 +102,7 @@ const Daylight=(()=>{
     }
     c.globalAlpha=1;
     for(const side of [-1,1])lamp(c,-L*.43,side*L*.105,Math.max(3,L*.055),tail*(parked?.35:.8),'#ff4242');
-    if(parked&&strength>.005)lamp(c,0,0,Math.max(2,L*.035),strength*.3,'#ffffff');
+    if(parked&&mooredLight>.005)lamp(c,0,0,Math.max(4,L*.09),mooredLight*.7,'#ffe8ae');
     c.restore();
   }
   return {state,next,shade,lamp,lantern,lighthouse,boat};

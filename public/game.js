@@ -3707,7 +3707,14 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
       if(useHeading)MapEdges.boundary(ctx,view,marina.width,marina.height);
       Daylight.shade(ctx,view,lightCycle);
       marina.drawLighting?.(ctx,time,lightCycle,islandOverview||!zoomMode);
-      for(const boat of marina.traffic)Daylight.boat(ctx,boat,boat.drawType?.[3]??boat.type?.[3]??boat.speedboat?.length??45,lightCycle,marina.name==='Mallorca'?!boat.route:!!marina.available?.(boat));
+      for(const boat of marina.traffic){
+        const length=boat.drawType?.[3]??boat.type?.[3]??boat.speedboat?.length??45;
+        if(!Luxury.visible(boat.x,boat.y,length))continue;
+        const parked=marina.name==='Mallorca'?!boat.route:!!marina.available?.(boat);
+        const activity=parked?BoatCrew.mooredLevel(boat,time,lightCycle):0;
+        Daylight.boat(ctx,boat,length,lightCycle,parked,1,activity);
+        if(parked)BoatCrew.moored(ctx,boat,length,time,activity);
+      }
       Daylight.boat(ctx,ship,marina.type[3],lightCycle,false,pedestrian?Math.max(0,Math.min(1,1-(performance.now()-pedestrian.leftAt-3000)/700)):1);
       ctx.restore();
       drawOverview(view,marina.width,marina.height);

@@ -88,5 +88,28 @@ const BoatCrew=(()=>{
     c.restore();
     return true;
   }
-  return {draw,drawLocal,leisure};
+  const mooredSeeds=new WeakMap();
+  function mooredLevel(v,t,light){
+    if(light.lamps<.3||!Number.isFinite(t))return 0;
+    if(!mooredSeeds.has(v)){
+      const seed=Math.abs(Math.sin(v.x*12.9898+v.y*78.233+(v.type?.[3]??0)*.37)*43758.5453);
+      mooredSeeds.set(v,seed-Math.floor(seed));
+    }
+    const seed=mooredSeeds.get(v);
+    if(seed>.24)return 0;
+    const phase=(t+seed*270)%92;
+    return Math.max(0,Math.min(1,(phase-12)/2,(42-phase)/3))*Math.min(1,(light.lamps-.3)/.35);
+  }
+  function moored(c,v,length,t,level){
+    if(level<=.01)return;
+    const seed=mooredSeeds.get(v),index=Math.floor(seed*1000)%looks.length;
+    const size=Math.max(2.2,Math.min(4.5,length*.052));
+    c.save();c.globalAlpha*=level;c.translate(v.x,v.y);c.rotate(v.a);
+    c.translate(-length*.22+Math.sin(t*.65+seed*20)*length*.035,0);
+    c.rotate(Math.sin(t*.42+seed*9)*.3);
+    figure(c,size,looks[index],'look',t);
+    if(seed<.09){c.translate(size*2.7,size*.5);figure(c,size,looks[(index+2)%looks.length],'wave',t);}
+    c.restore();
+  }
+  return {draw,drawLocal,leisure,mooredLevel,moored};
 })();

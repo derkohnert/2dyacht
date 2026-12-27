@@ -637,7 +637,7 @@ const Marinas=(()=>{
         }
         if(!Luxury.visible(v.x,v.y,v.type[3]))return;
         c.save();Luxury.rock(c,v,ship,type[3],t);
-        if(v.speedboat)Speedboats.drawBoat(c,v,v.speedboat);else {boat(c,v,v.type);const visiting=BoatCrew.leisure(c,v,v.type[3],v.type[3]*(v.type[7]?.beam?2*v.type[7].beam/100:.26),54,t,[ship,...traffic]);if(v.type[3]<90&&Math.abs(v.speed??0)>20)BoatCrew.draw(c,v,v.type[3],v.type[3]*.35,54,t);else if(!visiting)crew(c,v,v.type,t,i);}c.restore();
+        if(v.speedboat)Speedboats.drawBoat(c,v,v.speedboat);else {boat(c,v,v.type);const moving=lanes.some(l=>l.moving?.vessel===v);if(moving){const visiting=BoatCrew.leisure(c,v,v.type[3],v.type[3]*(v.type[7]?.beam?2*v.type[7].beam/100:.26),54,t,[ship,...traffic]);if(!visiting)crew(c,v,v.type,t,i);}}c.restore();
       });
       if(ski){
         ski.draw(c,ship,t);
