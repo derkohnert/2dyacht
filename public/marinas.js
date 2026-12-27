@@ -331,7 +331,7 @@ const Marinas=(()=>{
           fleet[order[Math.round(i*(order.length-1)/(count-1))]]);
         const length=reserved?type[3]:model[3];
         const reach=Math.max(54,length+9);
-        const slot={x,edge:y,y:y+sign*(length/2+8),a:sign*Math.PI/2,row,i,model,label:(row?'B':'A')+(i+1)};
+        const slot={x,edge:y,y:y+sign*(length/2+(reserved?8:5)),a:sign*Math.PI/2,row,i,model,label:(row?'B':'A')+(i+1)};
         const gap=reserved?berthWidth:pitch-7;
         for(const side of [-1,1]){
           if(sternOnly&&(side<0||i%5!==4))continue;
@@ -378,18 +378,28 @@ const Marinas=(()=>{
     const center=(north+south)/2,offset=parallel?Math.min(66,(south-north)/4):0;
     const lanes=[0,1].map(row=>{
       const y=center+(row?offset:-offset);
-      const eligible=traffic.filter(v=>!localBoats.includes(v.type)&&v.row===row&&v.type[3]<=(plan?72:Math.min(pitch*.9,(south-north-2*offset-6)*.91)));
+      const maxLength=plan?72:sternOnly?55:Math.min(pitch*.9,(south-north-2*offset-6)*.91);
+      const eligible=traffic.filter(v=>!localBoats.includes(v.type)&&v.row===row&&v.type[3]<=maxLength);
       return {row,y,eligible,cooldown:1+row*2,cycle:0,moving:null};
     });
     function course(lane,slot){
       return plan?plan.route(lane.row,slot.x):[[slot.x,lane.y],[-110,lane.y]];
     }
-    function advance(lane,dt,ship){
+    function advance(lane,dt,ship,pedestrian){
       lane.cooldown-=dt;
       if(!lane.moving&&lane.cooldown<=0){
         const {eligible}=lane;
         if(!eligible.length)return;
-        const vessel=eligible[lane.cycle++%eligible.length];
+        let vessel;
+        // A visiting boat remains at its berth long enough to board it.
+        // Keep it moored while someone is approaching along the pontoon.
+        for(let i=0;i<eligible.length;i++){
+          const candidate=eligible[lane.cycle++%eligible.length];
+          if(candidate.mooredFor>0)continue;
+          if(pedestrian&&Math.hypot(candidate.x-pedestrian.x,candidate.y-pedestrian.y)<candidate.type[3]/2+70)continue;
+          vessel=candidate;break;
+        }
+        if(!vessel)return;
         lane.moving={vessel,steps:course(lane,vessel.slot)};
       }
       if(!lane.moving)return;
@@ -401,13 +411,14 @@ const Marinas=(()=>{
       const next={x:v.x+Math.cos(angle)*step,y:v.y+Math.sin(angle)*step};
       const gap=Math.hypot(next.x-ship.x,next.y-ship.y);
       if(gap<(type[3]+v.type[3])*.5+6&&gap<=Math.hypot(v.x-ship.x,v.y-ship.y))return;
-      if(Math.abs(turn)>.06){v.a+=Math.sign(turn)*dt*1.6;return;}
+      if(Math.abs(turn)>.06){v.a+=Math.sign(turn)*Math.min(Math.abs(turn),dt*1.6);return;}
       Object.assign(v,next);
       if(distance>step)return;
       moving.steps.shift();
       if(moving.steps.length)return;
       if(moving.inbound){
-        v.a=v.slot.a;lane.moving=null;lane.cooldown=[8,3,.5][difficulty];return;
+        Object.assign(v,{x:v.slot.x,y:v.slot.y,a:v.slot.a,mooredFor:30});
+        lane.moving=null;lane.cooldown=[8,3,.5][difficulty];return;
       }
       const free=slots.find(s=>!s.occupant&&s.row===lane.row&&!targets.includes(s)&&s.model===v.type);
       v.slot.occupant=null;
@@ -426,8 +437,9 @@ const Marinas=(()=>{
       previous={x:ship.x,y:ship.y};
       departing=false;
     }
-    function tick(dt,ship,reward){
+    function tick(dt,ship,reward,pedestrian){
       if(demo)return;
+      for(const vessel of traffic)if(vessel.mooredFor>0)vessel.mooredFor=Math.max(0,vessel.mooredFor-dt);
       if(!parking&&!departing&&Math.hypot(ship.x-previous.x,ship.y-previous.y)>65){
         departing=true;reward();
       }
@@ -436,11 +448,11 @@ const Marinas=(()=>{
         if(bursts[i].age>1.5)bursts.splice(i,1);
       }
       if(parallel){
-        for(const lane of lanes)advance(lane,dt,ship);
+        for(const lane of lanes)advance(lane,dt,ship,pedestrian);
       }else{
-        const lane=lanes[activeRow],busy=!!lane.moving;
-        advance(lane,dt,ship);
-        if(!lane.eligible.length||busy&&!lane.moving)activeRow=1-activeRow;
+        const lane=lanes[activeRow];
+        advance(lane,dt,ship,pedestrian);
+        if(!lane.moving)activeRow=1-activeRow;
       }
     }
     function confirm(ship,reward){
