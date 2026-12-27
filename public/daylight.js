@@ -75,19 +75,25 @@ const Daylight=(()=>{
     }
     c.restore();
   }
-  function boat(c,v,length,light){
+  function boat(c,v,length,light,parked=false){
     if(!v||!Number.isFinite(v.x)||!Number.isFinite(v.y)||!Number.isFinite(v.a))return;
-    // Lamps remain off during the evening phase and fade in towards night.
     const strength=Math.max(0,Math.min(1,(light.dark-.30)/.18));
-    if(strength<=.005)return;
+    const tail=Math.max(0,Math.min(1,(light.dark-.08)/.12));
+    if(tail<=.005&&strength<=.005)return;
     const L=Math.max(20,Math.min(200,length)),range=L*1.6+45,beam=L*.31+12;
     c.save();c.translate(v.x,v.y);c.rotate(v.a);
     const x=L*.46;
-    const g=c.createLinearGradient(x,0,x+range,0);
-    g.addColorStop(0,'rgba(255,244,197,.50)');g.addColorStop(.24,'rgba(255,238,180,.20)');g.addColorStop(1,'rgba(255,239,181,0)');
-    c.globalAlpha=strength;c.fillStyle=g;c.beginPath();c.moveTo(x,-L*.055);c.lineTo(x+range,-beam);c.quadraticCurveTo(x+range+12,0,x+range,beam);c.lineTo(x,L*.055);c.closePath();c.fill();
-    lamp(c,x,0,Math.max(6,L*.12),strength,'#ffe8ae');
-    for(const side of [-1,1])lamp(c,-L*.43,side*L*.105,Math.max(4,L*.065),strength*.8,'#ff4242');
+    if(!parked&&strength>.005){
+      for(let i=8;i>=1;i--){
+        const width=beam*i/8,g=c.createLinearGradient(x,0,x+range,0);
+        g.addColorStop(0,'rgba(255,244,197,.065)');g.addColorStop(.24,'rgba(255,238,180,.028)');g.addColorStop(1,'rgba(255,239,181,0)');
+        c.globalAlpha=strength;c.fillStyle=g;c.beginPath();c.moveTo(x,-L*.055*i/8);c.lineTo(x+range,-width);c.quadraticCurveTo(x+range+12,0,x+range,width);c.lineTo(x,L*.055*i/8);c.closePath();c.fill();
+      }
+      c.globalAlpha=1;lamp(c,x,0,Math.max(6,L*.12),strength,'#ffe8ae');
+    }
+    c.globalAlpha=1;
+    for(const side of [-1,1])lamp(c,-L*.43,side*L*.105,Math.max(3,L*.055),tail*(parked?.35:.8),'#ff4242');
+    if(parked&&strength>.005)lamp(c,0,0,Math.max(2,L*.035),strength*.3,'#ffffff');
     c.restore();
   }
   return {state,next,shade,lamp,lantern,lighthouse,boat};

@@ -1138,7 +1138,7 @@
       ship.v=ship.sway=ship.thrust=ship.sideJet=ship.bowJet=ship.sternJet=ship.propellerDrive=0;
       ship.turboing=false;
       pedestrian={...target,startX:target.x,startY:target.y,a:ship.a,step:0};
-      walkingZoom=1;
+      walkingZoom=3;
       if(!boardingHintShown){
         boardingHintShown=true;
         try{localStorage.setItem('harbor.boardingHint','1');}catch{}
@@ -1976,6 +1976,13 @@
     const {x,y}=mapPointer(e);
     if(marina?.inspectBoat){
       const padding=Math.min(60,Math.max(8,12*(headingView?.width??W)/W));
+      const vessel=Marinas.inspectTraffic(marina.traffic,x,y,padding),now=performance.now();
+      if(vessel&&lastTrafficTap?.target===vessel&&now-lastTrafficTap.time<700){
+        const angle=vessel.a+(Math.random()<.5?1:-1)*.45;
+        vessel.x+=Math.cos(angle)*8;vessel.y+=Math.sin(angle)*8;
+        vessel.a+=Math.random()<.5?-.18:.18;
+      }
+      lastTrafficTap=vessel?{target:vessel,time:now}:null;
       const boat=marina.inspectBoat(x,y,padding);
       showBoatInfo(boat);return;
     }
@@ -1984,6 +1991,9 @@
     const now=performance.now();
     if(target&&lastTrafficTap&&lastTrafficTap.target===target&&now-lastTrafficTap.time<500){
       lastTrafficTap=null;
+      const direction=target.a+(Math.random()<.5?-.45:.45);
+      const nx=target.x+Math.cos(direction)*8,ny=target.y+Math.sin(direction)*8;
+      if(clearWater(nx,ny,12)){target.x=nx;target.y=ny;target.a+=Math.random()<.5?-.18:.18;}
       const choice=Math.floor(Math.random()*3);
       if(choice===0||target.kind==='swimmer')target.wobbleUntil=target.age+3;
       else if(choice===1){target.roam=true;target.escape={angle:target.a+(Math.random()<.5?-1:1)*1.1,left:35};}
@@ -3232,8 +3242,8 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
     }
   }
   let zoomMode=0,cameraX=W/2,cameraY=H/2;
-  const walkingZoomWidths=[720,480,320,240];
-  let walkingZoom=1;
+  const walkingZoomWidths=[900,720,600,480,400,320,280,240];
+  let walkingZoom=3;
   const zoomButton=$('#zoom-button'),zoomFactor=1.8;
   const perspectiveButton=$('#perspective-button');
   let headingUp=false,headingView=null;
@@ -3283,7 +3293,7 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
     return {x:v.x+v.width/2+dx*cos+dy*sin,y:v.y+v.height/2-dx*sin+dy*cos};
   }
   function largeMap(){return !!(speedRun||marina?.width>W||marina?.height>H);}
-  function localZoomFactor(){return zoomMode===7?1.3:zoomMode>=3?zoomMode:zoomMode?zoomFactor:1;}
+  function localZoomFactor(){return zoomMode===7?1.3:zoomMode===8?2.5:zoomMode===9?3.5:zoomMode>=3?zoomMode:zoomMode?zoomFactor:1;}
   const overviewButton=$('#overview-button'),overviewMap=$('#overview-map');
   const overviewContext=overviewMap.getContext('2d');
   let overviewEnabled=false;
@@ -3492,7 +3502,7 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
     seaCamera.blur();
   };
   seaLight.onchange=()=>{seaDaylightTransition=null;seaLight.blur();};
-  const seaScales=[1,1.35,1.75,.7];
+  const seaScales=[1,1.15,1.35,1.55,1.75,2,.7,.85];
   zoomButton.addEventListener('click',()=>{
     if(inSeaView()){
       seaZoom=(seaZoom+1)%seaScales.length;
@@ -3503,15 +3513,15 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
       updateZoomButton();return;
     }
     if(!zoomExplained){
-      window.alert('Lupe: Die Ansicht folgt deinem Schiff. Weitere Tipps wechseln den Modus und vergrößern die Karte bis 3×, auf großen Karten bis 4×.');
+      window.alert('Lupe: Die Ansicht folgt deinem Schiff. Weitere Tipps wechseln zwischen mehreren Ansichten und Vergrößerungen.');
       zoomExplained=true;
       try{localStorage.setItem('hafen-taxi-zoom-explained','1');}catch{}
     }
     if(marina?.name==='Mallorca'){
-      const stages=[0,5,6,7,1,2,3,4];
+      const stages=[0,5,6,7,1,2,8,3,9,4];
       zoomMode=stages[(stages.indexOf(zoomMode)+1)%stages.length];
     }else{
-      const stages=speedRun?[0,1,7,2,3,4]:largeMap()?[0,7,1,2,3,4]:[0,7,1,2,3];
+      const stages=speedRun?[0,1,7,2,8,3,9,4]:[0,7,1,2,8,3,9,4];
       zoomMode=stages[(stages.indexOf(zoomMode)+1)%stages.length];
     }
     if(zoomMode===1||zoomMode>=3){cameraX=ship.x;cameraY=ship.y;}
@@ -3526,17 +3536,17 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
       zoomButton.setAttribute('aria-pressed',String(seaZoom!==0));return;
     }
     if(pedestrian){
-      const label=['Weite Fußgängeransicht','Normale Fußgängeransicht','Nahe Fußgängeransicht','Detailansicht zu Fuß'][walkingZoom];
+      const label=`Fußgängeransicht · ${walkingZoomWidths[walkingZoom]} Karteneinheiten breit`;
       zoomButton.setAttribute('aria-label',label);zoomButton.title=label;
       zoomButton.setAttribute('aria-pressed',String(walkingZoom!==0));
-      zoomButton.textContent=['🔍 Weit','🔍','🔍 +','🔍 ++'][walkingZoom];
+      zoomButton.textContent=`🔍 ${walkingZoom+1}/${walkingZoomWidths.length}`;
       updateOverviewButton();return;
     }
     const labels=speedRun?['Gesamte Strecke','75 % Zoom · folgt dem Boot','50 % Zoom · folgt dem Boot','3× Zoom','4× Zoom']:['Spielfeld vergrößern','Ausschnitt folgt dem Schiff','Ausschnitt bewegt sich am Rand','3× Zoom','4× Zoom'];
-    const label=zoomMode===5?'Mallorca · Inselübersicht':zoomMode===6?'Mallorca · weite Fahransicht':zoomMode===7?'Leichte Vergrößerung · folgt dem Schiff':labels[zoomMode];
+    const label=zoomMode===5?'Mallorca · Inselübersicht':zoomMode===6?'Mallorca · weite Fahransicht':zoomMode===7?'Leichte Vergrößerung · folgt dem Schiff':zoomMode===8?'2,5× Zoom':zoomMode===9?'3,5× Zoom':labels[zoomMode];
     zoomButton.setAttribute('aria-label',label);zoomButton.title=label;
     zoomButton.setAttribute('aria-pressed',String(zoomMode!==0));
-    zoomButton.textContent=zoomMode===5?'🔍 Insel':zoomMode===6?'🔍 Weit':zoomMode===7?'🔍 +':speedRun?['🔍','🔍 75 %','🔍 50 %','🔍³','🔍⁴'][zoomMode]:zoomMode>1?'🔍'+['','', '²','³','⁴'][zoomMode]:'🔍';
+    zoomButton.textContent=zoomMode===8?'🔍 2,5×':zoomMode===9?'🔍 3,5×':zoomMode===5?'🔍 Insel':zoomMode===6?'🔍 Weit':zoomMode===7?'🔍 +':speedRun?['🔍','🔍 75 %','🔍 50 %','🔍³','🔍⁴'][zoomMode]:zoomMode>1?'🔍'+['','', '²','³','⁴'][zoomMode]:'🔍';
     updateOverviewButton();
   }
   function updateCamera(){
@@ -3630,7 +3640,7 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
     const length=speedRun?.type.length??marina?.speedboat?.length??marina?.originalLength??marina?.type[3]??(level().n>=7?120:level().n>=3?112:78);
     Luxury.updatePitch(ship,length,normalTopSpeed(),anim*.001,speedRun?.waveAt(ship.x,ship.y)??ship.roll??0);
     if(speedRun){
-      const factor=zoomMode===1?.75:zoomMode===2?.5:zoomMode===7?.625:zoomMode>=3?zoomMode:1;
+      const factor=zoomMode===1?.75:zoomMode===2?.5:zoomMode===7?.625:zoomMode===8?2.5:zoomMode===9?3.5:zoomMode>=3?zoomMode:1;
       const width=zoomMode?W/factor:speedRun.route.width,height=zoomMode?H/factor:speedRun.route.height;
       if(zoomMode){cameraX=ship.x;cameraY=ship.y;}
       const x=zoomMode?Speedboats.clamp(cameraX-width/2,0,speedRun.route.width-width):0;
@@ -3655,7 +3665,7 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
       if(marina.name!=='Mallorca'&&!marina.practice)drawClassicWater();
       const islandOverview=marina.name==='Mallorca'&&zoomMode===5;
       const wideFollow=marina.name==='Mallorca'&&zoomMode===6;
-      const magnification=pedestrian?marina.width/walkingZoomWidths[walkingZoom]:islandOverview?marina.width/2880:wideFollow?marina.width/1680:zoomMode===7?(marina.name==='Mallorca'?marina.width/1200:1.3):zoomMode>=3?(largeMap()?(marina.zoom??zoomFactor)*zoomMode:zoomMode):zoomMode?(marina.zoom??zoomFactor):1;
+      const magnification=pedestrian?marina.width/walkingZoomWidths[walkingZoom]:islandOverview?marina.width/2880:wideFollow?marina.width/1680:zoomMode===7?(marina.name==='Mallorca'?marina.width/1200:1.3):zoomMode>=3?(largeMap()?(marina.zoom??zoomFactor)*localZoomFactor():localZoomFactor()):zoomMode?(marina.zoom??zoomFactor):1;
       const viewW=marina.width/magnification,viewH=marina.height/magnification;
       if(zoomMode===1||zoomMode>=3){cameraX=ship.x;cameraY=ship.y;}
       if(zoomMode===2){
@@ -3691,7 +3701,7 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
       if(useHeading)MapEdges.boundary(ctx,view,marina.width,marina.height);
       Daylight.shade(ctx,view,lightCycle);
       marina.drawLighting?.(ctx,time,lightCycle,islandOverview||!zoomMode);
-      for(const boat of marina.traffic)Daylight.boat(ctx,boat,boat.drawType?.[3]??boat.type?.[3]??boat.speedboat?.length??45,lightCycle);
+      for(const boat of marina.traffic)Daylight.boat(ctx,boat,boat.drawType?.[3]??boat.type?.[3]??boat.speedboat?.length??45,lightCycle,marina.name==='Mallorca'?!boat.route:!!marina.available?.(boat));
       Daylight.boat(ctx,ship,marina.type[3],lightCycle);
       ctx.restore();
       drawOverview(view,marina.width,marina.height);
