@@ -138,7 +138,11 @@ const Marinas=(()=>{
     c.save();c.translate(b.x,b.y);c.rotate(b.a);
     c.scale(length/100,length/100);
     Luxury.pitchShadow(c,b,50,liner?10:yacht?13:17);Luxury.pitchHull(c,b,50);
-    if(type[7]){Luxury.draw(c,type);c.restore();return;}
+    if(type[7]){
+      Luxury.draw(c,type);
+      Luxury.deckDetails(c,type,type[7].beam);
+      c.restore();return;
+    }
     const w=liner?10:yacht?13:17;
     const box=(x,y,width,height,fill,r=0)=>{
       c.fillStyle=fill;c.beginPath();c.roundRect(x,y,width,height,r);c.fill();
@@ -257,7 +261,9 @@ const Marinas=(()=>{
         box(-33,side*12-1.6,15,3.2,'#30434c',1);box(-32,side*12-1,12,1.9,'#a1aca2',.6);
       }
     }
-    disc(38,0,1.5,'#657985');c.restore();
+    disc(38,0,1.5,'#657985');
+    Luxury.deckDetails(c,type,w);
+    c.restore();
   }
   function hullFor(model){
     if(model[7])return Luxury.hull(model);

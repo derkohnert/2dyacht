@@ -185,7 +185,110 @@ const Luxury=(()=>{
     c.restore();
   }
   let visibleBounds=null;
-  function setView(view){
+  let deckLevel=0;
+  const detailLayers=new Map();
+  // Same 100-unit deck coordinates as the hulls. Cache the fine hardware
+  // separately so an image-backed deck can finish loading at any time.
+  function deckDetails(c,type,beam){
+    if(!deckLevel||!type[6])return;
+    const id=type[0],key=id+'-'+deckLevel;
+    if(!detailLayers.has(key)){
+      const tile=document.createElement('canvas');
+      tile.width=800;tile.height=288;
+      const paint=tile.getContext('2d');
+      paint.scale(8,8);paint.translate(50,18);
+      fittings(paint,id,beam,deckLevel);
+      detailLayers.set(key,tile);
+    }
+    c.drawImage(detailLayers.get(key),-50,-18,100,36);
+  }
+  function fittings(c,id,beam,level){
+    const steel='#a7bfca',shadow='#132c40ad',cream='#fff5db';
+    const line=(points,width,color)=>{
+      c.strokeStyle=color;c.lineWidth=width;c.beginPath();
+      for(const [x,y] of points)c.lineTo(x,y);
+      c.stroke();
+    };
+    const panel=(x,y,w,h,color,r=.25)=>{
+      c.fillStyle=color;c.beginPath();c.roundRect(x,y,w,h,r);c.fill();
+    };
+    const dome=(x,y,r)=>{
+      const shine=c.createRadialGradient(x-.32*r,y-.38*r,.06*r,x,y,r);
+      shine.addColorStop(0,'white');shine.addColorStop(.58,'#dae5e7');shine.addColorStop(1,'#577182');
+      c.fillStyle=shine;c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fill();
+    };
+    const tender=id==='riva'||id==='wally'||id==='hawk55';
+    const liner=id==='cruise'||id==='liner'||id==='ferry';
+    const sport=id==='pershing'||id==='pred65';
+    c.lineJoin=c.lineCap='round';
+    for(const side of [-1,1]){
+      c.save();c.scale(1,side);
+      // Raised rail, shadow, mooring cleats and teak swim steps.
+      const rail=[[-39,beam*.81],[-25,beam*.91],[4,beam*.89],[18,beam*.77],[30,beam*.55],[40,beam*.29],[47,.4]];
+      line(rail,.68,shadow);line(rail,.29,'#eefaff');
+      for(const [x,y] of rail.slice(1,-1)){
+        panel(x-1.25,y-1.55,2.6,.9,shadow);
+        panel(x-1.35,y-1.68,2.6,.43,steel);
+        if(level===3)dome(x,y,.42);
+      }
+      for(let j=0;j<5;j++){
+        const x=-43+j*1.12,y=beam*.57;
+        panel(x,y,.94,2.35,'#825336');
+        panel(x,y,.67,2.2,'#efc791');
+      }
+      if(sport){
+        const wing=new Path2D('M-34 7.3 L-20 8.6 L9 8.1 L-14 10 L-24 9.5Z');
+        c.fillStyle=id==='pershing'?'#9caebe':'#f6f7ed';c.fill(wing);
+        line([[-30,7.8],[-19,8.9],[3,8.45]],.36,'white');
+      }
+      if(level>=2){
+        for(let i=1;i<rail.length;i++){
+          const [x,y]=rail[i-1],[u,v]=rail[i];
+          for(let j=0;j<1;j+=.25)line([[x+(u-x)*j,y+(v-y)*j],[x+(u-x)*j-.36,y+(v-y)*j-.65]],.26,steel);
+        }
+        panel(9,beam*.77,1.8,.74,side===1?'#23ab86':'#d34837');
+      }
+      c.restore();
+    }
+    if(!liner&&!tender&&id!=='aurora'){
+      for(const y of [-5.3,.16]){
+        panel(23,y,9.3,5.1,'#846d58',.85);
+        panel(23.2,y+.1,8.8,4.64,cream,.8);
+        panel(23.5,y+.35,1.9,4.1,'#dacbb4',.55);
+        if(level>=2)for(let j=0;j<3;j++)panel(26,y+1+j*1.28,5.5,.16,'#c9bba5');
+      }
+    }
+    if(liner){
+      for(const side of [-1,1])for(let x=-35;x<26;x+=5){
+        panel(x,side*beam*.74-1,3.8,2,'#dd692d',.8);
+        panel(x+.4,side*beam*.74-.68,2.9,1.2,cream,.5);
+      }
+    }else if(tender){
+      const x=id==='riva'?1:-8;
+      panel(x,-7,2.1,14,'#163040');
+      for(const y of [-5,0,5])panel(x+.3,y-1.35,1.4,2.7,'#65c5d6');
+      c.strokeStyle=steel;c.lineWidth=.42;c.beginPath();c.arc(x-1.4,4,1.5,0,Math.PI*2);c.stroke();
+    }else{
+      const mast=sport?-17:-5;
+      panel(mast-1,-6,2,12,shadow);
+      panel(mast-.8,-5.8,1.28,11.6,steel);
+      for(const y of [-4.6,4.6])dome(mast,y,1.5);
+      dome(mast,0,1.12);
+      if(level>=2){
+        panel(mast-1.8,-.4,3.6,.75,'white');
+        for(const y of [-3,3])line([[mast,y],[mast-5,y+.55]],.28,shadow);
+      }
+    }
+    if(level===3){
+      // Windlass, paired fairleads and individual chain links.
+      panel(36,-1.45,6,2.9,shadow,.8);
+      dome(37.4,0,1.16);
+      for(let j=0;j<8;j++)panel(39+j*.82,-.27,.59,.54,j%2?steel:cream);
+      for(const side of [-1,1])dome(38,side*2.15,.54);
+    }
+  }
+  function setView(view,detail=0){
+    deckLevel=detail;
     if(!view){visibleBounds=null;return;}
     const a=view.angle??0,cos=Math.abs(Math.cos(a)),sin=Math.abs(Math.sin(a));
     const w=cos*view.width+sin*view.height,h=sin*view.width+cos*view.height;
@@ -512,5 +615,5 @@ const Luxury=(()=>{
     const step=Math.min(distance,v.motionSpeed*dt);
     return {x:v.x+Math.cos(bearing)*step,y:v.y+Math.sin(bearing)*step,reached:distance<=step+.001};
   }
-  return {roundedRoute,steerTraffic,models,hull,draw,whenReady,update,water,bowWave,rock,foam,updatePitch,pitchShadow,pitchHull,setView,visible,visibleSegment};
+  return {deckDetails,roundedRoute,steerTraffic,models,hull,draw,whenReady,update,water,bowWave,rock,foam,updatePitch,pitchShadow,pitchHull,setView,visible,visibleSegment};
 })();

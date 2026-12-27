@@ -314,6 +314,7 @@
   }
   // Idle and full-load firing frequencies, response time and engine family.
   const motorProfiles={
+    mini:[83,292,.1,'outboard'],skiff:[35,119,.3,'diesel'],classic:[57,203,.17,'sport'],
     taxi:[42,132,.21,'diesel'],tug:[29,83,.39,'heavy'],ferry:[34,107,.36,'heavy'],
     liner:[27,88,.43,'heavy'],cruise:[24,70,.55,'heavy'],aurora:[30,97,.47,'heavy'],
     launch:[112,440,.17,'electric'],sail:[37,103,.29,'diesel'],rib:[65,263,.12,'outboard'],
@@ -333,6 +334,7 @@
   const motorWaves=new Map();
   function motorId(type){
     if(Array.isArray(type))return type[0];
+    if(type?.yacht)return type.yacht;
     if(type?.jet)return 'ski';
     if(type?.armed)return type.armed==='assault'?'patrol':type.armed;
     if(type?.offshore)return 'offshore';
@@ -356,15 +358,18 @@
     const noise=audio.createBufferSource(),filter=audio.createBiquadFilter(),wash=audio.createGain();
     noise.buffer=waves;noise.loop=true;filter.type='bandpass';filter.Q.value=.65;
     noise.connect(filter).connect(wash).connect(output);
+    primary.frequency.value=profile[0];
+    secondary.frequency.value=profile[0];
+    wash.gain.value=0;
     primary.start();secondary.start();noise.start(0,Math.random()*1.9);
     return {id,profile,primary,secondary,resonance,filter,wash,noise,
       stop(){primary.stop();secondary.stop();noise.stop();resonance.disconnect();wash.disconnect();}};
   }
-  function tuneMotor(motor,rpm,load,now,reverse=false){
+  function tuneMotor(motor,rpm,load,now,reverse=false,rotation=1){
     const [idle,full,response,family]=motor.profile;
     const electric=family==='electric',heavy=family==='heavy';
     const flutter=(electric?.002:.011)*(Math.sin(now*13.7)+.4*Math.sin(now*31.1));
-    const frequency=(idle+(full-idle)*rpm)*(1+flutter);
+    const frequency=(idle+(full-idle)*rpm)*(1+flutter)*rotation;
     motor.primary.frequency.setTargetAtTime(frequency,now,response);
     const ratio=electric?2.02:family==='turbine'?1.994:heavy?.504:1.012;
     motor.secondary.frequency.setTargetAtTime(frequency*ratio,now,response*1.14);
@@ -558,6 +563,64 @@
     console.error('Audio-Wiedergabe unterbrochen:',error);
     message('Ton nicht verfügbar. Die Fahrt läuft weiter.',4000);
   }
+  // Cranking, gearbox engagement and the last uneven exhaust pulses share
+  // the engine bus so that a pause or a boat change also fades these sounds.
+  function motorTransition(state,starting){
+    const [idle,,response,family]=state.motor.profile;
+    const bus=state.effects;
+    const duration=.13+response*1.35;
+    if(family==='electric'||family==='turbine'){
+      spray(starting?1450:810,duration,.032,0,bus);
+      return;
+    }
+    const pulses=starting?Math.round(2+response*7):3;
+    const weight=family==='heavy'?1.25:family==='outboard'?.65:1;
+    for(let i=0;i<pulses;i++){
+      const p=i/(pulses-1);
+      const delay=duration*(starting?p*(1.35-.55*p):p*(.52+.48*p));
+      const force=weight*(starting?.42+.58*p:1-.77*p);
+      voice(idle*(starting?1.1+p:1.75-p*.6),.075+response*.26,'sine',.023*force,idle*.79,delay,bus);
+      spray(idle*13,.08+response*.22,.065*force,delay,bus);
+    }
+    spray(starting?1800:940,duration,.045,0,bus);
+  }
+  function driveMotor(state,now,speed,load){
+    const [idle,,response,family]=state.motor.profile;
+    const demand=Math.max(ship.propellerDrive??ship.thrust,Math.abs(ship.sideJet),Math.abs(ship.bowJet),Math.abs(ship.sternJet));
+    const engaged=!ship.anchor&&demand>(state.engaged?.015:.045);
+    const dt=Math.min(.1,now-state.last);
+    state.last=now;
+    if(engaged){
+      state.idleTime=0;
+      if(!state.running){
+        state.started=now;
+        state.running=true;
+        motorTransition(state,true);
+      }
+      if(!state.engaged&&now-state.shifted>.32){
+        state.shifted=now;
+        const delay=Math.max(0,state.started+response-now);
+        if(family!=='electric')voice(idle*2.7,.15,'sine',.014,idle,delay,state.effects);
+        spray(970,.35+response,.09,delay,state.effects);
+      }
+    }else if(state.running){
+      if(state.engaged)spray(610,.45+response,.075,0,state.effects);
+      state.idleTime+=dt;
+      if(ship.anchor||(speed<.045&&state.idleTime>.65+response*2)){
+        state.running=false;
+        state.stopped=now;
+        motorTransition(state,false);
+      }
+    }
+    state.engaged=engaged;
+    const spinUp=Math.min(1,(now-state.started)/(.12+response*1.6));
+    const rotation=state.running?.38+.62*spinUp:Math.exp(-(now-state.stopped)/response);
+    const surge=engaged?.18*Math.exp(-(now-state.shifted)/(.18+response)):0;
+    const rpm=Math.min(1.36,.42*speed+.58*load+surge+(ship.turboing?.13:0));
+    tuneMotor(state.motor,rpm,load,now,ship.v<-.05,rotation);
+    const volume=(.009+.031*load+.012*speed+surge*.045+(ship.turboing?.012:0))*(family==='electric'?.48:1);
+    state.gain.gain.setTargetAtTime(state.running?volume*spinUp:0,now,state.running?.065:response*.48);
+  }
   function updateEngineSound(){
     nightSounds();
     vehicleSounds();
@@ -566,26 +629,32 @@
     const now=audio.currentTime;
     const active=soundOn&&mode==='playing'&&!guide.open&&!transition&&!boarding&&!pedestrian&&!document.hidden;
     if(!active){
-      engine?.gain.gain.setTargetAtTime(0,now,.035);
+      if(engine){
+        engine.gain.gain.setTargetAtTime(0,now,.035);
+        engine.effects.gain.setTargetAtTime(0,now,.025);
+        engine.last=now;
+      }
       return;
     }
     const type=speedRun?.type??marina?.speedboat??marina?.type;
     const id=type?motorId(type):ship.sport?'sport':level().n>=7?'patrol':level().n>=3?'ferry':'taxi';
-    if(engine?.motor.id!==id){
+    if(engine?.motor.id!==id||engine.owner!==ship){
       const previous=engine;
       if(previous){
         previous.gain.gain.setTargetAtTime(0,now,.025);
-        setTimeout(()=>{previous.motor.stop();previous.gain.disconnect();},200);
+        previous.effects.gain.setTargetAtTime(0,now,.025);
+        setTimeout(()=>{previous.motor.stop();previous.gain.disconnect();previous.effects.disconnect();},200);
       }
       const gain=audio.createGain();gain.gain.value=0;gain.connect(audio.destination);
-      engine={gain,motor:createMotor(id,gain)};
+      const effects=audio.createGain();
+      effects.connect(audio.destination);
+      engine={owner:ship,gain,effects,motor:createMotor(id,gain),last:now,
+        running:false,engaged:false,started:-10,shifted:-10,stopped:-10,idleTime:0};
     }
     const speed=Math.min(1.5,Math.abs(ship.v)/normalTopSpeed());
     const load=Math.min(1,ship.thrust+.45*Math.abs(ship.sideJet)+.35*Math.abs(ship.bowJet));
-    const rpm=Math.min(1.36,.62*speed+.38*load+(ship.turboing?.13:0));
-    tuneMotor(engine.motor,rpm,load,now,ship.v<-.05);
-    const volume=(.009+.031*load+.012*speed+(ship.turboing?.012:0))*(id==='launch'?.48:1);
-    engine.gain.gain.setTargetAtTime(volume,now,.085);
+    engine.effects.gain.setTargetAtTime(1,now,.02);
+    driveMotor(engine,now,speed,load);
   }
 
   // Three original instrumental arrangements, each with a complete eight-bar phrase.
@@ -3407,6 +3476,10 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
     return {x:v.x+v.width/2+dx*cos+dy*sin,y:v.y+v.height/2-dx*sin+dy*cos};
   }
   function largeMap(){return !!(speedRun||marina?.width>W||marina?.height>H);}
+  function deckDetailLevel(){
+    if(pedestrian)return Math.max(0,walkingZoom-walkingZoomWidths.length+4);
+    return [3,9,4].indexOf(zoomMode)+1;
+  }
   function localZoomFactor(){return zoomMode===7?1.3:zoomMode===8?2.5:zoomMode===9?3.5:zoomMode>=3?zoomMode:zoomMode?zoomFactor:1;}
   const overviewButton=$('#overview-button'),overviewMap=$('#overview-map');
   const overviewContext=overviewMap.getContext('2d');
@@ -3829,7 +3902,7 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
       const y=zoomMode?Speedboats.clamp(cameraY-height/2,0,speedRun.route.height-height):0;
       const view=headingUp?rotatedView(width,height):{x,y,width,height};
       headingView=view;
-      Luxury.setView(view);
+      Luxury.setView(view,deckDetailLevel());
       if(inSeaView()&&seaRenderer&&mode==='playing'){
         let fade;
         if(seaDaylightTransition){
@@ -3860,7 +3933,7 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
       const useHeading=!pedestrian&&headingUp&&!islandOverview;
       const view=useHeading?rotatedView(viewW,viewH):{x:left,y:top,width:viewW,height:viewH};
       headingView=view;
-      Luxury.setView(view);
+      Luxury.setView(view,deckDetailLevel());
       if(useHeading){
         applyHeadingTransform(ctx,view);
         MapEdges.outside(ctx,view,marina.width,marina.height,marina.exterior);
