@@ -61,7 +61,7 @@ function panorama(light){
 const common=`
   uniform sampler2D sky,sky2;
   uniform float skyMix;
-  uniform float t, sunHeight;
+  uniform float t, sunHeight, seaState;
   uniform vec2 offset, bow;
   varying vec3 pos;
   vec3 horizon(vec3 d){
@@ -72,10 +72,10 @@ const common=`
 const waves=`
   float wave(vec2 p){
     float swell=smoothstep(.22,.91,sin(dot(p,vec2(.019,.011))-t*.21));
-    return swell*.28*sin(dot(p,vec2(.23,.14))-t*1.28)+.106*sin(dot(p,vec2(.51,.28))-t*1.65)
+    return seaState*(swell*.28*sin(dot(p,vec2(.23,.14))-t*1.28)+.106*sin(dot(p,vec2(.51,.28))-t*1.65)
       +.064*sin(dot(p,vec2(-.34,.83))-t*1.91)
       +.035*sin(dot(p,vec2(1.68,-.46))+t*2.35)
-      +.016*sin(dot(p,vec2(.91,2.4))-t*3.1);
+      +.016*sin(dot(p,vec2(.91,2.4))-t*3.1));
   }
 `;
 const surface=`
@@ -170,7 +170,7 @@ export function createSea(){
   const skies=[],models=new Map();
   const path=Array.from({length:16},()=>new T.Vector2());
   const uniforms={};
-  for(const name of ['t','offset','bow','sky','sunHeight','deep','speed','beam','drive','path','sky2','skyMix','boatLight','lightRange','lampOrigin','lampDir'])uniforms[name]={value:null};
+  for(const name of ['t','seaState','offset','bow','sky','sunHeight','deep','speed','beam','drive','path','sky2','skyMix','boatLight','lightRange','lampOrigin','lampDir'])uniforms[name]={value:null};
   uniforms.path.value=path;
   const dome=new T.Mesh(new T.SphereGeometry(800,48,32),new T.ShaderMaterial({
     uniforms,side:T.BackSide,depthWrite:false,vertexShader:common+`
@@ -260,7 +260,8 @@ export function createSea(){
     const boatLight=ship.anchor?0:T.MathUtils.clamp((darkness-.30)/.18,0,1);
     lamps.visible=darkness>.08;
     front.visible=boatLight>.005;
-    const settings={t,offset,bow,sky:(skies[light]??=panorama(light)),sky2:(skies[next]??=panorama(next)),skyMix:mix,deep,speed,drive,boatLight,lightRange:25*type.length/70,beam:type.width*scale*.5,sunHeight:T.MathUtils.lerp([.39,.097,.22][light],[.39,.097,.22][next],mix)};
+    const seaState=run.difficulty===2?1.8:1;
+    const settings={t,seaState,offset,bow,sky:(skies[light]??=panorama(light)),sky2:(skies[next]??=panorama(next)),skyMix:mix,deep,speed,drive,boatLight,lightRange:25*type.length/70,beam:type.width*scale*.5,sunHeight:T.MathUtils.lerp([.39,.097,.22][light],[.39,.097,.22][next],mix)};
     for(const name in settings)uniforms[name].value=settings[name];
     ambient.intensity=T.MathUtils.lerp([1.94,1.42,.84][light],[1.94,1.42,.84][next],mix);key.intensity=T.MathUtils.lerp([2.1,1.85,.76][light],[2.1,1.85,.76][next],mix);
     key.color.set([0xfffaf3,0xffc284,0x9dbcff][light]).lerp(new T.Color([0xfffaf3,0xffc284,0x9dbcff][next]),mix);key.position.set(6,5,-3);
@@ -274,7 +275,7 @@ export function createSea(){
     const wave=(d)=>{
       const u=offset.x+d*cs,v=offset.y+d*sn;
       const swell=T.MathUtils.smoothstep(Math.sin(.019*u+.011*v-t*.21),.22,.91);
-      return swell*.28*Math.sin(.23*u+.14*v-t*1.28)+.016*Math.sin(.91*u+2.4*v-t*3.1)+.106*Math.sin(.51*u+.28*v-t*1.65)+.064*Math.sin(-.34*u+.83*v-t*1.91)+.035*Math.sin(1.68*u-.46*v+t*2.35);
+      return seaState*(swell*.28*Math.sin(.23*u+.14*v-t*1.28)+.016*Math.sin(.91*u+2.4*v-t*3.1)+.106*Math.sin(.51*u+.28*v-t*1.65)+.064*Math.sin(-.34*u+.83*v-t*1.91)+.035*Math.sin(1.68*u-.46*v+t*2.35));
     };
     bank+=(Math.max(-1,Math.min(1,ship.turn||0))*speed-bank)*dt*5;
     const rise=ship.pitchRise??0,impact=ship.bowImpact??0;

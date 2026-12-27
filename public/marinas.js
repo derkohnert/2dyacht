@@ -61,7 +61,35 @@ const Marinas=(()=>{
     aurora:[72,'2 Diesel · Wellen',20,1300],patrol:[24,'2 Diesel · Wellen',28,55],assault:[29,'2 Diesel · Wellen',32,85],
     sport:[8.5,'2 Außenborder',32,3.5],offshore:[12,'2 Sportmotoren',48,7],glider:[13,'2 Antriebe · Tragflügel',52,8]
   };
-  function dataFor(type){return specs[Array.isArray(type)?type[0]:type.yacht??type.armed??(type.glider?'glider':type.offshore?'offshore':'sport')];}
+  function dataFor(type){if(type.jet)return [3.3,'Wasserstrahl',40,.35,false];return specs[Array.isArray(type)?type[0]:type.yacht??type.armed??(type.glider?'glider':type.offshore?'offshore':'sport')]??specs.sport;}
+  const catalogPrices={taxi:420000,rib:85000,launch:125000,tug:1800000,sail:580000,ferry:2500000,yacht:3100000,liner:24000000,riva:650000,ocean:8500000,grande:16000000,cruise:1850000000,sun100:11000000,pred65:2800000,hawk55:1550000,pershing:6400000,princess:1300000,wally:1250000,aurora:78000000,patrol:6500000,assault:12000000,mini:16000,skiff:65000,classic:38000,sport:115000,offshore:290000,glider:380000,jet:18000,tow:145000};
+  function catalogId(type){return Array.isArray(type)?type[0]:type.yacht??(type.jet?'jet':type.tow?'tow':type.armed??(type.glider?'glider':type.offshore?'offshore':'sport'));}
+  function catalogPrice(type){return new Intl.NumberFormat('de-DE',{style:'currency',currency:'EUR',maximumFractionDigits:0}).format(catalogPrices[catalogId(type)]??115000);}
+  function catalogDetails(container,type,locked=false){
+    const name=type.name??type[1],category=type.category??type[2]??'Wassersport';
+    const header=document.createElement('div');header.className='catalog-detail-header';
+    const heading=document.createElement('strong');heading.textContent=name;
+    const info=document.createElement('button');info.type='button';info.className='catalog-info';info.textContent='ⓘ';info.setAttribute('aria-label','Katalogdetails zu '+name);info.setAttribute('aria-expanded','false');
+    header.append(heading,info);
+    const price=document.createElement('p');price.className='catalog-price';price.textContent='≈ '+catalogPrice(type)+' · fiktiver Kaufpreis';
+    const more=document.createElement('div');more.className='catalog-more';more.hidden=true;
+    const [length,drive,knots,mass,real]=dataFor(type),handling=Array.isArray(type)?type[4]:type.turn;
+    const entries=[['Bootsklasse',category],['Antrieb',drive],['Höchsttempo',Math.round(knots*1.852)+' km/h'],['Fahrverhalten',handling>=1.3?'Wendig und direkt':handling>=1?'Ausgewogen':'Ruhig, größerer Wendekreis'],['Einsatz',length<12?'Tagesausflüge und Hafenmanöver':length<30?'Küstenfahrten und längere Ausflüge':'Große Fahrten und vorausschauende Hafenmanöver'],['Preisgrundlage','Gerundeter Spielwert, orientiert an neueren vergleichbaren Schiffen.'],['Verfügbarkeit',locked?'Im Spiel freischaltbar':'Fahrbereit']];
+    const list=document.createElement('dl');for(const [key,value] of entries){const term=document.createElement('dt'),description=document.createElement('dd');term.textContent=key;description.textContent=value;list.append(term,description);}more.append(list);
+    info.onclick=()=>{more.hidden=!more.hidden;info.setAttribute('aria-expanded',String(!more.hidden));};
+    container.replaceChildren(header,specPanel(type),price,more);
+  }
+  function catalogCard(type,selected,locked,action){
+    const button=document.createElement('button');button.type='button';button.className='catalog-card';button.setAttribute('aria-pressed',String(selected));
+    const preview=document.createElement('canvas');preview.width=192;preview.height=84;
+    const c=preview.getContext('2d'),length=type.length??type[3],ratio=Math.min(2.6,168/length);
+    const paint=()=>{c.clearRect(0,0,192,84);c.save();c.translate(96,42);c.scale(ratio,ratio);if(Array.isArray(type))boat(c,{x:0,y:0,a:0},type);else Speedboats.drawBoat(c,{x:0,y:0,a:0},type);c.restore();};
+    paint();if(Array.isArray(type))Luxury.whenReady(type,paint);
+    const name=document.createElement('strong');name.textContent=type.name??type[1];
+    const meta=document.createElement('small');meta.textContent=(type.category??type[2]??'Wassersport')+' · '+dataFor(type)[0]+' m';
+    const cost=document.createElement('small');cost.className='catalog-card-price';cost.textContent=(locked?'🔒  ':'')+'≈ '+catalogPrice(type);
+    button.append(preview,name,meta,cost);button.onclick=action;return button;
+  }
   function specPanel(type){
     const [length,drive,knots,mass,real]=dataFor(type),fmt=n=>n.toLocaleString('de-DE',{maximumFractionDigits:2});
     const info=document.createElement('span');info.className='boat-specs';
@@ -426,7 +454,7 @@ const Marinas=(()=>{
         }
         if(!vessel)return;
         vessel.visit?.depart();
-        lane.moving={vessel,steps:Luxury.roundedRoute([[vessel.x,vessel.y],...course(lane,vessel.slot)],12).slice(1)};
+        lane.moving={vessel,steps:Luxury.roundedRoute([[vessel.x,vessel.y],...course(lane,vessel.slot)],28).slice(1)};
       }
       if(!lane.moving)return;
       const moving=lane.moving,v=moving.vessel,[x,y]=moving.steps[0],dx=x-v.x,dy=y-v.y;
@@ -456,10 +484,10 @@ const Marinas=(()=>{
       // Some captains stop slightly short and adjust before the final approach.
       if(Math.random()<.42){
         const {x,y,a}=v.slot;
-        steps.push([x,y+Math.sin(a)*9],[x,y+Math.sin(a)*17]);
+        steps.push([x+(lane.cycle%2?1:-1)*4,y+Math.sin(a)*23],[x,y+Math.sin(a)*13]);
       }
       steps.push([v.slot.x,v.slot.y]);
-      lane.moving={vessel:v,inbound:true,steps:Luxury.roundedRoute([[v.x,v.y],...steps],10).slice(1)};
+      lane.moving={vessel:v,inbound:true,steps:Luxury.roundedRoute([[v.x,v.y],...steps],24).slice(1)};
     }
     let activeRow=0;
     // The demonstration reserves the fairway. Traffic resumes at handover.
@@ -499,7 +527,11 @@ const Marinas=(()=>{
       ship.v=ship.sway=ship.thrust=0;
       bursts.push({x:ship.x,y:ship.y,age:0});
       previous=goal;departing=false;visits++;
-      if(!parking)carrying=!carrying;
+      if(!parking){
+        carrying=!carrying;
+        ship.passengerTransfer={x:goal.x,y:goal.edge+(goal.row?12:-12),loading:carrying,elapsed:0,duration:2.4,count:2};
+        ship.deckPassengers=carrying?2:0;
+      }
       goal=targets[(visits*3)%targets.length];
       if(parking)reward();
       return (parking?'Eingeparkt · +5 Münzen':carrying?'Gäste an Bord':'Gäste ausgestiegen')+' · Weiter zu '+goal.label;
@@ -828,34 +860,16 @@ const Marinas=(()=>{
         :'Am Ziel langsam anhalten und „Anlegen“ drücken. Jede Abfahrt bringt eine Münze.';
       showInertia(dialog,fleet[selected][3]);
       grid.replaceChildren();
+      const locked=!sport&&!unlocked(fleet[selected],state);
+      catalogDetails(dialog.querySelector('.catalog-selection'),sport??fleet[selected],locked);
+      dialog.querySelector('#sail').disabled=locked;
       if(ports[port][3]==='palma')for(const entry of sports){
-        const button=document.createElement('button'),preview=document.createElement('canvas');
-        preview.width=120;preview.height=44;
-        Speedboats.drawBoat(preview.getContext('2d'),{x:60,y:22,a:0},entry);
-        button.setAttribute('aria-pressed',String(sport===entry));
-        const detail=document.createElement('small');
-        detail.textContent=entry.skier?'Vorwärts starten · seitlich pendeln':entry.tow?'Selbst fahren · nach Sturz stoppen':'Wassersport';
-        button.append(preview,entry.name,detail);
-        button.onclick=()=>{sport=entry;populate();};
-        grid.append(button);
+        grid.append(catalogCard(entry,sport===entry,false,()=>{sport=entry;populate();}));
       }
-      orderedFleet().forEach(type=>{
+      for(const type of orderedFleet()){
         const i=fleet.indexOf(type);
-        const [id,name,category,,agility,,level]=type;
-        const button=document.createElement('button'),preview=document.createElement('canvas');
-        preview.width=192;preview.height=76;
-        const c=preview.getContext('2d');
-        c.translate(96,38);const ratio=Math.min(2.6,176/type[3]);c.scale(ratio,ratio);
-        const paint=()=>boat(c,{x:0,y:0,a:0},type);
-        paint();Luxury.whenReady(type,paint);
-        button.disabled=!unlocked(type,state);
-        button.setAttribute('aria-pressed',String(!sport&&i===selected));
-        const detail=document.createElement('small');
-        detail.textContent=category+' · '+(button.disabled?'🔒 '+(level==='Premium'?level:'Level '+level)+(state.prices?.[id]?' / '+state.prices[id]+' Münzen':''):agility>1.3?'sehr wendig':agility>=1?'wendig':'träge');
-        const row=document.createElement('span');row.className='boat-spec-row';row.append(preview,specPanel(type));button.append(row,name,detail);
-        button.onclick=()=>{sport=null;selected=i;populate();};
-        grid.append(button);
-      });
+        grid.append(catalogCard(type,!sport&&i===selected,!unlocked(type,state),()=>{sport=null;selected=i;populate();}));
+      }
     }
     const status=dialog.querySelector(':scope > output');
     async function refresh(){
@@ -867,6 +881,7 @@ const Marinas=(()=>{
       }catch(e){status.textContent=e instanceof SyntaxError?'Flottenserver offline':e.message;}
     }
     dialog.querySelector('#sail').onclick=()=>{
+      if(!sport&&!unlocked(fleet[selected],state))return;
       dialog.close();parent.close();
       const auto=port===demoPort&&window.confirm('Endlose Hafen-Demo starten? Münzen gibt es ab der Übernahme. OK = Demo · Abbrechen = selbst fahren');
       onStart({port,auto,difficulty:dialog.querySelector('#port-density').selectedIndex,speedboat:sport,type:sport?['speed',sport.name,'Wassersport',sport.length,sport.turn,sport.color]:fleet[selected],parking:dialog.querySelector('select').value==='park'});
@@ -888,5 +903,5 @@ const Marinas=(()=>{
     });
     window.addEventListener('captain-balance',()=>{if(dialog.open)updateShop(null);});
   }
-  return {islandPort,localBoats,create,choose,orderedFleet,dataFor,specPanel,showInertia,inertia,api,fleet,firework,boat,hullFor,unlocked,renderShop,inspectTraffic};
+  return {catalogDetails,catalogCard,islandPort,portCount:ports.length,localBoats,create,choose,orderedFleet,dataFor,specPanel,showInertia,inertia,api,fleet,firework,boat,hullFor,unlocked,renderShop,inspectTraffic};
 })();

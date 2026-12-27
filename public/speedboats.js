@@ -377,7 +377,7 @@ const Speedboats=(()=>{
           c.fillStyle=color;c.beginPath();c.arc(...point,route.width*.012,0,Math.PI*2);c.fill();
         }
       },
-      waveAt:(x,y)=>course?0:difficulty===2?waveAt(route,x,y):0,
+      difficulty,waveAt:(x,y)=>course?0:difficulty===2?Math.min(1,.32+waveAt(route,x,y)*1.2):0,
       hull:()=>hull(type),
       collision(poly,contact){
         for(const [x,y] of poly){
@@ -405,6 +405,7 @@ const Speedboats=(()=>{
           c.save();c.beginPath();c.rect(0,0,route.width,route.height);c.clip();
         }
         paintMap(c,route,bounds,false,!course&&difficulty===2,ship.waveTime??0);
+        Luxury.waterMotion(c,view,ship.waveTime??0);
         if(course){
           course.paint(c,bounds);
           if(leader&&leader.x<route.width){
@@ -507,20 +508,11 @@ const Speedboats=(()=>{
       mode.onchange=refreshRanking;
       previewMap();
       function populate(){
+        Marinas.catalogDetails(dialog.querySelector('.catalog-selection'),boats[selected]);
         grid.replaceChildren();
         boats.forEach((type,i)=>{
           if(routes[index].sea?type.armed:type.yacht)return;
-          const button=document.createElement('button'),preview=document.createElement('canvas'),detail=document.createElement('small');
-          preview.width=120;preview.height=44;
-          drawBoat(preview.getContext('2d'),{x:60,y:22,a:0},type);
-          if(type.yacht) Luxury.whenReady(Luxury.models.find(m=>m[0]===type.yacht),()=>{
-            drawBoat(preview.getContext('2d'),{x:60,y:22,a:0},type);
-          });
-          button.setAttribute('aria-pressed',String(i===selected));
-          detail.textContent=type.category+(type.glider?' · hebt ab 20,8 kn ab':'');
-          const row=document.createElement('span');row.className='boat-spec-row';row.append(preview,Marinas.specPanel(type));button.append(row,(routes[index].sea?"★ ":"")+type.name,detail);
-          button.onclick=()=>{selected=i;populate();};
-          grid.append(button);
+          grid.append(Marinas.catalogCard(type,i===selected,false,()=>{selected=i;populate();}));
         });
       }
       populate();

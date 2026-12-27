@@ -916,3 +916,28 @@ body.fullscreen-fallback{overflow:hidden}
 
 #game-frame #anchor-3d{pointer-events:auto;background:#123d4be8;color:white;border:1px solid #a4d5c9;border-radius:9px;padding:0 7px;min-height:38px;white-space:nowrap;touch-action:manipulation}
 #game-frame #anchor-3d[aria-pressed=true]{background:#a55720}
+
+.random-start{display:none}.welcome .random-start{display:block;width:90%;margin:12px auto 4px;padding:8px 10px;border:1px solid #80b7aa80;border-radius:10px;background:#0d3542a8;color:#d9efe5}.random-start>span{display:block;font:700 12px system-ui;margin-bottom:6px}.random-start>div{display:flex;gap:6px}.random-start button{flex:1;min-height:36px;border:1px solid #84b9a9;border-radius:6px;background:#1a5661;color:#f4ffef;cursor:pointer;font-weight:700;font-size:12px}.random-start button:hover,.random-start button:focus-visible{background:#33756e;outline:2px solid #f5d894;outline-offset:1px}@media (max-height:700px){.welcome .random-start{margin:5px auto;padding:5px}.random-start>span{margin-bottom:3px}.random-start button{min-height:30px}}
+
+/* Shared boat catalogue for ports, Mallorca and speed scenarios. */
+:is(#fleet-dialog,#mallorca-dialog,#speed-dialog){width:min(920px,96vw);padding:clamp(12px,2vw,24px);background:linear-gradient(145deg,#173e49,#0d2937);border-color:#6b9b9d}
+:is(#fleet-dialog,#mallorca-dialog,#speed-dialog) .catalog-grid{grid-template-columns:repeat(auto-fit,minmax(144px,1fr));gap:9px;margin:12px 0}
+:is(#fleet-dialog,#mallorca-dialog,#speed-dialog) .catalog-card{display:flex;flex-direction:column;align-items:stretch;text-align:left;gap:4px;padding:8px;min-width:0;background:#153b48;border:1px solid #416974;color:#f5eddb;min-height:110px}
+:is(#fleet-dialog,#mallorca-dialog,#speed-dialog) .catalog-card canvas{width:100%;height:auto;max-height:72px;aspect-ratio:192/84;object-fit:contain;background:radial-gradient(ellipse,#326f77,#173e4a);border-radius:8px;margin:0}
+:is(#fleet-dialog,#mallorca-dialog,#speed-dialog) .catalog-card strong{font:700 13px/1.2 system-ui;overflow-wrap:anywhere}
+:is(#fleet-dialog,#mallorca-dialog,#speed-dialog) .catalog-card small{font:11px/1.25 system-ui;margin:0;color:#b8d5d3}
+:is(#fleet-dialog,#mallorca-dialog,#speed-dialog) .catalog-card-price{font-weight:700;color:#f8d99a;margin-top:auto}
+:is(#fleet-dialog,#mallorca-dialog,#speed-dialog) .catalog-card[aria-pressed=true]{background:#235a61;color:#fff4dc;border:2px solid #cceac0;padding:7px;box-shadow:0 0 0 2px #cceac022}
+.catalog-selection{padding:12px 15px;border:1px solid #6d9d9b;background:#0d2f3c;border-radius:12px;margin:9px 0;position:sticky;top:0;z-index:2;box-shadow:0 8px 18px #041e2844}
+.catalog-detail-header{display:flex;align-items:center;justify-content:space-between;gap:10px;font:700 19px/1.3 system-ui}
+:is(#fleet-dialog,#mallorca-dialog,#speed-dialog) .catalog-info{width:42px;height:40px;padding:2px;font:700 23px system-ui;flex:none}
+.catalog-selection .boat-specs{display:flex;flex-wrap:wrap;gap:5px 16px;font-size:12px;margin-top:8px}
+.catalog-selection .boat-specs>span:last-child{font-size:11px}
+:is(#fleet-dialog,#mallorca-dialog,#speed-dialog) .catalog-price{color:#f5d399;font-weight:700;margin:7px 0 0}
+.catalog-more dl{display:grid;grid-template-columns:minmax(90px,1fr) 2fr;gap:7px;margin:12px 0 0;padding-top:10px;border-top:1px solid #527d83;font:12px/1.35 system-ui}.catalog-more dt{color:#abd2ce}.catalog-more dd{margin:0;color:#fff2da}
+#mallorca-dialog [hidden],.catalog-more[hidden]{display:none!important}
+:is(#fleet-dialog,#mallorca-dialog,#speed-dialog) :is(#sail,#mallorca-start,#speed-start):disabled{opacity:.55;cursor:default}
+@media(max-width:500px){:is(#fleet-dialog,#mallorca-dialog,#speed-dialog) .catalog-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.catalog-detail-header{font-size:16px}.catalog-selection{padding:8px 10px}.catalog-selection .boat-specs{gap:4px 10px;font-size:11px}}
+
+#game-frame #auto-zoom[data-level="1"]{background:linear-gradient(to right,#a55720 50%,#123d4b 50%)}
+#game-frame #auto-zoom[data-level="2"]{background:#a55720}

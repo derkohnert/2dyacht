@@ -597,10 +597,10 @@ const Luxury=(()=>{
       const a=points[i-1],b=points[i],c=points[i+1];
       const first=Math.hypot(b[0]-a[0],b[1]-a[1]),last=Math.hypot(c[0]-b[0],c[1]-b[1]);
       if(first<.1||last<.1){out.push(b);continue;}
-      const r=Math.min(radius,first*.3,last*.3);
+      const r=Math.min(radius,first*.44,last*.44);
       const start=b.map((v,j)=>v+(a[j]-v)*r/first),end=b.map((v,j)=>v+(c[j]-v)*r/last);
-      for(let j=0;j<=5;j++){
-        const f=j/5;out.push(start.map((v,k)=>(1-f)**2*v+2*f*(1-f)*b[k]+f*f*end[k]));
+      for(let j=0;j<=8;j++){
+        const f=j/8;out.push(start.map((v,k)=>(1-f)**2*v+2*f*(1-f)*b[k]+f*f*end[k]));
       }
     }
     out.push(points.at(-1));return out;
@@ -612,7 +612,7 @@ const Luxury=(()=>{
     const error=Math.atan2(Math.sin(desired-v.a),Math.cos(desired-v.a));
     const rate=Math.max(.45,Math.min(1.7,85/(v.type?.[3]??45)));
     const rudder=Math.max(-rate,Math.min(rate,error*2.7));
-    v.yawRate=(v.yawRate??0)+(rudder-(v.yawRate??0))*(1-Math.exp(-dt*5));
+    v.yawRate=(v.yawRate??0)+(rudder-(v.yawRate??0))*(1-Math.exp(-dt*3.4));
     v.a+=v.yawRate*dt;
     const alignment=Math.max(0,Math.cos(error));
     const target=maxSpeed*(.12+.88*alignment)**2;
@@ -621,5 +621,16 @@ const Luxury=(()=>{
     const step=Math.min(distance,v.motionSpeed*dt);
     return {x:v.x+Math.cos(bearing)*step,y:v.y+Math.sin(bearing)*step,reached:distance<=step+.001};
   }
-  return {deckDetails,roundedRoute,steerTraffic,models,hull,draw,whenReady,update,water,bowWave,rock,foam,updatePitch,pitchShadow,pitchHull,setView,visible,visibleSegment};
+  function waterMotion(c,view,t){
+    const spacing=Math.max(46,Math.round(view.width/28));
+    const bounds=visibleBounds??{left:view.x,top:view.y,right:view.x+view.width,bottom:view.y+view.height};
+    c.save();c.lineCap='round';c.strokeStyle='#b5eee9';c.globalAlpha=.18;c.lineWidth=1.25;c.beginPath();
+    const drift=4*Math.sin(t*.7);
+    for(let row=Math.floor(bounds.top/spacing);row<=Math.ceil(bounds.bottom/spacing);row++)for(let col=Math.floor((bounds.left-drift)/spacing)-1;col<=Math.ceil(bounds.right/spacing)+1;col++){
+      const x=col*spacing+drift+12*Math.sin(row*7.31+col*2.7),y=row*spacing+11*Math.cos(col*3.7+row*2.13)+3*Math.sin(t*.8+col);
+      c.moveTo(x-8,y);c.quadraticCurveTo(x,y-3,x+9,y);
+    }
+    c.stroke();c.restore();
+  }
+  return {waterMotion,deckDetails,roundedRoute,steerTraffic,models,hull,draw,whenReady,update,water,bowWave,rock,foam,updatePitch,pitchShadow,pitchHull,setView,visible,visibleSegment};
 })();

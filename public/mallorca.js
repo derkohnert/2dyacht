@@ -314,11 +314,11 @@ const Mallorca=(()=>{
   function wavePhase(x,y,t){
     return (y+.24*x+7*Math.sin(x*.027+t*.8)-t*33)*Math.PI/36;
   }
-  function drawSwells(c,t,ship){
+  function drawSwells(c,t,ship,pro=false){
     // World-anchored highlights make the passing water visible during camera follow.
     c.save();c.lineCap='round';
-    const spacing=100,originX=Math.floor(ship.x/spacing)*spacing,originY=Math.floor(ship.y/spacing)*spacing;
-    c.strokeStyle="#d3ffff";c.lineWidth=1.6;c.globalAlpha=.16;c.beginPath();
+    const spacing=pro?76:100,originX=Math.floor(ship.x/spacing)*spacing,originY=Math.floor(ship.y/spacing)*spacing;
+    c.strokeStyle="#d3ffff";c.lineWidth=pro?2.3:1.6;c.globalAlpha=pro?.28:.16;c.beginPath();
     for(let row=-9;row<=9;row++)for(let col=-12;col<=12;col++){
       const x=originX+col*spacing,y=originY+row*spacing;
       if(!Luxury.visible(x,y,45))continue;
@@ -339,20 +339,20 @@ const Mallorca=(()=>{
         const crest=i*72-wavePhase(x,0,t)*36/Math.PI;
         const power=exposure(x,crest,cx,cy,w,h);
         if(power<.04||!Luxury.visible(x,crest,95))continue;
-        const span=32+20*Math.sin(i*2.7+j*11+t*1.3);
+        const span=(pro?46:32)+20*Math.sin(i*2.7+j*11+t*1.3);
         c.beginPath();
         for(let k=-4;k<=4;k++){
           const dx=k*span/4;
           const py=crest-(wavePhase(x+dx,crest,t)-wavePhase(x,crest,t))*36/Math.PI;
           c.lineTo(x+dx,py);
         }
-        c.globalAlpha=power*.36;c.strokeStyle='#72c7d7';c.lineWidth=7;c.stroke();
+        c.globalAlpha=power*(pro?.5:.36);c.strokeStyle='#72c7d7';c.lineWidth=7;c.stroke();
         c.globalAlpha=power*(.52+.32*Math.sin(i+j*3+t*2));c.strokeStyle='#e7ffff';c.lineWidth=2;c.stroke();
       }
       c.restore();
     }
   }
-  function create({light,model=Marinas.fleet[0],size=1,speedboat,visited=new Set()}){
+  function create({light,model=Marinas.fleet[0],size=1,speedboat,visited=new Set(),difficulty=0}){
     const map=terrain('Mittag');
     const waterPath=new Path2D();waterPath.rect(-width,-height,width*3,height*3);
     for(const island of [coast,dragonera]){
@@ -372,7 +372,16 @@ const Mallorca=(()=>{
     ].map(route=>route.map(([x,y])=>[x+offsetX,y+offsetY]));
     function vessel(type,route,index,fraction,speed){
       route=[...route.slice(index),...route.slice(0,index)];
-      route=Luxury.roundedRoute([...route,route[0]],75).slice(0,-1);
+      const closed=[...route,route[0]],curving=[];
+      for(let i=0;i<closed.length-1;i++){
+        const [x,y]=closed[i],[X,Y]=closed[i+1],distance=Math.hypot(X-x,Y-y);
+        curving.push([x,y]);
+        if(distance>170){
+          const offset=12*Math.sin(speed*.17+i*2.7);
+          curving.push([(x+X)/2-(Y-y)/distance*offset,(y+Y)/2+(X-x)/distance*offset]);
+        }
+      }
+      route=Luxury.roundedRoute([...curving,closed.at(-1)],90).slice(0,-1);
       index=0;
       const [x,y]=route[index],[X,Y]=route[(index+1)%route.length];
       return {type,drawType:[...type.slice(0,3),Math.min(56,type[3])+.65*Math.max(0,type[3]-56),...type.slice(4)],
@@ -420,7 +429,7 @@ const Mallorca=(()=>{
     let activeType=type;
     const find=s=>ports.find(p=>distance(s,p)<=Math.max(34,activeType[3]*.56));
     return {
-      name:'Mallorca',guestPaths,waveAt,wavePhase,visited,gates,traffic,shorelines:[...([coast,dragonera].map(points=>points.map(([x,y])=>[x+offsetX,y+offsetY]))),...reefWalls],originalLength:length,light,topSpeed,turboSpeed:topSpeed*4.8/3.3,type,speedboat,width,height,zoom:5,start:{x:948+offsetX,y:1160+offsetY},guests:0,
+      name:'Mallorca',guestPaths,waveAt:(x,y)=>difficulty===2?Math.min(1,.34+waveAt(x,y)*1.25):waveAt(x,y),wavePhase,visited,gates,traffic,shorelines:[...([coast,dragonera].map(points=>points.map(([x,y])=>[x+offsetX,y+offsetY]))),...reefWalls],originalLength:length,light,topSpeed,turboSpeed:topSpeed*4.8/3.3,type,speedboat,width,height,zoom:5,start:{x:948+offsetX,y:1160+offsetY},guests:0,
       exterior:{water:'#26727b'},
       ground,walkingObstacles:map.buildings.map(world),atPort:s=>!!find(s),available:v=>!v.route,
       board(v){
@@ -527,7 +536,8 @@ const Mallorca=(()=>{
         c.restore();
         c.save();
         c.clip(waterPath,'evenodd');
-        drawSwells(c,time,ship);
+        Luxury.waterMotion(c,{x:ship.x-600,y:ship.y-450,width:1200,height:900},time);
+        drawSwells(c,time,ship,difficulty===2);
         drawWake?.();
         for(const boat of traffic){
           if(!boat.route||!Luxury.visible(boat.x,boat.y,boat.drawType[3]+120))continue;
@@ -780,7 +790,7 @@ const Mallorca=(()=>{
       overview(c){practiceChart(c,practice,light,true);practiceFlag(c,map,0,true);},
       draw(c,ship,time,overview,drawWake){
         c.drawImage(terrain,0,0,w,h);
-        c.save();c.clip(water,'evenodd');practiceSurf(c,practice,time);drawWake?.();c.restore();
+        c.save();c.clip(water,'evenodd');Luxury.waterMotion(c,{x:ship.x-600,y:ship.y-450,width:1200,height:900},time);practiceSurf(c,practice,time);drawWake?.();c.restore();
         practiceFlag(c,map,time,overview);
         if(speedboat){
           c.save();c.translate(ship.x,ship.y);c.scale(size,size);
@@ -819,14 +829,13 @@ const Mallorca=(()=>{
     function boatPreview(){
       const {model,speedboat}=options[picker.value];
       Marinas.showInertia(dialog,speedboat?0:model[3]);
-      const c=dialog.querySelector('.boat-preview canvas').getContext('2d');
-      const ratio=Math.min(2.6,168/(speedboat?.length??model[3]));
-      c.clearRect(0,0,192,76);c.save();c.translate(96,38);c.scale(ratio,ratio);
-      const pose={x:0,y:0,a:0};
-      if(speedboat)Speedboats.drawBoat(c,pose,speedboat);
-      else {Marinas.boat(c,pose,model);Luxury.whenReady(model,()=>{if(options[picker.value].model===model)boatPreview();});}
-      c.restore();
-      dialog.querySelector('.boat-preview output').replaceChildren(Marinas.specPanel(speedboat??model));
+      const selected=options[picker.value];
+      Marinas.catalogDetails(dialog.querySelector('.catalog-selection'),speedboat??model,selected.option.disabled);
+      dialog.querySelector('#mallorca-start').disabled=selected.option.disabled;
+      const grid=dialog.querySelector('.catalog-grid');grid.replaceChildren();
+      for(const entry of options){
+        grid.append(Marinas.catalogCard(entry.speedboat??entry.model,entry===selected,entry.option.disabled,()=>{picker.value=entry.option.value;boatPreview();}));
+      }
     }
     picker.onchange=boatPreview;
     const preview=()=>{
@@ -872,6 +881,7 @@ const Mallorca=(()=>{
       }catch{/* The standard fleet and speedboats also work offline. */}
     }
     dialog.querySelector('#mallorca-start').onclick=()=>{
+      if(options[picker.value].option.disabled)return;
       const {model,speedboat}=options[picker.value];
       dialog.close();parent.close();onStart({mallorca:practice===null,practice,size:Number(dialog.querySelector("#mallorca-size").value),light:select.value,model,speedboat});
     };
