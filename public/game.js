@@ -1674,6 +1674,10 @@
         ctx.restore();
       }
       ctx.translate(t.x,t.y);ctx.rotate(t.a+(t.wobbleUntil>t.age?Math.sin(t.age*15)*.3:0));
+      if(t.kind!=='swimmer'){
+        Luxury.updatePitch(t,36,t.speed/57,anim*.001);
+        Luxury.pitchShadow(ctx,t,18,8);Luxury.pitchHull(ctx,t,18);
+      }
       if(t.kind==='swimmer'){
         oval(-2,2,11,10,'#12354555');
         oval(0,0,10,9,'#ff7e9c');oval(0,0,7,6,'#ffd7af');
@@ -2127,6 +2131,7 @@
       const direction=ship.engineDir<0?1:-1,drivePower=Math.min(1,ship.thrust*(ship.turboing?1.45:1));if(direction<0)drawPlume(stern,0,-1,0,drivePower);
       else for(const side of [-1,1])drawPlume(stern*.74,side*bh*.4,.88,side*.48,drivePower*.85);
       if(Math.abs(ship.sideJet)>.04){const side=Math.sign(ship.sideJet);drawPlume(0,-side*bh*.39,0,-side,Math.abs(ship.sideJet));}if(big&&Math.abs(ship.bowJet)>.04)drawPlume(bw*.36,0,0,-Math.sign(ship.bowJet),Math.abs(ship.bowJet));if(big&&Math.abs(ship.sternJet)>.04)drawPlume(-bw*.36,0,0,-Math.sign(ship.sternJet),Math.abs(ship.sternJet));
+      if(!sinking){Luxury.pitchShadow(ctx,ship,bw/2,bh/2);Luxury.pitchHull(ctx,ship,bw/2);}
       ctx.save();
       ctx.beginPath();
       for(const [x,y] of hulls[level().n>=7?2:level().n>=3?1:0])ctx.lineTo(x,y);
@@ -2147,12 +2152,14 @@
       ctx.restore();return;}
     const L=big?35:21,B=big?19:11;const pose=cannonPose(ship);ctx.save();ctx.translate(pose.x,pose.y);ctx.rotate(pose.a);ctx.scale(effectiveShipScale(),effectiveShipScale());if(sinking)submerge(sinkingElapsed/2600,L);
     const reverse=ship.engineDir<0?1:-1;drawPlume(-L,0,reverse,0,Math.min(1,ship.thrust*(ship.turboing?1.45:1)));if(Math.abs(ship.sideJet)>.04)drawPlume(0,-Math.sign(ship.sideJet)*B*.72,0,-Math.sign(ship.sideJet),Math.abs(ship.sideJet));
+    if(!sinking){Luxury.pitchShadow(ctx,ship,L,B);Luxury.pitchHull(ctx,ship,L);}
     ctx.fillStyle='#194954';ctx.beginPath();ctx.ellipse(1,5,L,B,0,0,Math.PI*2);ctx.fill();ctx.fillStyle=big?'#2a7780':'#f0a975';ctx.beginPath();if(big){ctx.moveTo(L,0);ctx.lineTo(L*.38,-B);ctx.lineTo(-L*.62,-B*.92);ctx.lineTo(-L,-B*.58);ctx.lineTo(-L,B*.58);ctx.lineTo(-L*.62,B*.92);ctx.lineTo(L*.38,B);ctx.closePath();}else{ctx.moveTo(L,0);ctx.quadraticCurveTo(L*.55,-B*1.12,-L*.55,-B*.9);ctx.lineTo(-L*.78,-B*.5);ctx.lineTo(-L*.78,B*.5);ctx.lineTo(-L*.55,B*.9);ctx.quadraticCurveTo(L*.55,B*1.12,L,0);}ctx.fill();ctx.strokeStyle='#ffe0b6';ctx.lineWidth=big?2.5:1.5;ctx.stroke();
     if(big){ctx.fillStyle='#f3dfb2';ctx.fillRect(-9,-B*.66,22,B*1.32);ctx.fillStyle='#e99a68';ctx.fillRect(-11,-B*.72,25,5);ctx.fillStyle='#5e99a0';ctx.fillRect(-5,-B*.48,6,B*.35);ctx.fillRect(4,-B*.48,6,B*.35);ctx.fillStyle='#f4ddaa';ctx.fillRect(L*.54,-3,6,6);ctx.fillStyle='#154d58';ctx.fillRect(-L*.96,-B*.74,9,7);ctx.fillRect(-L*.96,B*.37,9,7);if(Math.abs(ship.bowJet)>.04)drawPlume(L*.72,0,0,Math.sign(ship.bowJet),Math.abs(ship.bowJet));if(Math.abs(ship.sternJet)>.04)drawPlume(-L*.72,0,0,Math.sign(ship.sternJet),Math.abs(ship.sternJet));}
     else{ctx.fillStyle='#f3dfb2';ctx.fillRect(-7,-B*.55,10,B*1.1);ctx.fillStyle='#587f78';ctx.fillRect(-5,-B*.37,7,B*.74);ctx.fillStyle='#f4ddaa';ctx.beginPath();ctx.arc(L*.53,0,2.4,0,Math.PI*2);ctx.fill();}
     if(level().n>=4)drawCannon(ship,playerCannonMount(),weaponAngle-pose.a);drawDamage(ship,ship.a);ctx.restore();}
   function seat(i){
-    const pose=cannonPose(ship),u=(-18+(i%4)*8)*effectiveShipScale(),v=(Math.floor(i/4)*9-5)*effectiveShipScale(),c=Math.cos(pose.a),s=Math.sin(pose.a);
+    const pose=cannonPose(ship),halfL=boatSize().halfL,anchor=-halfL*.82;
+    const u=anchor+((-18+(i%4)*8)*effectiveShipScale()-anchor)*(1-.17*(ship.pitchRise??0)),v=(Math.floor(i/4)*9-5)*effectiveShipScale(),c=Math.cos(pose.a),s=Math.sin(pose.a);
     return [pose.x+c*u-s*v,pose.y+s*u+c*v];
   }
   function drawDockGuide(){
@@ -2373,6 +2380,10 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
     if(!enemy.alive){
       const t=Math.min(1,(time-enemy.sunkAt)/2.6);
       submerge(t,44);
+    }
+    if(enemy.alive){
+      Luxury.updatePitch(enemy,90,2.4,anim*.001);
+      Luxury.pitchShadow(ctx,enemy,44,15);Luxury.pitchHull(ctx,enemy,44);
     }
     const hull=ctx.createLinearGradient(0,-14,0,15);
     hull.addColorStop(0,'#ffdbab');hull.addColorStop(.21,['#b74a3c','#257387','#635684'][type]);
@@ -2956,6 +2967,8 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
     updateCamera();
     updateOverviewButton();
     updateSpeedGauge();
+    const length=speedRun?.type.length??marina?.speedboat?.length??marina?.originalLength??marina?.type[3]??(level().n>=7?120:level().n>=3?112:78);
+    Luxury.updatePitch(ship,length,normalTopSpeed(),anim*.001,speedRun?.waveAt(ship.x,ship.y)??ship.roll??0);
     if(speedRun){
       const factor=zoomMode===1?.75:zoomMode===2?.5:zoomMode>=3?zoomMode:1;
       const width=zoomMode?W/factor:speedRun.route.width,height=zoomMode?H/factor:speedRun.route.height;
@@ -3675,9 +3688,6 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
     ship.waveRoll=Math.sin(ship.waveTime*5)*rough;
     if(type.offshore){
       const speedFactor=Speedboats.clamp((fraction-.4)/.6,0,1);
-      const wave=(1+Math.sin(ship.waveTime*2.7+ship.x*.006+ship.y*.004))/2;
-      const targetRise=speedFactor*(.22+.35*wave+.3*rough*wave);
-      ship.bowRise=(ship.bowRise??0)+(targetRise-(ship.bowRise??0))*(1-Math.exp(-seconds*2.5));
       const targetHop=speedFactor*(.08+.55*rough)*Math.max(0,Math.sin(ship.waveTime*3.2+ship.x*.004))**4;
       ship.hop=(ship.hop??0)+(targetHop-(ship.hop??0))*(1-Math.exp(-seconds*5));
     }

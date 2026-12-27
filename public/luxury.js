@@ -314,5 +314,54 @@ const Luxury=(()=>{
     }
     c.restore();
   }
-  return {models,hull,draw,whenReady,update,water,bowWave,rock,foam};
+  const pitchStates=new WeakMap();
+  function updatePitch(boat,length,normalSpeed,time,rough=0){
+    let state=pitchStates.get(boat);
+    if(!state||time<state.time){
+      state={time,sample:time,x:boat.x,y:boat.y,a:boat.a,phase:0,speed:0,yaw:0,rise:0};
+      pitchStates.set(boat,state);
+    }
+    const dt=Math.max(0,Math.min(.2,time-state.time));
+    state.time=time;
+    const elapsed=time-state.sample;
+    if(elapsed>=.045){
+      const dx=boat.x-state.x,dy=boat.y-state.y;
+      const forward=(dx*Math.cos(boat.a)+dy*Math.sin(boat.a))/elapsed/57;
+      const angle=Math.atan2(Math.sin(boat.a-state.a),Math.cos(boat.a-state.a));
+      state.yaw=Math.abs(angle)/elapsed;
+      state.speed=forward>.025?Math.max(0,boat.v??forward):0;
+      Object.assign(state,{x:boat.x,y:boat.y,a:boat.a,sample:time});
+    }
+    const ratio=Math.max(0,Math.min(1.45,state.speed/Math.max(.15,normalSpeed)));
+    // A longer hull spans more waves and has a slower, smaller response.
+    const mass=Math.max(.22,Math.min(1,Math.pow(82/length,1.65)));
+    const speedFactor=Math.min(1.2,Math.max(0,(ratio-.4)/.6));
+    const straight=Math.max(0,1-Math.max(Math.abs(boat.turn??0)*1.25,state.yaw*.8));
+    state.phase+=dt*(2+3.3*ratio)/Math.sqrt(Math.max(.75,length/80));
+    const phase=state.phase;
+    const crest=Math.max(0,.40+.36*Math.sin(phase)+.17*Math.sin(phase*.59+1.7)
+      +.10*Math.sin(phase*1.67+.4));
+    const target=mass*speedFactor*straight*crest*(1+.35*Math.min(1,Math.abs(rough)))
+      *(1-.27*Math.min(1,boat.lift??0));
+    state.rise+=(Math.min(1,target)-state.rise)*(1-Math.exp(-dt*(3+2*mass)));
+    boat.pitchRise=state.rise;
+    return state.rise;
+  }
+  function pitchShadow(c,boat,halfL,halfB){
+    const rise=boat.pitchRise??0;
+    if(rise<.015)return;
+    c.save();
+    c.globalAlpha=rise*.42;
+    c.fillStyle='#07313c';
+    c.beginPath();c.ellipse(halfL*.40,halfB*(.16+rise*.50),halfL*.53,halfB*.53,0,0,Math.PI*2);c.fill();
+    c.restore();
+  }
+  function pitchHull(c,boat,halfL){
+    const rise=boat.pitchRise??0;
+    if(rise<.002)return;
+    // Foreshorten around the stern: the bow rises towards the viewer as the stern stays in the water.
+    const anchor=-halfL*.82;
+    c.translate(anchor,0);c.scale(1-.17*rise,1);c.translate(-anchor,0);
+  }
+  return {models,hull,draw,whenReady,update,water,bowWave,rock,foam,updatePitch,pitchShadow,pitchHull};
 })();

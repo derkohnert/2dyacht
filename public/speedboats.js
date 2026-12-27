@@ -39,6 +39,7 @@ const Speedboats=(()=>{
   function drawBoat(c,ship,type,lift=0){
     c.save();c.translate(ship.x,ship.y);c.rotate(ship.a);
     const l=type.length/2,w=type.width/2;
+    Luxury.pitchShadow(c,ship,l,w);
     // The displaced shadow and widening gap make the raised hull readable from above.
     c.fillStyle='rgba(3,28,40,.34)';
     const hop=type.offshore?(ship.hop??0):0;
@@ -71,9 +72,8 @@ const Speedboats=(()=>{
     c.rotate((ship.waveRoll??0)*.09);
     if(type.offshore){
       c.translate(0,-hop*5);
-      // Shortening the bow around the stern suggests pitch in a top-down view.
-      c.translate(-l,0);c.scale(1-(ship.bowRise??0)*.14,1);c.translate(l,0);
     }
+    Luxury.pitchHull(c,ship,l);
     if(type.glider){
       c.strokeStyle='#9caeb1';c.lineWidth=3;
       c.beginPath();c.moveTo(-l*.58,-w*.5);c.lineTo(-l*.64,-w-5);
@@ -344,6 +344,7 @@ const Speedboats=(()=>{
       leader.x+=speed*seconds/Math.hypot(1,slope);
       leader.y=course.center(leader.x);
       leader.a=Math.atan2(slope,1);
+      leader.v=speed/57;
     }
     return {route,type,start,distance,chase:!!leader,timeTrial:!!course&&timeTrial,leader,limit,gap,tick,
       get penalty(){return penalty;},
@@ -393,6 +394,7 @@ const Speedboats=(()=>{
         if(course){
           course.paint(c,bounds);
           if(leader&&leader.x<route.width){
+            Luxury.updatePitch(leader,rivalType.length,type.max,ship.waveTime??0);
             Luxury.foam(c,leader,rivalType.length,ship.waveTime??0);
             Luxury.bowWave(c,leader,rivalType.length,ship.waveTime??0);
             drawBoat(c,leader,rivalType);

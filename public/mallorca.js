@@ -282,6 +282,7 @@ const Mallorca=(()=>{
         c.clip(water,"evenodd");
         drawWake?.();
         for(const boat of traffic){
+          Luxury.updatePitch(boat,boat.type[3],boat.speed/57,time);
           Luxury.foam(c,boat,boat.drawType[3],time);
           Luxury.bowWave(c,boat,boat.drawType[3],time);
         }

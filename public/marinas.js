@@ -99,6 +99,7 @@ const Marinas=(()=>{
     const liner=id==='cruise',yacht=['yacht','grande','ocean','aurora'].includes(id);
     c.save();c.translate(b.x,b.y);c.rotate(b.a);
     c.scale(length/100,length/100);
+    Luxury.pitchShadow(c,b,50,liner?10:yacht?13:17);Luxury.pitchHull(c,b,50);
     if(type[7]){Luxury.draw(c,type);c.restore();return;}
     const w=liner?10:yacht?13:17;
     const box=(x,y,width,height,fill,r=0)=>{
@@ -517,7 +518,7 @@ const Marinas=(()=>{
     function crew(c,v,model,t,i){
       const length=model[3];
       if(length<40)return;
-      c.save();c.translate(v.x,v.y);c.rotate(v.a);
+      c.save();c.translate(v.x,v.y);c.rotate(v.a);Luxury.pitchHull(c,v,length/2);
       const side=length*(model[0]==='cruise'?.065:.089);
       walker(c,t,i,-length*.36,side,length*.19,side,.83);
       if(length>=70)walker(c,t,i+3,-length*.3,-side,length*.21,-side);
@@ -549,6 +550,7 @@ const Marinas=(()=>{
       plan?.animate(c,t);
       paths.forEach((p,i)=>walker(c,t,i,...p));
       traffic.forEach((v,i)=>{
+        Luxury.updatePitch(v,v.type[3],[26,39,54][difficulty]/57,t);
         if(width>960){
           Luxury.foam(c,v,v.type[3],t);
           Luxury.bowWave(c,v,v.type[3],t);
