@@ -543,8 +543,21 @@
       ambientEvent(ambient.bus,boat.x,boat.y,bus=>harborHorn(bus,.028/(1+distance/180)),1.2);
     }
   }
+  let audioPlaybackFailed=false;
   function engineSound(){
-    if(!audio)return;
+    if(audioPlaybackFailed||!audio)return;
+    try{
+      updateEngineSound();
+    }catch(error){
+      reportAudioFailure(error);
+    }
+  }
+  function reportAudioFailure(error){
+    audioPlaybackFailed=true;
+    console.error('Audio-Wiedergabe unterbrochen:',error);
+    message('Ton nicht verfügbar. Die Fahrt läuft weiter.',4000);
+  }
+  function updateEngineSound(){
     nightSounds();
     vehicleSounds();
     coastalSounds();
@@ -623,6 +636,10 @@
   fanfare.addEventListener('seeked',scheduleFanfareOutro);
   fanfare.addEventListener('durationchange',scheduleFanfareOutro);
   function openingSound(departure){
+    if(audioPlaybackFailed)return;
+    try{ playOpeningSound(departure); }catch(error){ reportAudioFailure(error); }
+  }
+  function playOpeningSound(departure){
     fadeOpening();
     if(!soundOn||!enableAudio())return;
     const bus=openingBus=audio.createGain();
@@ -1233,6 +1250,7 @@
     pedestrian=null;$('#game-frame').classList.remove('walking');
     takeWheel();
     $('#boat-info').hidden=true;
+    seaCamera.selectedIndex=seaZoom=0;
     speedRun=speedChoice?Speedboats.create(speedChoice.index,speedChoice.type,selectedDifficulty,speedChoice.timeTrial):null;
     showTempo();
     raceFinish=null;raceTicket=null;
@@ -3412,15 +3430,15 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
     c.fillStyle='#fffbec';c.strokeStyle='#102c38';c.lineWidth=2.5;c.stroke();c.fill();c.restore();
     // Choose the corner furthest from the boat in the current camera view.
     // The top strip is reserved for zoom and overview controls.
-    const wrap=overviewMap.parentElement.getBoundingClientRect();
+    const wrapElement=overviewMap.parentElement,wrap=wrapElement.getBoundingClientRect();
     const bounds=canvas.getBoundingClientRect();
     const size=Math.min(bounds.width/W,bounds.height/H);
     const screenView=speedRun||marina||headingUp?view:{x:0,y:0,width:W,height:H};
     const sx=bounds.left-wrap.left+(bounds.width-W*size)/2+(focus.x-screenView.x)/screenView.width*W*size;
     const sy=bounds.top-wrap.top+(bounds.height-H*size)/2+(focus.y-screenView.y)/screenView.height*H*size;
     const mapW=overviewMap.offsetWidth,mapH=overviewMap.offsetHeight;
-    const topInset=wrap.querySelector('.map-toolbar').offsetHeight+16;
-    const obstacles=[...wrap.querySelectorAll('.map-notices > :not([hidden]), #shore-action:not([hidden]), #take-wheel:not([hidden]), #fps:not([hidden])')]
+    const topInset=wrapElement.querySelector('.map-toolbar').offsetHeight+16;
+    const obstacles=[...wrapElement.querySelectorAll('.map-notices > :not([hidden]), #shore-action:not([hidden]), #take-wheel:not([hidden]), #fps:not([hidden])')]
       .filter(el=>el.getClientRects().length&&(!el.matches('#toast')||el.classList.contains('show')))
       .map(el=>{const r=el.getBoundingClientRect();return {x:r.left-wrap.left,y:r.top-wrap.top,w:r.width,h:r.height};});
     const corners=[
@@ -3440,7 +3458,28 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
   zoomButton.setAttribute('aria-pressed','false');
   let zoomExplained=false;
   try{zoomExplained=localStorage.getItem('hafen-taxi-zoom-explained')==='1';}catch{}
+  const seaCamera=$('#sea-camera'),seaLight=$('#sea-light');
+  let seaZoom=0,seaRenderer,seaLoading;
+  function inSeaView(){return speedRun?.route.sea&&seaCamera.selectedIndex>0;}
+  seaCamera.onchange=()=>{
+    if(inSeaView()&&!seaLoading){
+      seaLoading=import('./sea.bundle.js?v=1').then(module=>{
+        seaRenderer=module.createSea();
+      }).catch(error=>{
+        console.error(error);seaLoading=null;seaCamera.selectedIndex=0;
+        updateZoomButton();message('3D konnte nicht starten. Bitte WebGL 2 prüfen.');
+      });
+    }
+    updateZoomButton();
+    seaCamera.blur();
+  };
+  seaLight.onchange=()=>seaLight.blur();
+  const seaScales=[1,1.35,1.75,.7];
   zoomButton.addEventListener('click',()=>{
+    if(inSeaView()){
+      seaZoom=(seaZoom+1)%seaScales.length;
+      updateZoomButton();return;
+    }
     if(pedestrian){
       walkingZoom=(walkingZoom+1)%walkingZoomWidths.length;
       updateZoomButton();return;
@@ -3462,6 +3501,12 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
     updateCamera();
   });
   function updateZoomButton(){
+    if(inSeaView()){
+      zoomButton.textContent='🔍 '+Math.round(seaScales[seaZoom]*100)+'%';
+      zoomButton.title='3D-Zoom wechseln';
+      zoomButton.setAttribute('aria-label',zoomButton.title);
+      zoomButton.setAttribute('aria-pressed',String(seaZoom!==0));return;
+    }
     if(pedestrian){
       const label=['Weite Fußgängeransicht','Normale Fußgängeransicht','Nahe Fußgängeransicht','Detailansicht zu Fuß'][walkingZoom];
       zoomButton.setAttribute('aria-label',label);zoomButton.title=label;
@@ -3557,8 +3602,12 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
 
   function draw(){
     updateCamera();
+    perspectiveButton.querySelector('.compass-needle').setAttribute('transform',`rotate(${headingAngle()*180/Math.PI} 20 20)`);
     updateOverviewButton();
     updateSpeedGauge();
+    seaCamera.hidden=!speedRun?.route.sea;
+    seaLight.hidden=!inSeaView();
+    perspectiveButton.hidden=!!speedRun?.route.sea;
     const lightCycle=activeDaylight();
     const length=speedRun?.type.length??marina?.speedboat?.length??marina?.originalLength??marina?.type[3]??(level().n>=7?120:level().n>=3?112:78);
     Luxury.updatePitch(ship,length,normalTopSpeed(),anim*.001,speedRun?.waveAt(ship.x,ship.y)??ship.roll??0);
@@ -3571,7 +3620,9 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
       const view=headingUp?rotatedView(width,height):{x,y,width,height};
       headingView=view;
       Luxury.setView(view);
-      speedRun.draw(ctx,ship,view,drawWake,mode==='victory'||mode==='won',drawArmament,mode==='sinking'?Math.min(1,sinkingElapsed/2600):mode==='sunk'?1:0,lightCycle);
+      if(inSeaView()&&seaRenderer&&mode==='playing'){
+        seaRenderer(ctx,speedRun,ship,anim*.001,seaCamera.selectedIndex,seaLight.selectedIndex,seaScales[seaZoom]);
+      }else speedRun.draw(ctx,ship,view,drawWake,mode==='victory'||mode==='won',drawArmament,mode==='sinking'?Math.min(1,sinkingElapsed/2600):mode==='sunk'?1:0,lightCycle);
       drawOverview(view,speedRun.route.width,speedRun.route.height);
       if(mode==='victory')Marinas.firework(ctx,{x:480,y:235,age:victoryTime/1000});
       return;

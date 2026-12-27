@@ -883,3 +883,17 @@ body.fullscreen-fallback{overflow:hidden}
   #game-frame .map-notices {top:48px;width:min(360px,68%)}
   #game-frame #overview-map[data-corner^="top"] {top:48px}
 }
+
+#game-frame .map-toolbar select {
+  pointer-events:auto; background:#103748e6; border:1px solid #a4d5c9b0;
+  color:white; border-radius:9px; font:600 14px system-ui; padding:0 6px;
+  min-height:40px; min-width:0; max-width:32vw;
+}
+#game-frame .map-toolbar [hidden]{display:none!important}
+@media(max-width:600px){
+  #game-frame .map-toolbar select{font-size:12px;padding:0 2px;min-height:36px}
+  #sea-light{width:63px}
+}
+#game-frame .map-toolbar #perspective-button {display:grid;place-items:center;padding:3px;}
+#game-frame .map-toolbar #perspective-button[hidden] {display:none}
+#game-frame #perspective-button .compass {display:block;width:32px;height:32px}

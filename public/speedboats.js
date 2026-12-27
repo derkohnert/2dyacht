@@ -17,6 +17,8 @@ const Speedboats=(()=>{
     route.goal=route.goal.map(v=>v*factor);
     route.obstacles=route.obstacles.map(([x,y,r])=>[x*factor,y*factor,r]);
   }
+  routes.push({name:'Szenario 3D',sea:true,width:32000,height:20000,start:[4600,13600],
+    goal:[28200,5400],obstacles:[[5600,14000,125],[14300,6500,320],[24600,12600,210]]});
   const canyons=[
     {name:'Schlucht-Jagd',variant:0,width:9200},
     {name:'Schlucht-Jagd 2 · Schlangenfluss',variant:1,width:10000},
@@ -458,7 +460,7 @@ const Speedboats=(()=>{
     const dialog=document.querySelector('#speed-dialog'),grid=dialog.querySelector('.fleet-grid');
     let index=0,selected=0;
     function open(routeIndex,typeIndex=0,callback=onStart,trial=false){
-      index=routeIndex;selected=typeIndex;
+      index=routeIndex;selected=routes[index].sea&&boats[typeIndex].armed?0:typeIndex;
       dialog.querySelector('h2').textContent=routes[index].name;
       const chase=routes[index].chase;
       const mode=dialog.querySelector('#chase-mode'),ranking=dialog.querySelector('#race-ranking');
@@ -471,7 +473,8 @@ const Speedboats=(()=>{
       const refreshRanking=async()=>{
         const timeTrial=chase&&mode.value==='time';
         ranking.hidden=!timeTrial;
-        dialog.querySelector('#speed-description').textContent=timeTrial?
+        dialog.querySelector('#speed-description').textContent=routes[index].sea?
+          '★ Detailliertes 3D-Modell · Starte von oben. Wähle im Kameramenü eine Ansicht und zoome mit der Lupe. Freie Fahrt bis zum gelben Ziel.':timeTrial?
           'Fahre diese Schlucht ohne Gegner auf Bestzeit. Je schneller, desto mehr Goldmünzen. Zu hohes Tempo in Langsamfahrstellen kostet Strafzeit.':chase?
           'Hole das grüne Computerboot ein. Die Schlucht wird enger. Am Ziel muss der Abstand im grünen Bereich liegen.':
           'Wähle dein Boot. Nach dem Start folgt die vergrößerte Karte deinem Boot. Der gelbe Pfeil zeigt Richtung Ziel.';
@@ -491,12 +494,13 @@ const Speedboats=(()=>{
       function populate(){
         grid.replaceChildren();
         boats.forEach((type,i)=>{
+          if(routes[index].sea&&type.armed)return;
           const button=document.createElement('button'),preview=document.createElement('canvas'),detail=document.createElement('small');
           preview.width=120;preview.height=44;
           drawBoat(preview.getContext('2d'),{x:60,y:22,a:0},type);
           button.setAttribute('aria-pressed',String(i===selected));
           detail.textContent=type.category+(type.glider?' · hebt ab 20,8 kn ab':'');
-          const row=document.createElement('span');row.className='boat-spec-row';row.append(preview,Marinas.specPanel(type));button.append(row,type.name,detail);
+          const row=document.createElement('span');row.className='boat-spec-row';row.append(preview,Marinas.specPanel(type));button.append(row,(routes[index].sea?"★ ":"")+type.name,detail);
           button.onclick=()=>{selected=i;populate();};
           grid.append(button);
         });
@@ -510,7 +514,7 @@ const Speedboats=(()=>{
     const heading=document.createElement('h3');heading.textContent='Speedboot';parent.append(heading);
     routes.forEach((route,i)=>{
       const b=document.createElement('button'),detail=document.createElement('small');
-      b.textContent=route.name;detail.textContent=route.chase?['Verfolgung oder Zeitfahrt','Kurvenreicher Fluss','Enge Kurve mit Warnschild','Zwei enge Kurven mit Warnschildern'][route.variant]:['Lange Gerade mit Inseln','Weite Inselpassage','Längste Strecke · Riffe'][i];
+      b.textContent=route.name;detail.textContent=route.sea?'Offenes Meer · 3D-Kameras & Drohne':route.chase?['Verfolgung oder Zeitfahrt','Kurvenreicher Fluss','Enge Kurve mit Warnschild','Zwei enge Kurven mit Warnschildern'][route.variant]:['Lange Gerade mit Inseln','Weite Inselpassage','Längste Strecke · Riffe'][i];
       if(i===0)b.insertAdjacentHTML('beforeend',' <span class="auto-badge">Demo</span>');
       b.append(detail);b.onclick=()=>open(i);parent.append(b);
     });

@@ -6,9 +6,11 @@
   "scripts": {
     "dev": "wrangler dev",
     "deploy": "wrangler deploy",
-    "check": "wrangler deploy --dry-run"
+    "check": "wrangler deploy --dry-run",
+    "build:sea": "esbuild src/sea.js --bundle --format=esm --minify --outfile=public/sea.bundle.js"
   },
   "devDependencies": {
+    "three": "^0.180.0",
     "wrangler": "^4.176.0"
   }
 }
