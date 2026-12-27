@@ -3013,11 +3013,49 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
     }
     return ship.sport?30:level().n>=7?18:level().n>=3?16:22;
   }
+  // Approximate full-load fuel use in litres per hour for the game fleet.
+  const fuelRates={taxi:48,rib:85,launch:0,tug:120,sail:7,ferry:250,yacht:330,liner:650,
+    riva:145,ocean:560,grande:950,cruise:9800,sun100:900,pred65:340,hawk55:270,
+    pershing:1050,princess:190,wally:380,aurora:1500,patrol:220,assault:310,
+    sport:120,offshore:260,glider:210};
+  const fuelGauge=$('#fuel-gauge'),fuelValue=$('#fuel-value'),fuelFill=$('#fuel-fill'),fuelMeter=$('#fuel-meter');
+  let fuelSample=null;
+  function updateFuelGauge(now){
+    const visible=mode!=='title'&&marina?.name==='Mallorca';
+    if(fuelGauge.hidden===visible)fuelGauge.hidden=!visible;
+    if(!visible){fuelSample=null;return;}
+    const boat=marina.speedboat;
+    const id=boat?(boat.armed??(boat.glider?'glider':boat.offshore?'offshore':'sport')):marina.type[0];
+    const full=fuelRates[id]??80;
+    const demand=Math.max(0,Math.min(1,Math.max(ship.thrust??0,(ship.propellerDrive??0)*.75,
+      Math.abs(ship.sideJet??0)*.35,Math.abs(ship.bowJet??0)*.25)));
+    const speed=Math.min(1.35,Math.abs(ship.v)/normalTopSpeed());
+    const idle=full?Math.max(.4,full*.025):0;
+    const target=idle+(full-idle)*Math.pow(demand,1.65)*(.72+.28*Math.min(1,speed))*(ship.turboing?1.38:1);
+    if(fuelSample?.source!==marina){
+      fuelSample={source:marina,last:now,shown:now,average:target};
+    }else{
+      const elapsed=Math.min(250,Math.max(0,now-fuelSample.last));
+      fuelSample.last=now;
+      if(mode==='playing')fuelSample.average+=(target-fuelSample.average)*(1-Math.exp(-elapsed/1400));
+      if(now-fuelSample.shown<1100)return;
+      fuelSample.shown=now;
+    }
+    const litres=Math.max(0,Math.round(fuelSample.average));
+    const text='≈ '+litres.toLocaleString('de-DE')+' l/h';
+    if(fuelValue.textContent!==text)fuelValue.textContent=text;
+    const percent=full?Math.min(100,fuelSample.average/(full*1.38)*100):0;
+    fuelFill.style.width=percent.toFixed(1)+'%';
+    fuelMeter.setAttribute('aria-valuemax',String(Math.ceil(full*1.38)||1));
+    fuelMeter.setAttribute('aria-valuenow',String(Math.min(litres,Math.ceil(full*1.38)||1)));
+    fuelMeter.setAttribute('aria-valuetext',text);
+  }
   let gaugePaint={};
   function updateSpeedGauge(force=false){
     const source=marina??speedRun??level(),now=performance.now();
     if(!force&&gaugePaint.source===source&&gaugePaint.mode===mode&&now-gaugePaint.now<65)return;
     gaugePaint={source,mode,now};
+    updateFuelGauge(now);
     const warning=$('#curve-warning'),zone=speedRun?.warning(ship.x);
     warning.hidden=!zone||mode!=='playing';
     if(zone&&!warning.hidden){
