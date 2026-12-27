@@ -565,10 +565,6 @@ const Marinas=(()=>{
           for(let j=1;j<10;j+=2)box(s.x-2,s.edge+sign*j,4,.5,'#765639');
         }
         const y=s.edge+(s.row?17:-17);
-        c.textAlign='center';c.font='bold 13px monospace';c.fillStyle='#153341';c.fillText(s.label,s.x,y+4);
-        if(style==='palma'&&s.row===1&&s.i<rentals.length){
-          c.font='bold 10px system-ui';c.fillText(rentals[s.i].name.replace('Wasserski · ','Ski · '),s.x,y+17);
-        }
         if(plan)continue;
         for(let j=0;j<2;j++){
           const x=s.x+(j-.5)*pitch*.47,h=13+(s.i*9+j*11)%16,base=s.row?height-h-4:5;
@@ -673,6 +669,20 @@ const Marinas=(()=>{
       }
       c.save();
       c.drawImage(quayLayer,0,0);
+      const transform=c.getTransform();
+      const textScale=1/Math.max(1,Math.hypot(transform.a,transform.b)/(c.canvas.width/960));
+      c.save();c.textAlign='center';c.fillStyle='#153341';
+      for(const slot of slots){
+        const y=slot.edge+(slot.row?17:-17);
+        if(!Luxury.visible(slot.x,y,40))continue;
+        c.save();c.translate(slot.x,y);c.scale(textScale,textScale);
+        c.font='bold 13px monospace';c.fillText(slot.label,0,4);
+        if(style==='palma'&&slot.row===1&&slot.i<rentals.length){
+          c.font='bold 10px system-ui';c.fillText(rentals[slot.i].name.replace('Wasserski · ','Ski · '),0,17);
+        }
+        c.restore();
+      }
+      c.restore();
       c.textAlign='center';
       plan?.animate(c,t);
       paths.forEach((p,i)=>{if(Luxury.visibleSegment(p[0],p[1],p[2],p[3],28))walker(c,t,i,...p);});

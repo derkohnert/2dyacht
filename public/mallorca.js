@@ -143,6 +143,7 @@ const Mallorca=(()=>{
   function drawGates(c,t,overview,light='Mittag'){
     const sprite=gateSprite(light==='Nacht'||light==='Abend');
     for(const {x,y,a} of gates){
+      if(t>0&&!Luxury.visible(x,y,180))continue;
       c.save();c.translate(x,y);c.rotate(a);
       c.drawImage(sprite,-136,-110,220,220);
       c.restore();
@@ -171,7 +172,11 @@ const Mallorca=(()=>{
     c.beginPath();points.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));
     if(closed)c.closePath();
   }
-  function label(c,text,x,y,size,color='#fff',align='center'){
+  let labelCull=false;
+  function label(c,text,x,y,size,color='#fff',align='center',worldX=x,worldY=y){
+    if(labelCull&&!Luxury.visible(worldX+offsetX,worldY+offsetY,130))return;
+    const transform=c.getTransform(),scale=Math.hypot(transform.a,transform.b)/(c.canvas.width/960);
+    size/=Math.max(1,scale);
     c.font='bold '+size+'px system-ui';c.textAlign=align;c.textBaseline='middle';
     c.lineJoin='round';c.lineWidth=size*.28;c.strokeStyle='#092f40ed';
     c.strokeText(text,x,y);c.fillStyle=color;c.fillText(text,x,y);
@@ -251,16 +256,10 @@ const Mallorca=(()=>{
     }
     // Replace the previous frame with an opaque water color before drawing the chart.
     c.fillStyle=map.waterColor;c.fillRect(0,0,width,height);
-    const padding=160,key=`${overview}:${visited?.size??0}`;
-    if(map.chartKey!==key){
-      const layer=map.chartLayer??document.createElement('canvas');
-      layer.width=islandWidth+padding*2;layer.height=islandHeight+padding*2;
-      const paint=layer.getContext('2d');paint.translate(padding,padding);
-      paint.drawImage(map,0,0);
-      chartLabels(paint,overview,visited);
-      map.chartLayer=layer;map.chartKey=key;
-    }
-    c.drawImage(map.chartLayer,offsetX-padding,offsetY-padding);
+    c.drawImage(map,offsetX,offsetY);
+    labelCull=!!visited;
+    c.save();c.translate(offsetX,offsetY);chartLabels(c,overview,visited);c.restore();
+    labelCull=false;
     drawReefs(c,overview);
   }
   function chartLabels(c,overview,visited){
@@ -271,7 +270,7 @@ const Mallorca=(()=>{
       ['Sa Dragonera',251,805,0],['Cap de ses Salines',1690,1694,0]
     ]){
       c.save();c.translate(x,y);c.rotate(angle);
-      label(c,text,0,0,size,'#ffeebc');c.restore();
+      label(c,text,0,0,size,'#ffeebc','center',x,y);c.restore();
     }
     if(!overview){
       for(const [name,x,y] of towns)if(name!=='Palma')label(c,name,x,y,15);
@@ -284,7 +283,9 @@ const Mallorca=(()=>{
       label(c,'Inca',1402,620,32);label(c,'Manacor',1812,990,32);
     }
     for(const p of ports){
-      const {x,y,name}=p,done=visited?.has(p),color=done?'#71ffbd':'#ffe184';
+      const {x,y,name}=p;
+      if(visited&&!Luxury.visible(x+offsetX,y+offsetY,160))continue;
+      const done=visited?.has(p),color=done?'#71ffbd':'#ffe184';
       c.beginPath();c.arc(x,y,34,0,Math.PI*2);c.fillStyle='#06384a70';c.fill();
       c.strokeStyle=color;c.lineWidth=overview?7:3;c.stroke();
       const side=x<800||name==='Port de Sóller'||name==='Port de Pollença'?-1:x>1600||name==='Palma'?1:0;
@@ -316,15 +317,15 @@ const Mallorca=(()=>{
   function drawSwells(c,t,ship){
     // World-anchored highlights make the passing water visible during camera follow.
     c.save();c.lineCap='round';
-    const spacing=80,originX=Math.floor(ship.x/spacing)*spacing,originY=Math.floor(ship.y/spacing)*spacing;
+    const spacing=100,originX=Math.floor(ship.x/spacing)*spacing,originY=Math.floor(ship.y/spacing)*spacing;
+    c.strokeStyle="#d3ffff";c.lineWidth=1.6;c.globalAlpha=.16;c.beginPath();
     for(let row=-9;row<=9;row++)for(let col=-12;col<=12;col++){
       const x=originX+col*spacing,y=originY+row*spacing;
       if(!Luxury.visible(x,y,45))continue;
       const offset=12*Math.sin(x*.019+y*.027+t*1.6);
-      c.globalAlpha=.13+.05*Math.sin(x*.017-y*.021+t*1.1);c.strokeStyle='#d3ffff';c.lineWidth=1.6;
-      c.beginPath();c.moveTo(x-15,y+offset);c.quadraticCurveTo(x,y+offset-5,x+15,y+offset);c.stroke();
+      c.moveTo(x-15,y+offset);c.quadraticCurveTo(x,y+offset-5,x+15,y+offset);
     }
-    c.restore();
+    c.stroke();c.restore();
     for(const [cx,cy,w,h] of swells){
       if(!Luxury.visible(cx,cy,Math.max(w,h)))continue;
       c.save();c.translate(cx,cy);c.scale(w,h);
@@ -522,14 +523,14 @@ const Mallorca=(()=>{
       draw(c,ship,time,overview,drawWake){
         chart(c,map,overview,visited);
         c.save();c.fillStyle='#be9364';c.strokeStyle='#694831';c.lineWidth=1.5;
-        for(const pier of piers){path(c,pier);c.fill();c.stroke();}
+        for(const pier of piers){if(!Luxury.visible(pier[0][0],pier[0][1],180))continue;path(c,pier);c.fill();c.stroke();}
         c.restore();
         c.save();
         c.clip(waterPath,'evenodd');
         drawSwells(c,time,ship);
         drawWake?.();
         for(const boat of traffic){
-          if(!boat.route)continue;
+          if(!boat.route||!Luxury.visible(boat.x,boat.y,boat.drawType[3]+120))continue;
           Luxury.updatePitch(boat,boat.type[3],boat.speed/57,time,waveAt(boat.x,boat.y),wavePhase(boat.x,boat.y,time));
           Luxury.foam(c,boat,boat.drawType[3],time,true);
           Luxury.bowWave(c,boat,boat.drawType[3],time);
