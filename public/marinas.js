@@ -660,7 +660,28 @@ const Marinas=(()=>{
       water:'#26727b',land:plan?.island?'#99a476':'#8c9794',rightLand:true,
       bank:(x,side)=>entryBanks[side<0?0:1]+Math.sin(Math.min(0,x)*.009)*18
     };
-    return {connected,index,speedboat,setDemo,tick,confirm,draw,traffic,shorelines:walls,ground:walls,
+    function drawLighting(c,t,light){
+      if(plan)plan.lighting(c,t,light);
+      for(const slot of slots){
+        const y=slot.edge+(slot.row?19:-19);
+        if(Luxury.visible(slot.x,y,18)){
+          Daylight.lantern(c,slot.x+12,y,light.lamps,.85);
+          if(!plan){
+            const base=slot.row?height-20:14;
+            for(const x of [slot.x-pitch*.23,slot.x+pitch*.23]){
+              for(let j=0;j<3;j++)Daylight.lamp(c,x-6+j*6,base,10,light.lamps*(j===1?.7:1));
+            }
+          }
+        }
+      }
+      for(let i=0;i<pontoons.length;i+=3){
+        const [x,y,w,h]=pontoons[i],end=y<height/2?y+h-5:y+5;
+        if(Luxury.visible(x,end,18))Daylight.lamp(c,x+w/2,end,10,light.lamps,'#ffe4a0');
+      }
+      Daylight.lighthouse(c,54,entryBanks[0]-18,1.05,t,light,index*.7);
+      if(connected)Daylight.lighthouse(c,67,entryBanks[1]+24,.73,t,light,index*.7+2);
+    }
+    return {connected,index,speedboat,drawLighting,setDemo,tick,confirm,draw,traffic,shorelines:walls,ground:walls,
       available:v=>!lanes.some(l=>l.moving?.vessel===v),
       board(v){
         for(const lane of lanes)lane.eligible=lane.eligible.filter(b=>b!==v);

@@ -238,6 +238,7 @@ const Mallorca=(()=>{
       for(const [x,y] of windows)c.fillRect(x,y,3,2);
       for(const {point} of ports)for(const d of [0,20,40])c.fillRect(...point(d,0),5,5);
     }
+    map.windows=windows;
     return map;
   }
 
@@ -303,7 +304,7 @@ const Mallorca=(()=>{
     walls.push([[x+u,y+v],[X+u,Y+v],[X-u,Y-v],[x-u,y-v]]);
   });
   function create({light,model=Marinas.fleet[0],size=1,speedboat,visited=new Set()}){
-    const map=terrain(light);
+    const map=terrain('Mittag');
     const waterPath=new Path2D();waterPath.rect(0,0,width,height);
     for(const island of [coast,dragonera]){
       island.forEach(([x,y],i)=>i?waterPath.lineTo(x+offsetX,y+offsetY):waterPath.moveTo(x+offsetX,y+offsetY));
@@ -364,7 +365,7 @@ const Mallorca=(()=>{
     const find=s=>ports.find(p=>distance(s,p)<=Math.max(34,activeType[3]*.56));
     return {
       name:'Mallorca',visited,gates,traffic,shorelines:[...([coast,dragonera].map(points=>points.map(([x,y])=>[x+offsetX,y+offsetY]))),...reefWalls],originalLength:length,light,topSpeed,turboSpeed:topSpeed*4.8/3.3,type,speedboat,width,height,zoom:5,start:{x:948+offsetX,y:1160+offsetY},guests:0,
-      exterior:{water:'#26727b',tints:lights[light].slice(0,2)},
+      exterior:{water:'#26727b'},
       ground,atPort:s=>!!find(s),available:v=>!v.route,
       board(v){
         this.type=activeType=v.type;this.speedboat=v.speedboat;
@@ -428,6 +429,38 @@ const Mallorca=(()=>{
         c.restore();drawReefs(c,true);
         for(const boat of traffic){c.fillStyle='#b8e4de';c.beginPath();c.arc(boat.x,boat.y,15,0,Math.PI*2);c.fill();}
       },
+      drawLighting(c,time,light,overview){
+        const strength=light.lamps;
+        if(light.dark>.02||light.warm>.02){
+          c.save();c.translate(offsetX,offsetY);
+          c.globalAlpha=Math.min(1,light.dark*1.7+light.warm);
+          for(const p of ports){
+            c.beginPath();c.arc(p.x,p.y,34,0,Math.PI*2);
+            c.strokeStyle=visited.has(p)?'#81efbd':'#ffe49c';c.lineWidth=overview?5:2;c.stroke();
+          }
+          c.restore();
+        }
+        for(const [x,y] of map.windows){
+          const X=x+offsetX,Y=y+offsetY;
+          if(strength>.005&&Luxury.visible(X,Y,12))Daylight.lamp(c,X,Y,7,strength*(.65+.35*Math.sin(x*5+y)**2));
+        }
+        for(const p of ports){
+          for(let d=0;d<=40;d+=13){
+            const [x,y]=p.point(d,0);
+            Daylight.lantern(c,x+offsetX,y+offsetY,strength,.65);
+          }
+          const g=p.gate;
+          c.save();c.translate(g.x,g.y);c.rotate(g.a);
+          for(const side of [-1,1])Daylight.lamp(c,28,side*60,21,strength);
+          c.restore();
+        }
+        // Coastal lights at the capes and headlands of the stylized island.
+        const beacons=[[1020,524],[1833,156],[2385,779],[1556,1612],[452,943],[373,863],[2142,1016]];
+        for(let i=0;i<beacons.length;i++){
+          const [x,y]=beacons[i],X=x+offsetX,Y=y+offsetY;
+          if(Luxury.visible(X,Y,200))Daylight.lighthouse(c,X,Y,.8,time,light,i*1.7);
+        }
+      },
       draw(c,ship,time,overview,drawWake){
         chart(c,map,overview,visited);
         c.save();c.fillStyle='#be9364';c.strokeStyle='#694831';c.lineWidth=1.5;
@@ -460,7 +493,7 @@ const Mallorca=(()=>{
           c.restore();
         }
         if(this.speedboat)drawFast(c,ship);else Marinas.boat(c,ship,this.type);
-        drawGates(c,time,overview,light);
+        drawGates(c,time,overview,'Mittag');
         if(burst)Marinas.firework(c,burst);
       }
     };
@@ -657,7 +690,7 @@ const Mallorca=(()=>{
       const [X,Y]=points[(i+1)%points.length],k=5/Math.max(1,Math.hypot(X-x,Y-y)),u=(y-Y)*k,v=(X-x)*k;
       return {x,y,X,Y,poly:[[x+u,y+v],[X+u,Y+v],[X-u,Y-v],[x-u,y-v]]};
     }));
-    const terrain=practiceLayer(practice,light);
+    const terrain=practiceLayer(practice,'Mittag');
     const water=new Path2D();water.rect(0,0,w,h);
     for(const points of shorelines){points.forEach(([x,y],i)=>i?water.lineTo(x,y):water.moveTo(x,y));water.closePath();}
     const topSpeed=3.3*Math.sqrt(type[4]/1.15);

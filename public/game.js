@@ -261,7 +261,7 @@
     }
   }
   function isNightWater(){
-    return marina?marina.light==='Nacht':!speedRun&&harborLight(level())==='night';
+    return activeDaylight().dark>.49;
   }
   function nightSounds(){
     if(!soundOn||mode!=='playing'||guide.open||transition||document.hidden||
@@ -832,7 +832,7 @@
   function updateHud(){
     const l=level();
     if(pendingWeapon&&time>=readyAt&&!boarding&&mode==='playing')completeSwitch();
-    const key=[levelIndex,selectedDifficulty,mode,emptyTripMs>=4000,score,routeStage,passengerCount,Math.floor(time),
+    const key=[levelIndex,selectedDifficulty,mode,emptyTripMs>=4000,score,routeStage,passengerCount,Math.floor(time),activeDaylight().name,
       ship.energy,ship.rudderDamage,energy.count,energy.refilling,Math.ceil(ship.turbo),weaponMode,weaponSpecial,ship.cannon,ship.torpedo,specialAmmo.cannon,specialAmmo.torpedo,freight.map(item=>item.status).join(','),
       !!boarding,fireHeld,Math.ceil(Math.max(0,readyAt-time)*10),Math.ceil(Math.max(0,ship.refillAt-time)),
       fireHeld?Math.min(100,Math.round((time*1000-chargingAt)/18)):0,
@@ -874,12 +874,12 @@
     }
     if(marina){
       $('#level-name').textContent=marina.name;
-      $('#level-count').textContent=marina.light||(marina.parking?'Einparken':'Hafen-Taxi');
+      $('#level-count').textContent=activeDaylight().name;
       $('#objective').textContent=pedestrian?'Zu Fuß · Geh zum gewünschten Boot':marina.task;
       $('#port-task').textContent=marina.task;
       $('#upgrade-title').textContent=marina.type[1];
       $('#upgrade-emblem').textContent='⚓';
-      $('#upgrade-foot').textContent=marina.light||(marina.parking?'Einparken':'Hafen-Taxi');
+      $('#upgrade-foot').textContent=activeDaylight().name;
       $('#upgrade-copy').textContent=marina.task;
       $('#upgrade-when').textContent='Eine Münze pro Abfahrt';
       $('#upgrade-progress').style.width='0';
@@ -915,7 +915,7 @@
     message(speedRun?'Fahre zum markierten Ziel.':level().text);
   }
   function advanceCampaign(){
-    beginTransition();levelIndex=selectedDifficulty*20+level().n+1;resetLevel();mode='playing';
+    beginTransition();levelIndex=selectedDifficulty*20+level().n+1;resetLevel(true);mode='playing';
     $('#replay-level').hidden=true;
     $('#overlay').classList.add('hidden');updateHud();last=performance.now();
     message(`Code für Level ${level().n}: ${levelCode(levels[levelIndex-1])}`);
@@ -1154,7 +1154,8 @@
     ctx.fillStyle='#fff4dc';ctx.beginPath();ctx.arc(1,0,3.3,0,7);ctx.fill();
     ctx.fillStyle='#193c55';ctx.fillRect(3,-2,2.5,4);ctx.restore();
   }
-  let voyage,energy=Energy.create();
+  let voyage,energy=Energy.create(),daylightElapsed=0,daylightStart='Mittag';
+  const activeDaylight=()=>Daylight.state(daylightStart,daylightElapsed);
   function changeChart(gate){
     const inbound=!!marina.gates;
     const model=[...marina.type],fast=marina.speedboat;
@@ -1162,7 +1163,7 @@
     beginTransition();transition.sailing=true;transition.duration=920;
     if(inbound){
       voyage.visited=marina.visited;
-      voyage.light=marina.light;
+      voyage.light=daylightStart;
       voyage.size=harborChoice.size??1;
       const port=Marinas.islandPort(gate.name);
       harborChoice={port,type:model,speedboat:fast,parking:voyage.parking};
@@ -1194,8 +1195,13 @@
       if(gate)changeChart(gate);
     }else if(marina.connected&&ship.x<from.x&&Math.min(...boatHull().map(p=>p[0]))<=24)changeChart();
   }
-  function resetLevel(){
-    voyage={light:'Mittag',size:1,parking:!!harborChoice?.parking};
+  function resetLevel(continueDaylight=false){
+    if(!continueDaylight){
+      daylightElapsed=0;
+      const initial=baseHarborLight(level());
+      daylightStart=harborChoice?.light??(harborChoice||speedChoice?'Mittag':initial==='night'?'Nacht':initial==='dusk'?'Abend':'Mittag');
+    }
+    voyage={light:daylightStart,size:1,parking:!!harborChoice?.parking};
     pedestrian=null;$('#game-frame').classList.remove('walking');
     takeWheel();
     $('#boat-info').hidden=true;
@@ -2370,10 +2376,10 @@
   }
   function drawWater(){
     if(gpuActive){
-      try{renderWater(ctx,level(),channel,ship,anim*.001,harborLight(level())==='night',swellStrength());}catch(error){fallback(error);}
+      try{renderWater(ctx,level(),channel,ship,anim*.001,false,swellStrength());}catch(error){fallback(error);}
     }
     if(!gpuActive)drawClassicWater();
-    if(swellStrength())drawSwell(ctx,level().depth,anim*.001,swellStrength(),harborLight(level())==='night');
+    if(swellStrength())drawSwell(ctx,level().depth,anim*.001,swellStrength(),false);
     drawWaterDetails();
   }
   let waterCache=null;
@@ -3450,6 +3456,10 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
     canvas.style.transform='scale('+factor+') translate('+((W/2-cameraX)/W*100)+'%, '+((H/2-cameraY)/H*100)+'%)';
   }
   function harborLight(l){
+    const current=activeDaylight();
+    return current.dark>.49?'night':current.lamps>.14?'dusk':'day';
+  }
+  function baseHarborLight(l){
     if(l.light)return l.light;
     if(l.course!==undefined)return 'day';
     const number=l.n+1;
@@ -3469,25 +3479,24 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
       c.fillStyle=g;c.fillRect(0,0,64,64);halos.set(color,tile);
     }
     const t=anim*.001;
-    ctx.globalAlpha=phase===null?1:.79+.21*Math.sin(t*(.8+.45*Math.cos(phase))+phase);
+    const strength=activeDaylight().lamps;
+    ctx.globalAlpha=strength*(phase===null?1:.79+.21*Math.sin(t*(.8+.45*Math.cos(phase))+phase));
     ctx.drawImage(halos.get(color),x-radius,y-radius,radius*2,radius*2);
     ctx.fillStyle='#fff9dc';ctx.fillRect(x-1,y-1,2,2);
     if(shimmer){
       ctx.fillStyle=color;
       for(let j=1;j<=9;j++){
         const wave=Math.sin(t*1.9+j*2.7+x);
-        ctx.globalAlpha=.44*(1-j/10);
+        ctx.globalAlpha=strength*.44*(1-j/10);
         ctx.fillRect(x-2+wave*2,y+4+j*2.8,5+wave*2,1.3);
       }
     }
     ctx.globalAlpha=1;
   }
 
-  function drawHarborLights(l,houses,light){
-    if(light==='day')return;
+  function drawHarborLights(l,houses,light,strength){
+    if(strength<=.005)return;
     ctx.save();
-    ctx.fillStyle=light==='night'?'#080f3055':'#47234233';
-    ctx.fillRect(0,0,W,H);
     ctx.globalCompositeOperation='lighter';
     for(const {x,y,damage=0} of houses){
       if(damage>=.7||l.bases.some(b=>b.x===x&&b.y===y&&!b.alive))continue;
@@ -3498,7 +3507,7 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
         ctx.translate(-x-27,-y-9);
       }
       harborLamp(x+12,y+15,'#ffb148',24,null);
-      ctx.fillStyle='#ffcf79';
+      ctx.globalAlpha=strength;ctx.fillStyle='#ffcf79';
       for(const dx of [9,13])for(const dy of [11,16])ctx.fillRect(x+dx,y+dy,3,4);
       for(let i=0;i<9;i++)harborLamp(x+3+i*6,y+2,i%3?'#ffc365':'#ff9951',8,i%2?null:x+i*2);
       harborLamp(x+45,y+22,'#ffb852',14,x);
@@ -3517,6 +3526,7 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
     updateCamera();
     updateOverviewButton();
     updateSpeedGauge();
+    const lightCycle=activeDaylight();
     const length=speedRun?.type.length??marina?.speedboat?.length??marina?.originalLength??marina?.type[3]??(level().n>=7?120:level().n>=3?112:78);
     Luxury.updatePitch(ship,length,normalTopSpeed(),anim*.001,speedRun?.waveAt(ship.x,ship.y)??ship.roll??0);
     if(speedRun){
@@ -3528,7 +3538,7 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
       const view=headingUp?rotatedView(width,height):{x,y,width,height};
       headingView=view;
       Luxury.setView(view);
-      speedRun.draw(ctx,ship,view,drawWake,mode==='victory'||mode==='won',drawArmament,mode==='sinking'?Math.min(1,sinkingElapsed/2600):mode==='sunk'?1:0);
+      speedRun.draw(ctx,ship,view,drawWake,mode==='victory'||mode==='won',drawArmament,mode==='sinking'?Math.min(1,sinkingElapsed/2600):mode==='sunk'?1:0,lightCycle);
       drawOverview(view,speedRun.route.width,speedRun.route.height);
       if(mode==='victory')Marinas.firework(ctx,{x:480,y:235,age:victoryTime/1000});
       return;
@@ -3571,6 +3581,8 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
       }
       if(pedestrian)drawWalker();else drawArmament();
       if(useHeading)MapEdges.boundary(ctx,view,marina.width,marina.height);
+      Daylight.shade(ctx,view,lightCycle);
+      marina.drawLighting?.(ctx,time,lightCycle,islandOverview||!zoomMode);
       ctx.restore();
       drawOverview(view,marina.width,marina.height);
       drawTransition();return;
@@ -3580,15 +3592,13 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
       const factor=localZoomFactor(),view=rotatedView(W/factor,H/factor);
       applyHeadingTransform(ctx,view);
       const shores=level().shores;
-      const light=harborLight(level());
       const bank=(x,side)=>{
         const points=shores[side<0?0:1].points;
         const px=Speedboats.clamp(x,0,W),i=Math.min(points.length-2,Math.floor(px/8));
         const y=points[i][1]+(points[i+1][1]-points[i][1])*(px/8-i);
         return y+Math.sin((x-px)*.018)*12;
       };
-      MapEdges.outside(ctx,view,W,H,{bank,land:light==='night'?'#345346':'#8d9f72',water:light==='night'?'#194052':'#26727b',
-        tints:light==='night'?['#00143830']:light==='dusk'?['#cc4e5027']:[]});
+      MapEdges.outside(ctx,view,W,H,{bank,land:'#8d9f72',water:'#26727b'});
       drawOverview(view,W,H);
     }else headingView=null;
     drawWater();
@@ -3596,15 +3606,6 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
     if(zoomMode&&!headingUp){
       const factor=localZoomFactor();
       drawOverview({x:cameraX-W/2/factor,y:cameraY-H/2/factor,width:W/factor,height:H/factor},W,H);
-    }
-    if(light!=='day'){
-      ctx.save();
-      const sky=ctx.createLinearGradient(0,0,W*.35,H);
-      const night=light==='night';
-      sky.addColorStop(0,night?'#15295588':'#ff98586b');
-      sky.addColorStop(.48,night?'#081b44a8':'#693d7259');
-      sky.addColorStop(1,night?'#040e2eb8':'#12295894');
-      ctx.fillStyle=sky;ctx.fillRect(0,0,W,H);ctx.restore();
     }
     drawTraffic();l.docks.forEach((d,i)=>{const target=mode!=='victory'&&!lostPassengers.length&&(l.freight?freightDockActive(i):routeStage===0?i===0:l.via?(routeStage===1?i===1:i===2):i===1),label=l.freight?freightDockLabel(i):i===0?'ABHOLEN':l.via&&i===1?'STOPP B':l.via?'ZIEL C':'ZIEL';drawDock(d[0],d[1],target,label);});l.buoys.forEach(([x,y],i)=>drawBuoy(x,y,i));l.rocks.forEach(r=>drawRock(...r));
     drawCharges();
@@ -3627,11 +3628,10 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
       if(damage>0)drawLandRubble(ctx,h.x+27,h.y+9,26,19,damage);
     }
     drawVillage(ctx,l,ship,traffic,anim,light,time,fleeingPosition,mode==='victory'||anim<landCheerUntil);
-    drawHarborLights(l,l.houses,light);
     drawCoastLife(ctx,l,light,time,anim);
     drawLandFires(ctx,l,time,anim);
     for(const enemy of enemies)if(enemy.alive||time-enemy.sunkAt<2.6)drawEnemy(enemy);if(!l.freight&&routeStage===0&&!boarding){for(let i=0;i<l.count;i++){const [x,y]=personPosition(l.pickup,i);drawShorePerson(x,y,i);}}
-    drawAim();drawPorts(ship);drawShip();drawPassengers();drawRepairCrew();if(time<(ship.panicUntil||0)&&(passengerCount||freightOnboard().some(item=>item.person))){ctx.save();ctx.font="bold 12px system-ui";ctx.textAlign="center";ctx.fillStyle="#fff2bd";ctx.strokeStyle="#17313a";ctx.lineWidth=3;const cry="Hilfe!";ctx.strokeText(cry,ship.x,ship.y-42);ctx.fillText(cry,ship.x,ship.y-42);ctx.restore();}drawDockGuide();drawRescue();drawCombat();drawWildlife();drawHighlights();if(headingUp){MapEdges.boundary(ctx,headingView,W,H);drawTimers();ctx.restore();}if(mode==='victory')drawVictory();drawTransition();if(!headingUp)drawTimers();
+    drawAim();drawPorts(ship);drawShip();drawPassengers();drawRepairCrew();if(time<(ship.panicUntil||0)&&(passengerCount||freightOnboard().some(item=>item.person))){ctx.save();ctx.font="bold 12px system-ui";ctx.textAlign="center";ctx.fillStyle="#fff2bd";ctx.strokeStyle="#17313a";ctx.lineWidth=3;const cry="Hilfe!";ctx.strokeText(cry,ship.x,ship.y-42);ctx.fillText(cry,ship.x,ship.y-42);ctx.restore();}drawDockGuide();drawRescue();drawCombat();drawWildlife();Daylight.shade(ctx,headingView??{x:0,y:0,width:W,height:H},lightCycle);drawHarborLights(l,l.houses,light,lightCycle.lamps);drawHighlights();if(headingUp){MapEdges.boundary(ctx,headingView,W,H);drawTimers();ctx.restore();}if(mode==='victory')drawVictory();drawTransition();if(!headingUp)drawTimers();
   }
   let readyAt=0,pendingWeapon=null,victoryTime=0,landCheerUntil=0;
   function armedPort(){if(pedestrian)return false;return !!marina?.speedboat?.armed||!!speedRun?.type.armed||!!marina&&['patrol','assault'].includes(marina.type[0]);}
@@ -4606,6 +4606,7 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
     const active=mode==='playing'||mode==='victory'||mode==='sinking'||transition;
     if(document.hidden||(!active&&now-lastPaint<100)){requestAnimationFrame(loop);return;}
     const begin=performance.now();
+    if(mode==='playing'&&!transition&&!guide.open&&!$('#speed-dialog').open)daylightElapsed+=dt/1000;
     engineSound();
     if(!guide.open){
       const elapsed=dt*gameSpeed(),steps=Math.ceil(elapsed/40);

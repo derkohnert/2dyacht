@@ -104,7 +104,9 @@ const HarbourPlans=(()=>{
     }
     const moleWalks=walks.slice();
     const tram=shores[1].filter(([x])=>x>=1040).map(([x,y])=>[x+38,y+34]);
+    const windowLights=[],terraceLights=[];
     function draw(c){
+      windowLights.length=terraceLights.length=0;
       let seed=bay?head:127;
       const rand=()=>((seed=seed*16807%2147483647)/2147483647);
       const box=(x,y,w,h,color)=>{c.fillStyle=color;c.fillRect(x,y,w,h);};
@@ -164,9 +166,11 @@ const HarbourPlans=(()=>{
           for(let j=8;j<w-6;j+=17){
             box(j-3,-h+20,14,10,ink);box(j,-h+19,8,11,'#fff7dc');
             box(j+1,-h+20,6,9,'#496475');box(j+3,-h+20,1,9,'#ffefcc');
+            if((i+j)%4!==0)windowLights.push([x+j+3,y-h+24,8]);
             if(h>32){box(j-1,-h+30,10,3,'#507239');circle(j+2,-h+30,1.8,'#dc4361');}
           }
           box(5,5,w-10,15,'#2c5358');
+          for(let j=10;j<w-5;j+=12)windowLights.push([x+j,y+13,11]);
           for(let j=6;j<w-5;j+=12)box(j,6,2,14,'#ffeac4');
           box(2,-1,w-4,9,ink);
           for(let j=2;j<w-5;j+=8)box(j,0,4,8,'#fff4cd');
@@ -185,6 +189,7 @@ const HarbourPlans=(()=>{
               c.fillStyle=l%2?ink:'#fff4d8';c.fill();
             }
             circle(j-9,36,2.4,'#653b2a');
+            terraceLights.push([x+j+7,y+35]);
           }
           c.restore();
         }
@@ -200,7 +205,10 @@ const HarbourPlans=(()=>{
         line([...p,p[0]],2,'#efe5c8');
       }
       if(!island){
-        for(let x=704;x<1740;x+=89)for(const y of [517,644])roof(x,y,0,69,46);
+        for(let x=704;x<1740;x+=89)for(const y of [517,644]){
+          roof(x,y,0,69,46);
+          for(let j=9;j<62;j+=12)windowLights.push([x+j,y+44,10]);
+        }
         line([[630,600],[1810,600]],30,'#626966');
         c.setLineDash([12,10]);line([[650,600],[1810,600]],2,'#f4dda1');c.setLineDash([]);
       }
@@ -222,6 +230,26 @@ const HarbourPlans=(()=>{
       const y=(bay?n:soller?200:174)-30;
       for(let x=805;x<1380;x+=140)walks.push([x,y,x+126,y]);
     }
+    function lighting(c,t,light){
+      for(const [x,y,r] of windowLights){
+        if(!Luxury.visible(x,y,r))continue;
+        const strength=light.lamps*(.72+.28*Math.sin(x*3+y)**2);
+        Daylight.lamp(c,x,y,r,strength);
+        if(strength>.15){
+          c.save();c.globalAlpha=strength;c.fillStyle='#ffdc96';c.fillRect(x-2,y-2,4,4);c.restore();
+        }
+      }
+      for(const [x,y] of terraceLights)if(Luxury.visible(x,y,14)){
+        Daylight.lantern(c,x,y,light.lamps,.75);
+        for(let j=0;j<4;j++)Daylight.lamp(c,x-12+j*4,y-15+Math.sin(j)*2,6,light.lamps);
+      }
+      for(const [x,y,X,Y] of moleWalks){
+        for(let f=.2;f<1;f+=.3){
+          const px=x+(X-x)*f,py=y+(Y-y)*f;
+          if(Luxury.visible(px,py,14))Daylight.lantern(c,px,py,light.lamps,.85);
+        }
+      }
+    }
     function animate(c,t){
       if(!soller)return;
       const f=(.5-.5*Math.cos(t*.11))*(tram.length-1.001),i=Math.floor(f);
@@ -234,7 +262,7 @@ const HarbourPlans=(()=>{
       }
       c.restore();
     }
-    return {draw,animate,groups,walks,route,island,entryBanks:[banks[0][0][1],banks[1][0][1]]};
+    return {draw,animate,lighting,groups,walks,route,island,entryBanks:[banks[0][0][1],banks[1][0][1]]};
   }
   return {build};
 })();

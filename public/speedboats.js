@@ -378,7 +378,7 @@ const Speedboats=(()=>{
         if(course)return course.collision(poly);
         return null;
       },
-      draw(c,ship,view,drawWake,victory,drawArmament,sinking=0){
+      draw(c,ship,view,drawWake,victory,drawArmament,sinking=0,lighting){
         const scale=960/view.width;
         const angle=view.angle??0,cos=Math.cos(angle),sin=Math.sin(angle);
         const cx=view.x+view.width/2,cy=view.y+view.height/2;
@@ -411,6 +411,7 @@ const Speedboats=(()=>{
         drawArmament?.();
         c.restore();
         if(view.heading){c.restore();MapEdges.boundary(c,view,route.width,route.height,24);}
+        if(lighting)Daylight.shade(c,view,lighting);
         c.restore();
         const project=(x,y)=>[480+((x-cx)*cos-(y-cy)*sin)*scale,300+((x-cx)*sin+(y-cy)*cos)*scale];
         const [sx,sy]=project(ship.x,ship.y);

@@ -1,0 +1,78 @@
+// A compact day/night cycle shared by all maps. Times are real playing seconds.
+const Daylight=(()=>{
+  const duration=180,fade=45;
+  const phases=[
+    {name:'Morgen',warm:.14,dark:.06,lamps:.08},
+    {name:'Mittag',warm:0,dark:0,lamps:0},
+    {name:'Abend',warm:.25,dark:.26,lamps:.78},
+    {name:'Nacht',warm:0,dark:.65,lamps:1}
+  ];
+  function state(start,elapsed){
+    const index=Math.max(0,phases.findIndex(p=>p.name===start));
+    const step=Math.floor(elapsed/duration),a=phases[(index+step)%4],b=phases[(index+step+1)%4];
+    const p=Math.max(0,(elapsed%duration-duration+fade)/fade),f=p*p*(3-2*p);
+    return {name:f<.5?a.name:b.name,warm:a.warm+(b.warm-a.warm)*f,
+      dark:a.dark+(b.dark-a.dark)*f,lamps:a.lamps+(b.lamps-a.lamps)*f};
+  }
+  function shade(c,view,light){
+    c.save();
+    const r=Math.hypot(view.width,view.height),x=view.x+view.width/2-r,y=view.y+view.height/2-r;
+    c.globalAlpha=light.warm;c.fillStyle='#bc6846';c.fillRect(x,y,r*2,r*2);
+    c.globalAlpha=light.dark;c.fillStyle='#071839';c.fillRect(x,y,r*2,r*2);
+    c.restore();
+  }
+  const halos=new Map();
+  function lamp(c,x,y,r,strength,color='#ffcf80'){
+    if(strength<=.005)return;
+    if(!halos.has(color)){
+      const tile=document.createElement('canvas');tile.width=tile.height=64;
+      const paint=tile.getContext('2d'),g=paint.createRadialGradient(32,32,1,32,32,32);
+      g.addColorStop(0,'#fff7dd');g.addColorStop(.13,color);g.addColorStop(.42,color+'55');g.addColorStop(1,color+'00');
+      paint.fillStyle=g;paint.fillRect(0,0,64,64);halos.set(color,tile);
+    }
+    c.save();c.globalAlpha*=Math.min(1,strength);
+    c.drawImage(halos.get(color),x-r,y-r,r*2,r*2);
+    c.fillStyle='#fff4c9';c.fillRect(x-.65,y-.65,1.3,1.3);c.restore();
+  }
+  function lantern(c,x,y,strength,size=1){
+    c.save();c.translate(x,y);c.scale(size,size);
+    c.fillStyle='#182a30';c.beginPath();c.ellipse(1,2,2.5,1.5,0,0,7);c.fill();
+    c.strokeStyle='#394443';c.lineWidth=1.6;c.beginPath();c.moveTo(0,0);c.lineTo(0,-8);c.quadraticCurveTo(0,-12,4,-12);c.stroke();
+    c.fillStyle='#313a38';c.fillRect(2,-13,5,5);
+    c.fillStyle='#e2d9be';c.fillRect(3,-12,3,3);
+    lamp(c,4,-10,11,strength);c.restore();
+  }
+  function lighthouse(c,x,y,scale,t,light,offset=0){
+    c.save();c.translate(x,y);c.scale(scale,scale);
+    c.filter='brightness('+(1-light.dark*.55)+')';
+    // Circular limestone plinth, tapered tower, gallery and lantern house.
+    c.fillStyle='#24333466';c.beginPath();c.ellipse(8,6,16,10,0,0,7);c.fill();
+    c.fillStyle='#b9ac8e';c.beginPath();c.ellipse(0,1,13,9,0,0,7);c.fill();
+    const body=c.createLinearGradient(-9,0,9,0);
+    body.addColorStop(0,'#a49d8a');body.addColorStop(.35,'#f3eee1');body.addColorStop(1,'#bdb4a0');
+    c.beginPath();c.moveTo(-9,0);c.lineTo(-5,-33);c.lineTo(5,-33);c.lineTo(9,0);
+    c.quadraticCurveTo(0,4,-9,0);c.closePath();c.fillStyle=body;c.fill();c.strokeStyle='#736d62';c.lineWidth=1;c.stroke();
+    c.fillStyle='#a84838';c.beginPath();c.moveTo(-7,-15);c.lineTo(7,-15);c.lineTo(6,-23);c.lineTo(-6,-23);c.closePath();c.fill();
+    c.fillStyle='#504b43';c.fillRect(-2,-7,4,8);c.fillRect(-2,-30,3,5);
+    c.fillStyle='#45565a';c.beginPath();c.ellipse(0,-33,9,4,0,0,7);c.fill();
+    c.strokeStyle='#e1ddc8';c.beginPath();c.ellipse(0,-35,9,4,0,0,7);c.stroke();
+    c.fillStyle='#526c71';c.fillRect(-5,-43,10,9);
+    c.fillStyle='#d5dad0';for(const x of [-5,0,5])c.fillRect(x,-43,1,9);
+    c.beginPath();c.moveTo(-7,-44);c.lineTo(0,-52);c.lineTo(7,-44);c.closePath();c.fillStyle='#a64c3c';c.fill();
+    c.fillStyle='#4b4c42';c.fillRect(-1,-55,2,5);
+    c.filter='none';
+    if(light.lamps>.01){
+      c.save();c.translate(0,-39);c.rotate(t*.48+offset);
+      for(const angle of [0,Math.PI]){
+        c.save();c.rotate(angle);
+        const beam=c.createLinearGradient(0,0,170,0);
+        beam.addColorStop(0,'#fff9c8b0');beam.addColorStop(.14,'#fff5b751');beam.addColorStop(1,'#fff7bd00');
+        c.globalAlpha=light.lamps*.85;c.fillStyle=beam;
+        c.beginPath();c.moveTo(0,-2);c.lineTo(170,-13);c.lineTo(170,13);c.lineTo(0,2);c.closePath();c.fill();c.restore();
+      }
+      c.restore();lamp(c,0,-39,18,light.lamps,'#ffe8ae');
+    }
+    c.restore();
+  }
+  return {state,shade,lamp,lantern,lighthouse};
+})();
