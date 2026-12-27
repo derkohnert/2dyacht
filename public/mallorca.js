@@ -370,6 +370,9 @@ const Mallorca=(()=>{
       [[350,1400],[760,1370],[950,1260],[1000,1390],[910,1510],[610,1540]]
     ].map(route=>route.map(([x,y])=>[x+offsetX,y+offsetY]));
     function vessel(type,route,index,fraction,speed){
+      route=[...route.slice(index),...route.slice(0,index)];
+      route=Luxury.roundedRoute([...route,route[0]],75).slice(0,-1);
+      index=0;
       const [x,y]=route[index],[X,Y]=route[(index+1)%route.length];
       return {type,drawType:[...type.slice(0,3),Math.min(56,type[3])+.65*Math.max(0,type[3]-56),...type.slice(4)],
         route,index,x:x+(X-x)*fraction,y:y+(Y-y)*fraction,a:Math.atan2(Y-y,X-x),speed};
@@ -402,14 +405,11 @@ const Mallorca=(()=>{
       for(const v of traffic){
         v.visit?.tick(dt);
         if(!v.route)continue;
-        const [x,y]=v.route[(v.index+1)%v.route.length],dx=x-v.x,dy=y-v.y,distance=Math.hypot(dx,dy);
-        const angle=Math.atan2(dy,dx),turn=Speedboats.angleDiff(angle,v.a);
-        v.a+=Speedboats.clamp(turn,-dt*1.6,dt*1.6);
-        if(Math.abs(turn)>.15)continue;
-        const step=Math.min(distance,v.speed*dt),nx=v.x+Math.cos(angle)*step,ny=v.y+Math.sin(angle)*step;
+        const [x,y]=v.route[(v.index+1)%v.route.length];
+        const next=Luxury.steerTraffic(v,x,y,dt,v.speed),nx=next.x,ny=next.y;
         if([ship,...traffic.filter(b=>b!==v)].some(b=>Math.hypot(nx-b.x,ny-b.y)<60&&Math.hypot(nx-b.x,ny-b.y)<Math.hypot(v.x-b.x,v.y-b.y)))continue;
         v.x=nx;v.y=ny;
-        if(distance<=step)v.index=(v.index+1)%v.route.length;
+        if(next.reached)v.index=(v.index+1)%v.route.length;
       }
     }
     let docked=null,burst=null,near=null;

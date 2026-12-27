@@ -420,35 +420,39 @@ const Marinas=(()=>{
         }
         if(!vessel)return;
         vessel.visit?.depart();
-        lane.moving={vessel,steps:course(lane,vessel.slot)};
+        lane.moving={vessel,steps:Luxury.roundedRoute([[vessel.x,vessel.y],...course(lane,vessel.slot)],12).slice(1)};
       }
       if(!lane.moving)return;
       const moving=lane.moving,v=moving.vessel,[x,y]=moving.steps[0],dx=x-v.x,dy=y-v.y;
-      const distance=Math.hypot(dx,dy),step=Math.min(dt*[26,39,54][difficulty],distance);
-      const angle=Math.atan2(dy,dx);
-      const desired=moving.inbound&&moving.steps.length===1?v.slot.a:angle;
-      const turn=Math.atan2(Math.sin(desired-v.a),Math.cos(desired-v.a));
-      const next={x:v.x+Math.cos(angle)*step,y:v.y+Math.sin(angle)*step};
+      const distance=Math.hypot(dx,dy);
+      const docking=moving.inbound&&moving.steps.length===1;
+      const speed=docking?Math.min(14,Math.max(3,distance*.75)):[26,39,54][difficulty];
+      const next=Luxury.steerTraffic(v,x,y,dt,speed,docking?v.slot.a:undefined);
       const gap=Math.hypot(next.x-ship.x,next.y-ship.y);
       if(gap<(type[3]+v.type[3])*.5+6&&gap<=Math.hypot(v.x-ship.x,v.y-ship.y))return;
-      if(Math.abs(turn)>.06){v.a+=Math.sign(turn)*Math.min(Math.abs(turn),dt*1.6);return;}
-      Object.assign(v,next);
-      if(distance>step)return;
+      v.x=next.x;v.y=next.y;
+      if(!next.reached)return;
+      if(docking&&Math.abs(Speedboats.angleDiff(v.slot.a,v.a))>.025)return;
       moving.steps.shift();
       if(moving.steps.length)return;
       if(moving.inbound){
-        Object.assign(v,{x:v.slot.x,y:v.slot.y,a:v.slot.a,mooredFor:10});
+        Object.assign(v,{x:v.slot.x,y:v.slot.y,a:v.slot.a,mooredFor:10,yawRate:0,motionSpeed:0,roll:0});
         v.visit?.arrive();
         lane.moving=null;lane.cooldown=[8,3,.5][difficulty];return;
       }
       const free=v.visit?null:slots.find(s=>!s.occupant&&s.row===lane.row&&!targets.includes(s)&&s.model===v.type);
       v.slot.occupant=null;
       if(free)v.slot=free;
-      v.slot.occupant=v;v.a=0;
+      v.slot.occupant=v;
       const steps=course(lane,v.slot).reverse();
       steps.shift();
+      // Some captains stop slightly short and adjust before the final approach.
+      if(Math.random()<.42){
+        const {x,y,a}=v.slot;
+        steps.push([x,y+Math.sin(a)*9],[x,y+Math.sin(a)*17]);
+      }
       steps.push([v.slot.x,v.slot.y]);
-      lane.moving={vessel:v,inbound:true,steps};
+      lane.moving={vessel:v,inbound:true,steps:Luxury.roundedRoute([[v.x,v.y],...steps],10).slice(1)};
     }
     let activeRow=0;
     // The demonstration reserves the fairway. Traffic resumes at handover.

@@ -419,7 +419,7 @@ const Luxury=(()=>{
   function updatePitch(boat,length,normalSpeed,time,rough=0,swellPhase){
     let state=pitchStates.get(boat);
     if(!state||time<state.time){
-      state={time,sample:time,x:boat.x,y:boat.y,a:boat.a,phase:0,speed:0,yaw:0,rise:0};
+      state={time,sample:time,x:boat.x,y:boat.y,a:boat.a,phase:0,speed:0,yaw:0,rise:0,underway:0};
       pitchStates.set(boat,state);
     }
     const dt=Math.max(0,Math.min(.2,time-state.time));
@@ -434,6 +434,11 @@ const Luxury=(()=>{
       Object.assign(state,{x:boat.x,y:boat.y,a:boat.a,sample:time});
     }
     const ratio=Math.max(0,Math.min(1.45,state.speed/Math.max(.15,normalSpeed)));
+    // The bow needs a little sustained travel before repeated impacts build up.
+    if(ratio<.12)state.underway=0;
+    else if(ratio>.22)state.underway=Math.min(8,state.underway+dt);
+    else state.underway=Math.max(0,state.underway-dt*2);
+    const buildup=Math.max(0,Math.min(1,(state.underway-2)/4));
     // A longer hull spans more waves and has a slower, smaller response.
     const mass=Math.max(.22,Math.min(1,Math.pow(82/length,1.65)));
     const speedFactor=Math.min(1.2,Math.max(0,(ratio-.4)/.6));
@@ -451,8 +456,10 @@ const Luxury=(()=>{
     const response=target>previous?6:14;
     state.rise+=(Math.min(1,target)-previous)*(1-Math.exp(-dt*response));
     boat.bowImpact=Math.max(0,(boat.bowImpact??0)-dt*2.6);
-    if(dt>0&&previous>state.rise){
-      const impact=(previous-state.rise)/dt*(.12+ratio*.4)*lift;
+    if(dt>0&&previous>state.rise&&buildup>0){
+      const pace=Math.max(0,Math.min(1.35,(ratio-.15)/.85));
+      const size=Math.max(.35,Math.min(1.1,Math.sqrt(length/65)));
+      const impact=(previous-state.rise)/dt*.58*pace**1.5*size*lift*buildup;
       boat.bowImpact=Math.max(boat.bowImpact,Math.min(1,impact));
     }
     boat.pitchRise=state.rise;
@@ -474,5 +481,36 @@ const Luxury=(()=>{
     const anchor=-halfL*.82;
     c.translate(anchor,0);c.scale(1-.17*rise,1);c.translate(-anchor,0);
   }
-  return {models,hull,draw,whenReady,update,water,bowWave,rock,foam,updatePitch,pitchShadow,pitchHull,setView,visible,visibleSegment};
+  // Smooth rudder response, acceleration and rounded waypoints shared by AI vessels.
+  function roundedRoute(points,radius){
+    const out=[points[0]];
+    for(let i=1;i<points.length-1;i++){
+      const a=points[i-1],b=points[i],c=points[i+1];
+      const first=Math.hypot(b[0]-a[0],b[1]-a[1]),last=Math.hypot(c[0]-b[0],c[1]-b[1]);
+      if(first<.1||last<.1){out.push(b);continue;}
+      const r=Math.min(radius,first*.3,last*.3);
+      const start=b.map((v,j)=>v+(a[j]-v)*r/first),end=b.map((v,j)=>v+(c[j]-v)*r/last);
+      for(let j=0;j<=5;j++){
+        const f=j/5;out.push(start.map((v,k)=>(1-f)**2*v+2*f*(1-f)*b[k]+f*f*end[k]));
+      }
+    }
+    out.push(points.at(-1));return out;
+  }
+  function steerTraffic(v,x,y,dt,maxSpeed,heading){
+    const dx=x-v.x,dy=y-v.y,distance=Math.hypot(dx,dy);
+    const bearing=Math.atan2(dy,dx);
+    const desired=heading??bearing;
+    const error=Math.atan2(Math.sin(desired-v.a),Math.cos(desired-v.a));
+    const rate=Math.max(.45,Math.min(1.7,85/(v.type?.[3]??45)));
+    const rudder=Math.max(-rate,Math.min(rate,error*2.7));
+    v.yawRate=(v.yawRate??0)+(rudder-(v.yawRate??0))*(1-Math.exp(-dt*5));
+    v.a+=v.yawRate*dt;
+    const alignment=Math.max(0,Math.cos(error));
+    const target=maxSpeed*(.12+.88*alignment)**2;
+    v.motionSpeed=(v.motionSpeed??0)+(target-(v.motionSpeed??0))*(1-Math.exp(-dt*2.5));
+    v.roll=(v.roll??0)+(v.yawRate*.15*Math.min(1,v.motionSpeed/maxSpeed)-(v.roll??0))*(1-Math.exp(-dt*4));
+    const step=Math.min(distance,v.motionSpeed*dt);
+    return {x:v.x+Math.cos(bearing)*step,y:v.y+Math.sin(bearing)*step,reached:distance<=step+.001};
+  }
+  return {roundedRoute,steerTraffic,models,hull,draw,whenReady,update,water,bowWave,rock,foam,updatePitch,pitchShadow,pitchHull,setView,visible,visibleSegment};
 })();
