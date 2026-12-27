@@ -531,6 +531,7 @@ const Marinas=(()=>{
       plan?.animate(c,t);
       paths.forEach((p,i)=>walker(c,t,i,...p));
       traffic.forEach((v,i)=>{
+        if(width>960) Luxury.foam(c,v,v.type[3],t);
         c.save();Luxury.rock(c,v,ship,type[3],t);
         boat(c,v,v.type);crew(c,v,v.type,t,i);c.restore();
       });

@@ -189,5 +189,42 @@ const Luxury=(()=>{
     c.translate(b.x,b.y+Math.sin(phase)*force*9);
     c.rotate(Math.cos(phase)*force*.24);c.translate(-b.x,-b.y);
   }
-  return {models,hull,draw,whenReady,update,water,bowWave,rock};
+  const wakes=new WeakMap();
+  function foam(c,boat,length,time){
+    let wake=wakes.get(boat);
+    if(!wake||time<wake.time){
+      wake={x:boat.x,y:boat.y,time,points:[]};
+      wakes.set(boat,wake);
+    }
+    const ageLimit=5.5;
+    const points=wake.points;
+    while(points.length&&time-points[0].time>ageLimit)points.shift();
+    const dx=boat.x-wake.x,dy=boat.y-wake.y,elapsed=time-wake.time;
+    if(elapsed>=.075){
+      const distance=Math.hypot(dx,dy),speed=distance/elapsed;
+      if(distance>.65&&speed<1800){
+        const angle=Math.atan2(dy,dx),power=Math.min(1,speed/85);
+        points.push({x:boat.x-Math.cos(angle)*length*.43,y:boat.y-Math.sin(angle)*length*.43, angle,time,power});
+      }
+      Object.assign(wake,{x:boat.x,y:boat.y,time});
+    }
+    c.save();c.lineCap='round';c.lineJoin='round';
+    for(let i=1;i<points.length;i++){
+      const a=points[i-1],b=points[i],age=time-b.time;
+      if(b.time-a.time>.24)continue;
+      const fade=Math.pow(Math.max(0,1-age/ageLimit),1.6)*b.power;
+      for(const side of [-1,0,1]){
+        const spread=p=>side*(length*.055+(time-p.time)*(4+length*.075)*p.power);
+        const ax=a.x-Math.sin(a.angle)*spread(a),ay=a.y+Math.cos(a.angle)*spread(a);
+        const bx=b.x-Math.sin(b.angle)*spread(b),by=b.y+Math.cos(b.angle)*spread(b);
+        const width=length*.035+1.5+age*(1.1+length*.015);
+        for(const [opacity,scale] of [[.13,2.4],[.32,1],[.22,.35]]){
+          c.strokeStyle='rgba(246,255,255,'+fade*opacity*(side===0?.8:1)+')';
+          c.lineWidth=width*scale;c.beginPath();c.moveTo(ax,ay);c.lineTo(bx,by);c.stroke();
+        }
+      }
+    }
+    c.restore();
+  }
+  return {models,hull,draw,whenReady,update,water,bowWave,rock,foam};
 })();

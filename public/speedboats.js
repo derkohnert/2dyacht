@@ -346,12 +346,8 @@ const Speedboats=(()=>{
         if(course){
           course.paint(c,bounds);
           if(leader&&leader.x<route.width){
-            c.save();c.translate(leader.x,leader.y);c.rotate(leader.a);
-            c.strokeStyle='#b8f6df99';c.lineWidth=3;
-            for(const side of [-1,1]){
-              c.beginPath();c.moveTo(-35,side*10);c.lineTo(-125,side*28);c.stroke();
-            }
-            c.restore();drawBoat(c,leader,rivalType);
+            Luxury.foam(c,leader,rivalType.length,ship.waveTime??0);
+            drawBoat(c,leader,rivalType);
             c.fillStyle='#dfffaf';c.font='bold 18px system-ui';c.textAlign='center';c.fillText('VERFOLGTES BOOT',leader.x,leader.y-35);
           }
         }

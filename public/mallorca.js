@@ -274,11 +274,7 @@ const Mallorca=(()=>{
       draw(c,ship,time,overview){
         chart(c,map,overview,visited);
         for(const boat of traffic){
-          c.save();c.translate(boat.x,boat.y);c.rotate(boat.a);c.strokeStyle='#e3faff77';c.lineWidth=1.5;
-          for(const side of [-1,1]){
-            c.beginPath();c.moveTo(-boat.drawType[3]/2,side*4);c.lineTo(-boat.drawType[3]/2-23,side*10);c.stroke();
-          }
-          c.restore();
+          Luxury.foam(c,boat,boat.drawType[3],time);
           c.save();
           Luxury.rock(c,boat,ship,type[3],time);
           Luxury.bowWave(c,{...boat,v:boat.speed/57},boat.drawType[3],time);
