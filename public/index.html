@@ -11,7 +11,7 @@
     <link rel="manifest" href="./manifest.webmanifest" />
     <meta name="description" content="Fahre durch 60 Hafenlevel, zünde Turbo, ziele mit Kanone und Torpedo und weiche gegnerischem Feuer aus." />
     <title>Hafen-Taxi — Kleine Fahrten, großer Hafen</title>
-    <link rel="stylesheet" href="./style.css?v=1.3.23.1.1" />
+    <link rel="stylesheet" href="./style.css?v=1.3.24" />
   </head>
   <body>
     <main class="shell">
@@ -73,6 +73,7 @@
               <small>45 % schneller, 35 % mehr Reichweite · ab Level 8</small>
               <p>Wähle die Spezialmunition im Spiel neben der jeweiligen Waffe aus.</p>
             </fieldset>
+            <label class="render-option">Renderauflösung <select data-render-quality><option value="auto">Automatisch</option><option value="1">Flüssig (960 × 600)</option><option value="1.5">Ausgewogen (1440 × 900)</option><option value="2">Scharf (1920 × 1200)</option></select></label>
             <button type="button" id="ship-scale">Schiffsgröße 1,00×</button>
             <button type="button" id="restart-level">Level neu starten</button>
             <button type="button" id="restart-game">Zur Startseite</button>
@@ -139,6 +140,7 @@
                 <div id="difficulty-picker" class="difficulty-picker"><span class="picker-label">SCHWIERIGKEIT WÄHLEN</span><div><button type="button" data-difficulty="0" class="selected">Entspannt</button><button type="button" data-difficulty="1">Geübt</button><button type="button" data-difficulty="2">Profi</button></div><select id="course" aria-label="Kampagne oder Hindernisparcours"><option value="">Hafentour · 20 Level</option></select></div>
                 <div class="graphics-options">
                   <label>Grafik <select id="graphics"><option value="classic">Klassisch · 2D</option><option value="gpu">Wasser · WebGL 2</option></select></label>
+                  <label>Renderauflösung <select data-render-quality><option value="auto">Automatisch</option><option value="1">Flüssig (960 × 600)</option><option value="1.5">Ausgewogen (1440 × 900)</option><option value="2">Scharf (1920 × 1200)</option></select></label>
                   <label><input id="show-fps" type="checkbox"> FPS</label>
                 </div>
                 <label class="code-entry">LEVELCODE EINGEBEN <input id="level-code-input" type="text" inputmode="text" autocomplete="off" placeholder="HT-E-04" maxlength="9" aria-describedby="code-feedback" /></label>
@@ -267,15 +269,15 @@
       <footer class="site-footer"><span>HAFEN-TAXI <span>·</span> EIN KLEINES SPIEL FÜR ZWISCHENDURCH</span><span>GUTE FAHRT! <span>↗</span></span></footer>
     </main>
     <script src="./courses.js?v=1.3.5"></script>
-    <script src="./water.js?v=1.3.7"></script>
+    <script src="./water.js?v=1.3.8"></script>
     <script src="./village.js?v=1.3.12"></script>
     <script src="./coastlife.js?v=1.3.9"></script>
     <script src="./harbour-plans.js?v=2"></script>
-    <script src="./luxury.js?v=7"></script>
-    <script src="./marinas.js?v=20"></script>
-    <script src="./mallorca.js?v=18"></script>
+    <script src="./luxury.js?v=8"></script>
+    <script src="./marinas.js?v=21"></script>
+    <script src="./mallorca.js?v=19"></script>
     <script src="./map-edges.js?v=1"></script>
     <script src="./speedboats.js?v=18"></script>
-    <script src="./game.js?v=1.3.65"></script>
+    <script src="./game.js?v=1.3.66"></script>
   </body>
 </html>

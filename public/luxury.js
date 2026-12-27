@@ -184,6 +184,23 @@ const Luxury=(()=>{
     }
     c.restore();
   }
+  let visibleBounds=null;
+  function setView(view){
+    if(!view){visibleBounds=null;return;}
+    const a=view.angle??0,cos=Math.abs(Math.cos(a)),sin=Math.abs(Math.sin(a));
+    const w=cos*view.width+sin*view.height,h=sin*view.width+cos*view.height;
+    const cx=view.x+view.width/2,cy=view.y+view.height/2;
+    visibleBounds={left:cx-w/2,right:cx+w/2,top:cy-h/2,bottom:cy+h/2};
+  }
+  function visible(x,y,r=0){
+    const v=visibleBounds;
+    return !v||(x+r>=v.left&&x-r<=v.right&&y+r>=v.top&&y-r<=v.bottom);
+  }
+  function visibleSegment(x,y,X,Y,r=0){
+    const v=visibleBounds;
+    return !v||(Math.max(x,X)+r>=v.left&&Math.min(x,X)-r<=v.right&&
+      Math.max(y,Y)+r>=v.top&&Math.min(y,Y)-r<=v.bottom);
+  }
   const bowStates=new WeakMap();
   function waveCrest(c,front,inner,tail,outer,opacity,thickness,bend){
     if(opacity<.004)return;
@@ -239,6 +256,7 @@ const Luxury=(()=>{
     c.save();
     // Released waves stay in world space, travelling outwards after the hull passes.
     for(const wave of packets){
+      if(!visible(wave.x,wave.y,length*1.6))continue;
       const age=time-wave.time,t=age/lifetime;
       const fade=Math.min(1,age/.15)*Math.pow(1-t,1.8);
       c.save();c.translate(wave.x,wave.y);c.rotate(wave.a);c.scale(k,k);
@@ -255,7 +273,7 @@ const Luxury=(()=>{
       c.restore();
     }
     // Continuous pressure wave at the bow and shoulders, with a strength that follows speed.
-    if(power>.015){
+    if(power>.015&&visible(b.x,b.y,length*1.8)){
       c.save();c.translate(b.x,b.y);c.rotate(b.a);c.scale(k,k);
       for(const side of [-1,1]){
         c.save();c.scale(1,side);
@@ -316,7 +334,8 @@ const Luxury=(()=>{
       const distance=Math.hypot(dx,dy),speed=distance/elapsed;
       if(distance>.65&&speed<1800){
         const angle=Math.atan2(dy,dx),power=Math.min(1,speed/300);
-        const life=5+11*Math.min(1,speed/500);
+        // Keep the foam visible beyond six seconds, even at moderate speed.
+        const life=10+6*Math.min(1,speed/500);
         points.push({x:boat.x-Math.cos(angle)*length*.43,y:boat.y-Math.sin(angle)*length*.43, angle,time,power,life});
       }
       Object.assign(wake,{x:boat.x,y:boat.y,time});
@@ -325,8 +344,8 @@ const Luxury=(()=>{
     for(let i=1;i<points.length;i++){
       const a=points[i-1],b=points[i],age=time-b.time;
       if(b.time-a.time>.24)continue;
-      const fade=Math.pow(Math.max(0,1-age/b.life),1.45)*b.power;
-      if(fade<.003)continue;
+      const fade=Math.pow(Math.max(0,1-age/b.life),1.3)*b.power;
+      if(fade<.003||!visibleSegment(a.x,a.y,b.x,b.y,length+age*(10+length*.12)))continue;
       for(const side of [-1,0,1]){
         const spread=p=>{
           const elapsed=time-p.time;
@@ -337,7 +356,7 @@ const Luxury=(()=>{
         const bx=b.x-Math.sin(b.angle)*spread(b),by=b.y+Math.cos(b.angle)*spread(b);
         const pulse=.72+.18*Math.sin(b.time*11+side*3)+.10*Math.sin(b.time*3.1);
         const width=(length*.035+1.5+age*(1.9+length*.022))*(side===0?1.8:1);
-        for(const [opacity,scale] of [[.095,2.7],[.19,1],[.12,.36]]){
+        for(const [opacity,scale] of [[.12,2.7],[.25,1],[.16,.36]]){
           c.strokeStyle='rgba(246,255,255,'+fade*opacity*pulse+')';
           c.lineWidth=width*scale;c.beginPath();c.moveTo(ax,ay);c.lineTo(bx,by);c.stroke();
         }
@@ -403,5 +422,5 @@ const Luxury=(()=>{
     const anchor=-halfL*.82;
     c.translate(anchor,0);c.scale(1-.17*rise,1);c.translate(-anchor,0);
   }
-  return {models,hull,draw,whenReady,update,water,bowWave,rock,foam,updatePitch,pitchShadow,pitchHull};
+  return {models,hull,draw,whenReady,update,water,bowWave,rock,foam,updatePitch,pitchShadow,pitchHull,setView,visible,visibleSegment};
 })();

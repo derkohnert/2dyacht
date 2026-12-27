@@ -548,13 +548,14 @@ const Marinas=(()=>{
       c.drawImage(quayLayer,0,0);
       c.textAlign='center';
       plan?.animate(c,t);
-      paths.forEach((p,i)=>walker(c,t,i,...p));
+      paths.forEach((p,i)=>{if(Luxury.visibleSegment(p[0],p[1],p[2],p[3],28))walker(c,t,i,...p);});
       traffic.forEach((v,i)=>{
         Luxury.updatePitch(v,v.type[3],[26,39,54][difficulty]/57,t);
         if(width>960){
           Luxury.foam(c,v,v.type[3],t);
           Luxury.bowWave(c,v,v.type[3],t);
         }
+        if(!Luxury.visible(v.x,v.y,v.type[3]))return;
         c.save();Luxury.rock(c,v,ship,type[3],t);
         boat(c,v,v.type);crew(c,v,v.type,t,i);c.restore();
       });

@@ -288,6 +288,7 @@ const Mallorca=(()=>{
         }
         c.restore();
         for(const boat of traffic){
+          if(!Luxury.visible(boat.x,boat.y,boat.drawType[3]))continue;
           c.save();
           Luxury.rock(c,boat,ship,type[3],time);
           Marinas.boat(c,boat,boat.drawType);

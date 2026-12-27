@@ -84,7 +84,7 @@ function drawSwell(c,depth,t,strength,night){
 // Only the water pass uses WebGL. The game canvas keeps its 2D context.
 function makeWaterRenderer(width,height,onLoss){
   const surface=document.createElement('canvas');
-  surface.width=width;surface.height=height;
+  surface.width=Math.round(width*.75);surface.height=Math.round(height*.75);
   const gl=surface.getContext('webgl2',{alpha:false,antialias:false,depth:false,stencil:false});
   if(!gl)throw Error('WebGL 2 nicht verfügbar');
   surface.addEventListener('webglcontextlost',onLoss);

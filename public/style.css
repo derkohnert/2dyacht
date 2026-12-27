@@ -817,3 +817,6 @@ body.fullscreen-fallback{overflow:hidden}
 
 #normal-speed-marker{position:absolute;top:-2px;bottom:-2px;width:2px;background:#d4fcf2;box-shadow:0 0 2px #173a42}
 #speed-gauge.boosting #speed-fill{background:linear-gradient(90deg,#f9c46e,#ff8055)}
+
+#restart-dialog .render-option{display:flex;flex-direction:column;gap:7px;margin:12px 0;font:600 14px system-ui}
+#game-frame [data-render-quality]{min-width:0;max-width:100%;padding:5px;border:1px solid #75b9ad;background:#163e49;color:#fff4d8;border-radius:6px}
