@@ -546,7 +546,8 @@ const Luxury=(()=>{
     const mass=Math.max(.22,Math.min(1,Math.pow(82/length,1.65)));
     const speedFactor=Math.min(1.2,Math.max(0,(ratio-.4)/.6));
     const straight=Math.max(0,1-Math.max(Math.abs(boat.turn??0)*1.25,state.yaw*.8));
-    state.phase+=dt*(2+3.3*ratio)/Math.sqrt(Math.max(.75,length/80));
+    const irregular=1+.13*Math.sin(time*.73+length*.11)+.09*Math.sin(time*1.91+length*.031);
+    state.phase+=dt*(2+3.3*ratio)*irregular/Math.sqrt(Math.max(.75,length/80));
     // Spend two thirds of each cycle climbing, then settle rapidly.
     const cycle=state.phase/(2*Math.PI)%1;
     const crest=.5-.5*Math.cos(Math.PI*(cycle<.66?cycle/.66:(1-cycle)/.34));
@@ -558,12 +559,17 @@ const Luxury=(()=>{
     const previous=state.rise;
     const response=target>previous?6:14;
     state.rise+=(Math.min(1,target)-previous)*(1-Math.exp(-dt*response));
-    boat.bowImpact=Math.max(0,(boat.bowImpact??0)-dt*2.6);
+    const previousImpact=boat.bowImpact??0;
+    boat.bowImpact=Math.max(0,previousImpact-dt*2.6);
     if(dt>0&&previous>state.rise&&buildup>0){
       const pace=Math.max(0,Math.min(1.35,(ratio-.15)/.85));
       const size=Math.max(.35,Math.min(1.1,Math.sqrt(length/65)));
       const impact=(previous-state.rise)/dt*.58*pace**1.5*size*lift*buildup;
       boat.bowImpact=Math.max(boat.bowImpact,Math.min(1,impact));
+    }
+    if(previousImpact<=.04&&boat.bowImpact>.04&&time-(boat.lastBowSound??-10)>.35){
+      boat.lastBowSound=time;
+      boat.bowSoundPending=boat.bowImpact;
     }
     boat.pitchRise=state.rise;
     return state.rise;

@@ -2162,7 +2162,7 @@
   }
   let lastTrafficTap=null;
   canvas.addEventListener('pointerdown',e=>{
-    if(mode!=='playing')return;
+    if(mode!=='playing'||anchored3D)return;
     const {x,y}=mapPointer(e);
     if(marina?.inspectBoat){
       const padding=Math.min(60,Math.max(8,12*(headingView?.width??W)/W));
@@ -3716,11 +3716,12 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
   try{zoomExplained=localStorage.getItem('hafen-taxi-zoom-explained')==='1';}catch{}
   const seaCamera=$('#sea-camera'),seaLight=$('#sea-light');
   let seaZoom=0,seaRenderer,seaLoading;
-  function inSeaView(){return speedRun?.route.sea&&seaCamera.selectedIndex>0;}
+  let anchored3D=false,anchorRun=null;
+  function inSeaView(){return !!(anchored3D||(speedRun?.route.sea&&seaCamera.selectedIndex>0));}
   const freeView={angle:Math.PI,elevation:.22};
   let dragView=null,viewHint=false;
   canvas.addEventListener('pointerdown',e=>{
-    if(!inSeaView()||seaCamera.selectedIndex!==9||dragView||mode!=='playing')return;
+    if(!inSeaView()||(!anchored3D&&seaCamera.selectedIndex!==9)||dragView||mode!=='playing')return;
     e.preventDefault();
     canvas.setPointerCapture(e.pointerId);
     dragView={id:e.pointerId,x:e.clientX,y:e.clientY,...freeView};
@@ -3759,6 +3760,31 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
       voice(120,.24,'sine',.04,48,.78);
     }
   }
+  const anchor3dButton=$('#anchor-3d');
+  function loadSea(){
+    if(!seaLoading)seaLoading=import('./sea.bundle.js?v=9').then(module=>{
+      seaRenderer=module.createSea();
+    }).catch(error=>{
+      console.error(error);seaLoading=null;anchored3D=false;anchorRun=null;seaCamera.selectedIndex=0;
+      updateZoomButton();message('3D konnte nicht starten. Bitte WebGL 2 prüfen.');
+    });
+    return seaLoading;
+  }
+  anchor3dButton.addEventListener('click',()=>{
+    if(!ship.anchor||ship.anchor.hauling||!marina)return;
+    anchored3D=!anchored3D;anchor3dButton.blur();
+    if(anchored3D){
+      const model=marina.speedboat,kind=marina.type;
+      const length=model?.length??kind[3];
+      const beam=model?.width??Math.max(8,Math.max(...Marinas.hullFor(kind).map(p=>Math.abs(p[1])))*2);
+      const type=model??{name:kind[1],length,width:beam,max:normalTopSpeed(),color:kind[5],yacht:kind[0]==='pershing'||kind[0]==='pred65'?kind[0]:undefined};
+      anchorRun={type,anchoredView:true,route:{width:marina.width,height:marina.height,obstacles:[],goal:[ship.x,ship.y]}};
+      freeView.angle=Math.PI;freeView.elevation=.18;
+      loadSea();
+      message('3D-Ansicht · Ziehe über die Karte, um die Kamera zu drehen.',5000);
+    }else anchorRun=null;
+    updateZoomButton();
+  });
   const anchorButton=$('#anchor-toggle');
   function canAnchor(){
     return mode==='playing'&&!transition&&!pedestrian&&!pilotPath&&(marina||speedRun?.route.sea);
@@ -3767,7 +3793,7 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
     anchorButton.blur();
     if(!canAnchor())return;
     if(ship.anchor){
-      ship.anchor.hauling=true;
+      ship.anchor.hauling=true;anchored3D=false;anchorRun=null;
       anchorSound(true);
       message('Anker wird eingeholt');
     }else if(Math.hypot(ship.v,ship.sway)<=.12){
@@ -3800,14 +3826,7 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
       if(showHint)message('Freie Wahl · Ziehe mit dem Finger auf der Karte, um die Kamera frei zu drehen und zu neigen.',7500);
       viewHint=true;
     }
-    if(inSeaView()&&!seaLoading){
-      seaLoading=import('./sea.bundle.js?v=8').then(module=>{
-        seaRenderer=module.createSea();
-      }).catch(error=>{
-        console.error(error);seaLoading=null;seaCamera.selectedIndex=0;
-        updateZoomButton();message('3D konnte nicht starten. Bitte WebGL 2 prüfen.');
-      });
-    }
+    if(inSeaView())loadSea();
     updateZoomButton();
     seaCamera.blur();
   };
@@ -3949,6 +3968,9 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
     perspectiveButton.querySelector('.compass-needle').setAttribute('transform',`rotate(${headingAngle()*180/Math.PI} 20 20)`);
     updateOverviewButton();
     updateSpeedGauge();
+    if((!ship.anchor||ship.anchor.hauling||!marina||pedestrian)&&anchored3D){anchored3D=false;anchorRun=null;}
+    anchor3dButton.hidden=!(canAnchor()&&marina&&ship.anchor&&!ship.anchor.hauling);
+    anchor3dButton.setAttribute('aria-pressed',String(anchored3D));
     anchorButton.hidden=!canAnchor();
     if(!anchorButton.hidden){
       const label=ship.anchor?.hauling?'⚓ Einholen …':ship.anchor?'⚓ Lichten':'⚓ Ankern';
@@ -3964,6 +3986,16 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
     const swell=marina?.waveAt?.(ship.x,ship.y);
     Luxury.updatePitch(ship,marina?.type[3]??length,normalTopSpeed(),anim*.001,
       swell??speedRun?.waveAt(ship.x,ship.y)??ship.roll??0,marina?.wavePhase?.(ship.x,ship.y,time));
+    if(ship.bowSoundPending){
+      if(mode==='playing'&&soundOn&&!document.hidden)bowSlap(ship.bowSoundPending);
+      ship.bowSoundPending=0;
+    }
+    if(anchored3D&&anchorRun&&seaRenderer){
+      const light=lightCycle.dark>.45?2:lightCycle.dark>.12?1:0;
+      seaRenderer(ctx,anchorRun,ship,anim*.001,9,light,seaScales[seaZoom],undefined,freeView,bowSlap);
+      drawOverview({x:ship.x-240,y:ship.y-150,width:480,height:300},marina.width,marina.height);
+      return;
+    }
     if(speedRun){
       const factor=(zoomMode===1?.75:zoomMode===2?.5:zoomMode===7?.625:zoomMode===8?2.5:zoomMode===9?3.5:zoomMode>=3?zoomMode:1)*(zoomMode?autoZoomScale:1);
       const width=zoomMode?W/factor:speedRun.route.width,height=zoomMode?H/factor:speedRun.route.height;

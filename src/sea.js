@@ -209,7 +209,7 @@ export function createSea(){
     fluke.position.z=sign*.1;fluke.rotation.x=sign*.87;hook.add(fluke);
   }
   tackle.add(chain,hook);
-  let previous,model,bank=0,lastTime=0,orbit=0,heave=0,pitch=0,lastBow=0,lastHit=0;
+  let previous,model,bank=0,lastTime=0,orbit=0,heave=0,pitch=0;
   return (ctx,run,ship,t,view,light,zoom,fade,freeView,bowSlap)=>{
     const {type,route}=run,scale=8/type.length;
     const {x,y,a,lift}=ship,cs=Math.cos(a),sn=Math.sin(a);
@@ -219,7 +219,7 @@ export function createSea(){
       if(model)scene.remove(model);
       if(!models.has(type))models.set(type,boat(type));
       model=models.get(type);scene.add(model);model.add(lamps,crew.group,tackle);
-      heave=pitch=lastBow=0;lastHit=t;
+      heave=pitch=0;
       previous=run;
       land.children.forEach(o=>{o.geometry.dispose();o.material.dispose();});land.clear();
       for(const [ix,iy,r] of route.obstacles){
@@ -283,12 +283,7 @@ export function createSea(){
     const surface=(fore+2*wave(0)+aft)/4;
     heave+=((1-.54*plane)*surface-heave)*response;
     pitch+=((fore-aft)/6*(1-.64*plane)-pitch)*response;
-    const strike=(fore-lastBow)/Math.max(.01,dt);
-    lastBow=fore;
-    if(plane>0&&strike>.65&&fore>heave&&t-lastHit>.42-.23*plane&&lift<.55){
-      lastHit=t;
-      bowSlap(plane*Math.min(1,strike*.32));
-    }
+
     model.rotation.set(.035*Math.sin(t*2)*(1-.7*plane)-bank*.18,-a,pitch+speed*.035+rise*.065*(1-.72*plane),'YZX');
     model.position.y=heave+lift*.98+rise*.15*(1-.7*plane)+plane*.11+(ship.hop||0)*.25;
     model.updateMatrixWorld(true);
@@ -348,6 +343,7 @@ export function createSea(){
     if(renderer.domElement.width!==width)renderer.setSize(width,width/1.6,false);
     renderer.render(scene,camera);
     ctx.drawImage(renderer.domElement,0,0,960,600);
+    if(run.anchoredView)return;
     const bearing=Math.atan2(route.goal[1]-y,route.goal[0]-x)-a;
     const edge=Math.min(x,y,route.width-x,route.height-y);
     ctx.save();ctx.translate(480,555);ctx.fillStyle='#061d31ca';ctx.beginPath();ctx.roundRect(-95,-18,190,36,18);ctx.fill();
