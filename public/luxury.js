@@ -320,6 +320,20 @@ const Luxury=(()=>{
     c.rotate(Math.cos(phase)*force*.24);c.translate(-b.x,-b.y);
   }
   const wakes=new WeakMap();
+  let foamCloud=null;
+  function cloudTexture(){
+    if(!foamCloud){
+      foamCloud=document.createElement('canvas');foamCloud.width=foamCloud.height=96;
+      const paint=foamCloud.getContext('2d'),g=paint.createRadialGradient(48,48,0,48,48,48);
+      g.addColorStop(0,'rgba(249,255,255,.82)');
+      g.addColorStop(.24,'rgba(247,255,255,.72)');
+      g.addColorStop(.52,'rgba(242,255,255,.39)');
+      g.addColorStop(.78,'rgba(230,250,250,.12)');
+      g.addColorStop(1,'rgba(230,250,250,0)');
+      paint.fillStyle=g;paint.fillRect(0,0,96,96);
+    }
+    return foamCloud;
+  }
   function foam(c,boat,length,time){
     let wake=wakes.get(boat);
     if(!wake||time<wake.time){
@@ -327,7 +341,7 @@ const Luxury=(()=>{
       wakes.set(boat,wake);
     }
     const points=wake.points;
-    const maxLifetime=30;
+    const maxLifetime=22;
     while(points.length&&time-points[0].time>maxLifetime)points.shift();
     const dx=boat.x-wake.x,dy=boat.y-wake.y,elapsed=time-wake.time;
     if(elapsed>=.075){
@@ -335,47 +349,46 @@ const Luxury=(()=>{
       if(distance>.65&&speed<1800){
         const angle=Math.atan2(dy,dx),power=Math.min(1,speed/170);
         // Fast boats leave foam in the water considerably longer.
-        const life=18+12*Math.min(1,speed/500);
+        const life=12+10*Math.min(1,speed/500);
         points.push({x:boat.x-Math.cos(angle)*length*.43,y:boat.y-Math.sin(angle)*length*.43, angle,time,power,life});
       }
       Object.assign(wake,{x:boat.x,y:boat.y,time});
     }
-    c.save();c.lineCap='butt';c.lineJoin='round';
-    for(let i=1;i<points.length;){
-      const a=points[i-1],first=points[i];
-      if(first.time-a.time>.24){i++;continue;}
-      // Old foam has spread into broader streaks; group nearby samples to limit drawing work.
-      const oldest=time-first.time;
-      const stride=oldest>15?3:oldest>7?2:1;
-      let end=i;
-      while(end<i+stride-1&&end+1<points.length&&points[end+1].time-points[end].time<=.24)end++;
-      const b=points[end],age=time-b.time;
-      i=end+1;
-      const fade=Math.pow(Math.max(0,1-age/b.life),.92)*b.power;
-      if(fade<.003||!visibleSegment(a.x,a.y,b.x,b.y,length+age*(12+length*.16)))continue;
-      for(const side of [-1,0,1]){
-        const spread=p=>{
-          const elapsed=time-p.time;
-          const ripple=Math.sin(p.time*8.6+side*2.7)*(.6+elapsed*.8)*p.power;
-          return side*(length*.045+elapsed*(6+length*.09)*p.power)+ripple;
-        };
-        const ax=a.x-Math.sin(a.angle)*spread(a),ay=a.y+Math.cos(a.angle)*spread(a);
-        const bx=b.x-Math.sin(b.angle)*spread(b),by=b.y+Math.cos(b.angle)*spread(b);
-        const pulse=.72+.18*Math.sin(b.time*11+side*3)+.10*Math.sin(b.time*3.1);
-        const width=(length*.035+1.5+age*(1.9+length*.022))*(side===0?1.8:1);
-        for(const [opacity,scale] of [[.18,2.7],[.38,1],[.25,.36]]){
-          c.strokeStyle='rgba(246,255,255,'+fade*opacity*pulse+')';
-          c.lineWidth=width*scale;c.beginPath();c.moveTo(ax,ay);c.lineTo(bx,by);c.stroke();
+    const cloud=cloudTexture();
+    c.save();
+    function stamp(x,y,r,fade,spacing,intensity){
+      // Reduce the opacity as the expanding clouds overlap, so the tail remains soft.
+      c.globalAlpha=fade*intensity*Math.min(1,spacing/Math.max(1,r*.88));
+      c.drawImage(cloud,x-r,y-r,r*2,r*2);
+    }
+    for(let i=1;i<points.length;i++){
+      const a=points[i-1],b=points[i];
+      if(b.time-a.time>.24)continue;
+      const age=time-b.time;
+      if(age>=b.life||!visibleSegment(a.x,a.y,b.x,b.y,length+age*(13+length*.18)))continue;
+      const segmentLength=Math.hypot(b.x-a.x,b.y-a.y);
+      // Fixed sampling in world space prevents visible jumps as the foam ages.
+      const count=Math.max(1,Math.min(16,Math.ceil(segmentLength/Math.max(4,length*.075))));
+      const spacing=Math.max(1,segmentLength/count);
+      const angleChange=Math.atan2(Math.sin(b.angle-a.angle),Math.cos(b.angle-a.angle));
+      for(let j=0;j<count;j++){
+        const f=(j+.5)/count;
+        const age=time-(a.time+(b.time-a.time)*f);
+        const life=a.life+(b.life-a.life)*f;
+        const power=a.power+(b.power-a.power)*f;
+        const fade=Math.pow(Math.max(0,1-age/life),1.25)*power;
+        if(fade<.003)continue;
+        const x=a.x+(b.x-a.x)*f,y=a.y+(b.y-a.y)*f,angle=a.angle+angleChange*f;
+        const nx=-Math.sin(angle),ny=Math.cos(angle);
+        const spread=length*.055+age*(4.5+length*.065)*power;
+        const core=length*.07+3+age*(2.5+length*.038);
+        const ripple=Math.sin((a.time+(b.time-a.time)*f)*8.6)*Math.min(3,age*.35)*power;
+        stamp(x+nx*ripple,y+ny*ripple,core*1.35,fade,spacing,.56);
+        const edge=length*.046+2+age*(2.2+length*.025);
+        for(const side of [-1,1]){
+          const offset=side*spread+ripple;
+          stamp(x+nx*offset,y+ny*offset,edge,fade,spacing,.38);
         }
-        // Short, broken foam streaks vary in length and gently drift with the widening water.
-        const variation=.5+.5*Math.sin(b.time*37.13+side*4);
-        const start=.12+variation*.48,end=Math.min(1,start+.19+variation*.25);
-        const offset=(variation-.5)*width*.9;
-        const nx=-Math.sin(b.angle)*offset,ny=Math.cos(b.angle)*offset;
-        c.strokeStyle='rgba(248,255,255,'+fade*(.20+.18*variation)+')';
-        c.lineWidth=Math.max(.6,width*.17);
-        c.beginPath();c.moveTo(ax+(bx-ax)*start+nx,ay+(by-ay)*start+ny);
-        c.lineTo(ax+(bx-ax)*end+nx,ay+(by-ay)*end+ny);c.stroke();
       }
     }
     c.restore();
