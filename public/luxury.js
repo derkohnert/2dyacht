@@ -327,25 +327,32 @@ const Luxury=(()=>{
       wakes.set(boat,wake);
     }
     const points=wake.points;
-    const maxLifetime=16;
+    const maxLifetime=30;
     while(points.length&&time-points[0].time>maxLifetime)points.shift();
     const dx=boat.x-wake.x,dy=boat.y-wake.y,elapsed=time-wake.time;
     if(elapsed>=.075){
       const distance=Math.hypot(dx,dy),speed=distance/elapsed;
       if(distance>.65&&speed<1800){
-        const angle=Math.atan2(dy,dx),power=Math.min(1,speed/300);
-        // Keep the foam visible beyond six seconds, even at moderate speed.
-        const life=10+6*Math.min(1,speed/500);
+        const angle=Math.atan2(dy,dx),power=Math.min(1,speed/170);
+        // Fast boats leave foam in the water considerably longer.
+        const life=18+12*Math.min(1,speed/500);
         points.push({x:boat.x-Math.cos(angle)*length*.43,y:boat.y-Math.sin(angle)*length*.43, angle,time,power,life});
       }
       Object.assign(wake,{x:boat.x,y:boat.y,time});
     }
     c.save();c.lineCap='butt';c.lineJoin='round';
-    for(let i=1;i<points.length;i++){
-      const a=points[i-1],b=points[i],age=time-b.time;
-      if(b.time-a.time>.24)continue;
-      const fade=Math.pow(Math.max(0,1-age/b.life),1.3)*b.power;
-      if(fade<.003||!visibleSegment(a.x,a.y,b.x,b.y,length+age*(10+length*.12)))continue;
+    for(let i=1;i<points.length;){
+      const a=points[i-1],first=points[i];
+      if(first.time-a.time>.24){i++;continue;}
+      // Old foam has spread into broader streaks; group nearby samples to limit drawing work.
+      const oldest=time-first.time;
+      const stride=oldest>15?3:oldest>7?2:1;
+      let end=i;
+      while(end<i+stride-1&&end+1<points.length&&points[end+1].time-points[end].time<=.24)end++;
+      const b=points[end],age=time-b.time;
+      i=end+1;
+      const fade=Math.pow(Math.max(0,1-age/b.life),.92)*b.power;
+      if(fade<.003||!visibleSegment(a.x,a.y,b.x,b.y,length+age*(12+length*.16)))continue;
       for(const side of [-1,0,1]){
         const spread=p=>{
           const elapsed=time-p.time;
@@ -356,7 +363,7 @@ const Luxury=(()=>{
         const bx=b.x-Math.sin(b.angle)*spread(b),by=b.y+Math.cos(b.angle)*spread(b);
         const pulse=.72+.18*Math.sin(b.time*11+side*3)+.10*Math.sin(b.time*3.1);
         const width=(length*.035+1.5+age*(1.9+length*.022))*(side===0?1.8:1);
-        for(const [opacity,scale] of [[.12,2.7],[.25,1],[.16,.36]]){
+        for(const [opacity,scale] of [[.18,2.7],[.38,1],[.25,.36]]){
           c.strokeStyle='rgba(246,255,255,'+fade*opacity*pulse+')';
           c.lineWidth=width*scale;c.beginPath();c.moveTo(ax,ay);c.lineTo(bx,by);c.stroke();
         }
@@ -365,7 +372,7 @@ const Luxury=(()=>{
         const start=.12+variation*.48,end=Math.min(1,start+.19+variation*.25);
         const offset=(variation-.5)*width*.9;
         const nx=-Math.sin(b.angle)*offset,ny=Math.cos(b.angle)*offset;
-        c.strokeStyle='rgba(248,255,255,'+fade*(.13+.12*variation)+')';
+        c.strokeStyle='rgba(248,255,255,'+fade*(.20+.18*variation)+')';
         c.lineWidth=Math.max(.6,width*.17);
         c.beginPath();c.moveTo(ax+(bx-ax)*start+nx,ay+(by-ay)*start+ny);
         c.lineTo(ax+(bx-ax)*end+nx,ay+(by-ay)*end+ny);c.stroke();
