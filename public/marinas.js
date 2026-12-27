@@ -30,8 +30,34 @@ const Marinas=(()=>{
     ['grande','Azimut Grande 36M','Superyacht',118,.69,'#e1e9ee',15],
     ['cruise','Icon of the Seas','Kreuzfahrtschiff',158,.49,'#97d4ff',20],
     ...Luxury.models,
-    ['aurora','Aurora 72','Megayacht',136,.56,'#162f49',20]
+    ['aurora','Aurora 72','Megayacht',136,.56,'#162f49',20],
+    ['patrol','Patrouillenboot','Bewaffnet · Kanone',78,1.12,'#637d79'],
+    ['assault','Torpedoboot','Bewaffnet · Kanone und Torpedos',95,.92,'#52676f']
   ];
+  // Manufacturer specifications for real models. Fictional vessels use labeled game estimates.
+  // Sources: Sunseeker 2025 range brochure, Riva Aquariva Super, Azimut Grande 36M,
+  // Pershing 8X, Princess V50, Wally wallytender48X and Royal Caribbean Icon fact sheet.
+  const specs={
+    taxi:[12,'Diesel · Welle',16,9],rib:[7,'Außenborder',32,1.8],launch:[10,'Elektromotor',8,3.8],
+    tug:[15,'Diesel · Welle',10,35],sail:[16,'Segel / Hilfsdiesel',9,16],ferry:[23,'2 Diesel · Wellen',14,80],
+    yacht:[21,'2 Diesel · Wellen',22,42],liner:[40,'2 Diesel · Wellen',18,280],
+    riva:[10.07,'2 Yanmar 370 PS',41,6.6,true],ocean:[27.1,'2 MAN Diesel · Wellen',27,82.3,true],
+    grande:[35.29,'2 MTU Diesel',24,171,true],cruise:[365,'LNG-elektrisch · Azipods',22,null,true],
+    sun100:[29.94,'2 MTU · Wellen',30,99.38,true],pred65:[20.5,'2 Volvo IPS',35,37.81,true],
+    hawk55:[17.13,'2 Volvo IPS 950',38,26.1,true],pershing:[25.55,'2 MTU · Oberflächenantrieb',48,57,true],
+    princess:[16.02,'2 Volvo IPS 650',31,18.234,true],wally:[15,'4 Mercury Außenborder',56,15.3,true],
+    aurora:[72,'2 Diesel · Wellen',20,1300],patrol:[24,'2 Diesel · Wellen',28,55],assault:[29,'2 Diesel · Wellen',32,85],
+    sport:[8.5,'2 Außenborder',32,3.5],offshore:[12,'2 Sportmotoren',48,7],glider:[13,'2 Antriebe · Tragflügel',52,8]
+  };
+  function dataFor(type){return specs[Array.isArray(type)?type[0]:type.armed??(type.glider?'glider':type.offshore?'offshore':'sport')];}
+  function specPanel(type){
+    const [length,drive,knots,mass,real]=dataFor(type),fmt=n=>n.toLocaleString('de-DE',{maximumFractionDigits:2});
+    const info=document.createElement('span');info.className='boat-specs';
+    for(const line of ['Länge '+fmt(length)+' m',drive,'Max. '+knots+' kn','Verdrängung '+(mass==null?'n. v.':fmt(mass)+' t'),real?'Herstellerdaten':'Spielwerte']){
+      const row=document.createElement('span');row.textContent=line;info.append(row);
+    }
+    return info;
+  }
   let realisticInertia=false;
   try{realisticInertia=localStorage.getItem('harbor.realisticInertia')==='1';}catch{}
   const inertiaInputs=document.querySelectorAll('[data-inertia]');
@@ -196,6 +222,14 @@ const Marinas=(()=>{
         disc(28,0,8,'#486478');c.strokeStyle='#ffda78';c.lineWidth=.6;
         c.beginPath();c.arc(28,0,6,0,Math.PI*2);c.stroke();
         for(const x of [25,30])box(x,-3,1,6,'#fff');box(25,-.5,6,1,'#fff');
+      }
+    }
+    if(id==='patrol'||id==='assault'){
+      if(b.v===undefined){
+        disc(16,0,5,'#384a4e');box(14,-2,15,4,'#a4b4ac',1);
+      }
+      if(id==='assault')for(const side of [-1,1]){
+        box(-33,side*12-1.6,15,3.2,'#30434c',1);box(-32,side*12-1,12,1.9,'#a1aca2',.6);
       }
     }
     disc(38,0,1.5,'#657985');c.restore();
@@ -636,7 +670,7 @@ const Marinas=(()=>{
         button.setAttribute('aria-pressed',String(i===selected));
         const detail=document.createElement('small');
         detail.textContent=category+' · '+(button.disabled?'🔒 '+(level==='Premium'?level:'Level '+level)+(state.prices?.[id]?' / '+state.prices[id]+' Münzen':''):agility>1.3?'sehr wendig':agility>=1?'wendig':'träge');
-        button.append(preview,name,detail);
+        const row=document.createElement('span');row.className='boat-spec-row';row.append(preview,specPanel(type));button.append(row,name,detail);
         button.onclick=()=>{selected=i;populate();};
         grid.append(button);
       });
@@ -670,5 +704,5 @@ const Marinas=(()=>{
     });
     window.addEventListener('captain-balance',()=>{if(dialog.open)updateShop(null);});
   }
-  return {create,choose,orderedFleet,showInertia,inertia,api,fleet,firework,boat,hullFor,unlocked,renderShop,inspectTraffic};
+  return {create,choose,orderedFleet,dataFor,specPanel,showInertia,inertia,api,fleet,firework,boat,hullFor,unlocked,renderShop,inspectTraffic};
 })();

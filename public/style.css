@@ -717,12 +717,12 @@ body.fullscreen-fallback{overflow:hidden}
 #fleet-dialog button[aria-pressed=true],#fleet-dialog #sail{background:#cfedca;color:#10373f}
 #fleet-dialog #sail{position:sticky;bottom:0;width:100%;font-weight:700;min-height:42px}
 #fleet-news:not([hidden]){position:absolute;top:15%;left:50%;transform:translateX(-50%);background:#12333bf5;border:2px solid #ffda84;color:#ffdf92;padding:14px;border-radius:12px;font:700 clamp(14px,3vw,24px)/1.3 system-ui;text-align:center;width:min(90%,540px);z-index:6;pointer-events:none}
-#game-frame.in-port :is(#ship-scale,#weapon-shop,#weapon-status,#charge-value,#pick-cannon,#pick-torpedo,.special-ammo,#weapon-clock){display:none!important}
+#game-frame.in-port:not(.armed-port) :is(#ship-scale,#weapon-shop,#weapon-status,#charge-value,#pick-cannon,#pick-torpedo,.special-ammo,#weapon-clock){display:none!important}
 
 #game-frame .weapons #port-task{display:none}
-#game-frame.in-port .weapons :is(#aim-stick,#weapon-button,#fire-button),
-#game-frame.in-port .resource-bars label:has(#charge-value){display:none!important}
-#game-frame.in-port .weapons #port-task{
+#game-frame.in-port:not(.armed-port) .weapons :is(#aim-stick,#weapon-button,#fire-button),
+#game-frame.in-port:not(.armed-port) .resource-bars label:has(#charge-value){display:none!important}
+#game-frame.in-port:not(.armed-port) .weapons #port-task{
   display:flex;grid-column:1/-1;align-self:stretch;white-space:normal;
   font:700 clamp(10px,1.4vw,14px)/1.25 system-ui!important;color:#16393e;background:#c6ebc5;
 }
@@ -756,9 +756,9 @@ body.fullscreen-fallback{overflow:hidden}
 #curve-warning{position:absolute;left:10px;top:58px;z-index:3;max-width:70%;padding:8px 10px;border:2px solid #ffca7b;border-radius:8px;background:#4b3522e8;color:#ffeab3;font:700 13px/1.3 system-ui;pointer-events:none}
 #curve-warning.overspeed{background:#803a2be8;border-color:#ff8c75;color:#fff4dc}
 #curve-warning[hidden]{display:none}
-#game-frame.in-speed :is(#ship-scale,#weapon-shop,#weapon-status,#charge-value,#pick-cannon,#pick-torpedo,.special-ammo,#weapon-clock,#load,#dock-button,#level-code){display:none!important}
-#game-frame.in-speed .weapons :is(#aim-stick,#weapon-button,#fire-button),
-#game-frame.in-speed .resource-bars label:has(#charge-value){display:none!important}
+#game-frame.in-speed:not(.armed-port) :is(#ship-scale,#weapon-shop,#weapon-status,#charge-value,#pick-cannon,#pick-torpedo,.special-ammo,#weapon-clock,#load,#dock-button,#level-code){display:none!important}
+#game-frame.in-speed:not(.armed-port) .weapons :is(#aim-stick,#weapon-button,#fire-button),
+#game-frame.in-speed:not(.armed-port) .resource-bars label:has(#charge-value){display:none!important}
 #game-frame.in-speed #zoom-button{display:block}
 
 #game-frame.in-speed #zoom-button{position:absolute;z-index:5;right:10px;top:10px;min-width:44px;min-height:44px;border:1px solid #a4d5c9;border-radius:10px;background:#123d4be8;color:#fff;font-size:21px;touch-action:manipulation}
@@ -820,3 +820,7 @@ body.fullscreen-fallback{overflow:hidden}
 
 #restart-dialog .render-option{display:flex;flex-direction:column;gap:7px;margin:12px 0;font:600 14px system-ui}
 #game-frame [data-render-quality]{min-width:0;max-width:100%;padding:5px;border:1px solid #75b9ad;background:#163e49;color:#fff4d8;border-radius:6px}
+
+.boat-spec-row{display:flex;align-items:center;gap:6px;text-align:left}.boat-spec-row canvas{flex:0 0 42%;min-width:0}.boat-specs{font:500 11px/1.35 system-ui;color:#b8d9d2;flex:1;overflow-wrap:anywhere;white-space:normal}
+
+.boat-specs>span{display:block}.boat-specs>span:last-child{opacity:.7;font-size:10px}

@@ -27,7 +27,9 @@ const Speedboats=(()=>{
   const boats=[
     {name:'Sportboot',category:'Wendig',length:70,width:27,max:9,accel:1.55,turn:1.8,color:'#ffad55'},
     {name:'Offshore-Racer',category:'Rennboot',length:92,width:31,max:11.5,accel:1.75,turn:1.45,color:'#ec6363',offshore:true},
-    {name:'Hydro-Gleiter',category:'Gleitboot',length:94,width:37,max:14.5,accel:1.85,turn:1.32,color:'#78e5db',glider:true}
+    {name:'Hydro-Gleiter',category:'Gleitboot',length:94,width:37,max:14.5,accel:1.85,turn:1.32,color:'#78e5db',glider:true},
+    {name:'Patrouillenboot',category:'Kanone',length:78,width:29,max:7.8,accel:1.26,turn:1.42,color:'#637d79',armed:'patrol'},
+    {name:'Torpedoboot',category:'Kanone und Torpedos',length:95,width:34,max:8.8,accel:1.38,turn:1.26,color:'#52676f',armed:'assault'}
   ];
   const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
   const angleDiff=(a,b)=>Math.atan2(Math.sin(a-b),Math.cos(a-b));
@@ -376,7 +378,7 @@ const Speedboats=(()=>{
         if(course)return course.collision(poly);
         return null;
       },
-      draw(c,ship,view,drawWake,victory){
+      draw(c,ship,view,drawWake,victory,drawArmament){
         const scale=960/view.width;
         const angle=view.angle??0,cos=Math.cos(angle),sin=Math.sin(angle);
         const cx=view.x+view.width/2,cy=view.y+view.height/2;
@@ -403,6 +405,7 @@ const Speedboats=(()=>{
         }
         drawWake();
         drawBoat(c,ship,type,ship.lift??0);
+        drawArmament?.();
         if(view.heading){c.restore();MapEdges.boundary(c,view,route.width,route.height,24);}
         c.restore();
         const project=(x,y)=>[480+((x-cx)*cos-(y-cy)*sin)*scale,300+((x-cx)*sin+(y-cy)*cos)*scale];
@@ -453,6 +456,7 @@ const Speedboats=(()=>{
       index=routeIndex;selected=typeIndex;
       dialog.querySelector('h2').textContent=routes[index].name;
       const chase=routes[index].chase;
+      if(chase&&boats[selected]?.armed)selected=0;
       const mode=dialog.querySelector('#chase-mode'),ranking=dialog.querySelector('#race-ranking');
       const difficulty=dialog.querySelector('#chase-difficulty');
       difficulty.parentElement.hidden=!chase;
@@ -483,12 +487,13 @@ const Speedboats=(()=>{
       function populate(){
         grid.replaceChildren();
         boats.forEach((type,i)=>{
+          if(chase&&type.armed)return;
           const button=document.createElement('button'),preview=document.createElement('canvas'),detail=document.createElement('small');
           preview.width=120;preview.height=44;
           drawBoat(preview.getContext('2d'),{x:60,y:22,a:0},type);
           button.setAttribute('aria-pressed',String(i===selected));
           detail.textContent=type.category+(type.glider?' · hebt ab 20,8 kn ab':'');
-          button.append(preview,type.name,detail);
+          const row=document.createElement('span');row.className='boat-spec-row';row.append(preview,Marinas.specPanel(type));button.append(row,type.name,detail);
           button.onclick=()=>{selected=i;populate();};
           grid.append(button);
         });
