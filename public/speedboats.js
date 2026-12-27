@@ -41,6 +41,7 @@ const Speedboats=(()=>{
     return [[l,0],[l*.55,w*.72],[0,w],[-l,w*.87],[-l,-w*.87],[0,-w],[l*.55,-w*.72]];
   }
   function drawBoat(c,ship,type,lift=0){
+    if(type.jet)return WaterSports.jet(c,ship);
     c.save();c.translate(ship.x,ship.y);c.rotate(ship.a);
     const l=type.length/2,w=type.width/2;
     Luxury.pitchShadow(c,ship,l,w);
@@ -169,6 +170,7 @@ const Speedboats=(()=>{
       for(const side of [-1,1]){c.beginPath();c.moveTo(-l*.62,side*w*.9);c.lineTo(-l*1.35,side*w*1.25);c.stroke();}
     }
     c.restore();
+    if(Number.isFinite(ship.waveTime)&&ship.x!==0)BoatCrew.leisure(c,ship,type.length,type.width,type.max,ship.waveTime,[],false);
   }
 
   function island(c,obstacle){

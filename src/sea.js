@@ -126,7 +126,7 @@ const surface=`
 
 function makeCrew(){
   const group=new T.Group(),people=[];
-  const skin=new T.MeshPhongMaterial({color:0xe9b38c}),hair=new T.MeshPhongMaterial({color:0x493122}),
+  const skin=new T.MeshPhongMaterial({color:0xe9b38c}),hairs=[new T.MeshPhongMaterial({color:0xb78a40}),new T.MeshPhongMaterial({color:0x493122})],
     clothes=[new T.MeshPhongMaterial({color:0xf0d89d}),new T.MeshPhongMaterial({color:0xd75c4d})],
     trousers=new T.MeshPhongMaterial({color:0x263e50});
   function part(parent,geometry,material,x,y,z){const mesh=new T.Mesh(geometry,material);mesh.position.set(x,y,z);parent.add(mesh);return mesh;}
@@ -135,7 +135,7 @@ function makeCrew(){
     const torso=new T.Group();person.add(torso);
     part(torso,new T.CylinderGeometry(.17,.19,.52,10),clothes[i],0,.56,0);
     part(torso,new T.SphereGeometry(.16,12,10),skin,.025,.97,0);
-    part(torso,new T.SphereGeometry(.145,12,8,0,Math.PI*2,0,Math.PI*.48),hair,.025,1.005,0);
+    part(torso,new T.SphereGeometry(.145,12,8,0,Math.PI*2,0,Math.PI*.48),hairs[i],.025,1.005,0);
     for(const z of [-.11,.11]){const leg=part(person,new T.CylinderGeometry(.075,.07,.45,8),trousers,.18,.18,z);leg.rotation.z=-.75;}
     const arms=[];
     for(const side of [-1,1]){
@@ -144,7 +144,7 @@ function makeCrew(){
       part(arm,new T.SphereGeometry(.066,8,6),skin,0,-.37,0);
       arms.push(arm);
     }
-    people.push({torso,arms});
+    people.push({person,torso,arms});
   }
   group.visible=false;return {group,people};
 }
@@ -243,26 +243,31 @@ export function createSea(){
       return .106*Math.sin(.51*u+.28*v-t*1.65)+.064*Math.sin(-.34*u+.83*v-t*1.91)+.035*Math.sin(1.68*u-.46*v+t*2.35);
     };
     bank+=(Math.max(-1,Math.min(1,ship.turn||0))*speed-bank)*dt*5;
-    model.rotation.set(.035*Math.sin(t*2)-bank*.18,-a,(wave(3)-wave(-3))/6+speed*.052,'YZX');
-    model.position.y=wave(0)*.68+lift*.98+(ship.hop||0);
-    crew.group.visible=speed>.30;
+    const rise=ship.pitchRise??0,impact=ship.bowImpact??0;
+    model.rotation.set(.035*Math.sin(t*2)-bank*.18,-a,(wave(3)-wave(-3))/6+speed*.035+rise*.092,'YZX');
+    model.position.y=wave(0)*.68+lift*.98+rise*.21+(ship.hop||0);
+    const visit=t%58,relaxed=speed<=.30&&visit>12&&visit<23;
+    crew.group.visible=speed>.30||relaxed;
     for(let i=0;i<crew.people.length;i++){
-      const {torso,arms}=crew.people[i],waveHand=Math.sin(t*.57+i*2.7)>.79;
+      const {person,torso,arms}=crew.people[i],waveHand=Math.sin(t*.57+i*2.7)>.79;
+      person.visible=!relaxed||i===0||visit>18;
+      person.position.set(relaxed?-2.8:-1.25,.84,i?-.49:.49);
+      person.rotation.y=relaxed?(i?1:-1)*Math.PI/2:0;
       torso.rotation.z=-.14*speed+Math.sin(t*5+i)*(.035+.10*speed)+(ship.waveRoll??0)*.13;
       torso.rotation.x=Math.sin(t*3.2+i)*.04*speed;
-      arms[0].rotation.z=-1.05;arms[0].rotation.x=-.35;
+      arms[0].rotation.z=relaxed?-.55:-1.05;arms[0].rotation.x=-.35;
       arms[1].rotation.z=waveHand?2.45+.35*Math.sin(t*12):-.85;
       arms[1].rotation.x=waveHand?.22*Math.sin(t*8):.48;
     }
     mist.rotation.y=-a;mist.visible=speed>.035;
     for(let i=0;i<drops.length/3;i++){
       const u=(i*.618034+t*(1.65+(i%17)*.055))%1,b=(i*17%113)/113,jitter=(i*31%107)/107;
-      drops[i*3]=drive*(2.65-u*(4+speed*7)-jitter*1.65);
-      drops[i*3+1]=.04+speed*(1.1+b*3.4)*u*(1-u)-u*.3;
-      drops[i*3+2]=(i%2?1:-1)*(1.02+u*(1.5+2*b+jitter)*speed+.32*jitter+lift*.5);
+      drops[i*3]=drive*(2.65+impact*.61-u*(4+speed*7)-jitter*1.65);
+      drops[i*3+1]=.04+speed*(1.1+b*3.4+impact*3.2)*u*(1-u)-u*.3;
+      drops[i*3+2]=(i%2?1:-1)*(1.02+u*(1.5+2*b+jitter+impact*2.7)*speed+.32*jitter+lift*.5);
     }
     spray.attributes.position.needsUpdate=true;
-    mist.material.opacity=.66*speed;
+    mist.material.opacity=(.55+.45*impact)*speed;
     if(view===8)orbit+=dt*.32;
     const [angle,elevation,distance]=[[0,0,0],[Math.PI,.014,14],[0,.014,14],
       [-Math.PI/2,.014,14],[Math.PI/2,.014,14],[-.72,.34,15],[2.43,.31,15],

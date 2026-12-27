@@ -369,7 +369,9 @@ const Marinas=(()=>{
         }
       }
     }
-    const start={x:83*scale,y:height/2};
+    const ski=speedboat?.tow?WaterSports.session(speedboat):null;
+    const start=ski?.start??{x:83*scale,y:height/2};
+    if(ski)wall(-40,0,45,height);
     let goal=targets[0],previous=start,carrying=false,visits=0,departing=false;
     // Reserve room for the whole turning circle at the deepest finger pier.
     const north=Math.max(...pontoons.filter(p=>p[1]<height/2).map(p=>p[1]+p[3]));
@@ -438,7 +440,7 @@ const Marinas=(()=>{
       departing=false;
     }
     function tick(dt,ship,reward,pedestrian){
-      if(demo)return;
+      if(demo||ski)return;
       for(const vessel of traffic)if(vessel.mooredFor>0)vessel.mooredFor=Math.max(0,vessel.mooredFor-dt);
       if(!parking&&!departing&&Math.hypot(ship.x-previous.x,ship.y-previous.y)>65){
         departing=true;reward();
@@ -635,8 +637,13 @@ const Marinas=(()=>{
         }
         if(!Luxury.visible(v.x,v.y,v.type[3]))return;
         c.save();Luxury.rock(c,v,ship,type[3],t);
-        if(v.speedboat)Speedboats.drawBoat(c,v,v.speedboat);else {boat(c,v,v.type);if(v.type[3]<90&&Math.abs(v.speed??0)>20)BoatCrew.draw(c,v,v.type[3],v.type[3]*.35,54,t);else crew(c,v,v.type,t,i);}c.restore();
+        if(v.speedboat)Speedboats.drawBoat(c,v,v.speedboat);else {boat(c,v,v.type);const visiting=BoatCrew.leisure(c,v,v.type[3],v.type[3]*(v.type[7]?.beam?2*v.type[7].beam/100:.26),54,t,[ship,...traffic]);if(v.type[3]<90&&Math.abs(v.speed??0)>20)BoatCrew.draw(c,v,v.type[3],v.type[3]*.35,54,t);else if(!visiting)crew(c,v,v.type,t,i);}c.restore();
       });
+      if(ski){
+        ski.draw(c,ship,t);
+        Speedboats.drawBoat(c,ship,speedboat,0);
+        c.restore();return;
+      }
       const half=berthWidth/2-2;
       c.strokeStyle='#ffed84';c.lineWidth=2;c.setLineDash([9,5]);c.lineDashOffset=-t*16;
       c.strokeRect(goal.x-half,goal.y-type[3]/2-5,half*2,type[3]+10);c.setLineDash([]);
@@ -646,7 +653,7 @@ const Marinas=(()=>{
         c.font='bold 14px system-ui';c.fillStyle='#06374ccc';c.fillRect(12,665,117,27);
         c.fillStyle='#afffea';c.fillText('← Mallorca',70,684);
       }
-      if(speedboat)Speedboats.drawBoat(c,ship,speedboat,ship.lift);else {boat(c,ship,type);if(type[3]<90&&Math.abs(ship.v)>(type[4]??1)*.7)BoatCrew.draw(c,ship,type[3],type[3]*.35,(3.3*Math.sqrt((type[4]??1)/1.15)),t);else crew(c,ship,type,t,2);}
+      if(speedboat)Speedboats.drawBoat(c,ship,speedboat,ship.lift);else {boat(c,ship,type);const visiting=BoatCrew.leisure(c,ship,type[3],type[3]*(type[7]?.beam?2*type[7].beam/100:.26),3.3*Math.sqrt(type[4]/1.15),t,traffic);if(type[3]<90&&Math.abs(ship.v)>(type[4]??1)*.7)BoatCrew.draw(c,ship,type[3],type[3]*.35,(3.3*Math.sqrt((type[4]??1)/1.15)),t);else if(!visiting)crew(c,ship,type,t,2);}
       for(const burst of bursts)firework(c,burst);
       c.restore();
     }
@@ -685,7 +692,7 @@ const Marinas=(()=>{
       Daylight.lighthouse(c,54,entryBanks[0]-18,1.05,t,light,index*.7);
       if(connected)Daylight.lighthouse(c,67,entryBanks[1]+24,.73,t,light,index*.7+2);
     }
-    return {connected,index,speedboat,walkingObstacles:plan?plan.walkingObstacles:walkingObstacles,drawLighting,setDemo,tick,confirm,draw,traffic,shorelines:walls,ground:walls,
+    return {ski,connected,index,speedboat,walkingObstacles:plan?plan.walkingObstacles:walkingObstacles,drawLighting,setDemo,tick,confirm,draw,traffic,shorelines:walls,ground:walls,
       available:v=>!lanes.some(l=>l.moving?.vessel===v),
       board(v){
         for(const lane of lanes)lane.eligible=lane.eligible.filter(b=>b!==v);
@@ -706,7 +713,7 @@ const Marinas=(()=>{
         return {type:boat.type,status:moving?'Unterwegs':'Am Liegeplatz'};
       },
       get guests(){return carrying?2:0;},
-      get task(){if(demo)return 'Demo · Liegeplatz '+goal.label+' · Münzen ab Übernahme';return goal.label+(sternOnly?' · Heck zum Kai':'')+' · '+(parking?'Einparken':carrying?'Gäste absetzen':'Gäste abholen')+' · Anlegen bestätigen';}};
+      get task(){if(ski)return ski.instruction();if(demo)return 'Demo · Liegeplatz '+goal.label+' · Münzen ab Übernahme';return goal.label+(sternOnly?' · Heck zum Kai':'')+' · '+(parking?'Einparken':carrying?'Gäste absetzen':'Gäste abholen')+' · Anlegen bestätigen';}};
   }
   function firework(c,burst){
       c.save();c.globalCompositeOperation='lighter';
@@ -728,13 +735,30 @@ const Marinas=(()=>{
   function choose(parent,getDifficulty,onStart){
     const dialog=document.querySelector('#fleet-dialog'),grid=dialog.querySelector('.fleet-grid');
     let state={boats:[]},selected=0,port=0;
+    let sport=null;
+    const sports=WaterSports.choices();
     function updateShop(result,type){
       if(result){state=result;if(type)selected=fleet.indexOf(type);populate();}
       renderShop(dialog,state,updateShop);
     }
     function populate(){
+      dialog.querySelector('label').hidden=!!sport?.tow;
+      dialog.querySelector('p').textContent=sport?.tow
+        ?'Bei einem Sturz Gas loslassen. Nach zwei Sekunden im Stand gibt der Fahrer das Startsignal.'
+        :'Am Ziel langsam anhalten und „Anlegen“ drücken. Jede Abfahrt bringt eine Münze.';
       showInertia(dialog,fleet[selected][3]);
       grid.replaceChildren();
+      if(ports[port][3]==='palma')for(const entry of sports){
+        const button=document.createElement('button'),preview=document.createElement('canvas');
+        preview.width=120;preview.height=44;
+        Speedboats.drawBoat(preview.getContext('2d'),{x:60,y:22,a:0},entry);
+        button.setAttribute('aria-pressed',String(sport===entry));
+        const detail=document.createElement('small');
+        detail.textContent=entry.skier?'Vorwärts starten · seitlich pendeln':entry.tow?'Selbst fahren · nach Sturz stoppen':'Wassersport';
+        button.append(preview,entry.name,detail);
+        button.onclick=()=>{sport=entry;populate();};
+        grid.append(button);
+      }
       orderedFleet().forEach(type=>{
         const i=fleet.indexOf(type);
         const [id,name,category,,agility,,level]=type;
@@ -745,11 +769,11 @@ const Marinas=(()=>{
         const paint=()=>boat(c,{x:0,y:0,a:0},type);
         paint();Luxury.whenReady(type,paint);
         button.disabled=!unlocked(type,state);
-        button.setAttribute('aria-pressed',String(i===selected));
+        button.setAttribute('aria-pressed',String(!sport&&i===selected));
         const detail=document.createElement('small');
         detail.textContent=category+' · '+(button.disabled?'🔒 '+(level==='Premium'?level:'Level '+level)+(state.prices?.[id]?' / '+state.prices[id]+' Münzen':''):agility>1.3?'sehr wendig':agility>=1?'wendig':'träge');
         const row=document.createElement('span');row.className='boat-spec-row';row.append(preview,specPanel(type));button.append(row,name,detail);
-        button.onclick=()=>{selected=i;populate();};
+        button.onclick=()=>{sport=null;selected=i;populate();};
         grid.append(button);
       });
     }
@@ -765,17 +789,18 @@ const Marinas=(()=>{
     dialog.querySelector('#sail').onclick=()=>{
       dialog.close();parent.close();
       const auto=port===demoPort&&window.confirm('Endlose Hafen-Demo starten? Münzen gibt es ab der Übernahme. OK = Demo · Abbrechen = selbst fahren');
-      onStart({port,auto,difficulty:dialog.querySelector('#port-density').selectedIndex,type:fleet[selected],parking:dialog.querySelector('select').value==='park'});
+      onStart({port,auto,difficulty:dialog.querySelector('#port-density').selectedIndex,speedboat:sport,type:sport?['speed',sport.name,'Wassersport',sport.length,sport.turn,sport.color]:fleet[selected],parking:dialog.querySelector('select').value==='park'});
     };
     const title=document.createElement('h3');title.textContent='Häfen';parent.append(title);
     ports.map((p,i)=>i).sort((a,b)=>Number(ports[b][0]==='Mallorca')-Number(ports[a][0]==='Mallorca')).forEach(i=>{
       const [region,name]=ports[i];
       const b=document.createElement('button'),small=document.createElement('small');
       b.textContent=name;
+      if(ports[i][3]==='palma')b.append(' · Wassersport');
       if(i===demoPort)b.insertAdjacentHTML('beforeend',' <span class="auto-badge">Demo</span>');
       small.textContent=region+(region==='Mallorca'?' · Ausfahrt links zur Insel':'')+(['crane','brick'].includes(ports[i][3])?' · eng · Heck zum Kai':'')+(['west','fork'].includes(ports[i][3])?' · enge Gabelung':'');b.append(small);
       b.onclick=()=>{
-        selected=0;port=i;state={boats:[]};dialog.querySelector('#port-density').selectedIndex=getDifficulty();dialog.querySelector('h2').textContent=name;
+        sport=null;selected=0;port=i;state={boats:[]};dialog.querySelector('#port-density').selectedIndex=getDifficulty();dialog.querySelector('h2').textContent=name;
         dialog.querySelector('.premium-status').textContent='';updateShop(null);
         populate();dialog.showModal();dialog.scrollTop=0;refresh();
       };

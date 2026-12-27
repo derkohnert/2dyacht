@@ -219,6 +219,23 @@ const Luxury=(()=>{
     c.globalAlpha=opacity;c.lineWidth=thickness;c.stroke();
   }
   function bowWave(c,b,length,time){
+    const impact=b.bowImpact??0;
+    if(impact>.04){
+      c.save();c.translate(b.x,b.y);c.rotate(b.a);
+      const front=length*(.46-.1*(b.pitchRise??0));
+      for(const side of [-1,1]){
+        c.save();c.scale(1,side);
+        const reach=length*(.18+.26*impact);
+        waveCrest(c,front,1,front-length*.52,reach,impact,1+impact*4,2);
+        for(let i=0;i<24;i++){
+          const age=(time*2.4+i*.618)%1;
+          c.globalAlpha=impact*(1-age);c.fillStyle='#edffff';
+          c.beginPath();c.arc(front-age*length*.4,age*reach*(.6+i%7*.11),.5+impact*(i%3)*.65,0,7);c.fill();
+        }
+        c.restore();
+      }
+      c.restore();
+    }
     let state=bowStates.get(b);
     if(!state||time<state.time){
       state={x:b.x,y:b.y,sample:time,time,power:0,speed:0,packets:[],next:time,serial:0};
@@ -399,7 +416,7 @@ const Luxury=(()=>{
     c.restore();
   }
   const pitchStates=new WeakMap();
-  function updatePitch(boat,length,normalSpeed,time,rough=0){
+  function updatePitch(boat,length,normalSpeed,time,rough=0,swellPhase){
     let state=pitchStates.get(boat);
     if(!state||time<state.time){
       state={time,sample:time,x:boat.x,y:boat.y,a:boat.a,phase:0,speed:0,yaw:0,rise:0};
@@ -422,12 +439,22 @@ const Luxury=(()=>{
     const speedFactor=Math.min(1.2,Math.max(0,(ratio-.4)/.6));
     const straight=Math.max(0,1-Math.max(Math.abs(boat.turn??0)*1.25,state.yaw*.8));
     state.phase+=dt*(2+3.3*ratio)/Math.sqrt(Math.max(.75,length/80));
-    const phase=state.phase;
-    const crest=Math.max(0,.40+.36*Math.sin(phase)+.17*Math.sin(phase*.59+1.7)
-      +.10*Math.sin(phase*1.67+.4));
-    const target=mass*speedFactor*straight*crest*(1+.35*Math.min(1,Math.abs(rough)))
-      *(1-.27*Math.min(1,boat.lift??0));
-    state.rise+=(Math.min(1,target)-state.rise)*(1-Math.exp(-dt*(3+2*mass)));
+    // Spend two thirds of each cycle climbing, then settle rapidly.
+    const cycle=state.phase/(2*Math.PI)%1;
+    const crest=.5-.5*Math.cos(Math.PI*(cycle<.66?cycle/.66:(1-cycle)/.34));
+    const sea=Math.min(1,Math.abs(rough));
+    const swell=.5+.5*Math.cos(swellPhase??state.phase);
+    const lift=1-.76*(boat.lift??0);
+    const target=mass*lift*(speedFactor*(.6+.4*straight)*crest*(.74+.13*Math.sin(state.phase*.42))
+      +sea*(.4+.55*ratio)*swell);
+    const previous=state.rise;
+    const response=target>previous?6:14;
+    state.rise+=(Math.min(1,target)-previous)*(1-Math.exp(-dt*response));
+    boat.bowImpact=Math.max(0,(boat.bowImpact??0)-dt*2.6);
+    if(dt>0&&previous>state.rise){
+      const impact=(previous-state.rise)/dt*(.12+ratio*.4)*lift;
+      boat.bowImpact=Math.max(boat.bowImpact,Math.min(1,impact));
+    }
     boat.pitchRise=state.rise;
     return state.rise;
   }
