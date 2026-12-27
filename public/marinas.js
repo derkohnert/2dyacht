@@ -29,7 +29,8 @@ const Marinas=(()=>{
     ['ocean','Sunseeker 90 Ocean','Flybridge',96,.78,'#f1eada',15],
     ['grande','Azimut Grande 36M','Superyacht',118,.69,'#e1e9ee',15],
     ['cruise','Icon of the Seas','Kreuzfahrtschiff',158,.49,'#97d4ff',20],
-    ...Luxury.models
+    ...Luxury.models,
+    ['aurora','Aurora 72','Megayacht',136,.56,'#162f49',20]
   ];
   function orderedFleet(){
     return [
@@ -77,7 +78,7 @@ const Marinas=(()=>{
   }
   function boat(c,b,type){
     const [id,,,length,,color]=type;
-    const liner=id==='cruise',yacht=['yacht','grande','ocean'].includes(id);
+    const liner=id==='cruise',yacht=['yacht','grande','ocean','aurora'].includes(id);
     c.save();c.translate(b.x,b.y);c.rotate(b.a);
     c.scale(length/100,length/100);
     if(type[7]){Luxury.draw(c,type);c.restore();return;}
@@ -140,6 +141,44 @@ const Marinas=(()=>{
       if(id==='ferry'||id==='liner')for(const x of [-18,-8,2])box(x,-7,6,14,'#edf6f1',2);
       disc(10,0,3,'#43606e');box(9,-9,2,18,'#fff');
     }
+    if(yacht||liner||id==='riva'||id==='liner'){
+      for(const side of [-1,1]){
+        c.save();c.scale(1,side);
+        box(-43,w-1.6,68,.65,'#edf6fa');
+        for(let x=-42;x<24;x+=4){
+          box(x,w-1.9,.45,1.5,'#526976');
+          box(x,w-3,2.7,.85,'#193648');
+        }
+        for(const x of [-43,-24,18,31]){
+          box(x,w-4,2.6,1.2,'#8293a1');
+          box(x,w-4,2.6,.4,'white');
+        }
+        for(let i=0;i<5;i++)box(33+i*1.3,1,.4,6-i*.8,'#f9dfb8');
+        c.restore();
+      }
+      box(36,-.6,9,1.2,'#667f88');
+      disc(42,0,1.2,'#eef5f8');
+    }
+    if(yacht){
+      for(const y of [-5,1]){
+        box(24,y,7,4,'#af9676',.8);box(24.4,y,6,3.5,'#fffae9',.7);
+        box(25,y,1,3.5,'#d7cbbc');
+      }
+      for(let i=0;i<6;i++)box(-46+i*.8,-7,.35,14,'#f6d69d');
+      box(13,-7,4,14,'#193547',1.8);
+      for(let j=-5;j<=5;j+=2)box(14,j,2,.48,'#a4ced8');
+      disc(-4,0,2.3,'#7793ab');disc(-4.4,-.5,1.8,'#fff');
+      if(id==='aurora'){
+        box(-41,-9,14,18,'#fff',2);box(-40,-8,12,16,'#116a8a',2);
+        box(-39,-7,10,14,'#55d7d9',2);
+        for(let i=0;i<4;i++)box(-39+i*2,-6+i,.45,10,'#b5f6ea');
+        box(-24,-9,17,18,'#162f49',4);box(-23,-8,15,16,gradient,4);
+        for(const y of [-5,1])box(-21,y,10,4,'#dac399',1);
+        disc(28,0,8,'#486478');c.strokeStyle='#ffda78';c.lineWidth=.6;
+        c.beginPath();c.arc(28,0,6,0,Math.PI*2);c.stroke();
+        for(const x of [25,30])box(x,-3,1,6,'#fff');box(25,-.5,6,1,'#fff');
+      }
+    }
     disc(38,0,1.5,'#657985');c.restore();
   }
   function hullFor(model){
@@ -180,10 +219,13 @@ const Marinas=(()=>{
     }
 
     const order=large?[1,2,8,0,3,4,5,6,7,9,10,11]:[1,2,8,0,3,4,5,6,7];
-    const count=(large?[16,22,28]:[8,11,14])[difficulty];
+    const sternOnly=style==='crane'||style==='brick';
+    const beam=2*Math.max(...hullFor(type).map(point=>point[1]));
+    const spacing=Math.max(24,beam)+[14,10,7][difficulty];
+    const count=sternOnly?Math.floor(768*scale/spacing):(large?[16,22,28]:[8,11,14])[difficulty];
     const pitch=plan?[84,66,54][difficulty]:768*scale/count;
     const clearance=[21,12,5][difficulty];
-    const berthWidth=Math.min(pitch-7,Math.max(type[3]*.39+2*clearance,[70,48,31][difficulty]));
+    const berthWidth=sternOnly?pitch-4:Math.min(pitch-7,Math.max(type[3]*.39+2*clearance,[70,48,31][difficulty]));
     const targets=[],bursts=[];
     for(let row=0;row<2;row++){
       const sign=row?-1:1,profile=row?bottom:top;
@@ -204,19 +246,21 @@ const Marinas=(()=>{
       for(const [i,[x,y]] of positions.entries()){
         const reserved=i===Math.floor(n*(row?.32:.17))||i===Math.floor(n*(row?.86:.68));
         const localFleet=plan?.island?[4,6,2,4,8,9,4,1]:[3,5,8,0,7,2,4];
-        const model=plan?fleet[localFleet[i%localFleet.length]]:
+        const model=sternOnly?fleet[[0,4,5,8,6,3][i%6]]:plan?fleet[localFleet[i%localFleet.length]]:
           fleet[order[Math.round(i*(order.length-1)/(count-1))]];
         const length=reserved?type[3]:model[3];
         const reach=Math.max(54,length+9);
         const slot={x,edge:y,y:y+sign*(length/2+8),a:sign*Math.PI/2,row,i,model,label:(row?'B':'A')+(i+1)};
         const gap=reserved?berthWidth:pitch-7;
         for(const side of [-1,1]){
+          if(sternOnly&&(side<0||i%5!==4))continue;
           const pier=[x+side*(gap/2+3)-3,row?y-reach:y,6,reach];
+          if(sternOnly) pier[0]=x+pitch/2-3;
           wall(...pier);pontoons.push(pier);
         }
         slots.push(slot);
         if(reserved)targets.push(slot);
-        else if(i===n-1||i===0||((i*7+row*3)%10)<[5,7,10][difficulty]){
+        else if(sternOnly||i===n-1||i===0||((i*7+row*3)%10)<[5,7,10][difficulty]){
           const vessel={...slot,type:model,slot};
           slot.occupant=vessel;traffic.push(vessel);
         }
@@ -303,7 +347,7 @@ const Marinas=(()=>{
     }
     function tick(dt,ship,reward){
       if(demo)return;
-      if(!departing&&Math.hypot(ship.x-previous.x,ship.y-previous.y)>65){
+      if(!parking&&!departing&&Math.hypot(ship.x-previous.x,ship.y-previous.y)>65){
         departing=true;reward();
       }
       for(let i=bursts.length-1;i>=0;i--){
@@ -318,17 +362,19 @@ const Marinas=(()=>{
         if(!lane.eligible.length||busy&&!lane.moving)activeRow=1-activeRow;
       }
     }
-    function confirm(ship){
+    function confirm(ship,reward){
       if(demo)return "Zum Anlegen bitte zuerst selbst steuern.";
       if(Math.hypot(ship.x-goal.x,ship.y-goal.y)>[26,18,11][difficulty])return 'Fahre in den markierten Liegeplatz '+goal.label+'.';
       if(Math.hypot(ship.v,ship.sway)>.5)return 'Bitte langsam anhalten.';
+      if(sternOnly&&Math.cos(ship.a-goal.a)<.96)return 'Bitte mit dem Heck zum Kai anlegen.';
       if(parking&&Math.abs(Math.cos(ship.a))>[.56,.38,.22][difficulty])return 'Richte das Boot längs zum Steg aus.';
       ship.v=ship.sway=ship.thrust=0;
       bursts.push({x:ship.x,y:ship.y,age:0});
       previous=goal;departing=false;visits++;
       if(!parking)carrying=!carrying;
       goal=targets[(visits*3)%targets.length];
-      return (parking?'Eingeparkt':carrying?'Gäste an Bord':'Gäste ausgestiegen')+' · Weiter zu '+goal.label;
+      if(parking)reward();
+      return (parking?'Eingeparkt · +5 Münzen':carrying?'Gäste an Bord':'Gäste ausgestiegen')+' · Weiter zu '+goal.label;
     }
     const hull=(model=type)=>hullFor(model);
     function collision(player,contact){
@@ -375,6 +421,11 @@ const Marinas=(()=>{
         for(let j=14;j<h-10;j+=22)box(x-1,y+j,w+2,5,'#203943');
       }
       for(const s of slots){
+        if(sternOnly&&s.occupant){
+          const sign=s.row?-1:1;
+          box(s.x-2,s.edge+(sign<0?-10:0),4,10,'#c4a16d');
+          for(let j=1;j<10;j+=2)box(s.x-2,s.edge+sign*j,4,.5,'#765639');
+        }
         const y=s.edge+(s.row?17:-17);
         c.textAlign='center';c.font='bold 13px monospace';c.fillStyle='#153341';c.fillText(s.label,s.x,y+4);
         if(plan)continue;
@@ -479,7 +530,10 @@ const Marinas=(()=>{
       c.textAlign='center';
       plan?.animate(c,t);
       paths.forEach((p,i)=>walker(c,t,i,...p));
-      traffic.forEach((v,i)=>{boat(c,v,v.type);crew(c,v,v.type,t,i);});
+      traffic.forEach((v,i)=>{
+        c.save();Luxury.rock(c,v,ship,type[3],t);
+        boat(c,v,v.type);crew(c,v,v.type,t,i);c.restore();
+      });
       const half=berthWidth/2-2;
       c.strokeStyle='#ffed84';c.lineWidth=2;c.setLineDash([9,5]);c.lineDashOffset=-t*16;
       c.strokeRect(goal.x-half,goal.y-type[3]/2-5,half*2,type[3]+10);c.setLineDash([]);
@@ -515,7 +569,7 @@ const Marinas=(()=>{
         return {type:boat.type,status:moving?'Unterwegs':'Am Liegeplatz'};
       },
       get guests(){return carrying?2:0;},
-      get task(){if(demo)return 'Demo · Liegeplatz '+goal.label+' · Münzen ab Übernahme';return goal.label+' · '+(parking?'Einparken':carrying?'Gäste absetzen':'Gäste abholen')+' · Anlegen bestätigen';}};
+      get task(){if(demo)return 'Demo · Liegeplatz '+goal.label+' · Münzen ab Übernahme';return goal.label+(sternOnly?' · Heck zum Kai':'')+' · '+(parking?'Einparken':carrying?'Gäste absetzen':'Gäste abholen')+' · Anlegen bestätigen';}};
   }
   function firework(c,burst){
       c.save();c.globalCompositeOperation='lighter';
@@ -580,7 +634,7 @@ const Marinas=(()=>{
       const b=document.createElement('button'),small=document.createElement('small');
       b.textContent=name;
       if(i===demoPort)b.insertAdjacentHTML('beforeend',' <span class="auto-badge">Demo</span>');
-      small.textContent=region+(['west','fork'].includes(ports[i][3])?' · enge Gabelung':'');b.append(small);
+      small.textContent=region+(['crane','brick'].includes(ports[i][3])?' · eng · Heck zum Kai':'')+(['west','fork'].includes(ports[i][3])?' · enge Gabelung':'');b.append(small);
       b.onclick=()=>{
         selected=0;port=i;state={boats:[]};dialog.querySelector('#port-density').selectedIndex=getDifficulty();dialog.querySelector('h2').textContent=name;
         dialog.querySelector('.premium-status').textContent='';updateShop(null);

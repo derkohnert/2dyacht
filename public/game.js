@@ -145,7 +145,7 @@
   group('Sonderfahrten',missions.map(([name,box,goods,guest],i)=>['m'+i,name,box+' → '+goods+' · '+guest]));
   ['Weitere erste Fahrten','Manöver und Gefechte','Fracht und Handel','Außenhafen'].forEach((name,i)=>{
     const start=i*5;
-    group(name,mapNames.slice(start,start+5).map((label,j)=>['l'+(start+j),(start+j+1)+' · '+label]).filter(([value])=>!['l0','l1','l2'].includes(value)));
+    group(name,mapNames.slice(start,start+5).map((label,j)=>['l'+(start+j),(start+j+1)+' · '+label,Marinas.fleet.filter(t=>t[6]===start+j+1).map(t=>'⚓ '+t[1]).join(' · ')]).filter(([value])=>!['l0','l1','l2'].includes(value)));
   });
   group('Hindernisparcours',courses.map(([name],i)=>[String(i),name]));
   $('#go-to').onclick=()=>destination.showModal();
@@ -168,7 +168,7 @@
   let freight=[],cargoPlan=null;
   let passengerCount = 0, routeStage=0, lostPassengers=[], ship = {x:150,y:450,a:-.35,v:0,sway:0,energy:2,turbo:100,cannon:3,torpedo:2};
   const joystick = {x:0,y:0,pointerId:null};
-  const coinReward=5,repairCost=5,repairDuration=10,repairRequired=.75;
+  const coinReward=20,repairCost=5,repairDuration=10,repairRequired=.75;
   let coins=CaptainProfile.balance().coins,totalPoints=CaptainProfile.balance().points,repairOffered=false,repairChallenge=null,repairAttempts=0,repairWon=false;
   let repairLevel=-1;
   const repairPrice=()=>repairCost*(repairAttempts?2:1);
@@ -802,7 +802,7 @@
     $('#game-frame').classList.toggle('in-port',!!marina);
     lastHud='';
     const current=level(),number=current.n+1;
-    runTicket=!marina&&!speedRun&&current.course===undefined&&current.mission===undefined&&[10,15,20].includes(number)
+    runTicket=!marina&&!speedRun&&current.course===undefined&&current.mission===undefined&&Marinas.fleet.some(type=>type[6]===number)
       ?(()=>{const name=CaptainProfile.currentName();return Marinas.api({action:'start',level:number},name).then(result=>({...result,name})).catch(()=>null);})():null;
     proCurrentAngle=proCurrentAngle===null?Math.random()*Math.PI*2:(proCurrentAngle+Math.PI*.5+Math.random()*Math.PI)%(Math.PI*2);
     syncDifficulty();
@@ -1266,10 +1266,11 @@
     }
   }
   function updateWake(dt){
-    if(marina?.type[6]==="Premium"){Luxury.update(wakeTrail,ship,marina.type,dt);return;}
+    if(marina?.type[7]){Luxury.update(wakeTrail,ship,marina.type,dt);return;}
     for(const p of wakeTrail)p.age+=dt;wakeTrail=wakeTrail.filter(p=>p.age<1700);if(Math.abs(ship.v)<.12&&!ship.turboing&&Math.abs(ship.sideJet)<.06&&Math.abs(ship.bowJet)<.06&&Math.abs(ship.sternJet)<.06)return;const {halfL,halfB}=boatSize(),c=Math.cos(ship.a),s=Math.sin(ship.a),stern=halfL*.88,side=halfB*.53,age=0,common={age,turn:ship.turn??0,speed:Math.abs(ship.v)};if(Math.abs(ship.v)>.12||ship.turboing)wakeTrail.push({x:ship.x-c*stern,y:ship.y-s*stern,kind:'main',...common});if(level().n>=3){for(const sign of [-1,1])if(Math.abs(ship.v)>.12||Math.abs(ship.sideJet)>.06)wakeTrail.push({x:ship.x-c*stern-s*side*sign,y:ship.y-s*stern+c*side*sign,kind:sign<0?'port':'starboard',...common});if(Math.abs(ship.bowJet)>.06)wakeTrail.push({x:ship.x+c*halfL*.74,y:ship.y+s*halfL*.74,kind:'bow',...common});if(Math.abs(ship.sternJet)>.06)wakeTrail.push({x:ship.x-c*halfL*.76,y:ship.y-s*halfL*.76,kind:'stern',...common});}if(wakeTrail.length>300)wakeTrail.splice(0,wakeTrail.length-300);}
   function drawWake(){
-    if(marina?.type[6]==="Premium"){Luxury.water(ctx,wakeTrail);return;}
+    if(marina||speedRun)Luxury.bowWave(ctx,ship,marina?.type[3]??speedRun.type.length,anim*.001);
+    if(marina?.type[7]){Luxury.water(ctx,wakeTrail);return;}
     for(const kind of ['main','port','starboard','bow','stern']){const pts=wakeTrail.filter(p=>p.kind===kind);if(pts.length<2)continue;for(let i=1;i<pts.length;i++){const a=pts[i-1],b=pts[i],fade=Math.max(0,1-b.age/1700),dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy);if(!fade||len<.2)continue;ctx.strokeStyle=kind==='main'?`rgba(205,255,242,${fade*.53})`:`rgba(215,255,247,${fade*.31})`;ctx.lineWidth=(kind==='main'?2.8:1.8)*fade;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.quadraticCurveTo((a.x+b.x)/2-dy*.18,(a.y+b.y)/2+dx*.18,b.x,b.y);ctx.stroke();if(i%4===0){const spin=anim*.006+b.turn*1.6,r=2+Math.min(3,b.speed);ctx.strokeStyle=`rgba(231,255,248,${fade*.54})`;ctx.lineWidth=1.35;ctx.beginPath();ctx.ellipse(b.x,b.y,r*1.55,r*.62,spin,spin*.45,spin*.45+Math.PI*1.48);ctx.stroke();}}}ctx.lineCap='butt';}
   const rescueLimit=30000;
   function losePassenger(point){
@@ -1823,7 +1824,11 @@
     if(mode!=='playing'||boarding||transition)return;
     if(speedRun)return message('Fahre durch den markierten Zielkreis.');
     if(marina){
-      message(marina.confirm(ship));
+      message(marina.confirm(ship,()=>{
+        changeCoins(5);
+        changeScore(10);
+        tone(740,.12);
+      }));
       passengerCount=marina.guests;
       lastHud='';updateHud();return;
     }

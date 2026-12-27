@@ -1,15 +1,15 @@
 const Luxury=(()=>{
   // Deck coordinates in hundredths of hull length, positive x towards the bow.
   const models=[
-    ['sun100','Sunseeker 100 Yacht','30 m · Doppelwelle',100,.72,'#eedfc5','Premium',
+    ['sun100','Sunseeker 100 Yacht','30 m · Doppelwelle',100,.72,'#eedfc5',20,
       {beam:11.8,ports:[-6,6],spread:.18,jet:25,swirl:4,life:2100,crop:[280,90,2320,550]}],
-    ['pred65','Sunseeker Predator 65 Sportfly','20 m · Doppelpod',67,1.14,'#24b7cd','Premium',
+    ['pred65','Sunseeker Predator 65 Sportfly','20 m · Doppelpod',67,1.14,'#24b7cd',15,
       {beam:12.5,ports:[-4.6,4.6],spread:.09,jet:38,swirl:2.6,life:1550,crop:[260,40,2676,669],
        mask:'M260 345 L300 345 Q580 46 1280 42 L2640 42 L2680 57 L2884 57 Q2990 375 2884 690 L2680 690 L2640 706 L1280 706 Q580 699 300 402 L260 402Z'}],
-    ['hawk55','Sunseeker Superhawk 55','17 m · Sportpods',57,1.45,'#becbd3','Premium',
+    ['hawk55','Sunseeker Superhawk 55','17 m · Sportpods',57,1.45,'#becbd3',12,
       {beam:14.3,ports:[-7,7],spread:.28,jet:33,swirl:2,life:1250,crop:[92,4,830,237],
        mask:'M93 116 Q220 5 530 5 L829 5 L908 26 Q934 119 910 215 L830 240 L530 240 Q220 240 93 129Z'}],
-    ['pershing','Pershing 8X','26 m · Oberflächenantrieb',86,.98,'#95abc1','Premium',
+    ['pershing','Pershing 8X','26 m · Oberflächenantrieb',86,.98,'#95abc1',19,
       {beam:11.4,ports:[-5.8,5.8],spread:.055,jet:54,swirl:3,life:1850}],
     ['princess','Princess V50','16 m · IPS',54,1.24,'#163955','Premium',
       {beam:13,ports:[-3.7,3.7],spread:.22,jet:22,swirl:3.6,life:1650}],
@@ -146,5 +146,48 @@ const Luxury=(()=>{
     }
     c.restore();
   }
-  return {models,hull,draw,whenReady,update,water};
+  function bowWave(c,b,length,time){
+    const power=Math.min(1,(b.v||0)/1.4)*(1-.85*(b.lift||0));
+    if(power<.04)return;
+    c.save();
+    c.translate(b.x,b.y);c.rotate(b.a);
+    const k=length/100;
+    c.scale(k,k);
+    c.lineCap='round';
+    for(const side of [-1,1]){
+      c.save();c.scale(1,side);
+      for(let j=0;j<4;j++){
+        const phase=(time*1.6+j/4)%1;
+        c.globalAlpha=power*(1-phase)*.67;
+        c.strokeStyle=j%2?'#b4edf5':'#ffffff';
+        c.lineWidth=1.5+3*phase;
+        c.beginPath();c.moveTo(51-phase*6,1);
+        c.quadraticCurveTo(32,14+phase*12,-42-phase*40,24+phase*30+power*14);
+        c.stroke();
+      }
+      for(let i=0;i<34;i++){
+        const t=(i*.618+time*1.3)%1;
+        c.globalAlpha=power*(1-t)*.83;
+        c.fillStyle='#edffff';c.beginPath();
+        c.arc(49-86*t,3+Math.sqrt(t)*(18+i%11)+t*(i%6)*3,.45+i%4*.33,0,Math.PI*2);c.fill();
+      }
+      c.restore();
+    }
+    c.restore();
+  }
+  function rock(c,b,ship,length,time){
+    const size=b.type[3];
+    if(size>=length*.85)return;
+    const dx=b.x-ship.x,dy=b.y-ship.y;
+    const along=dx*Math.cos(ship.a)+dy*Math.sin(ship.a);
+    const across=Math.abs(dy*Math.cos(ship.a)-dx*Math.sin(ship.a));
+    const spread=length*.55+Math.max(0,-along)*.32;
+    const force=Math.max(0,1-across/spread)*Math.max(0,1-Math.abs(along+length*.4)/(length*1.55))
+      *Math.min(1,Math.max(0,ship.v)/1.2)*(1-size/length);
+    if(force<=0)return;
+    const phase=time*6+b.x*.07;
+    c.translate(b.x,b.y+Math.sin(phase)*force*9);
+    c.rotate(Math.cos(phase)*force*.24);c.translate(-b.x,-b.y);
+  }
+  return {models,hull,draw,whenReady,update,water,bowWave,rock};
 })();

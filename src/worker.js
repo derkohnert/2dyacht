@@ -1,6 +1,6 @@
-const rewards = {10:'ferry',15:'yacht',20:'liner'};
+const rewards = {10:'ferry',12:'hawk55',15:'yacht',19:'pershing',20:'liner'};
 const premium = {ferry:[85,10],yacht:[125,15],liner:[170,20],ocean:[210,15],grande:[295,15],cruise:[425,20],
-  sun100:[380],pred65:[275],hawk55:[190],pershing:[340],princess:[170],wally:[230]};
+  sun100:[380,20],pred65:[275,15],hawk55:[190,12],pershing:[340,19],aurora:[480,20],princess:[170],wally:[230]};
 const raceTargets=[22,26,32,38];
 const raceBoats=['Sportboot','Offshore-Racer','Hydro-Gleiter'];
 const json = (body,status=200) => Response.json(body,{status,headers:{'Cache-Control':'no-store'}});
