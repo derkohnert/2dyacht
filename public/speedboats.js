@@ -164,7 +164,7 @@ const Speedboats=(()=>{
       c.fillText('08',l*.43,0);
     }
     c.restore();
-    BoatCrew.drawLocal(c,type.length,type.width,Math.abs(ship.v??0)/type.max,ship.waveTime??0,ship.waveRoll??0);
+    BoatCrew.drawLocal(c,type.length,type.width,Math.abs(ship.v??0)/type.max,ship.waveTime??0,ship.waveRoll??0,ship.crewOwner??ship);
     if(type.glider&&lift>.1){
       c.strokeStyle='rgba(219,255,255,.82)';c.lineWidth=2;
       for(const side of [-1,1]){c.beginPath();c.moveTo(-l*.62,side*w*.9);c.lineTo(-l*1.35,side*w*1.25);c.stroke();}
@@ -418,8 +418,8 @@ const Speedboats=(()=>{
         if(view.heading){c.restore();MapEdges.boundary(c,view,route.width,route.height,24);}
         if(lighting){
           Daylight.shade(c,view,lighting);
-          if(leader&&leader.x<route.width)Daylight.boat(c,leader,rivalType.length,lighting);
-          Daylight.boat(c,ship,type.length,lighting);
+          if(leader&&leader.x<route.width)Daylight.boat(c,leader,rivalType.length,lighting,false,1,0,()=>drawBoat(c,leader,rivalType),hull(rivalType));
+          Daylight.boat(c,ship,type.length,lighting,false,1,0,()=>drawBoat(c,ship,type,ship.lift??0),hull(type));
         }
         c.restore();
         const project=(x,y)=>[480+((x-cx)*cos-(y-cy)*sin)*scale,300+((x-cx)*sin+(y-cy)*cos)*scale];

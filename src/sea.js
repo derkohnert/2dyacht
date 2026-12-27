@@ -80,6 +80,7 @@ const waves=`
 const surface=`
   uniform vec3 deep;
   uniform float speed,beam,drive,boatLight,lightRange;
+  uniform vec2 lampOrigin,lampDir;
   uniform vec2 path[16];
   float hash(vec2 p){return fract(sin(dot(mod(p,256.),vec2(41.3,289.1)))*4375.5);}
   float noise(vec2 p){
@@ -118,8 +119,10 @@ const surface=`
       }
     }
     color=mix(color,vec3(.87,.97,1.),speed*smoothstep(.12,1.,foam*(.18+n+f)));
-    float ahead=x-3.5;
-    float cone=smoothstep(0.,2.,ahead)*(1.-smoothstep(3.,lightRange,ahead))*(1.-smoothstep(.0,1.3,abs(z)/(1.+ahead*.24)));
+    vec2 lampDelta=pos.xz-lampOrigin;
+    float ahead=dot(lampDelta,lampDir);
+    float lightSide=abs(dot(lampDelta,vec2(-lampDir.y,lampDir.x)));
+    float cone=smoothstep(0.,2.,ahead)*(1.-smoothstep(3.,lightRange,ahead))*(1.-smoothstep(.0,1.3,lightSide/(1.+max(0.,ahead)*.24)));
     color+=boatLight*cone*vec3(.25,.21,.13);
     gl_FragColor=vec4(mix(color,horizon(normalize(vec3(-v.x,.001,-v.z))),smoothstep(100.,410.,dist)),1.);
   }`;
@@ -155,7 +158,7 @@ export function createSea(){
   const skies=[],models=new Map();
   const path=Array.from({length:16},()=>new T.Vector2());
   const uniforms={};
-  for(const name of ['t','offset','bow','sky','sunHeight','deep','speed','beam','drive','path','sky2','skyMix','boatLight','lightRange'])uniforms[name]={value:null};
+  for(const name of ['t','offset','bow','sky','sunHeight','deep','speed','beam','drive','path','sky2','skyMix','boatLight','lightRange','lampOrigin','lampDir'])uniforms[name]={value:null};
   uniforms.path.value=path;
   const dome=new T.Mesh(new T.SphereGeometry(800,48,32),new T.ShaderMaterial({
     uniforms,side:T.BackSide,depthWrite:false,vertexShader:common+`
@@ -246,12 +249,21 @@ export function createSea(){
     const rise=ship.pitchRise??0,impact=ship.bowImpact??0;
     model.rotation.set(.035*Math.sin(t*2)-bank*.18,-a,(wave(3)-wave(-3))/6+speed*.035+rise*.092,'YZX');
     model.position.y=wave(0)*.68+lift*.98+rise*.21+(ship.hop||0);
+    model.updateMatrixWorld(true);
+    const lightOrigin=front.getWorldPosition(new T.Vector3()),lightDirection=new T.Vector3(1,-.12,0).applyQuaternion(model.quaternion);
+    uniforms.lampOrigin.value=new T.Vector2(lightOrigin.x,lightOrigin.z);
+    uniforms.lampDir.value=new T.Vector2(lightDirection.x,lightDirection.z).normalize();
+    uniforms.lightRange.value*=1+rise*.45;
     const visit=t%58,relaxed=speed<=.30&&visit>12&&visit<23;
-    crew.group.visible=speed>.30||relaxed;
+    crew.group.visible=true;
     for(let i=0;i<crew.people.length;i++){
-      const {person,torso,arms}=crew.people[i],waveHand=Math.sin(t*.57+i*2.7)>.79;
-      person.visible=!relaxed||i===0||visit>18;
-      person.position.set(relaxed?-2.8:-1.25,.84,i?-.49:.49);
+      const {person,torso,arms}=crew.people[i],waveHand=(t+i*8.3)%29>10&&(t+i*8.3)%29<11.8;
+      const target=speed>.30||relaxed&&(i===0||visit>18)?1:0;
+      person.userData.appear=(person.userData.appear??0)+(target-(person.userData.appear??0))*(1-Math.exp(-dt*2));
+      const appear=person.userData.appear;
+      person.visible=appear>.025;
+      person.scale.setScalar(Math.min(1,appear*3));
+      person.position.set(-.35+(relaxed?-2.45:-.9)*appear,.84, (i?-.49:.49)*appear);
       person.rotation.y=relaxed?(i?1:-1)*Math.PI/2:0;
       torso.rotation.z=-.14*speed+Math.sin(t*5+i)*(.035+.10*speed)+(ship.waveRoll??0)*.13;
       torso.rotation.x=Math.sin(t*3.2+i)*.04*speed;

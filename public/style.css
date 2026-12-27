@@ -897,3 +897,9 @@ body.fullscreen-fallback{overflow:hidden}
 #game-frame .map-toolbar #perspective-button {display:grid;place-items:center;padding:3px;}
 #game-frame .map-toolbar #perspective-button[hidden] {display:none}
 #game-frame #perspective-button .compass {display:block;width:32px;height:32px}
+#game-frame #invite-action:not([hidden]){
+  position:absolute;z-index:24;bottom:8px;right:8px;
+  max-width:32%;border-radius:20px;padding:8px 12px;
+  background:#e9aee1;color:#32213b;border:1px solid #fff1fb;
+  font:700 clamp(11px,1.8vw,15px) system-ui;cursor:pointer;touch-action:manipulation;
+}

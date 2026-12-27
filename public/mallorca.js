@@ -385,12 +385,13 @@ const Mallorca=(()=>{
     ];
     const world=poly=>poly.map(([x,y])=>[x+offsetX,y+offsetY]);
     const ground=[world(coast),world(dragonera),...ports.map(p=>world(p.quay))];
-    const piers=[];
+    const piers=[],guestPaths=[];
     ports.forEach((p,i)=>{
       const point=(d,w)=>p.point(d,i===0?-w:w);
       const end=i===3?39:i===0?70:100;
       const pier=world([point(26,5),point(34,5),point(34,end),point(26,end)]);
       piers.push(pier);ground.push(pier);
+      guestPaths.push(world([point(26,5),point(26,end)]).flat());
       for(let j=0;j<(i===3?1:3);j++){
         const type=Marinas.localBoats[(i+j)%3],w=i===3?29:i===0?23+j*20:34+j*29;
         const [x,y]=point(39+type[3]/2,w),[X,Y]=point(80,w);
@@ -401,14 +402,15 @@ const Mallorca=(()=>{
         traffic.push(v);
       }
     });
-    function moveTraffic(dt,ship){
+    function moveTraffic(dt,ship,resolveTraffic){
       for(const v of traffic){
         v.visit?.tick(dt);
         if(!v.route)continue;
         const [x,y]=v.route[(v.index+1)%v.route.length];
         const next=Luxury.steerTraffic(v,x,y,dt,v.speed),nx=next.x,ny=next.y;
-        if([ship,...traffic.filter(b=>b!==v)].some(b=>Math.hypot(nx-b.x,ny-b.y)<60&&Math.hypot(nx-b.x,ny-b.y)<Math.hypot(v.x-b.x,v.y-b.y)))continue;
-        v.x=nx;v.y=ny;
+        if(resolveTraffic&&!resolveTraffic(v,next,dt))continue;
+        if(traffic.some(b=>b!==v&&Math.hypot(nx-b.x,ny-b.y)<60&&Math.hypot(nx-b.x,ny-b.y)<Math.hypot(v.x-b.x,v.y-b.y)))continue;
+        v.x=next.x;v.y=next.y;
         if(next.reached)v.index=(v.index+1)%v.route.length;
       }
     }
@@ -417,7 +419,7 @@ const Mallorca=(()=>{
     let activeType=type;
     const find=s=>ports.find(p=>distance(s,p)<=Math.max(34,activeType[3]*.56));
     return {
-      name:'Mallorca',waveAt,wavePhase,visited,gates,traffic,shorelines:[...([coast,dragonera].map(points=>points.map(([x,y])=>[x+offsetX,y+offsetY]))),...reefWalls],originalLength:length,light,topSpeed,turboSpeed:topSpeed*4.8/3.3,type,speedboat,width,height,zoom:5,start:{x:948+offsetX,y:1160+offsetY},guests:0,
+      name:'Mallorca',guestPaths,waveAt,wavePhase,visited,gates,traffic,shorelines:[...([coast,dragonera].map(points=>points.map(([x,y])=>[x+offsetX,y+offsetY]))),...reefWalls],originalLength:length,light,topSpeed,turboSpeed:topSpeed*4.8/3.3,type,speedboat,width,height,zoom:5,start:{x:948+offsetX,y:1160+offsetY},guests:0,
       exterior:{water:'#26727b'},
       ground,walkingObstacles:map.buildings.map(world),atPort:s=>!!find(s),available:v=>!v.route,
       board(v){
@@ -427,7 +429,7 @@ const Mallorca=(()=>{
         docked=null;near=find(v);
       },
       hull(){return this.type===type?outline:Marinas.hullFor(this.type);},
-      collision(player,contact){
+      collision(player,contact,ignore){
         const [x,y]=player[0];
         for(const pier of [...piers,...gatePiers]){const hit=contact(player,pier);if(hit)return hit;}
         for(const reef of reefWalls){
@@ -440,14 +442,15 @@ const Mallorca=(()=>{
           const hit=contact(local,wall);if(hit)return hit;
         }
         for(const v of traffic){
+          if(v===ignore)continue;
           if(Math.hypot(x-v.x,y-v.y)>100)continue;
           const cos=Math.cos(v.a),sin=Math.sin(v.a);
           const poly=Marinas.hullFor(v.drawType).map(([a,b])=>[v.x+a*cos-b*sin,v.y+a*sin+b*cos]);
-          const hit=contact(player,poly);if(hit)return hit;
+          const hit=contact(player,poly);if(hit)return {...hit,other:v};
         }
       },
-      tick(dt,ship,reward){
-        moveTraffic(dt,ship);
+      tick(dt,ship,reward,pedestrian,resolveTraffic){
+        moveTraffic(dt,ship,resolveTraffic);
         if(burst&&(burst.age+=dt)>1.6)burst=null;
         near=find(ship);
         if(docked&&distance(ship,docked)>Math.max(65,activeType[3]*.75)){docked=null;reward();}
@@ -545,7 +548,7 @@ const Mallorca=(()=>{
         }
         function drawFast(c,ship){
           c.save();c.translate(ship.x,ship.y);c.scale(scale,scale);
-          Speedboats.drawBoat(c,{...ship,x:0,y:0},speedboat,ship.lift??0);
+          Speedboats.drawBoat(c,{...ship,x:0,y:0,crewOwner:ship},speedboat,ship.lift??0);
           c.restore();
         }
         if(this.speedboat){drawFast(c,ship);BoatCrew.leisure(c,ship,this.type[3],this.type[3]*.35,this.speedboat.max,time,traffic,false);}else {

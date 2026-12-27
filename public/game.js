@@ -1042,7 +1042,56 @@
   }
   let pedestrian=null,boardingHintShown=false;
   try{boardingHintShown=localStorage.getItem('harbor.boardingHint')==='1';}catch{}
-  const shoreButton=$('#shore-action');
+  const shoreButton=$('#shore-action'),inviteButton=$('#invite-action');
+  const guestNames=['Mara','Sofia','Lina','Nora','Elena','Lea'];
+  let invitedCandidate=null;
+  function harborGuests(){
+    const people=[];
+    for(const [id,path] of (marina?.guestPaths??[]).entries()){
+      if(ship.socialGuests?.some(g=>g.id===id&&g.chart===marina))continue;
+      const [x,y,X,Y]=path,phase=(time*.18+id*.43)%2,f=1-Math.abs(1-phase);
+      people.push({id,x:x+(X-x)*f,y:y+(Y-y)*f,a:Math.atan2(Y-y,X-x)+(phase>1?Math.PI:0)});
+    }
+    return people;
+  }
+  function inviteGuest(){
+    const candidate=invitedCandidate;
+    if(!candidate||!shoreAction()||pedestrian||mode!=='playing')return;
+    const guests=ship.socialGuests??=[];
+    if(guests.length>=3)return;
+    guests.push({...candidate,land:landing(),chart:marina,joined:time,nextTalk:time+9});
+    releaseControls();ship.v=ship.sway=ship.thrust=0;
+    invitedCandidate=null;inviteButton.hidden=true;
+    message(guestNames[candidate.id%guestNames.length]+': „Gerne, ich komme mit an Bord!“',3500);
+  }
+  inviteButton.addEventListener('click',inviteGuest);
+  function drawSocialGuests(){
+    for(const guest of harborGuests()){
+      if(!Luxury.visible(guest.x,guest.y,12))continue;
+      const nearby=Math.hypot(guest.x-ship.x,guest.y-ship.y)<95;
+      const wave=nearby&&BoatCrew.waveBriefly(time,guest.id);
+      BoatCrew.guest(ctx,guest.x,guest.y,wave?Math.atan2(ship.y-guest.y,ship.x-guest.x):guest.a,time,guest.id,wave?'wave':'walk');
+    }
+    for(const [i,guest] of (ship.socialGuests??[]).entries()){
+      const age=Math.max(0,time-guest.joined),p=Math.min(1,age/3);
+      const along=-marina.type[3]*(.30-i*.12),side=(i%2?1:-1)*marina.type[3]*.055;
+      const x=ship.x+along*Math.cos(ship.a)-side*Math.sin(ship.a),y=ship.y+along*Math.sin(ship.a)+side*Math.cos(ship.a);
+      const activity=age>3&&age%37>12&&age%37<14?'kiss':age>3&&BoatCrew.waveBriefly(age,i)?'wave':'look';
+      const leg=guest.land??guest,first=p<.65;
+      const f=first?p/.65:(p-.65)/.35;
+      const from=first?guest:leg,to=first?leg:{x,y};
+      const direction=p<1?Math.atan2(to.y-from.y,to.x-from.x):ship.a;
+      BoatCrew.guest(ctx,from.x+(to.x-from.x)*f,from.y+(to.y-from.y)*f,direction,time,guest.id,p<1?'walk':activity);
+    }
+  }
+  function updateSocialGuests(){
+    for(const guest of ship.socialGuests??[]){
+      if(time<guest.nextTalk)continue;
+      guest.nextTalk=time+30+Math.random()*45;
+      const lines=['„Was für eine schöne Aussicht!“','„Du fährst wirklich gut.“','„Komm, lass uns noch etwas aufs Meer hinausfahren.“','„Hier gefällt es mir.“'];
+      message(guestNames[guest.id%guestNames.length]+': '+lines[Math.floor(Math.random()*lines.length)],3500);
+    }
+  }
   function nearestGround(x,y){
     let best={distance:Infinity};
     for(const poly of marina.ground){
@@ -1436,6 +1485,63 @@
     ship.x=x;ship.y=y;ship.a=a;
   }
 
+  function trafficHull(v,x=v.x,y=v.y){
+    const type=v.drawType??v.type;
+    const points=v.speedboat?Speedboats.hull(v.speedboat):Marinas.hullFor(type);
+    const c=Math.cos(v.a),s=Math.sin(v.a);
+    return points.map(([u,z])=>[x+u*c-z*s,y+u*s+z*c]);
+  }
+  function shoveTraffic(v,dx,dy){
+    if(!marina||!v||!marina.traffic.includes(v))return false;
+    const hit=marina.collision(trafficHull(v,v.x+dx,v.y+dy),contact,v);
+    if(hit&&!hit.other)return false;
+    if(hit?.other)return false;
+    v.x+=dx;v.y+=dy;
+    v.motionSpeed=(v.motionSpeed??0)*.65;
+    return true;
+  }
+  function damageTraffic(v,impact){
+    if(!marina?.traffic.includes(v)||time-(v.lastImpact??-3)<1.3)return;
+    v.lastImpact=time;v.damage=Math.min(1,(v.damage??0)+.025+impact*.075);
+  }
+  function resolveTraffic(v,next,dt){
+    const hit=contact(boatHull(),trafficHull(v,next.x,next.y));
+    if(!hit){
+      for(const other of marina.traffic){
+        if(other===v||Math.hypot(next.x-other.x,next.y-other.y)>((v.type[3]+other.type[3])*.6+6))continue;
+        const contactHit=contact(trafficHull(v,next.x,next.y),trafficHull(other));
+        if(!contactHit)continue;
+        const before=contact(trafficHull(v),trafficHull(other));
+        if(before&&before.depth>=contactHit.depth)continue;
+        const {nx,ny,depth}=contactHit;
+        const normal=(next.x-v.x)*nx+(next.y-v.y)*ny;
+        const impact=Math.max(0,-normal/Math.max(.001,dt)/57);
+        if(impact>.05){damageTraffic(v,impact);damageTraffic(other,impact);}
+        if(shoveTraffic(other,-nx*(depth+.08),-ny*(depth+.08)))continue;
+        next.x+=nx*(depth+.08);next.y+=ny*(depth+.08);next.reached=false;
+        v.motionSpeed*=.7;
+        if(contact(trafficHull(v,next.x,next.y),trafficHull(other)))return false;
+      }
+      return true;
+    }
+    const {nx,ny,depth}=hit,dx=next.x-v.x,dy=next.y-v.y;
+    const vx=(dx/Math.max(.001,dt))/57,vy=(dy/Math.max(.001,dt))/57;
+    const playerX=Math.cos(ship.a)*ship.v-Math.sin(ship.a)*ship.sway;
+    const playerY=Math.sin(ship.a)*ship.v+Math.cos(ship.a)*ship.sway;
+    const impact=Math.max(0,(vx-playerX)*nx+(vy-playerY)*ny);
+    const oldX=ship.x,oldY=ship.y;
+    ship.x+=nx*(depth+.08);ship.y+=ny*(depth+.08);
+    if(collisionInfo()){ship.x=oldX;ship.y=oldY;}
+    if(impact>.05){
+      ship.v+=impact*.45*(nx*Math.cos(ship.a)+ny*Math.sin(ship.a));
+      ship.sway+=impact*.45*(ny*Math.cos(ship.a)-nx*Math.sin(ship.a));
+      bump(ship,v,impact);damageTraffic(v,impact);
+    }
+    const normal=dx*nx+dy*ny;
+    next.x=v.x+dx-nx*Math.max(0,normal);next.y=v.y+dy-ny*Math.max(0,normal);
+    next.reached=false;v.motionSpeed*=.75;
+    return !contact(boatHull(),trafficHull(v,next.x,next.y));
+  }
   function moveHull(dx,dy,frameStep){
     const c=Math.cos(ship.a),s=Math.sin(ship.a);
     let vx=c*ship.v-s*ship.sway,vy=s*ship.v+c*ship.sway;
@@ -1460,7 +1566,10 @@
       const sign=Math.abs(tangent)>.015?Math.sign(tangent):Math.sign(-ship.turn||-ship.bowJet||ship.slideSign||1);
       const assist=pass===0?sign*Math.max(0,into*.32-Math.abs(tangent)):0;
       ship.slideSign=sign;
-      vx+=nx*into-ny*assist;vy+=ny*into+nx*assist;
+      const trafficHit=marina?.traffic.includes(hit.other);
+      const rebound=trafficHit?into*.22:0;
+      if(trafficHit&&into>.08)shoveTraffic(hit.other,-nx*Math.min(4,into*.8),-ny*Math.min(4,into*.8));
+      vx+=nx*(into+rebound)-ny*assist;vy+=ny*(into+rebound)+nx*assist;
       const slide=(dy*nx-dx*ny+assist*frameStep)*(1-lo);
       dx=-ny*slide;dy=nx*slide;
       if(Math.abs(slide)<.0001)break;
@@ -1468,7 +1577,7 @@
     ship.v=c*vx+s*vy;ship.sway=c*vy-s*vx;
     if(impact>.045){
       bump(ship,impactPoint,impact);
-      if(other)bump(other,ship,impact);
+      if(other){if(marina?.traffic.includes(other))damageTraffic(other,impact);else bump(other,ship,impact);}
     }
   }
   function hurt(boat,amount,point,burning=true){
@@ -2825,7 +2934,7 @@
     if(panic&&Math.abs(ship.v)>normalTopSpeed()*.42){
       const strength=Math.min(1,Math.abs(ship.v)/normalTopSpeed()),sway=Math.sin(anim*.008+i)*strength*2;
       x+=sway;
-      const wave=Math.sin(anim*.00055+i*2.1)>.8;
+      const wave=BoatCrew.waveBriefly(anim*.001,i);
       ctx.save();ctx.strokeStyle='#ffc794';ctx.lineWidth=2;ctx.lineCap='round';ctx.beginPath();
       ctx.moveTo(x-3,y);ctx.lineTo(x-7,y+3);ctx.moveTo(x+3,y);ctx.lineTo(x+7,y+(wave?-8+Math.sin(anim*.012)*3:3));ctx.stroke();ctx.restore();
     }if(panic?time<(ship.cheerUntil||0):mode==='victory'||anim<landCheerUntil){ctx.strokeStyle='#ffc794';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x-3,y);ctx.lineTo(x-7,y-8+Math.sin(anim*.012+i)*2);ctx.moveTo(x+3,y);ctx.lineTo(x+7,y-8-Math.sin(anim*.012+i)*2);ctx.stroke();}if(panic&&time<(ship.panicUntil||0)){ctx.strokeStyle="#ffe4b9";ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x-3,y+1);ctx.lineTo(x-8,y-5+Math.sin(anim/65+i)*4);ctx.moveTo(x+3,y+1);ctx.lineTo(x+8,y-5-Math.sin(anim/65+i)*4);ctx.stroke();}
@@ -3470,7 +3579,7 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
     const sy=bounds.top-wrap.top+(bounds.height-H*size)/2+(focus.y-screenView.y)/screenView.height*H*size;
     const mapW=overviewMap.offsetWidth,mapH=overviewMap.offsetHeight;
     const topInset=wrapElement.querySelector('.map-toolbar').offsetHeight+16;
-    const obstacles=[...wrapElement.querySelectorAll('.map-notices > :not([hidden]), #shore-action:not([hidden]), #take-wheel:not([hidden]), #fps:not([hidden])')]
+    const obstacles=[...wrapElement.querySelectorAll('.map-notices > :not([hidden]), #shore-action:not([hidden]), #invite-action:not([hidden]), #take-wheel:not([hidden]), #fps:not([hidden])')]
       .filter(el=>el.getClientRects().length&&(!el.matches('#toast')||el.classList.contains('show')))
       .map(el=>{const r=el.getBoundingClientRect();return {x:r.left-wrap.left,y:r.top-wrap.top,w:r.width,h:r.height};});
     const corners=[
@@ -3495,7 +3604,7 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
   function inSeaView(){return speedRun?.route.sea&&seaCamera.selectedIndex>0;}
   seaCamera.onchange=()=>{
     if(inSeaView()&&!seaLoading){
-      seaLoading=import('./sea.bundle.js?v=5').then(module=>{
+      seaLoading=import('./sea.bundle.js?v=6').then(module=>{
         seaRenderer=module.createSea();
       }).catch(error=>{
         console.error(error);seaLoading=null;seaCamera.selectedIndex=0;
@@ -3712,10 +3821,26 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
         if(!Luxury.visible(boat.x,boat.y,length)){boat.visit?.draw(ctx,time);continue;}
         const parked=marina.name==='Mallorca'?!boat.route:!!marina.available?.(boat);
         const activity=parked&&boat.visit?boat.visit.light*Math.max(0,Math.min(1,(lightCycle.lamps-.3)/.35)):0;
-        Daylight.boat(ctx,boat,length,lightCycle,parked,1,activity);
+        const model=boat.drawType??boat.type;
+        const outline=boat.speedboat?Speedboats.hull(boat.speedboat):Marinas.hullFor(model);
+        const paint=()=>boat.speedboat?Speedboats.drawBoat(ctx,boat,boat.speedboat,boat.lift??0):Marinas.boat(ctx,boat,model);
+        Daylight.boat(ctx,boat,length,lightCycle,parked,1,activity,paint,outline);
+        if(boat.damage>0){
+          ctx.save();ctx.translate(boat.x,boat.y);ctx.rotate(boat.a);
+          const beam=Math.max(...outline.map(p=>Math.abs(p[1])));
+          ctx.strokeStyle='#513736';ctx.globalAlpha=Math.min(.9,.25+boat.damage);ctx.lineWidth=1.5;
+          ctx.beginPath();ctx.moveTo(-length*.27,beam*.88);ctx.lineTo(length*.13,beam*.82);ctx.stroke();ctx.restore();
+        }
         if(boat.visit)boat.visit.draw(ctx,time);
       }
-      Daylight.boat(ctx,ship,marina.type[3],lightCycle,false,pedestrian?Math.max(0,Math.min(1,1-(performance.now()-pedestrian.leftAt-3000)/700)):1);
+      const paintShip=()=>{
+        if(marina.speedboat){
+          ctx.save();ctx.translate(ship.x,ship.y);ctx.scale(marina.type[3]/marina.speedboat.length,marina.type[3]/marina.speedboat.length);
+          Speedboats.drawBoat(ctx,{...ship,x:0,y:0,crewOwner:ship},marina.speedboat,ship.lift??0);ctx.restore();
+        }else Marinas.boat(ctx,ship,marina.type);
+      };
+      Daylight.boat(ctx,ship,marina.type[3],lightCycle,false,pedestrian?Math.max(0,Math.min(1,1-(performance.now()-pedestrian.leftAt-3000)/700)):1,0,paintShip,marina.hull());
+      drawSocialGuests();
       ctx.restore();
       drawOverview(view,marina.width,marina.height);
       drawTransition();return;
@@ -3764,7 +3889,7 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
     drawCoastLife(ctx,l,light,time,anim);
     drawLandFires(ctx,l,time,anim);
     for(const enemy of enemies)if(enemy.alive||time-enemy.sunkAt<2.6)drawEnemy(enemy);if(!l.freight&&routeStage===0&&!boarding){for(let i=0;i<l.count;i++){const [x,y]=personPosition(l.pickup,i);drawShorePerson(x,y,i);}}
-    drawAim();drawPorts(ship);drawShip();drawPassengers();drawRepairCrew();if(time<(ship.panicUntil||0)&&(passengerCount||freightOnboard().some(item=>item.person))){ctx.save();ctx.font="bold 12px system-ui";ctx.textAlign="center";ctx.fillStyle="#fff2bd";ctx.strokeStyle="#17313a";ctx.lineWidth=3;const cry="Hilfe!";ctx.strokeText(cry,ship.x,ship.y-42);ctx.fillText(cry,ship.x,ship.y-42);ctx.restore();}drawDockGuide();drawRescue();drawCombat();drawWildlife();Daylight.shade(ctx,headingView??{x:0,y:0,width:W,height:H},lightCycle);drawHarborLights(l,l.houses,light,lightCycle.lamps);for(const vessel of traffic)if(!['canoe','swimmer'].includes(vessel.kind))Daylight.boat(ctx,vessel,45,lightCycle);for(const enemy of enemies)if(enemy.alive)Daylight.boat(ctx,enemy,110,lightCycle);Daylight.boat(ctx,ship,length*effectiveShipScale(),lightCycle);drawHighlights();if(headingUp){MapEdges.boundary(ctx,headingView,W,H);drawTimers();ctx.restore();}if(mode==='victory')drawVictory();drawTransition();if(!headingUp)drawTimers();
+    drawAim();drawPorts(ship);drawShip();drawPassengers();drawRepairCrew();if(time<(ship.panicUntil||0)&&(passengerCount||freightOnboard().some(item=>item.person))){ctx.save();ctx.font="bold 12px system-ui";ctx.textAlign="center";ctx.fillStyle="#fff2bd";ctx.strokeStyle="#17313a";ctx.lineWidth=3;const cry="Hilfe!";ctx.strokeText(cry,ship.x,ship.y-42);ctx.fillText(cry,ship.x,ship.y-42);ctx.restore();}drawDockGuide();drawRescue();drawCombat();drawWildlife();Daylight.shade(ctx,headingView??{x:0,y:0,width:W,height:H},lightCycle);drawHarborLights(l,l.houses,light,lightCycle.lamps);for(const vessel of traffic)if(!['canoe','swimmer'].includes(vessel.kind))Daylight.boat(ctx,vessel,45,lightCycle);for(const enemy of enemies)if(enemy.alive)Daylight.boat(ctx,enemy,110,lightCycle);Daylight.boat(ctx,ship,length*effectiveShipScale(),lightCycle,false,1,0,()=>drawShip(),localHull());drawHighlights();if(headingUp){MapEdges.boundary(ctx,headingView,W,H);drawTimers();ctx.restore();}if(mode==='victory')drawVictory();drawTransition();if(!headingUp)drawTimers();
   }
   let readyAt=0,pendingWeapon=null,victoryTime=0,landCheerUntil=0;
   function armedPort(){if(pedestrian)return false;return !!marina?.speedboat?.armed||!!speedRun?.type.armed||!!marina&&['patrol','assault'].includes(marina.type[0]);}
@@ -4556,13 +4681,14 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
     updateWake(dt);updateHud();
   }
   function tickMarina(dt){
+    if(!pedestrian)updateSocialGuests();
     if(marina.waveAt&&!marina.speedboat){
       const drag=marina.waveAt(ship.x,ship.y)*Math.min(1,65/marina.type[3]);
       ship.v*=Math.exp(-dt*.00036*drag);
     }
     marina.tick(dt/1000,ship,()=>{
       changeCoins(1);changeScore(10);tone(740,.12);message('+1 Münze · '+marina.task);
-    },pedestrian);
+    },pedestrian,resolveTraffic);
   }
   function drawRepairCrew(){
     if(!ship.repairCrew||pedestrian)return;
@@ -4596,6 +4722,7 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
     if(mode!=='playing')return;time+=dt/1000;
     updateRepairCrew(dt);
     if(pedestrian){tickMarina(dt);return walk(dt);}
+    if(marina&&ship.socialGuests?.some(g=>time-g.joined<3)){ship.v=ship.sway=ship.thrust=0;tickMarina(dt);updateWake(dt);return;}
     if(pilotPath&&marina)return cruiseHarbour(dt);
     if(pilotPath)steerPilot();
     if((marina||speedRun)&&energy.collect(boatHull(),time,contact)){
@@ -4758,6 +4885,8 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
       for(let i=0;i<steps;i++)update(elapsed/steps);
       const action=shoreAction();
       shoreButton.hidden=!action;
+      invitedCandidate=action&&!pedestrian&&(ship.socialGuests?.length??0)<3?harborGuests().find(g=>Math.hypot(g.x-action.x,g.y-action.y)<65):null;
+      inviteButton.hidden=!invitedCandidate;
       if(action){
         const label=pedestrian?'Einsteigen · '+(action===ship?marina.type:action.type)[1]:'Aussteigen';
         if(shoreButton.textContent!==label)shoreButton.textContent=label;
