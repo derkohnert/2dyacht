@@ -15,6 +15,7 @@ const WaterSports=(()=>{
     oval(0,0,15,6.5,'#132f41');oval(1,0,13,5.7,'#ff632b');
     oval(-3,0,9,3.8,'#172a39');oval(8,0,4,3,'#ffdd61');
     c.fillStyle='#132838';c.fillRect(4,-5,1.5,10);
+    if(b.empty){c.restore();return;}
     for(const side of [-1,1]){
       c.strokeStyle='#ffcc99';c.lineWidth=1.5;c.beginPath();c.moveTo(-2,side*2);c.lineTo(5,side*4);c.stroke();
     }

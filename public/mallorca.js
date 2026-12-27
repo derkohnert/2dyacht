@@ -391,11 +391,16 @@ const Mallorca=(()=>{
       for(let j=0;j<(i===3?1:3);j++){
         const type=Marinas.localBoats[(i+j)%3],w=i===3?29:i===0?23+j*20:34+j*29;
         const [x,y]=point(39+type[3]/2,w),[X,Y]=point(80,w);
-        traffic.push({x:x+offsetX,y:y+offsetY,a:Math.atan2(Y-y,X-x),type,drawType:type,speed:0});
+        const v={x:x+offsetX,y:y+offsetY,a:Math.atan2(Y-y,X-x),type,drawType:type,speed:0};
+        if((i+j)%3===0){
+          v.visit=BoatCrew.visit(v,world([point(10,5),point(30,5),point(30,w),point(39+type[3]/2,w)]),i*4+j*9,false);
+        }
+        traffic.push(v);
       }
     });
     function moveTraffic(dt,ship){
       for(const v of traffic){
+        v.visit?.tick(dt);
         if(!v.route)continue;
         const [x,y]=v.route[(v.index+1)%v.route.length],dx=x-v.x,dy=y-v.y,distance=Math.hypot(dx,dy);
         const angle=Math.atan2(dy,dx),turn=Speedboats.angleDiff(angle,v.a);

@@ -88,28 +88,67 @@ const BoatCrew=(()=>{
     c.restore();
     return true;
   }
-  const mooredSeeds=new WeakMap();
-  function mooredLevel(v,t,light){
-    if(light.lamps<.3||!Number.isFinite(t))return 0;
-    if(!mooredSeeds.has(v)){
-      const seed=Math.abs(Math.sin(v.x*12.9898+v.y*78.233+(v.type?.[3]??0)*.37)*43758.5453);
-      mooredSeeds.set(v,seed-Math.floor(seed));
-    }
-    const seed=mooredSeeds.get(v);
-    if(seed>.24)return 0;
-    const phase=(t+seed*270)%92;
-    return Math.max(0,Math.min(1,(phase-12)/2,(42-phase)/3))*Math.min(1,(light.lamps-.3)/.35);
+  // A visit retains its own identity from the promenade to the boat and back.
+  function visit(v,path,delay=0,departure=false){
+    let stage='away',elapsed=-delay,light=0,position=0;
+    const distance=path.slice(1).map((p,i)=>Math.hypot(p[0]-path[i][0],p[1]-path[i][1]));
+    const total=distance.reduce((a,b)=>a+b,0);
+    const walkTime=Math.max(2,total/17);
+    const id=Math.floor(Math.random()*looks.length);
+    let nextDeparture=departure;
+    function enter(next){stage=next;elapsed=0;}
+    return {
+      get ready(){return stage==='ready';},
+      get aboard(){return ['prepare','ready','stay','sailing','arrived','dark'].includes(stage);},
+      get stage(){return stage;},
+      get light(){return light;},
+      depart(){enter('sailing');},
+      arrive(){enter('arrived');},
+      tick(dt){
+        elapsed+=dt;
+        const desired=['ready','stay','sailing','arrived'].includes(stage)||(stage==='prepare'&&elapsed>2);
+        light+=(Number(desired)-light)*(1-Math.exp(-dt*3));
+        if(stage==='away'&&elapsed>=8+id*2)enter('approach');
+        else if(stage==='approach'){
+          position=Math.min(1,elapsed/walkTime);
+          if(position>=1)enter('board');
+        }else if(stage==='board'&&elapsed>=.6)enter('prepare');
+        else if(stage==='prepare'&&elapsed>=5)enter(nextDeparture?'ready':'stay');
+        else if(stage==='stay'&&elapsed>=18+id*4)enter('dark');
+        else if(stage==='arrived'&&elapsed>=5)enter('dark');
+        else if(stage==='dark'&&elapsed>=2)enter('leave');
+        else if(stage==='leave'){
+          position=Math.max(0,1-elapsed/walkTime);
+          if(position<=0){nextDeparture=departure&&Math.random()<.7;enter('away');}
+        }
+      },
+      draw(c,t){
+        if(stage==='away')return;
+        const onBoard=this.aboard;
+        if(onBoard&&v.speedboat?.jet)return;
+        let x,y,a;
+        if(onBoard){
+          const step=Math.sin(t*.7+id)*Math.min(5,v.type[3]*.07)-v.type[3]*.18;
+          x=v.x+Math.cos(v.a)*step;y=v.y+Math.sin(v.a)*step;a=v.a+Math.sin(t*.45)*.5;
+        }else{
+          let remaining=position*total,i=0;
+          while(i<distance.length-1&&remaining>distance[i]){remaining-=distance[i];i++;}
+          const [sx,sy]=path[i],[ex,ey]=path[i+1],f=remaining/Math.max(.001,distance[i]);
+          x=sx+(ex-sx)*f;y=sy+(ey-sy)*f;a=Math.atan2(ey-sy,ex-sx)+(stage==='leave'?Math.PI:0);
+        }
+        if(!Luxury.visible(x,y,12))return;
+        c.save();c.translate(x,y);c.rotate(a);
+        if(!onBoard&&stage!=='board'){
+          const stride=Math.sin(t*9)*1.8;c.strokeStyle='#52657a';c.lineWidth=1.5;
+          c.beginPath();c.moveTo(-2,-1);c.lineTo(-4+stride,-1);c.moveTo(-2,1);c.lineTo(-4-stride,1);c.stroke();
+        }
+        figure(c,3.8,looks[id],onBoard&&Math.sin(t*.65+id)>.75?'wave':'look',t);
+        if(v.skier&&stage!=='sailing'){
+          c.translate(-9,2);figure(c,3.5,looks[(id+2)%looks.length],'look',t+.7);
+        }
+        c.restore();
+      }
+    };
   }
-  function moored(c,v,length,t,level){
-    if(level<=.01)return;
-    const seed=mooredSeeds.get(v),index=Math.floor(seed*1000)%looks.length;
-    const size=Math.max(2.2,Math.min(4.5,length*.052));
-    c.save();c.globalAlpha*=level;c.translate(v.x,v.y);c.rotate(v.a);
-    c.translate(-length*.22+Math.sin(t*.65+seed*20)*length*.035,0);
-    c.rotate(Math.sin(t*.42+seed*9)*.3);
-    figure(c,size,looks[index],'look',t);
-    if(seed<.09){c.translate(size*2.7,size*.5);figure(c,size,looks[(index+2)%looks.length],'wave',t);}
-    c.restore();
-  }
-  return {draw,drawLocal,leisure,mooredLevel,moored};
+  return {draw,drawLocal,leisure,visit};
 })();

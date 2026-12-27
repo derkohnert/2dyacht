@@ -3709,11 +3709,11 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
       marina.drawLighting?.(ctx,time,lightCycle,islandOverview||!zoomMode);
       for(const boat of marina.traffic){
         const length=boat.drawType?.[3]??boat.type?.[3]??boat.speedboat?.length??45;
-        if(!Luxury.visible(boat.x,boat.y,length))continue;
+        if(!Luxury.visible(boat.x,boat.y,length)){boat.visit?.draw(ctx,time);continue;}
         const parked=marina.name==='Mallorca'?!boat.route:!!marina.available?.(boat);
-        const activity=parked?BoatCrew.mooredLevel(boat,time,lightCycle):0;
+        const activity=parked&&boat.visit?boat.visit.light*Math.max(0,Math.min(1,(lightCycle.lamps-.3)/.35)):0;
         Daylight.boat(ctx,boat,length,lightCycle,parked,1,activity);
-        if(parked)BoatCrew.moored(ctx,boat,length,time,activity);
+        if(boat.visit)boat.visit.draw(ctx,time);
       }
       Daylight.boat(ctx,ship,marina.type[3],lightCycle,false,pedestrian?Math.max(0,Math.min(1,1-(performance.now()-pedestrian.leftAt-3000)/700)):1);
       ctx.restore();

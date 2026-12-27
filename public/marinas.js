@@ -306,6 +306,7 @@ const Marinas=(()=>{
     const clearance=[21,12,5][difficulty];
     const berthWidth=sternOnly?pitch-4:Math.min(pitch-7,Math.max(type[3]*.39+2*clearance,[70,48,31][difficulty]));
     const targets=[],bursts=[];
+    const rentals=style==='palma'?WaterSports.choices():[];
     for(let row=0;row<2;row++){
       const sign=row?-1:1,profile=row?bottom:top;
       const positions=[];
@@ -322,13 +323,16 @@ const Marinas=(()=>{
         positions.push([x,y]);
       }
       const n=positions.length;
-      let freeIndex=0;
+      let freeIndex=0,rentalPlaced=false;
       for(const [i,[x,y]] of positions.entries()){
         const reserved=i===Math.floor(n*(row?.32:.17))||i===Math.floor(n*(row?.86:.68));
         const localFleet=plan?.island?[4,6,2,4,8,9,4,1]:[3,5,8,0,7,2,4];
         const local=!reserved&&freeIndex++===0?localBoats[row]:!reserved&&i===n-1&&!row?localBoats[2]:null;
-        const model=local??(sternOnly?fleet[[0,4,5,8,6,3][i%6]]:plan?fleet[localFleet[i%localFleet.length]]:
+        let model=local??(sternOnly?fleet[[0,4,5,8,6,3][i%6]]:plan?fleet[localFleet[i%localFleet.length]]:
           fleet[order[Math.round(i*(order.length-1)/(count-1))]]);
+        const rental=!reserved&&style==='palma'&&!rentalPlaced&&i>=2
+          ? rentals.find(r=>row?r.tow&&!r.skier:r.jet):null;
+        if(rental){rentalPlaced=true;model=['speed',rental.name,'Wassersport',rental.length,rental.turn,rental.color];}
         const length=reserved?type[3]:model[3];
         const reach=Math.max(54,length+9);
         const slot={x,edge:y,y:y+sign*(length/2+(reserved?8:5)),a:sign*Math.PI/2,row,i,model,label:(row?'B':'A')+(i+1)};
@@ -341,8 +345,13 @@ const Marinas=(()=>{
         }
         slots.push(slot);
         if(reserved)targets.push(slot);
-        else if(local||sternOnly||i===n-1||i===0||((i*7+row*3)%10)<[5,7,10][difficulty]){
-          const vessel={...slot,type:model,slot};
+        else if(rental||local||sternOnly||i===n-1||i===0||((i*7+row*3)%10)<[5,7,10][difficulty]){
+          const vessel={...slot,type:model,slot,speedboat:rental||undefined};
+          const pierX=x+gap/2+3,boardingY=y+sign*Math.min(15,length*.36);
+          vessel.visitPath=sternOnly&&i%5!==4
+            ?[[x-18,y-sign*20],[x,y-sign*8],[x,y+sign*7]]
+            :[[x-20,y-sign*20],[pierX,y-sign*20],[pierX,boardingY],[x,boardingY]];
+          if(rental?.tow)vessel.skier=WaterSports.session(rental);
           slot.occupant=vessel;traffic.push(vessel);
         }
       }
@@ -369,7 +378,7 @@ const Marinas=(()=>{
         }
       }
     }
-    const ski=speedboat?.tow?WaterSports.session(speedboat):null;
+    let ski=speedboat?.tow?WaterSports.session(speedboat):null;
     const start=ski?.start??{x:83*scale,y:height/2};
     if(ski)wall(-40,0,45,height);
     let goal=targets[0],previous=start,carrying=false,visits=0,departing=false;
@@ -384,6 +393,14 @@ const Marinas=(()=>{
       const eligible=traffic.filter(v=>!localBoats.includes(v.type)&&v.row===row&&v.type[3]<=maxLength);
       return {row,y,eligible,cooldown:1+row*2,cycle:0,moving:null};
     });
+    // Only a few owners are active at once; every departing boat needs a boarded owner.
+    for(const [i,v] of traffic.entries()){
+      if(!v.visitPath)continue;
+      const eligible=lanes.some(l=>l.eligible.includes(v));
+      if(v.speedboat||eligible||i%4===0){
+        v.visit=BoatCrew.visit(v,v.visitPath,i*4+Math.random()*12,eligible);
+      }
+    }
     function course(lane,slot){
       return plan?plan.route(lane.row,slot.x):[[slot.x,lane.y],[-110,lane.y]];
     }
@@ -397,11 +414,12 @@ const Marinas=(()=>{
         // Keep it moored while someone is approaching along the pontoon.
         for(let i=0;i<eligible.length;i++){
           const candidate=eligible[lane.cycle++%eligible.length];
-          if(candidate.mooredFor>0)continue;
+          if(candidate.mooredFor>0||candidate.visit&&!candidate.visit.ready)continue;
           if(pedestrian&&Math.hypot(candidate.x-pedestrian.x,candidate.y-pedestrian.y)<candidate.type[3]/2+70)continue;
           vessel=candidate;break;
         }
         if(!vessel)return;
+        vessel.visit?.depart();
         lane.moving={vessel,steps:course(lane,vessel.slot)};
       }
       if(!lane.moving)return;
@@ -419,10 +437,11 @@ const Marinas=(()=>{
       moving.steps.shift();
       if(moving.steps.length)return;
       if(moving.inbound){
-        Object.assign(v,{x:v.slot.x,y:v.slot.y,a:v.slot.a,mooredFor:30});
+        Object.assign(v,{x:v.slot.x,y:v.slot.y,a:v.slot.a,mooredFor:10});
+        v.visit?.arrive();
         lane.moving=null;lane.cooldown=[8,3,.5][difficulty];return;
       }
-      const free=slots.find(s=>!s.occupant&&s.row===lane.row&&!targets.includes(s)&&s.model===v.type);
+      const free=v.visit?null:slots.find(s=>!s.occupant&&s.row===lane.row&&!targets.includes(s)&&s.model===v.type);
       v.slot.occupant=null;
       if(free)v.slot=free;
       v.slot.occupant=v;v.a=0;
@@ -441,7 +460,10 @@ const Marinas=(()=>{
     }
     function tick(dt,ship,reward,pedestrian){
       if(demo||ski)return;
-      for(const vessel of traffic)if(vessel.mooredFor>0)vessel.mooredFor=Math.max(0,vessel.mooredFor-dt);
+      for(const vessel of traffic){
+        vessel.visit?.tick(dt);
+        if(vessel.mooredFor>0)vessel.mooredFor=Math.max(0,vessel.mooredFor-dt);
+      }
       if(!parking&&!departing&&Math.hypot(ship.x-previous.x,ship.y-previous.y)>65){
         departing=true;reward();
       }
@@ -637,7 +659,12 @@ const Marinas=(()=>{
         }
         if(!Luxury.visible(v.x,v.y,v.type[3]))return;
         c.save();Luxury.rock(c,v,ship,type[3],t);
-        if(v.speedboat)Speedboats.drawBoat(c,v,v.speedboat);else {boat(c,v,v.type);const moving=lanes.some(l=>l.moving?.vessel===v);if(moving){const visiting=BoatCrew.leisure(c,v,v.type[3],v.type[3]*(v.type[7]?.beam?2*v.type[7].beam/100:.26),54,t,[ship,...traffic]);if(!visiting)crew(c,v,v.type,t,i);}}c.restore();
+        const moving=lanes.some(l=>l.moving?.vessel===v);
+        if(v.speedboat){
+          if(v.skier&&moving&&v.x>260&&Math.abs(v.y-height/2)<150)v.skier.draw(c,{...v,v:2},t);
+          Speedboats.drawBoat(c,v.speedboat.jet&&!v.visit?.aboard?{...v,empty:true}:v,v.speedboat);
+        }else {boat(c,v,v.type);if(moving&&!v.visit){const visiting=BoatCrew.leisure(c,v,v.type[3],v.type[3]*(v.type[7]?.beam?2*v.type[7].beam/100:.26),54,t,[ship,...traffic]);if(!visiting)crew(c,v,v.type,t,i);}}
+        c.restore();
       });
       if(ski){
         ski.draw(c,ship,t);
@@ -698,6 +725,7 @@ const Marinas=(()=>{
         for(const lane of lanes)lane.eligible=lane.eligible.filter(b=>b!==v);
         if(v.slot)v.slot.occupant=null;
         this.speedboat=speedboat=v.speedboat;
+        this.ski=ski=speedboat?.tow?WaterSports.session(speedboat):null;
         this.type=type=v.type;
         for(const t of targets)t.y=t.edge+(t.row?-1:1)*(type[3]/2+8);
         previous={x:v.x,y:v.y};departing=true;
