@@ -2694,7 +2694,7 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
     boatInfoTimer=setTimeout(()=>panel.hidden=true,5500);
   }
   try{headingUp=localStorage.getItem('harbor.headingUp')==='1';}catch{}
-  function headingAngle(){return headingUp?-Math.PI/2-ship.a:0;}
+  function headingAngle(){return headingUp&&zoomMode!==5?-Math.PI/2-ship.a:0;}
   function updatePerspectiveButton(){
     perspectiveButton.setAttribute('aria-pressed',String(headingUp));
     const text=headingUp?'Nord oben (feste Karte)':'Bug nach oben (drehende Karte)';
@@ -2847,16 +2847,20 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
       zoomExplained=true;
       try{localStorage.setItem('hafen-taxi-zoom-explained','1');}catch{}
     }
-    zoomMode=(zoomMode+1)%(largeMap()?5:4);
+    if(marina?.name==='Mallorca'){
+      const stages=[0,5,6,1,2,3,4];
+      zoomMode=stages[(stages.indexOf(zoomMode)+1)%stages.length];
+    }else zoomMode=(zoomMode+1)%(largeMap()?5:4);
     if(zoomMode===1||zoomMode>=3){cameraX=ship.x;cameraY=ship.y;}
     updateZoomButton();
     updateCamera();
   });
   function updateZoomButton(){
     const labels=speedRun?['Gesamte Strecke','75 % Zoom · folgt dem Boot','50 % Zoom · folgt dem Boot','3× Zoom','4× Zoom']:['Spielfeld vergrößern','Ausschnitt folgt dem Schiff','Ausschnitt bewegt sich am Rand','3× Zoom','4× Zoom'];
-    zoomButton.setAttribute('aria-label',labels[zoomMode]);zoomButton.title=labels[zoomMode];
+    const label=zoomMode===5?'Mallorca · Inselübersicht':zoomMode===6?'Mallorca · weite Fahransicht':labels[zoomMode];
+    zoomButton.setAttribute('aria-label',label);zoomButton.title=label;
     zoomButton.setAttribute('aria-pressed',String(zoomMode!==0));
-    zoomButton.textContent=speedRun?['🔍','🔍 75 %','🔍 50 %','🔍³','🔍⁴'][zoomMode]:zoomMode>1?'🔍'+['','', '²','³','⁴'][zoomMode]:'🔍';
+    zoomButton.textContent=zoomMode===5?'🔍 Insel':zoomMode===6?'🔍 Weit':speedRun?['🔍','🔍 75 %','🔍 50 %','🔍³','🔍⁴'][zoomMode]:zoomMode>1?'🔍'+['','', '²','³','⁴'][zoomMode]:'🔍';
     updateOverviewButton();
   }
   function updateCamera(){
@@ -2954,24 +2958,27 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
     }
     if(marina){
       drawClassicWater();
-      const magnification=zoomMode>=3?(largeMap()?(marina.zoom??zoomFactor)*zoomMode:zoomMode):zoomMode?(marina.zoom??zoomFactor):1;
+      const islandOverview=marina.name==='Mallorca'&&zoomMode===5;
+      const wideFollow=marina.name==='Mallorca'&&zoomMode===6;
+      const magnification=islandOverview?marina.width/2880:wideFollow?marina.width/1680:zoomMode>=3?(largeMap()?(marina.zoom??zoomFactor)*zoomMode:zoomMode):zoomMode?(marina.zoom??zoomFactor):1;
       const viewW=marina.width/magnification,viewH=marina.height/magnification;
       if(zoomMode===1||zoomMode>=3){cameraX=ship.x;cameraY=ship.y;}
       if(zoomMode===2){
         cameraX=Speedboats.clamp(cameraX,ship.x-viewW*.32,ship.x+viewW*.32);
         cameraY=Speedboats.clamp(cameraY,ship.y-viewH*.32,ship.y+viewH*.32);
       }
-      const left=Speedboats.clamp(cameraX-viewW/2,0,marina.width-viewW);
-      const top=Speedboats.clamp(cameraY-viewH/2,0,marina.height-viewH);
-      const view=headingUp?rotatedView(viewW,viewH):{x:left,y:top,width:viewW,height:viewH};
+      const left=islandOverview?960:Speedboats.clamp(cameraX-viewW/2,0,marina.width-viewW);
+      const top=islandOverview?600:Speedboats.clamp(cameraY-viewH/2,0,marina.height-viewH);
+      const useHeading=headingUp&&!islandOverview;
+      const view=useHeading?rotatedView(viewW,viewH):{x:left,y:top,width:viewW,height:viewH};
       headingView=view;
-      if(headingUp){
+      if(useHeading){
         applyHeadingTransform(ctx,view);
         MapEdges.outside(ctx,view,marina.width,marina.height,marina.exterior);
       }
       else {ctx.save();ctx.scale(W/viewW,H/viewH);ctx.translate(-left,-top);}
-      drawWake();marina.draw(ctx,ship,time,!zoomMode);
-      if(headingUp)MapEdges.boundary(ctx,view,marina.width,marina.height);
+      drawWake();marina.draw(ctx,ship,time,!zoomMode||islandOverview);
+      if(useHeading)MapEdges.boundary(ctx,view,marina.width,marina.height);
       ctx.restore();
       drawOverview(view,marina.width,marina.height);
       drawTransition();return;
