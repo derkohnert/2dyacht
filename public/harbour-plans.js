@@ -250,16 +250,7 @@ const HarbourPlans=(()=>{
       const start=bay?709:800;
       for(let x=start+12;x<start+690;x+=140)walks.push([x,y,Math.min(x+126,start+700),y]);
     }
-    function lighting(c,t,light,dayLayer){
-      if(dayLayer&&light.lamps>.01){
-        c.save();c.beginPath();
-        for(const [x,y,X,Y] of walks){
-          if(!Luxury.visibleSegment(x,y,X,Y,35))continue;
-          const a=Math.atan2(Y-y,X-x),nx=-Math.sin(a)*18,ny=Math.cos(a)*18;
-          c.moveTo(x+nx,y+ny);c.lineTo(X+nx,Y+ny);c.lineTo(X-nx,Y-ny);c.lineTo(x-nx,y-ny);c.closePath();
-        }
-        c.clip();c.globalAlpha=Math.min(.85,light.lamps*light.dark*1.25);c.drawImage(dayLayer,0,0);c.restore();
-      }
+    function lighting(c,t,light){
       for(const [x,y,r] of windowLights){
         if(!Luxury.visible(x,y,r))continue;
         const strength=light.lamps*(.72+.28*Math.sin(x*3+y)**2);
@@ -269,13 +260,16 @@ const HarbourPlans=(()=>{
         }
       }
       for(const [x,y] of terraceLights)if(Luxury.visible(x,y,14)){
-        Daylight.lantern(c,x,y,light.lamps,.75);
+        Daylight.streetLamp(c,x,y,Math.PI/2,light.lamps*.65,.75);
         for(let j=0;j<4;j++)Daylight.lamp(c,x-12+j*4,y-15+Math.sin(j)*2,6,light.lamps);
       }
       for(const [x,y,X,Y] of moleWalks){
-        for(let f=.2;f<1;f+=.3){
-          const px=x+(X-x)*f,py=y+(Y-y)*f;
-          if(Luxury.visible(px,py,14))Daylight.lantern(c,px,py,light.lamps,.85);
+        const angle=Math.atan2(Y-y,X-x),length=Math.hypot(X-x,Y-y);
+        const strength=light.lamps*(.35+.5*Math.abs(Math.sin(x*.019+y*.03)));
+        for(let d=20;d<length;d+=100){
+          const px=x+Math.cos(angle)*d,py=y+Math.sin(angle)*d;
+          if(!Luxury.visible(px,py,80))continue;
+          for(const side of [-1,1])Daylight.streetLamp(c,px+side*7*Math.cos(angle),py+side*7*Math.sin(angle),angle+(side<0?Math.PI:0),strength,.78);
         }
       }
     }

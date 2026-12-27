@@ -3931,11 +3931,10 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
 
   function drawHarborLights(l,houses,light,strength){
     if(strength<=.005)return;
-    ctx.save();
-    ctx.globalAlpha=Math.min(.42,strength*.34);
-    ctx.fillStyle='#b9aa89';
-    for(const [x,y] of l.docks)ctx.fillRect(x-39,y-62,78,48);
-    ctx.restore();
+    for(const [x,y] of l.docks){
+      Daylight.groundLight(ctx,x-14,y-43,0,85,54,strength*.55);
+      Daylight.groundLight(ctx,x+14,y-43,Math.PI,85,54,strength*.55);
+    }
     ctx.save();
     ctx.globalCompositeOperation='lighter';
     for(const {x,y,damage=0} of houses){
@@ -4055,7 +4054,7 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
         ctx.fillStyle='#ed5421';ctx.beginPath();ctx.moveTo(-5,3);ctx.quadraticCurveTo(-9,-5,0,-16-3*Math.sin(anim*.02));ctx.quadraticCurveTo(9,-5,5,3);ctx.fill();
         ctx.fillStyle='#ffd35b';ctx.beginPath();ctx.moveTo(-3,3);ctx.quadraticCurveTo(-4,-2,0,-9);ctx.quadraticCurveTo(4,-2,3,3);ctx.fill();ctx.restore();
       }
-      if(pedestrian)drawWalker();else drawArmament();
+      if(!pedestrian)drawArmament();
       if(useHeading&&marina.name!=='Mallorca')MapEdges.boundary(ctx,view,marina.width,marina.height);
       Daylight.shade(ctx,view,lightCycle);
       marina.drawLighting?.(ctx,time,lightCycle,islandOverview||!zoomMode);
@@ -4085,6 +4084,7 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
       Daylight.boat(ctx,ship,marina.type[3],lightCycle,!!ship.anchor,pedestrian?Math.max(0,Math.min(1,1-(performance.now()-pedestrian.leftAt-3000)/700)):1,0,paintShip,marina.hull());
       BoatCrew.atAnchor(ctx,ship,marina.type[3]);
       drawSocialGuests();
+      if(pedestrian)drawWalker();
       ctx.restore();
       drawOverview(view,marina.width,marina.height);
       drawTransition();return;

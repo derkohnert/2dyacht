@@ -741,17 +741,17 @@ const Marinas=(()=>{
       bank:(x,side)=>entryBanks[side<0?0:1]+Math.sin(Math.min(0,x)*.009)*18
     };
     function drawLighting(c,t,light){
-      if(quayLayer&&light.lamps>.01){
-        c.save();c.beginPath();
-        for(const [x,y,w,h] of pontoons){if(Luxury.visible(x+w/2,y+h/2,h))c.rect(x,y,w,h);}
-        for(const slot of slots){const y=slot.edge+(slot.row?19:-19);if(Luxury.visible(slot.x,y,pitch))c.rect(slot.x-pitch/2,y-14,pitch,28);}
-        c.clip();c.globalAlpha=Math.min(.85,light.lamps*light.dark*1.25);c.drawImage(quayLayer,0,0);c.restore();
-      }
-      if(plan)plan.lighting(c,t,light,quayLayer);
+      if(plan)plan.lighting(c,t,light);
       for(const slot of slots){
         const y=slot.edge+(slot.row?19:-19);
-        if(Luxury.visible(slot.x,y,18)){
-          Daylight.lantern(c,slot.x+12,y,light.lamps,.85);
+        if(!Luxury.visible(slot.x,y,pitch+70))continue;
+        const brightness=.42+.42*Math.pow(Math.sin(slot.i*.81+slot.row*1.7),2);
+        if(slot.i%4===0){
+          for(const direction of [-1,1])Daylight.streetLamp(c,slot.x+direction*9,y,direction>0?0:Math.PI,light.lamps*brightness,.9);
+        }else if(slot.i%4===2){
+          Daylight.streetLamp(c,slot.x-8,y,slot.row?-Math.PI/2:Math.PI/2,light.lamps*brightness,.8);
+        }
+        {
           if(!plan){
             const base=slot.row?height-20:14;
             for(const x of [slot.x-pitch*.23,slot.x+pitch*.23]){
@@ -762,7 +762,11 @@ const Marinas=(()=>{
       }
       for(let i=0;i<pontoons.length;i+=3){
         const [x,y,w,h]=pontoons[i],end=y<height/2?y+h-5:y+5;
-        if(Luxury.visible(x,end,18))Daylight.lamp(c,x+w/2,end,10,light.lamps,'#ffe4a0');
+        if(Luxury.visible(x,end,65)){
+          const strength=light.lamps*(i%2?.28:.65);
+          Daylight.groundLight(c,x+w/2,y+h/2,Math.PI/2,h*1.2,22,strength);
+          Daylight.lamp(c,x+w/2,end,10,strength,'#ffe4a0');
+        }
       }
       Daylight.lighthouse(c,54,entryBanks[0]-18,1.05,t,light,index*.7);
       if(connected)Daylight.lighthouse(c,67,entryBanks[1]+24,.73,t,light,index*.7+2);

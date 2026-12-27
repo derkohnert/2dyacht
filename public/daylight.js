@@ -35,6 +35,26 @@ const Daylight=(()=>{
     c.drawImage(halos.get(color),x-r,y-r,r*2,r*2);
     c.fillStyle='#fff4c9';c.fillRect(x-.65,y-.65,1.3,1.3);c.restore();
   }
+  let groundGlow;
+  // Soft, asymmetric light pool. Screen blending keeps the stone and wood texture visible.
+  function groundLight(c,x,y,angle,length,width,strength){
+    if(strength<=.005)return;
+    if(!groundGlow){
+      groundGlow=document.createElement('canvas');groundGlow.width=groundGlow.height=128;
+      const paint=groundGlow.getContext('2d'),g=paint.createRadialGradient(64,64,0,64,64,64);
+      g.addColorStop(0,'rgba(255,235,194,.86)');g.addColorStop(.32,'rgba(255,225,172,.55)');
+      g.addColorStop(.7,'rgba(255,210,145,.18)');g.addColorStop(1,'rgba(255,210,145,0)');
+      paint.fillStyle=g;paint.fillRect(0,0,128,128);
+    }
+    c.save();c.translate(x,y);c.rotate(angle);c.globalCompositeOperation='screen';
+    c.globalAlpha=Math.min(1,strength);
+    c.drawImage(groundGlow,-length*.28,-width/2,length,width);c.restore();
+  }
+  function streetLamp(c,x,y,angle,strength,size=1){
+    groundLight(c,x,y,angle,104*size,64*size,strength*.76);
+    c.save();c.translate(x,y);c.rotate(angle+Math.PI/2);
+    lantern(c,0,0,strength,size);c.restore();
+  }
   function lantern(c,x,y,strength,size=1){
     c.save();c.translate(x,y);c.scale(size,size);
     c.fillStyle='#182a30';c.beginPath();c.ellipse(1,2,2.5,1.5,0,0,7);c.fill();
@@ -117,5 +137,5 @@ const Daylight=(()=>{
 
     c.restore();
   }
-  return {state,next,shade,lamp,lantern,lighthouse,boat};
+  return {state,next,shade,lamp,lantern,groundLight,streetLamp,lighthouse,boat};
 })();

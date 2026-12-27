@@ -488,14 +488,6 @@ const Mallorca=(()=>{
       },
       drawLighting(c,time,light,overview){
         const strength=light.lamps;
-        if(strength>.01){
-          c.save();c.beginPath();
-          for(const pier of piers){if(Luxury.visible(pier[0][0],pier[0][1],180)){pier.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.closePath();}}
-          for(const p of ports){const [x,y]=p.point(10,0),[X,Y]=p.point(50,0);const a=Math.atan2(Y-y,X-x),nx=-Math.sin(a)*14,ny=Math.cos(a)*14;
-            c.moveTo(x+offsetX+nx,y+offsetY+ny);c.lineTo(X+offsetX+nx,Y+offsetY+ny);c.lineTo(X+offsetX-nx,Y+offsetY-ny);c.lineTo(x+offsetX-nx,y+offsetY-ny);c.closePath();}
-          c.clip();c.globalAlpha=Math.min(.85,strength*light.dark*1.25);c.drawImage(map,offsetX,offsetY);
-          c.fillStyle='#be9364';for(const pier of piers){path(c,pier);c.fill();}c.restore();
-        }
         if(light.dark>.02||light.warm>.02){
           c.save();c.translate(offsetX,offsetY);
           c.globalAlpha=Math.min(1,light.dark*1.7+light.warm);
@@ -510,15 +502,15 @@ const Mallorca=(()=>{
           if(strength>.005&&Luxury.visible(X,Y,12))Daylight.lamp(c,X,Y,7,strength*(.65+.35*Math.sin(x*5+y)**2));
         }
         for(const p of ports){
-          for(let d=0;d<=40;d+=13){
+          for(const d of [5,17]){
             const [x,y]=p.point(d,0);
-            Daylight.lantern(c,x+offsetX,y+offsetY,strength,.65);
+            if(Luxury.visible(x+offsetX,y+offsetY,88))Daylight.streetLamp(c,x+offsetX,y+offsetY,p.gate.a+(d===5?Math.PI:0),strength*.76,.75);
           }
           const g=p.gate;
           for(const side of [-1,1]){
             const x=g.x+23*Math.cos(g.a)-side*60*Math.sin(g.a);
             const y=g.y+23*Math.sin(g.a)+side*60*Math.cos(g.a);
-            Daylight.lantern(c,x,y,strength,1.35);
+            if(Luxury.visible(x,y,140))Daylight.streetLamp(c,x,y,g.a+side*Math.PI/2,strength*.7,1.15);
           }
         }
         // Coastal lights at the capes and headlands of the stylized island.
