@@ -714,7 +714,7 @@
       $('#upgrade-title').textContent=speedRun.type.name;
       $('#upgrade-emblem').textContent='⚡';
       $('#upgrade-foot').textContent='Speedboot';
-      $('#upgrade-copy').textContent=speedRun.type.glider?'Ab 40 % Tempo hebt sich der Gleiter aus dem Wasser und beschleunigt stärker.':'Halte die Richtung und nutze freie Wasserflächen für hohes Tempo.';
+      $('#upgrade-copy').textContent=speedRun.type.glider?'Ab 20,8 kn hebt sich der Gleiter aus dem Wasser und beschleunigt stärker.':'Halte die Richtung und nutze freie Wasserflächen für hohes Tempo.';
       $('#upgrade-when').textContent='Ziel in '+Math.round(speedRun.distance(ship)/50)*50+' m (Spielkarte)';
       $('#upgrade-progress').style.width=100*Math.max(0,1-speedRun.distance(ship)/speedRun.distance(speedRun.start))+'%';
     }
@@ -2874,7 +2874,7 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
     if(zone&&!warning.hidden){
       const active=ship.x>=zone.from&&ship.x<=zone.to,overspeed=active&&Math.max(0,ship.v)/speedRun.type.max>zone.limit;
       warning.classList.toggle('overspeed',overspeed);
-      warning.textContent=(active?'⚠ Langsamfahrt':'⚠ Kurve voraus')+' · max. '+Math.round(zone.limit*100)+' % Tempo';
+      warning.textContent=(active?'⚠ Langsamfahrt':'⚠ Kurve voraus')+' · max. '+(zone.limit*normalSpeedKnots()).toLocaleString('de-DE',{maximumFractionDigits:1})+' kn';
     }
     const chaseGauge=$('#chase-gauge');
     const chasing=!!speedRun?.chase&&mode!=='title';
@@ -2897,7 +2897,7 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
     const knots=speed/normal*normalSpeedKnots();
     const maxKnots=max/normal*normalSpeedKnots();
     speedValue.textContent=knots.toLocaleString('de-DE',{minimumFractionDigits:1,maximumFractionDigits:1})+' kn';
-    speedMeter.setAttribute('aria-valuetext',speedValue.textContent+' · '+pct+' % der normalen Höchstgeschwindigkeit');
+    speedMeter.setAttribute('aria-valuetext',speedValue.textContent);
     speedFill.style.width=Math.min(100,speed/max*100)+'%';
     speedMeter.setAttribute('aria-valuemax',maxKnots.toFixed(1));
     speedMeter.setAttribute('aria-valuenow',Math.min(maxKnots,knots).toFixed(1));
@@ -2907,7 +2907,7 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
     speedGauge.classList.toggle('boosting',pct>100);
     const lifted=!!type?.glider&&ship.lift>.12;
     speedGauge.classList.toggle('gliding',lifted);
-    speedCaption.textContent=pct>100?'TURBO':type?.glider?(ship.lift>.85?'GLEITFAHRT':ship.lift>.05?'HEBT AB':'TEMPO · AB 40%'):'TEMPO';
+    speedCaption.textContent=pct>100?'TURBO':type?.glider?(ship.lift>.85?'GLEITFAHRT':ship.lift>.05?'HEBT AB':'TEMPO · AB 20,8 kn'):'TEMPO';
   }
   function drawLocalOverview(c){
     const l=level();

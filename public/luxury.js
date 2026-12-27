@@ -308,15 +308,16 @@ const Luxury=(()=>{
       wake={x:boat.x,y:boat.y,time,points:[]};
       wakes.set(boat,wake);
     }
-    const ageLimit=5.5;
     const points=wake.points;
-    while(points.length&&time-points[0].time>ageLimit)points.shift();
+    const maxLifetime=16;
+    while(points.length&&time-points[0].time>maxLifetime)points.shift();
     const dx=boat.x-wake.x,dy=boat.y-wake.y,elapsed=time-wake.time;
     if(elapsed>=.075){
       const distance=Math.hypot(dx,dy),speed=distance/elapsed;
       if(distance>.65&&speed<1800){
-        const angle=Math.atan2(dy,dx),power=Math.min(1,speed/85);
-        points.push({x:boat.x-Math.cos(angle)*length*.43,y:boat.y-Math.sin(angle)*length*.43, angle,time,power});
+        const angle=Math.atan2(dy,dx),power=Math.min(1,speed/300);
+        const life=5+11*Math.min(1,speed/500);
+        points.push({x:boat.x-Math.cos(angle)*length*.43,y:boat.y-Math.sin(angle)*length*.43, angle,time,power,life});
       }
       Object.assign(wake,{x:boat.x,y:boat.y,time});
     }
@@ -324,7 +325,8 @@ const Luxury=(()=>{
     for(let i=1;i<points.length;i++){
       const a=points[i-1],b=points[i],age=time-b.time;
       if(b.time-a.time>.24)continue;
-      const fade=Math.pow(Math.max(0,1-age/ageLimit),1.85)*b.power;
+      const fade=Math.pow(Math.max(0,1-age/b.life),1.45)*b.power;
+      if(fade<.003)continue;
       for(const side of [-1,0,1]){
         const spread=p=>{
           const elapsed=time-p.time;

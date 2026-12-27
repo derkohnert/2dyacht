@@ -193,7 +193,7 @@ const Speedboats=(()=>{
   function waveAt(route,x,y){
     return Math.max(0,...waveZones(route).map(([cx,cy,r])=>clamp((1-Math.hypot(x-cx,y-cy)/r)*3,0,1)));
   }
-  function canyon(route,difficulty){
+  function canyon(route,difficulty,normalKnots=0){
     const finish=route.goal[0],start=route.start[0],base=route.height/2;
     const shift=(x,a,b,amount)=>{
       const t=clamp((x-a)/(b-a),0,1);
@@ -248,7 +248,7 @@ const Speedboats=(()=>{
         c.beginPath();c.moveTo(0,-size);c.lineTo(size,size*.8);c.lineTo(-size,size*.8);c.closePath();c.fill();c.stroke();
         c.fillStyle='#463019';c.font='bold '+(simple?38:18)+'px system-ui';c.textAlign='center';c.fillText('!',0,size*.48);
         if(!simple){c.fillStyle='#fff0bb';c.strokeStyle='#173944';c.lineWidth=4;c.font='bold 20px system-ui';
-          c.strokeText('KURVE · '+Math.round(z.limit*100)+' %',0,size+22);c.fillText('KURVE · '+Math.round(z.limit*100)+' %',0,size+22);}
+          c.strokeText('KURVE · '+(z.limit*normalKnots).toLocaleString('de-DE',{maximumFractionDigits:1})+' kn',0,size+22);c.fillText('KURVE · '+Math.round(z.limit*100)+' %',0,size+22);}
         c.restore();
       }
     }
@@ -316,7 +316,7 @@ const Speedboats=(()=>{
     c.restore();
   }
   function create(index,type,difficulty=0,timeTrial=false){
-    const route=routes[index],course=route.chase?canyon(route,difficulty):null,obstacles=route.obstacles.map(([x,y,r])=>
+    const route=routes[index],course=route.chase?canyon(route,difficulty,type.glider?52:type.offshore?48:32):null,obstacles=route.obstacles.map(([x,y,r])=>
       Array.from({length:32},(_,i)=>[x+Math.cos(i*Math.PI/16)*r,y+Math.sin(i*Math.PI/16)*r]));
     const start={x:route.start[0],y:route.start[1],a:Math.atan2(route.goal[1]-route.start[1],route.goal[0]-route.start[0])};
     const rivalType={...boats[1],color:'#b8ee7b'};
@@ -487,7 +487,7 @@ const Speedboats=(()=>{
           preview.width=120;preview.height=44;
           drawBoat(preview.getContext('2d'),{x:60,y:22,a:0},type);
           button.setAttribute('aria-pressed',String(i===selected));
-          detail.textContent=type.category+(type.glider?' · hebt ab 40 % ab':'');
+          detail.textContent=type.category+(type.glider?' · hebt ab 20,8 kn ab':'');
           button.append(preview,type.name,detail);
           button.onclick=()=>{selected=i;populate();};
           grid.append(button);

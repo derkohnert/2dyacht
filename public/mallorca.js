@@ -336,7 +336,7 @@ const Mallorca=(()=>{
       if(speedboat)Speedboats.drawBoat(c,pose,speedboat);
       else {Marinas.boat(c,pose,model);Luxury.whenReady(model,()=>{if(options[picker.value].model===model)boatPreview();});}
       c.restore();
-      dialog.querySelector('.boat-preview output').textContent=speedboat?.glider?'Hydro-Gleiter · hebt ab 40 % Tempo ab':
+      dialog.querySelector('.boat-preview output').textContent=speedboat?.glider?'Hydro-Gleiter · hebt ab 20,8 kn ab':
         speedboat?'Speedboot · '+speedboat.category:model[2]+' · '+(model[4]>1.3?'sehr wendig':model[4]>=1?'wendig':'träge');
     }
     picker.onchange=boatPreview;
