@@ -279,7 +279,7 @@ const Speedboats=(()=>{
     c.strokeStyle='#a1e5d923';c.lineWidth=preview?5:1.3;
     for(let wy=Math.max(50,Math.floor(y/step)*step);wy<Math.min(route.height,y+height+step);wy+=step){
       for(let wx=Math.max(50,Math.floor(x/step)*step);wx<Math.min(route.width,x+width+step);wx+=step){
-        const offset=Math.sin(wx*.013+wy*.008)*24;
+        const offset=Math.sin(wx*.013+wy*.008+(preview?0:time*1.2))*24;
         c.beginPath();c.moveTo(wx,wy+offset);c.quadraticCurveTo(wx+step*.25,wy+offset-12,wx+step*.5,wy+offset);c.stroke();
       }
     }

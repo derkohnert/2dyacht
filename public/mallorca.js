@@ -313,7 +313,18 @@ const Mallorca=(()=>{
   function wavePhase(x,y,t){
     return (y+.24*x+7*Math.sin(x*.027+t*.8)-t*33)*Math.PI/36;
   }
-  function drawSwells(c,t){
+  function drawSwells(c,t,ship){
+    // World-anchored highlights make the passing water visible during camera follow.
+    c.save();c.lineCap='round';
+    const spacing=80,originX=Math.floor(ship.x/spacing)*spacing,originY=Math.floor(ship.y/spacing)*spacing;
+    for(let row=-9;row<=9;row++)for(let col=-12;col<=12;col++){
+      const x=originX+col*spacing,y=originY+row*spacing;
+      if(!Luxury.visible(x,y,45))continue;
+      const offset=12*Math.sin(x*.019+y*.027+t*1.6);
+      c.globalAlpha=.13+.05*Math.sin(x*.017-y*.021+t*1.1);c.strokeStyle='#d3ffff';c.lineWidth=1.6;
+      c.beginPath();c.moveTo(x-15,y+offset);c.quadraticCurveTo(x,y+offset-5,x+15,y+offset);c.stroke();
+    }
+    c.restore();
     for(const [cx,cy,w,h] of swells){
       if(!Luxury.visible(cx,cy,Math.max(w,h)))continue;
       c.save();c.translate(cx,cy);c.scale(w,h);
@@ -507,7 +518,7 @@ const Mallorca=(()=>{
         c.restore();
         c.save();
         c.clip(waterPath,'evenodd');
-        drawSwells(c,time);
+        drawSwells(c,time,ship);
         drawWake?.();
         for(const boat of traffic){
           if(!boat.route)continue;

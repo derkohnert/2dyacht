@@ -1138,7 +1138,7 @@
     if(!pedestrian){
       ship.v=ship.sway=ship.thrust=ship.sideJet=ship.bowJet=ship.sternJet=ship.propellerDrive=0;
       ship.turboing=false;
-      pedestrian={...target,startX:target.x,startY:target.y,a:ship.a,step:0};
+      pedestrian={...target,startX:target.x,startY:target.y,a:ship.a,step:0,leftAt:performance.now()};
       walkingZoom=3;
       if(!boardingHintShown){
         boardingHintShown=true;
@@ -3708,7 +3708,7 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
       Daylight.shade(ctx,view,lightCycle);
       marina.drawLighting?.(ctx,time,lightCycle,islandOverview||!zoomMode);
       for(const boat of marina.traffic)Daylight.boat(ctx,boat,boat.drawType?.[3]??boat.type?.[3]??boat.speedboat?.length??45,lightCycle,marina.name==='Mallorca'?!boat.route:!!marina.available?.(boat));
-      Daylight.boat(ctx,ship,marina.type[3],lightCycle);
+      Daylight.boat(ctx,ship,marina.type[3],lightCycle,false,pedestrian?Math.max(0,Math.min(1,1-(performance.now()-pedestrian.leftAt-3000)/700)):1);
       ctx.restore();
       drawOverview(view,marina.width,marina.height);
       drawTransition();return;
