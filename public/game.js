@@ -547,6 +547,7 @@
     nightSounds();
     vehicleSounds();
     coastalSounds();
+    torpedoSounds();
     const now=audio.currentTime;
     const active=soundOn&&mode==='playing'&&!guide.open&&!transition&&!boarding&&!document.hidden;
     if(!active){
@@ -741,15 +742,6 @@
         });
         spray(2600,.55,.09,.62);break;
       case 'cannon': voice(175,.68,'triangle',.21,36);spray(1250,.55,.42);spray(280,.95,.32,.045);break;
-      case 'torpedo':
-        voice(148,.23,'triangle',.14,43);spray(850,.25,.24);
-        voice(510,.14,'sine',.043,240,.055);
-        spray(3200,.9,.29,.23);spray(620,1.45,.21,.33);
-        for(let i=0;i<18;i++){
-          const t=i/17;
-          voice(66+95*t,.16,'triangle',.074*(1-t*.8),88+98*t,.23+1.6*t-.66*t*t);
-        }
-        break;
       case 'splash': spray(4100,.68,.26);spray(1450,.73,.19,.1);
         for(let i=0;i<5;i++)voice(280+i*80,.12,'sine',.025,590+i*140,.08*i);
         break;
@@ -3594,17 +3586,79 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
     launcher.hatch={index:port.index,at:time,size};
     positionTorpedo(p);
     projectiles.push(p);
-    jingle('torpedo');
+    if(soundOn&&enableAudio())torpedoIgnition(p);
+  }
+  const torpedoVoices=new Map();
+  function torpedoDistance(p){
+    return 1/(1+Math.hypot(ship.x-p.x,ship.y-p.y)/220);
+  }
+  function torpedoIgnition(p){
+    const bus=audio.createGain();bus.gain.value=torpedoDistance(p)*.75;bus.connect(audio.destination);
+    // Metallic tube release, compressed water and accelerating underwater propulsion.
+    voice(112,.32,'triangle',.13,42,0,bus);
+    spray(1900,.18,.17,.025,bus);
+    voice(380,.23,'triangle',.055,135,.04,bus);
+    spray(480,.62,.20,.32,bus);
+    voice(52,1.25,'triangle',.095,155,.42,bus);
+    spray(1050,1.35,.17,.43,bus);
+    setTimeout(()=>bus.disconnect(),2100);
+  }
+  function createTorpedoVoice(){
+    const bus=audio.createGain(),filter=audio.createBiquadFilter(),noise=audio.createBufferSource();
+    const rotor=audio.createOscillator(),rotorGain=audio.createGain(),whine=audio.createOscillator(),whineGain=audio.createGain();
+    bus.gain.value=0;bus.connect(audio.destination);
+    noise.buffer=waves;noise.loop=true;filter.type='lowpass';filter.frequency.value=650;filter.Q.value=.75;
+    noise.connect(filter).connect(bus);
+    rotor.type='triangle';rotor.frequency.value=55;rotorGain.gain.value=.38;rotor.connect(rotorGain).connect(bus);
+    whine.type='sine';whine.frequency.value=169;whineGain.gain.value=.17;whine.connect(whineGain).connect(bus);
+    noise.start();rotor.start();whine.start();
+    return {bus,filter,noise,rotor,whine};
+  }
+  function torpedoSounds(){
+    const now=audio.currentTime,active=soundOn&&mode==='playing'&&!document.hidden&&!guide.open&&!transition;
+    const flying=active?projectiles.filter(p=>p.kind==='torpedo'&&!p.dead&&p.age>=torpedoOpening):[];
+    for(const [p,v] of torpedoVoices){
+      if(flying.includes(p))continue;
+      v.bus.gain.setTargetAtTime(0,now,.035);
+      for(const source of [v.noise,v.rotor,v.whine])source.stop(now+.23);
+      setTimeout(()=>v.bus.disconnect(),250);torpedoVoices.delete(p);
+    }
+    for(const p of flying){
+      let v=torpedoVoices.get(p);
+      if(!v){v=createTorpedoVoice();torpedoVoices.set(p,v);}
+      const rpm=Math.max(.12,p.rpm||Math.min(.35,(p.age-torpedoOpening)/torpedoEjection*.35));
+      const motor=(p.special?1.2:1)*(41+105*rpm);
+      v.rotor.frequency.setTargetAtTime(motor,now,.075);
+      v.whine.frequency.setTargetAtTime(motor*3.07,now,.09);
+      v.filter.frequency.setTargetAtTime(360+1300*rpm,now,.1);
+      v.noise.playbackRate.setTargetAtTime(.68+.55*rpm,now,.1);
+      v.bus.gain.setTargetAtTime((.07+.15*rpm)*torpedoDistance(p),now,.08);
+    }
+  }
+  function torpedoExplosion(x,y,power){
+    if(!soundOn||!enableAudio())return;
+    const bus=audio.createGain(),limiter=audio.createDynamicsCompressor();
+    bus.gain.value=Math.min(1,.75+power*.18)*torpedoDistance({x,y});
+    limiter.threshold.value=-12;limiter.knee.value=9;limiter.ratio.value=8;
+    limiter.attack.value=.003;limiter.release.value=.24;
+    bus.connect(limiter).connect(audio.destination);
+    // A sharp pressure front, low-frequency hull impact, then a long foaming water tail.
+    spray(2700,.16,.52,0,bus);spray(850,.46,.58,.008,bus);
+    voice(94,.58,'triangle',.38,29,0,bus);
+    voice(54,1.05,'sine',.34,25,.03,bus);
+    spray(225,1.42,.48,.025,bus);
+    spray(3650,.72,.28,.09,bus);spray(780,1.65,.24,.18,bus);
+    setTimeout(()=>{bus.disconnect();limiter.disconnect();},2200);
   }
   const torpedoBubble=new Audio('./torpedo-bubbles.wav');
   function playTorpedoBubble(p){
     if(!soundOn||document.hidden||!vehicleSoundVisible(p)||!torpedoBubble.paused)return;
     const distance=Math.hypot(ship.x-p.x,ship.y-p.y);
-    torpedoBubble.volume=.30/(1+distance/150);
+    torpedoBubble.volume=.13/(1+distance/150);
     torpedoBubble.currentTime=0;
     torpedoBubble.play().catch(()=>{});
   }
-  function blast(x,y,kind='blast',power=1){effects.push({x,y,kind,life:kind==='debris'?1500:700,power});jingle(kind==='splash'?'splash':'impact');}
+  function blast(x,y,kind='blast',power=1,shot=null){effects.push({x,y,kind,life:kind==='debris'?1500:700,power});if(kind==='blast'&&shot?.kind==='torpedo')torpedoExplosion(x,y,power);else jingle(kind==='splash'?'splash':'impact');}
   function hitBuilding(base,shot){
     if(!base.alive)return;
     const house=level().houses.find(h=>h.x===base.x&&h.y===base.y);
@@ -3708,7 +3762,7 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
     for(let i=first;i<=last;i++)for(const offset of [0,120]){
       if(!contact(nose,l.strips[offset+i]))continue;
       p.dead=true;
-      blast(x,y,'blast',1.9);
+      blast(x,y,'blast',1.9,p);
       effects.push({x,y,kind:'splash',life:700,power:1.55});
       for(const boat of [ship,...enemies.filter(e=>e.alive)]){
         const distance=hullDistance(boat===ship?boatHull():enemyHull(boat),x,y);
@@ -3756,14 +3810,14 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
         const hit=(marina??speedRun).collision(footprint,contact);
         const width=speedRun?.route.width??marina.width,height=speedRun?.route.height??marina.height;
         if(hit||!torpedo||p.travel>=p.range||x<14||x>width-14||y<14||y>height-14){
-          blast(x,y,hit?'blast':'splash',Math.max(.65,p.power));p.dead=true;
+          blast(x,y,hit?'blast':'splash',Math.max(.65,p.power),p);p.dead=true;
         }
         continue;
       }
       if(torpedo&&coastImpact(p,x,y,r))continue;
       const footprint=[[x-r,y-r],[x+r,y-r],[x+r,y+r],[x-r,y+r]];
       if(torpedo&&level().lock&&lockGates(level().lock).some(gate=>contact(footprint,gate))){
-        blast(x,y,'blast',1.4);
+        blast(x,y,'blast',1.4,p);
         p.dead=true;
         continue;
       }
@@ -3772,7 +3826,7 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
         const hull=boatHull();
         if(contact(footprint,hull)){
           weaponHit(ship,{x,y},directDamage(p,ship,hull,x,y),false);
-          blast(x,y,'blast',.8);p.dead=true;
+          blast(x,y,'blast',.8,p);p.dead=true;
         }else if(!torpedo||p.travel>=p.range||x<14||x>W-14||y<14||y>H-14){
           blast(x,y,'splash',.7);p.dead=true;
         }
@@ -3781,7 +3835,7 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
       let struck=false;
       for(const base of level().bases){
         if(base.alive&&p.x>=base.x-2&&p.x<=base.x+56&&p.y>=base.y-13&&p.y<=base.y+30){
-          hitBuilding(base,p);blast(p.x,p.y,'blast',Math.max(.7,p.power));struck=true;break;
+          hitBuilding(base,p);blast(p.x,p.y,'blast',Math.max(.7,p.power),p);struck=true;break;
         }
       }
       if(!struck&&p.kind==='cannon'){const rockIndex=level().rocks.findIndex(([x,y,r])=>Math.hypot(p.x-x,p.y-y)<r+7);if(rockIndex>=0){const [x,y]=level().rocks.splice(rockIndex,1)[0];effects.push({x,y,kind:'debris',life:1100,power:.8});changeScore(35);message('Felsen gesprengt · +35 Punkte');jingle('impact');struck=true;}if(!struck){const buoyIndex=level().buoys.findIndex(([x,y])=>Math.hypot(p.x-x,p.y-y)<13);if(buoyIndex>=0){const [x,y]=level().buoys.splice(buoyIndex,1)[0];effects.push({x,y,kind:'splash',life:750,power:.8});changeScore(20);message('Boje zerstört · +20 Punkte');struck=true;}}}
@@ -3790,12 +3844,12 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
         const hull=enemyHull(enemy);
         if(contact(footprint,hull)){
           weaponHit(enemy,{x,y},directDamage(p,enemy,hull,x,y),true);
-          blast(x,y,'blast',Math.max(.65,p.power));struck=true;break;
+          blast(x,y,'blast',Math.max(.65,p.power),p);struck=true;break;
         }
       }
       if(struck||!torpedo||p.travel>=p.range||p.x<14||p.x>W-14||p.y<14||p.y>H-14){
         const land=onLand(level(),p.x,p.y);
-        if(!struck)blast(p.x,p.y,land?'blast':'splash',Math.max(.65,p.power));
+        if(!struck)blast(p.x,p.y,land?'blast':'splash',Math.max(.65,p.power),p);
         p.dead=true;
       }
     }
