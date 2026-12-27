@@ -2848,10 +2848,10 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
     updateCamera();
   });
   function updateZoomButton(){
-    const labels=['Spielfeld vergrößern','Ausschnitt folgt dem Schiff','Ausschnitt bewegt sich am Rand','3× Zoom','4× Zoom'];
+    const labels=speedRun?['Gesamte Strecke','75 % Zoom · folgt dem Boot','50 % Zoom · folgt dem Boot','3× Zoom','4× Zoom']:['Spielfeld vergrößern','Ausschnitt folgt dem Schiff','Ausschnitt bewegt sich am Rand','3× Zoom','4× Zoom'];
     zoomButton.setAttribute('aria-label',labels[zoomMode]);zoomButton.title=labels[zoomMode];
     zoomButton.setAttribute('aria-pressed',String(zoomMode!==0));
-    zoomButton.textContent=zoomMode>1?'🔍'+['','', '²','³','⁴'][zoomMode]:'🔍';
+    zoomButton.textContent=speedRun?['🔍','🔍 75 %','🔍 50 %','🔍³','🔍⁴'][zoomMode]:zoomMode>1?'🔍'+['','', '²','³','⁴'][zoomMode]:'🔍';
     updateOverviewButton();
   }
   function updateCamera(){
@@ -2935,13 +2935,9 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
     updateOverviewButton();
     updateSpeedGauge();
     if(speedRun){
-      const factor=zoomMode>=3?zoomMode:1;
+      const factor=zoomMode===1?.75:zoomMode===2?.5:zoomMode>=3?zoomMode:1;
       const width=zoomMode?W/factor:speedRun.route.width,height=zoomMode?H/factor:speedRun.route.height;
-      if(zoomMode===1||zoomMode>=3){cameraX=ship.x;cameraY=ship.y;}
-      if(zoomMode===2){
-        cameraX=Speedboats.clamp(cameraX,ship.x-width*.33,ship.x+width*.33);
-        cameraY=Speedboats.clamp(cameraY,ship.y-height*.33,ship.y+height*.33);
-      }
+      if(zoomMode){cameraX=ship.x;cameraY=ship.y;}
       const x=zoomMode?Speedboats.clamp(cameraX-width/2,0,speedRun.route.width-width):0;
       const y=zoomMode?Speedboats.clamp(cameraY-height/2,0,speedRun.route.height-height):0;
       const view=headingUp?rotatedView(width,height):{x,y,width,height};
