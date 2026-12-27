@@ -214,7 +214,7 @@ const Mallorca=(()=>{
     const distance=(s,p)=>Math.hypot(s.x-offsetX-p.x,s.y-offsetY-p.y);
     const find=s=>ports.find(p=>distance(s,p)<=Math.max(34,type[3]*.56));
     return {
-      name:'Mallorca',light,topSpeed,turboSpeed:topSpeed*4.8/3.3,type,speedboat,width,height,zoom:5,start:{x:948+offsetX,y:1160+offsetY},guests:0,
+      name:'Mallorca',originalLength:model[3],light,topSpeed,turboSpeed:topSpeed*4.8/3.3,type,speedboat,width,height,zoom:5,start:{x:948+offsetX,y:1160+offsetY},guests:0,
       exterior:{water:'#26727b',tints:lights[light].slice(0,2)},
       hull:()=>outline,
       collision(player,contact){
@@ -316,6 +316,7 @@ const Mallorca=(()=>{
     group('Speedboote',Speedboats.boats.map(speedboat=>({speedboat})));
     function boatPreview(){
       const {model,speedboat}=options[picker.value];
+      Marinas.showInertia(dialog,speedboat?0:model[3]);
       const c=dialog.querySelector('.boat-preview canvas').getContext('2d');
       const ratio=Math.min(2.6,168/(speedboat?.length??model[3]));
       c.clearRect(0,0,192,76);c.save();c.translate(96,38);c.scale(ratio,ratio);

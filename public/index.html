@@ -11,7 +11,7 @@
     <link rel="manifest" href="./manifest.webmanifest" />
     <meta name="description" content="Fahre durch 60 Hafenlevel, zünde Turbo, ziele mit Kanone und Torpedo und weiche gegnerischem Feuer aus." />
     <title>Hafen-Taxi — Kleine Fahrten, großer Hafen</title>
-    <link rel="stylesheet" href="./style.css?v=1.3.23" />
+    <link rel="stylesheet" href="./style.css?v=1.3.23.1" />
   </head>
   <body>
     <main class="shell">
@@ -63,6 +63,7 @@
               <div><button type="button" data-game-difficulty="0">Entspannt</button><button type="button" data-game-difficulty="1">Geübt</button><button type="button" data-game-difficulty="2">Profi</button></div>
               <p id="difficulty-change-info">Die Steuerung bleibt aktiv. Neue Strecken und Aufträge gelten ab dem nächsten Level oder bei Neustart.</p>
             </fieldset>
+            <label class="inertia-option" hidden><input type="checkbox" data-inertia> Realistischere Trägheit · längerer Bremsweg</label>
             <fieldset id="weapon-shop">
               <legend>Spezialmunition</legend>
               <p id="weapon-shop-coins"></p>
@@ -83,6 +84,7 @@
             <label>Tageszeit <select><option>Morgen</option><option selected>Mittag</option><option>Abend</option><option>Nacht</option></select></label>
             <label>Boot <select id="mallorca-boat"></select></label>
             <label>Bootsgröße <select id="mallorca-size"><option value="0.85">85 %</option><option value="1" selected>100 %</option><option value="1.15">115 %</option></select></label>
+            <label class="inertia-option" hidden><input type="checkbox" data-inertia> Realistischere Trägheit</label>
             <div class="boat-preview"><canvas width="192" height="76"></canvas><output></output></div>
             <details class="premium-shop"><summary>Premium-Boote kaufen</summary><div class="premium-items"></div><output class="premium-status" aria-live="polite"></output></details>
             <canvas width="960" height="600" aria-label="Mallorca mit acht Häfen"></canvas>
@@ -94,6 +96,7 @@
             <label>Aufgabe <select><option value="park">Einparken</option><option value="taxi">Personen befördern</option></select></label>
             <label>Hafenbetrieb <select id="port-density"><option>Einfach</option><option>Medium</option><option>Profi</option></select></label>
             <p>Am Ziel langsam anhalten und „Anlegen“ drücken. Jede Abfahrt bringt eine Münze.</p>
+            <label class="inertia-option" hidden><input type="checkbox" data-inertia> Realistischere Trägheit</label>
             <div class="fleet-grid"></div>
             <details class="premium-shop"><summary>Premium-Boote kaufen</summary><div class="premium-items"></div><output class="premium-status" aria-live="polite"></output></details>
             <output aria-live="polite"></output>
@@ -269,10 +272,10 @@
     <script src="./coastlife.js?v=1.3.9"></script>
     <script src="./harbour-plans.js?v=2"></script>
     <script src="./luxury.js?v=3"></script>
-    <script src="./marinas.js?v=16"></script>
-    <script src="./mallorca.js?v=12"></script>
+    <script src="./marinas.js?v=17"></script>
+    <script src="./mallorca.js?v=13"></script>
     <script src="./map-edges.js?v=1"></script>
     <script src="./speedboats.js?v=14"></script>
-    <script src="./game.js?v=1.3.55"></script>
+    <script src="./game.js?v=1.3.56"></script>
   </body>
 </html>

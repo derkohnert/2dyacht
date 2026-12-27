@@ -32,6 +32,24 @@ const Marinas=(()=>{
     ...Luxury.models,
     ['aurora','Aurora 72','Megayacht',136,.56,'#162f49',20]
   ];
+  let realisticInertia=false;
+  try{realisticInertia=localStorage.getItem('harbor.realisticInertia')==='1';}catch{}
+  const inertiaInputs=document.querySelectorAll('[data-inertia]');
+  for(const input of inertiaInputs){
+    input.checked=realisticInertia;
+    input.addEventListener('change',()=>{
+      realisticInertia=input.checked;
+      for(const other of inertiaInputs)other.checked=realisticInertia;
+      try{localStorage.setItem('harbor.realisticInertia',realisticInertia?'1':'0');}catch{}
+    });
+  }
+  function showInertia(dialog,length){
+    const row=dialog.querySelector('.inertia-option');
+    row.hidden=!(length>=80);
+  }
+  function inertia(length){
+    return realisticInertia&&length>=80?1.8+(length-80)*.018:1;
+  }
   function orderedFleet(){
     return [
       ...fleet.filter(type=>!type[6]),
@@ -597,6 +615,7 @@ const Marinas=(()=>{
       renderShop(dialog,state,updateShop);
     }
     function populate(){
+      showInertia(dialog,fleet[selected][3]);
       grid.replaceChildren();
       orderedFleet().forEach(type=>{
         const i=fleet.indexOf(type);
@@ -645,5 +664,5 @@ const Marinas=(()=>{
     });
     window.addEventListener('captain-balance',()=>{if(dialog.open)updateShop(null);});
   }
-  return {create,choose,orderedFleet,api,fleet,firework,boat,hullFor,unlocked,renderShop,inspectTraffic};
+  return {create,choose,orderedFleet,showInertia,inertia,api,fleet,firework,boat,hullFor,unlocked,renderShop,inspectTraffic};
 })();

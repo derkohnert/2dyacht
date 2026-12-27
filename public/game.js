@@ -3767,7 +3767,8 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
     const sideInput=Math.max(-1,Math.min(1,axis(['e'],['q'])+side));
     const bowInput=Math.max(-1,Math.min(1,axis(['x'],['y'])+bow));
     ship.turn=turn;ship.steerPower=turn?Math.min(1.8,(ship.steerPower??0)+dt*.00072):Math.max(0,(ship.steerPower??0)-dt*.0018);ship.sideJet+=(sideInput-ship.sideJet)*Math.min(1,dt/120);ship.bowJet+=((big||kidsMode?bowInput:0)-ship.bowJet)*Math.min(1,dt/120);ship.sternJet+=((big||kidsMode?-bowInput:0)-ship.sternJet)*Math.min(1,dt/120);ship.throttle=throttle;ship.turboing=turbo;
-    const agility=marina?marina.type[4]:ship.sport?1.55:1;
+    const inertia=marina?Marinas.inertia(marina.originalLength??marina.type[3]):1;
+    const agility=(marina?marina.type[4]:ship.sport?1.55:1)/Math.sqrt(inertia);
     const steer=turn*agility*(1+ship.steerPower);
     const rudder=(big ? .00145 : .0025)+Math.sign(ship.v)*(big ? .00031 : .00038)*Math.min(Math.abs(ship.v),2);
     const worldBearing=inputBearing(y,x);
@@ -3781,13 +3782,13 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
       -dt*.000067*swell*Math.sin(wave);
     if(rotation)turnHull(rotation*(ship.rudderDamage?.28:1));
     weaponAngle+=ship.a-oldAngle;
-    const driveTarget=braking&&!kidsMode?0:throttle!==0?Math.abs(throttle):(turbo?.68:0),ramp=kidsMode?1400:ship.sport?220:big?680:290;ship.engineDir=throttle<0?-1:1;ship.thrust+=(driveTarget-ship.thrust)*Math.min(1,dt/ramp);
-    if(ship.thrust>.005){ship.v+=ship.engineDir*(ship.sport?.00116:big?.00053:.00094)*dt*ship.thrust*(turbo?2.45:ship.engineDir<0?.65:1);if(turbo){ship.turbo=Math.max(0,ship.turbo-30*dt/1000);ship.turboWait=1900;}}if(!turbo&&ship.turbo<100){ship.turboWait=Math.max(0,ship.turboWait-dt);if(ship.turboWait===0)ship.turbo=Math.min(100,ship.turbo+16*dt/1000);}
-    ship.sway+=(ship.rudderDamage?.32:1)*(ship.sideJet*agility*(big?.00072:.00062)+(ship.bowJet+ship.sternJet)*.00031)*dt;ship.sway*=Math.pow(.9968,dt/16);ship.v*=Math.pow(big?.9987:.9974,dt/16);
+    const driveTarget=braking&&!kidsMode?0:throttle!==0?Math.abs(throttle):(turbo?.68:0),ramp=kidsMode?1400:ship.sport?220:big?680:290;ship.engineDir=throttle<0?-1:1;ship.thrust+=(driveTarget-ship.thrust)*Math.min(1,dt/(ramp*inertia));
+    if(ship.thrust>.005){ship.v+=ship.engineDir*(ship.sport?.00116:big?.00053:.00094)*dt*ship.thrust/inertia*(turbo?2.45:ship.engineDir<0?.65:1);if(turbo){ship.turbo=Math.max(0,ship.turbo-30*dt/1000);ship.turboWait=1900;}}if(!turbo&&ship.turbo<100){ship.turboWait=Math.max(0,ship.turboWait-dt);if(ship.turboWait===0)ship.turbo=Math.min(100,ship.turbo+16*dt/1000);}
+    ship.sway+=(ship.rudderDamage?.32:1)*(ship.sideJet*agility*(big?.00072:.00062)+(ship.bowJet+ship.sternJet)*.00031)*dt;ship.sway*=Math.pow(.9968,dt/(16*inertia));ship.v*=Math.pow(big?.9987:.9974,dt/(16*inertia));
     const topSpeed=marina?(turbo?marina.turboSpeed??2.3:marina.topSpeed??1.55):turbo?4.73:ship.sport?4.35:big?4.2:3.28;
     if(direct&&!braking){
       // Preserve world momentum while the hull turns.
-      const response=1-Math.exp(-dt/((kidsMode?1800:ship.rudderDamage?1100:ship.sport?370:530)*(1+.55*swell)));
+      const response=1-Math.exp(-dt/((kidsMode?1800:ship.rudderDamage?1100:ship.sport?370:530)*(1+.55*swell)*inertia));
       const heading=worldBearing-ship.a,angle=oldAngle-ship.a;
       const forward=oldV*Math.cos(angle)-oldSway*Math.sin(angle);
       const lateralSpeed=oldV*Math.sin(angle)+oldSway*Math.cos(angle);
@@ -3799,13 +3800,13 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
     }else if(ship.v< -1.55){
       ship.v=-1.55+Math.min(0,oldV+1.55)*Math.exp(-dt/350);
     }
-    if(braking&&!kidsMode){const braking=Math.exp(-dt/450);ship.v*=braking;ship.sway*=braking;ship.thrust*=braking;}
+    if(braking&&!kidsMode){const braking=Math.exp(-dt/(450*inertia));ship.v*=braking;ship.sway*=braking;ship.thrust*=braking;}
     let moveX=(Math.cos(ship.a)*ship.v-Math.sin(ship.a)*ship.sway)*dt*.057,moveY=(Math.sin(ship.a)*ship.v+Math.cos(ship.a)*ship.sway)*dt*.057;
     const drift=currentAt(ship.x,ship.y);
     moveX+=drift.x*dt/1000;moveY+=drift.y*dt/1000;
     // Ease to a stop when the controls are released alongside a dock.
     if(!throttle&&!turbo&&!sideInput&&!bowInput&&level().docks.some(d=>distance(d)<100)){
-      const brake=Math.exp(-dt/(kidsMode?2400:460));
+      const brake=Math.exp(-dt/((kidsMode?2400:460)*inertia));
       ship.v*=brake;ship.sway*=brake;ship.thrust*=brake;
     }
     moveX-=Math.sin(ship.a)*ship.roll*dt*.009;
@@ -3815,7 +3816,7 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
     if(marina){
       tickMarina(dt);
       if(!throttle&&!sideInput&&!bowInput&&!turbo){
-        const decay=Math.exp(-dt/310);
+        const decay=Math.exp(-dt/(310*inertia));
         ship.v*=decay;ship.sway*=decay;ship.thrust*=decay;
       }
       updateWake(dt);updateHud();return;
@@ -3910,6 +3911,7 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
     $('#restart-screen').textContent=full()?'Vollbild verlassen':'Vollbild öffnen';
     $('#difficulty-change-info').textContent='Kollisionsschäden und Gegner reagieren sofort. Neue Strecken und Aufträge gelten ab dem nächsten Level oder bei Neustart.';
     updateWeaponShop();
+    Marinas.showInertia(restartDialog,marina&&!marina.speedboat?(marina.originalLength??marina.type[3]):0);
     restartDialog.showModal();
   }
   function updateWeaponShop(){
