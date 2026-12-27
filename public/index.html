@@ -11,7 +11,7 @@
     <link rel="manifest" href="./manifest.webmanifest" />
     <meta name="description" content="Fahre durch 60 Hafenlevel, zünde Turbo, ziele mit Kanone und Torpedo und weiche gegnerischem Feuer aus." />
     <title>Hafen-Taxi — Kleine Fahrten, großer Hafen</title>
-    <link rel="stylesheet" href="./style.css?v=1.3.32" />
+    <link rel="stylesheet" href="./style.css?v=1.3.33" />
   </head>
   <body>
     <main class="shell">
@@ -121,10 +121,11 @@
           <div class="canvas-wrap">
             <button id="take-wheel" type="button" hidden>Autopilot aus · Selbst steuern</button>
             <div class="map-toolbar" role="group" aria-label="Kartenansicht">
+              <button id="anchor-toggle" type="button" aria-pressed="false" hidden>⚓ Ankern</button>
               <select id="sea-camera" aria-label="Kamera" hidden>
                 <option>3D · Vogelperspektive</option><option>Heck</option><option>Front</option>
                 <option>Backbord</option><option>Steuerbord</option><option>Schräg vorn</option>
-                <option>Schräg hinten</option><option>Drohne · Folgen</option><option>Drohne · Orbit</option>
+                <option>Schräg hinten</option><option>Drohne · Folgen</option><option>Drohne · Orbit</option><option>Freie Wahl</option>
               </select>
               <select id="sea-light" aria-label="Tageszeit" hidden><option>Tag</option><option selected>Abend</option><option>Nacht</option></select>
               <button id="perspective-button" type="button" aria-label="Bug nach oben" title="Bug nach oben" aria-pressed="false"><svg class="compass" viewBox="0 0 40 40" width="32" height="32" aria-hidden="true"><circle cx="20" cy="20" r="18" fill="#153d4e" stroke="#c2e9e3" stroke-width="1.3"/><g class="compass-needle"><path d="M20 5 L24 20 L20 17 L16 20 Z" fill="#ff715c"/><path d="M20 35 L16 20 L20 23 L24 20 Z" fill="#d5ebe7"/><text x="20" y="12" text-anchor="middle" font-size="6" font-weight="800" fill="#fff">N</text></g><circle cx="20" cy="20" r="2" fill="#fff"/></svg></button>
@@ -300,13 +301,13 @@
     <script src="./daylight.js?v=5"></script>
     <script src="./harbour-plans.js?v=6"></script>
     <script src="./luxury.js?v=14"></script>
-    <script src="./crew.js?v=5"></script>
-    <script src="./watersports.js?v=2"></script>
-    <script src="./marinas.js?v=35"></script>
-    <script src="./mallorca.js?v=38"></script>
+    <script src="./crew.js?v=6"></script>
+    <script src="./watersports.js?v=3"></script>
+    <script src="./marinas.js?v=36"></script>
+    <script src="./mallorca.js?v=39"></script>
     <script src="./map-edges.js?v=1"></script>
-    <script src="./speedboats.js?v=31"></script>
+    <script src="./speedboats.js?v=32"></script>
     <script src="./energy.js?v=2"></script>
-    <script src="./game.js?v=1.3.94"></script>
+    <script src="./game.js?v=1.3.96"></script>
   </body>
 </html>

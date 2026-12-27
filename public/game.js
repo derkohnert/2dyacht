@@ -1140,7 +1140,7 @@
     return Math.hypot(pedestrian.x-pedestrian.startX,pedestrian.y-pedestrian.startY)<5?ship:best;
   }
   function shoreAction(){
-    if(marina?.ski||!marina?.ground||mode!=='playing'||transition||pilotPath)return;
+    if(!marina?.ground||mode!=='playing'||transition||pilotPath)return;
     return pedestrian?nearbyBoat():landing();
   }
   const helmDialog=$('#helm-dialog');
@@ -1524,6 +1524,7 @@
       }
       return true;
     }
+    if(ship.anchor)return false;
     const {nx,ny,depth}=hit,dx=next.x-v.x,dy=next.y-v.y;
     const vx=(dx/Math.max(.001,dt))/57,vy=(dy/Math.max(.001,dt))/57;
     const playerX=Math.cos(ship.a)*ship.v-Math.sin(ship.a)*ship.sway;
@@ -3602,9 +3603,68 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
   const seaCamera=$('#sea-camera'),seaLight=$('#sea-light');
   let seaZoom=0,seaRenderer,seaLoading;
   function inSeaView(){return speedRun?.route.sea&&seaCamera.selectedIndex>0;}
+  const freeView={angle:Math.PI,elevation:.22};
+  let dragView=null,viewHint=false;
+  canvas.addEventListener('pointerdown',e=>{
+    if(!inSeaView()||seaCamera.selectedIndex!==9||dragView||mode!=='playing')return;
+    e.preventDefault();
+    canvas.setPointerCapture(e.pointerId);
+    dragView={id:e.pointerId,x:e.clientX,y:e.clientY,...freeView};
+  });
+  canvas.addEventListener('pointermove',e=>{
+    if(dragView?.id!==e.pointerId)return;
+    const rect=canvas.getBoundingClientRect();
+    freeView.angle=dragView.angle-(e.clientX-dragView.x)*Math.PI*2/rect.width;
+    freeView.elevation=Speedboats.clamp(dragView.elevation+(e.clientY-dragView.y)*2/rect.height,.02,1.56);
+  });
+  canvas.addEventListener('lostpointercapture',e=>{if(dragView?.id===e.pointerId)dragView=null;});
+  function bowSlap(power){
+    if(!soundOn||!enableAudio())return;
+    voice(135,.16,'sine',.065*power,46);
+    spray(580,.19,.28*power);
+    spray(2450,.26,.09*power,.018);
+  }
+  const anchorButton=$('#anchor-toggle');
+  function canAnchor(){
+    return mode==='playing'&&!transition&&!pedestrian&&!pilotPath&&(marina||speedRun?.route.sea);
+  }
+  anchorButton.onclick=()=>{
+    anchorButton.blur();
+    if(!canAnchor())return;
+    if(ship.anchor){
+      ship.anchor.hauling=true;
+      message('Anker wird eingeholt');
+    }else if(Math.hypot(ship.v,ship.sway)<=.12){
+      releaseControls();
+      ship.anchor={x:ship.x,y:ship.y,a:ship.a,depth:0,elapsed:0};
+      Object.assign(ship,{v:0,sway:0,turn:0,thrust:0,propellerDrive:0,sideJet:0,bowJet:0,sternJet:0,turboing:false});
+      message('Anker fällt');
+    }
+  };
+  function rideAtAnchor(dt){
+    const hold=ship.anchor;
+    hold.elapsed+=dt/1000;
+    hold.depth=Speedboats.clamp(hold.depth+dt*(hold.hauling?-1:1)/1400,0,1);
+    const sway=Math.sin(hold.elapsed*.77)*hold.depth;
+    ship.x=hold.x-Math.sin(hold.a)*sway*1.6;
+    ship.y=hold.y+Math.cos(hold.a)*sway*1.6;
+    ship.a=hold.a+.026*sway;
+    if(collisionInfo())Object.assign(ship,{x:hold.x,y:hold.y,a:hold.a});
+    if(hold.hauling&&!hold.depth){delete ship.anchor;message('Anker an Bord');}
+  }
   seaCamera.onchange=()=>{
+    dragView=null;
+    if(seaCamera.selectedIndex===9&&!viewHint){
+      let showHint=true;
+      try{
+        showHint=!localStorage.getItem('sea-free-hint');
+        localStorage.setItem('sea-free-hint','1');
+      }catch{}
+      if(showHint)message('Freie Wahl · Ziehe mit dem Finger auf der Karte, um die Kamera frei zu drehen und zu neigen.',7500);
+      viewHint=true;
+    }
     if(inSeaView()&&!seaLoading){
-      seaLoading=import('./sea.bundle.js?v=6').then(module=>{
+      seaLoading=import('./sea.bundle.js?v=7').then(module=>{
         seaRenderer=module.createSea();
       }).catch(error=>{
         console.error(error);seaLoading=null;seaCamera.selectedIndex=0;
@@ -3746,6 +3806,13 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
     perspectiveButton.querySelector('.compass-needle').setAttribute('transform',`rotate(${headingAngle()*180/Math.PI} 20 20)`);
     updateOverviewButton();
     updateSpeedGauge();
+    anchorButton.hidden=!canAnchor();
+    if(!anchorButton.hidden){
+      const label=ship.anchor?.hauling?'⚓ Einholen …':ship.anchor?'⚓ Lichten':'⚓ Ankern';
+      if(anchorButton.textContent!==label)anchorButton.textContent=label;
+      anchorButton.disabled=!!ship.anchor?.hauling||(!ship.anchor&&Math.hypot(ship.v,ship.sway)>.12);
+      anchorButton.setAttribute('aria-pressed',String(!!ship.anchor));
+    }
     seaCamera.hidden=!speedRun?.route.sea;
     seaLight.hidden=!inSeaView();
     perspectiveButton.hidden=!!speedRun?.route.sea;
@@ -3770,7 +3837,7 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
           fade={to:seaDaylightTransition.to,amount:p*p*(3-2*p)};
           if(p>=1){seaLight.selectedIndex=fade.to;seaDaylightTransition=null;fade=undefined;}
         }
-        seaRenderer(ctx,speedRun,ship,anim*.001,seaCamera.selectedIndex,seaLight.selectedIndex,seaScales[seaZoom],fade);
+        seaRenderer(ctx,speedRun,ship,anim*.001,seaCamera.selectedIndex,seaLight.selectedIndex,seaScales[seaZoom],fade,freeView,bowSlap);
       }else speedRun.draw(ctx,ship,view,drawWake,mode==='victory'||mode==='won',drawArmament,mode==='sinking'?Math.min(1,sinkingElapsed/2600):mode==='sunk'?1:0,lightCycle);
       drawOverview(view,speedRun.route.width,speedRun.route.height);
       if(mode==='victory')Marinas.firework(ctx,{x:480,y:235,age:victoryTime/1000});
@@ -3839,7 +3906,8 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
           Speedboats.drawBoat(ctx,{...ship,x:0,y:0,crewOwner:ship},marina.speedboat,ship.lift??0);ctx.restore();
         }else Marinas.boat(ctx,ship,marina.type);
       };
-      Daylight.boat(ctx,ship,marina.type[3],lightCycle,false,pedestrian?Math.max(0,Math.min(1,1-(performance.now()-pedestrian.leftAt-3000)/700)):1,0,paintShip,marina.hull());
+      Daylight.boat(ctx,ship,marina.type[3],lightCycle,!!ship.anchor,pedestrian?Math.max(0,Math.min(1,1-(performance.now()-pedestrian.leftAt-3000)/700)):1,0,paintShip,marina.hull());
+      BoatCrew.atAnchor(ctx,ship,marina.type[3]);
       drawSocialGuests();
       ctx.restore();
       drawOverview(view,marina.width,marina.height);
@@ -4721,6 +4789,13 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
     }
     if(mode!=='playing')return;time+=dt/1000;
     updateRepairCrew(dt);
+    if(ship.anchor){
+      rideAtAnchor(dt);
+      if(marina)tickMarina(dt);
+      if(pedestrian)walk(dt);
+      if(armedPort())updateProjectiles(dt);
+      updateWake(dt);updateHud();return;
+    }
     if(pedestrian){tickMarina(dt);return walk(dt);}
     if(marina&&ship.socialGuests?.some(g=>time-g.joined<3)){ship.v=ship.sway=ship.thrust=0;tickMarina(dt);updateWake(dt);return;}
     if(pilotPath&&marina)return cruiseHarbour(dt);

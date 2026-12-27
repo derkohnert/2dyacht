@@ -60,6 +60,11 @@ const WaterSports=(()=>{
         return {gas:0,turn:0};
       }
       if(auto){
+        // Boats taken over at the Palma sports quay first leave their berth.
+        if(b.y>810){
+          const heading=-Math.PI/2;
+          return {gas:running?.45:0,turn:Speedboats.clamp(Speedboats.angleDiff(heading,b.a)*3/type.turn,-1,1)};
+        }
         const radial=Math.atan2(b.y-575,b.x-920);
         const error=Math.hypot(b.x-920,b.y-575)-180;
         const heading=radial+Math.PI/2+Math.atan(error/65);

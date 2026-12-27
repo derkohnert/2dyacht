@@ -71,7 +71,8 @@ const common=`
 `;
 const waves=`
   float wave(vec2 p){
-    return .106*sin(dot(p,vec2(.51,.28))-t*1.65)
+    float swell=smoothstep(.22,.91,sin(dot(p,vec2(.019,.011))-t*.21));
+    return swell*.28*sin(dot(p,vec2(.23,.14))-t*1.28)+.106*sin(dot(p,vec2(.51,.28))-t*1.65)
       +.064*sin(dot(p,vec2(-.34,.83))-t*1.91)
       +.035*sin(dot(p,vec2(1.68,-.46))+t*2.35)
       +.016*sin(dot(p,vec2(.91,2.4))-t*3.1);
@@ -136,10 +137,21 @@ function makeCrew(){
   for(let i=0;i<2;i++){
     const person=new T.Group();person.position.set(-1.25,.84,i?-.49:.49);group.add(person);
     const torso=new T.Group();person.add(torso);
-    part(torso,new T.CylinderGeometry(.17,.19,.52,10),clothes[i],0,.56,0);
+    const suit=part(torso,new T.CylinderGeometry(.17,.19,.52,14),clothes[i],0,.56,0);
+    part(torso,new T.CylinderGeometry(.151,.153,.31,14),skin,0,.54,0);
+    part(torso,new T.CylinderGeometry(.184,.19,.14,14),clothes[i],0,.36,0);
     part(torso,new T.SphereGeometry(.16,12,10),skin,.025,.97,0);
     part(torso,new T.SphereGeometry(.145,12,8,0,Math.PI*2,0,Math.PI*.48),hairs[i],.025,1.005,0);
     for(const z of [-.11,.11]){const leg=part(person,new T.CylinderGeometry(.075,.07,.45,8),trousers,.18,.18,z);leg.rotation.z=-.75;}
+    for(const side of [-1,1]){
+      part(torso,new T.SphereGeometry(.052,10,8),trousers,.172,.99,side*.063).scale.set(.38,.7,1);
+      part(torso,new T.SphereGeometry(.025,8,6),skin,.177,.94,0);
+      part(torso,new T.SphereGeometry(.034,8,6),skin,.02,.96,side*.15);
+      part(person,new T.SphereGeometry(.091,10,8),clothes[0],.37,.029,side*.11).scale.set(1.42,.65,.82);
+    }
+    if(i)part(torso,new T.SphereGeometry(.126,12,10),hairs[i],-.12,.87,0).scale.set(.76,1.56,1);
+    part(torso,new T.CylinderGeometry(.076,.084,.14,10),skin,0,.83,0);
+    part(torso,new T.CylinderGeometry(.19,.194,.06,12),trousers,0,.32,0);
     const arms=[];
     for(const side of [-1,1]){
       const arm=new T.Group();arm.position.set(0,.76,side*.19);torso.add(arm);
@@ -147,7 +159,7 @@ function makeCrew(){
       part(arm,new T.SphereGeometry(.066,8,6),skin,0,-.37,0);
       arms.push(arm);
     }
-    people.push({person,torso,arms});
+    people.push({person,torso,arms,suit});
   }
   group.visible=false;return {group,people};
 }
@@ -189,8 +201,16 @@ export function createSea(){
   front.position.set(3.75,.65,0);lamps.add(front);
   for(const z of [-.72,.72]){const rear=new T.Mesh(new T.SphereGeometry(.065,10,8),new T.MeshBasicMaterial({color:0xff3020}));rear.position.set(-4,.52,z);lamps.add(rear);}
   const crew=makeCrew();
-  let previous,model,bank=0,lastTime=0,orbit=0;
-  return (ctx,run,ship,t,view,light,zoom,fade)=>{
+  const tackle=new T.Group(),iron=new T.MeshPhongMaterial({color:0x70818e});
+  const chain=new T.Mesh(new T.CylinderGeometry(.018,.018,1,8),iron);
+  const hook=new T.Group();
+  for(const sign of [-1,1]){
+    const fluke=new T.Mesh(new T.BoxGeometry(.055,.28,.065),iron);
+    fluke.position.z=sign*.1;fluke.rotation.x=sign*.87;hook.add(fluke);
+  }
+  tackle.add(chain,hook);
+  let previous,model,bank=0,lastTime=0,orbit=0,heave=0,pitch=0,lastBow=0,lastHit=0;
+  return (ctx,run,ship,t,view,light,zoom,fade,freeView,bowSlap)=>{
     const {type,route}=run,scale=8/type.length;
     const {x,y,a,lift}=ship,cs=Math.cos(a),sn=Math.sin(a);
     const speed=Math.min(1,Math.abs(ship.v)/type.max),drive=ship.v<0?-1:1;
@@ -198,7 +218,8 @@ export function createSea(){
     if(previous!==run){
       if(model)scene.remove(model);
       if(!models.has(type))models.set(type,boat(type));
-      model=models.get(type);scene.add(model);model.add(lamps,crew.group);
+      model=models.get(type);scene.add(model);model.add(lamps,crew.group,tackle);
+      heave=pitch=lastBow=0;lastHit=t;
       previous=run;
       land.children.forEach(o=>{o.geometry.dispose();o.material.dispose();});land.clear();
       for(const [ix,iy,r] of route.obstacles){
@@ -236,19 +257,40 @@ export function createSea(){
     const next=fade?.to??light,mix=fade?.amount??0;
     const deep=new T.Color(palettes[light][6]).convertLinearToSRGB().lerp(new T.Color(palettes[next][6]).convertLinearToSRGB(),mix);
     const darkness=T.MathUtils.lerp([0,.26,.65][light],[0,.26,.65][next],mix);
-    const boatLight=T.MathUtils.clamp((darkness-.30)/.18,0,1);lamps.visible=boatLight>.005;
+    const boatLight=ship.anchor?0:T.MathUtils.clamp((darkness-.30)/.18,0,1);
+    lamps.visible=darkness>.08;
+    front.visible=boatLight>.005;
     const settings={t,offset,bow,sky:(skies[light]??=panorama(light)),sky2:(skies[next]??=panorama(next)),skyMix:mix,deep,speed,drive,boatLight,lightRange:25*type.length/70,beam:type.width*scale*.5,sunHeight:T.MathUtils.lerp([.39,.097,.22][light],[.39,.097,.22][next],mix)};
     for(const name in settings)uniforms[name].value=settings[name];
     ambient.intensity=T.MathUtils.lerp([1.94,1.42,.84][light],[1.94,1.42,.84][next],mix);key.intensity=T.MathUtils.lerp([2.1,1.85,.76][light],[2.1,1.85,.76][next],mix);
     key.color.set([0xfffaf3,0xffc284,0x9dbcff][light]).lerp(new T.Color([0xfffaf3,0xffc284,0x9dbcff][next]),mix);key.position.set(6,5,-3);
+    tackle.visible=!!ship.anchor;
+    if(ship.anchor){
+      const drop=ship.anchor.depth*1.85;
+      chain.scale.y=drop+.08;
+      chain.position.set(4.02,1-drop/2,0);
+      hook.position.set(4.02,.92-drop,0);
+    }
     const wave=(d)=>{
       const u=offset.x+d*cs,v=offset.y+d*sn;
-      return .106*Math.sin(.51*u+.28*v-t*1.65)+.064*Math.sin(-.34*u+.83*v-t*1.91)+.035*Math.sin(1.68*u-.46*v+t*2.35);
+      const swell=T.MathUtils.smoothstep(Math.sin(.019*u+.011*v-t*.21),.22,.91);
+      return swell*.28*Math.sin(.23*u+.14*v-t*1.28)+.016*Math.sin(.91*u+2.4*v-t*3.1)+.106*Math.sin(.51*u+.28*v-t*1.65)+.064*Math.sin(-.34*u+.83*v-t*1.91)+.035*Math.sin(1.68*u-.46*v+t*2.35);
     };
     bank+=(Math.max(-1,Math.min(1,ship.turn||0))*speed-bank)*dt*5;
     const rise=ship.pitchRise??0,impact=ship.bowImpact??0;
-    model.rotation.set(.035*Math.sin(t*2)-bank*.18,-a,(wave(3)-wave(-3))/6+speed*.035+rise*.092,'YZX');
-    model.position.y=wave(0)*.68+lift*.98+rise*.21+(ship.hop||0);
+    const plane=T.MathUtils.smoothstep(speed,.28,.82);
+    const fore=wave(3),aft=wave(-3),response=1-Math.exp(-dt*(9-6*plane));
+    const surface=(fore+2*wave(0)+aft)/4;
+    heave+=((1-.54*plane)*surface-heave)*response;
+    pitch+=((fore-aft)/6*(1-.64*plane)-pitch)*response;
+    const strike=(fore-lastBow)/Math.max(.01,dt);
+    lastBow=fore;
+    if(plane>0&&strike>.65&&fore>heave&&t-lastHit>.42-.23*plane&&lift<.55){
+      lastHit=t;
+      bowSlap(plane*Math.min(1,strike*.32));
+    }
+    model.rotation.set(.035*Math.sin(t*2)*(1-.7*plane)-bank*.18,-a,pitch+speed*.035+rise*.065*(1-.72*plane),'YZX');
+    model.position.y=heave+lift*.98+rise*.15*(1-.7*plane)+plane*.11+(ship.hop||0)*.25;
     model.updateMatrixWorld(true);
     const lightOrigin=front.getWorldPosition(new T.Vector3()),lightDirection=new T.Vector3(1,-.12,0).applyQuaternion(model.quaternion);
     uniforms.lampOrigin.value=new T.Vector2(lightOrigin.x,lightOrigin.z);
@@ -257,14 +299,27 @@ export function createSea(){
     const visit=t%58,relaxed=speed<=.30&&visit>12&&visit<23;
     crew.group.visible=true;
     for(let i=0;i<crew.people.length;i++){
-      const {person,torso,arms}=crew.people[i],waveHand=(t+i*8.3)%29>10&&(t+i*8.3)%29<11.8;
-      const target=speed>.30||relaxed&&(i===0||visit>18)?1:0;
+      const {person,torso,arms,suit}=crew.people[i],waveHand=(t+i*8.3)%29>10&&(t+i*8.3)%29<11.8;
+      const target=ship.anchor||speed>.30||relaxed&&(i===0||visit>18)?1:0;
       person.userData.appear=(person.userData.appear??0)+(target-(person.userData.appear??0))*(1-Math.exp(-dt*2));
       const appear=person.userData.appear;
       person.visible=appear>.025;
-      person.scale.setScalar(Math.min(1,appear*3));
+      const bodyScale=type.yacht?(type.yacht==='pershing'?.42:.52):1;
+      person.scale.setScalar(bodyScale*Math.min(1,appear*3));
+      person.rotation.z=0;
       person.position.set(-.35+(relaxed?-2.45:-.9)*appear,.84, (i?-.49:.49)*appear);
       person.rotation.y=relaxed?(i?1:-1)*Math.PI/2:0;
+      if(type.yacht)person.position.set(-2.66,.94,i?-.48:.48);
+      suit.scale.y=ship.anchor?.34:1;
+      suit.position.y=ship.anchor?.73:.56;
+      if(ship.anchor){
+        const phase=ship.anchor.elapsed%23;
+        const kiss=T.MathUtils.smoothstep(phase,18,20)*(1-T.MathUtils.smoothstep(phase,22,23));
+        const z=T.MathUtils.lerp(type.yacht?.34:.27,.165*bodyScale,kiss);
+        person.position.set(type.yacht?2.16:2.22,type.yacht?1:.91,i?-z:z);
+        person.rotation.y=kiss*(i?-1:1)*Math.PI/2;
+        person.rotation.z=(1-kiss)*1.45;
+      }
       torso.rotation.z=-.14*speed+Math.sin(t*5+i)*(.035+.10*speed)+(ship.waveRoll??0)*.13;
       torso.rotation.x=Math.sin(t*3.2+i)*.04*speed;
       arms[0].rotation.z=relaxed?-.55:-1.05;arms[0].rotation.x=-.35;
@@ -281,12 +336,14 @@ export function createSea(){
     spray.attributes.position.needsUpdate=true;
     mist.material.opacity=(.55+.45*impact)*speed;
     if(view===8)orbit+=dt*.32;
-    const [angle,elevation,distance]=[[0,0,0],[Math.PI,.014,14],[0,.014,14],
+    const [angle,elevation,distance]=[[0,0,0],[Math.PI,.205,20],[0,.014,14],
       [-Math.PI/2,.014,14],[Math.PI/2,.014,14],[-.72,.34,15],[2.43,.31,15],
-      [Math.PI,.81,26],[orbit,.45+.25*Math.sin(orbit),19]][view];
+      [Math.PI,.81,26],[orbit,.45+.25*Math.sin(orbit),19],[freeView.angle,freeView.elevation,16]][view];
     const radius=distance*Math.cos(elevation),target=.75+lift*.88;
     camera.position.set(radius*Math.cos(a+angle),target+distance*Math.sin(elevation),radius*Math.sin(a+angle));
-    camera.lookAt(0,target,0);camera.zoom=zoom;camera.updateProjectionMatrix();dome.position.copy(camera.position);
+    const lead=view===1?8:0;
+    camera.lookAt(cs*lead,target+lead*.094,sn*lead);
+    camera.fov=view===1?52:42;camera.zoom=zoom;camera.updateProjectionMatrix();dome.position.copy(camera.position);
     const width=Math.min(1440,ctx.canvas.width);
     if(renderer.domElement.width!==width)renderer.setSize(width,width/1.6,false);
     renderer.render(scene,camera);

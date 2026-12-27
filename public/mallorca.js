@@ -814,7 +814,7 @@ const Mallorca=(()=>{
       picker.append(section);
     }
     group('Hafenflotte',Marinas.orderedFleet().map(model=>({model})));
-    group('Speedboote',Speedboats.boats.filter(speedboat=>!speedboat.armed).map(speedboat=>({speedboat})));
+    group('Speedboote',Speedboats.boats.filter(speedboat=>!speedboat.armed&&!speedboat.yacht).map(speedboat=>({speedboat})));
     function boatPreview(){
       const {model,speedboat}=options[picker.value];
       Marinas.showInertia(dialog,speedboat?0:model[3]);

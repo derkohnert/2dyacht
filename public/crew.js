@@ -60,7 +60,30 @@ const BoatCrew=(()=>{
     if(kiss&&Math.sin(t*4)>0){oval(.94,.1,.07,.07,'#e996a0');oval(1.12,.18,.045,.045,'#efaeb5');}
     c.restore();
   }
+  function atAnchor(c,b,length){
+    if(!b.anchor)return;
+    const {elapsed,depth}=b.anchor;
+    c.save();c.translate(b.x,b.y);c.rotate(b.a);
+    const x=length*.47,reach=depth*Math.max(12,length*.24);
+    c.strokeStyle='#c9d8db';c.lineWidth=1.3;c.setLineDash([2,1]);
+    c.beginPath();c.moveTo(x,0);c.lineTo(x+reach,reach*.45);c.stroke();
+    c.globalAlpha=1-depth*.48;c.font='12px system-ui';c.textAlign='center';
+    c.fillText('⚓',x+reach,reach*.45+4);c.globalAlpha=1;
+    if(length>=32){
+      const size=Math.min(5,length*.062);
+      const kiss=elapsed%23>19;
+      c.translate(length*.24,0);
+      for(const side of [-1,1]){
+        c.save();c.translate(0,side*size*(kiss?.74:.64));
+        c.rotate(kiss?-side*Math.PI/2:Math.PI);
+        figure(c,size,looks[side>0?1:4],kiss?'kiss':'rest',elapsed);
+        c.restore();
+      }
+    }
+    c.restore();
+  }
   function leisure(c,v,length,width,max,t,neighbors=[],large=length>=70){
+    if(v.anchor)return true;
     if(!Number.isFinite(t)||length<27||!Number.isFinite(v.a))return;
     const speed=Math.hypot(v.v??v.speed??0,v.sway??0)/max;
     if(!identities.has(v))identities.set(v,nextIdentity++);
@@ -166,5 +189,5 @@ const BoatCrew=(()=>{
     c.save();c.translate(x,y);c.rotate(a);
     figure(c,size,looks[id%looks.length],activity,t);c.restore();
   }
-  return {draw,drawLocal,leisure,visit,guest,waveBriefly};
+  return {atAnchor,draw,drawLocal,leisure,visit,guest,waveBriefly};
 })();

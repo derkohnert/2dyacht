@@ -61,7 +61,7 @@ const Marinas=(()=>{
     aurora:[72,'2 Diesel · Wellen',20,1300],patrol:[24,'2 Diesel · Wellen',28,55],assault:[29,'2 Diesel · Wellen',32,85],
     sport:[8.5,'2 Außenborder',32,3.5],offshore:[12,'2 Sportmotoren',48,7],glider:[13,'2 Antriebe · Tragflügel',52,8]
   };
-  function dataFor(type){return specs[Array.isArray(type)?type[0]:type.armed??(type.glider?'glider':type.offshore?'offshore':'sport')];}
+  function dataFor(type){return specs[Array.isArray(type)?type[0]:type.yacht??type.armed??(type.glider?'glider':type.offshore?'offshore':'sport')];}
   function specPanel(type){
     const [length,drive,knots,mass,real]=dataFor(type),fmt=n=>n.toLocaleString('de-DE',{maximumFractionDigits:2});
     const info=document.createElement('span');info.className='boat-specs';
@@ -323,16 +323,16 @@ const Marinas=(()=>{
         positions.push([x,y]);
       }
       const n=positions.length;
-      let freeIndex=0,rentalPlaced=false;
+      let freeIndex=0;
       for(const [i,[x,y]] of positions.entries()){
-        const reserved=i===Math.floor(n*(row?.32:.17))||i===Math.floor(n*(row?.86:.68));
+        const sportsQuay=style==='palma'&&row===1;
+        const rental=sportsQuay?rentals[i]:null;
+        const reserved=sportsQuay?i===rentals.length||i===n-1:i===Math.floor(n*(row?.32:.17))||i===Math.floor(n*(row?.86:.68));
         const localFleet=plan?.island?[4,6,2,4,8,9,4,1]:[3,5,8,0,7,2,4];
         const local=!reserved&&freeIndex++===0?localBoats[row]:!reserved&&i===n-1&&!row?localBoats[2]:null;
         let model=local??(sternOnly?fleet[[0,4,5,8,6,3][i%6]]:plan?fleet[localFleet[i%localFleet.length]]:
           fleet[order[Math.round(i*(order.length-1)/(count-1))]]);
-        const rental=!reserved&&style==='palma'&&!rentalPlaced&&i>=2
-          ? rentals.find(r=>row?r.tow&&!r.skier:r.jet):null;
-        if(rental){rentalPlaced=true;model=['speed',rental.name,'Wassersport',rental.length,rental.turn,rental.color];}
+        if(rental)model=['speed',rental.name,'Wassersport',rental.length,rental.turn,rental.color];
         const length=reserved?type[3]:model[3];
         const reach=Math.max(54,length+9);
         const slot={x,edge:y,y:y+sign*(length/2+(reserved?8:5)),a:sign*Math.PI/2,row,i,model,label:(row?'B':'A')+(i+1)};
@@ -345,7 +345,7 @@ const Marinas=(()=>{
         }
         slots.push(slot);
         if(reserved)targets.push(slot);
-        else if(rental||local||sternOnly||i===n-1||i===0||((i*7+row*3)%10)<[5,7,10][difficulty]){
+        else if(rental||!sportsQuay&&(local||sternOnly||i===n-1||i===0||((i*7+row*3)%10)<[5,7,10][difficulty])){
           const vessel={...slot,type:model,slot,speedboat:rental||undefined};
           const pierX=x+gap/2+3,boardingY=y+sign*Math.min(15,length*.36);
           vessel.visitPath=sternOnly&&i%5!==4
@@ -390,7 +390,7 @@ const Marinas=(()=>{
     const lanes=[0,1].map(row=>{
       const y=center+(row?offset:-offset);
       const maxLength=plan?72:sternOnly?55:Math.min(pitch*.9,(south-north-2*offset-6)*.91);
-      const eligible=traffic.filter(v=>!localBoats.includes(v.type)&&v.row===row&&v.type[3]<=maxLength);
+      const eligible=traffic.filter(v=>!v.speedboat&&!localBoats.includes(v.type)&&v.row===row&&v.type[3]<=maxLength);
       return {row,y,eligible,cooldown:1+row*2,cycle:0,moving:null};
     });
     // Only a few owners are active at once; every departing boat needs a boarded owner.
@@ -544,6 +544,14 @@ const Marinas=(()=>{
         }
         for(let j=14;j<h-10;j+=22)box(x-1,y+j,w+2,5,'#203943');
       }
+      if(style==='palma'){
+        const sportsSlots=slots.filter(s=>s.row===1&&s.i<rentals.length);
+        const first=sportsSlots[0],last=sportsSlots.at(-1);
+        const x=(first.x+last.x)/2,y=first.edge+48;
+        box(first.x-pitch/2,y-15,last.x-first.x+pitch,28,'#176c77');
+        c.textAlign='center';c.font='bold 16px system-ui';c.fillStyle='#fff4d5';
+        c.fillText('WASSERSPORT · PALMA',x,y+5);
+      }
       for(const s of slots){
         if(sternOnly&&s.occupant){
           const sign=s.row?-1:1;
@@ -552,6 +560,9 @@ const Marinas=(()=>{
         }
         const y=s.edge+(s.row?17:-17);
         c.textAlign='center';c.font='bold 13px monospace';c.fillStyle='#153341';c.fillText(s.label,s.x,y+4);
+        if(style==='palma'&&s.row===1&&s.i<rentals.length){
+          c.font='bold 10px system-ui';c.fillText(rentals[s.i].name.replace('Wasserski · ','Ski · '),s.x,y+17);
+        }
         if(plan)continue;
         for(let j=0;j<2;j++){
           const x=s.x+(j-.5)*pitch*.47,h=13+(s.i*9+j*11)%16,base=s.row?height-h-4:5;

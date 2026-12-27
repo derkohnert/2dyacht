@@ -903,3 +903,10 @@ body.fullscreen-fallback{overflow:hidden}
   background:#e9aee1;color:#32213b;border:1px solid #fff1fb;
   font:700 clamp(11px,1.8vw,15px) system-ui;cursor:pointer;touch-action:manipulation;
 }
+
+#game-frame #anchor-toggle{pointer-events:auto;background:#123d4be8;color:white;border:1px solid #a4d5c9;border-radius:9px;padding:0 7px;min-height:38px;white-space:nowrap;font-size:13px}
+#game-frame #anchor-toggle[aria-pressed=true]{background:#a55720}
+#game-frame #anchor-toggle:disabled{opacity:.55}
+#game-frame .map-toolbar{flex-wrap:wrap;justify-content:flex-end}
+
+#game-frame #game{touch-action:none}
