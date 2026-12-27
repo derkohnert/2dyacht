@@ -752,7 +752,7 @@
       default: (kind==='win'?[523,659,784,1047]:[660,880]).forEach((n,i)=>voice(n,.41,'sine',.05,n,.105*i));
     }
   }
-  function message(text){const el=$('#toast');el.textContent=text;el.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove('show'),2100);$('#status-message').textContent=text;}
+  function message(text,duration=2100){const el=$('#toast');el.textContent=text;el.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove('show'),duration);$('#status-message').textContent=text;}
   function levelCode(l){return `HT-${['E','G','P'][l.difficulty]}-${String(l.n+1).padStart(2,'0')}`;}
   function difficultyLevelIndex(l,d){
     if(l.mission!==undefined)return missionStart+d*missions.length+l.mission;
@@ -1022,7 +1022,8 @@
     }
     showPilotStick();
   }
-  let pedestrian=null;
+  let pedestrian=null,boardingHintShown=false;
+  try{boardingHintShown=localStorage.getItem('harbor.boardingHint')==='1';}catch{}
   const shoreButton=$('#shore-action');
   function nearestGround(x,y){
     let best={distance:Infinity};
@@ -1109,7 +1110,11 @@
       ship.turboing=false;
       pedestrian={...target,startX:target.x,startY:target.y,a:ship.a,step:0};
       walkingZoom=1;
-      message('Zu Fuß · Pfeiltasten, WASD oder linker Stick · F zum Einsteigen');
+      if(!boardingHintShown){
+        boardingHintShown=true;
+        try{localStorage.setItem('harbor.boardingHint','1');}catch{}
+        message('Du kannst auch andere Boote betreten! Geh am Steg zu einem Boot und drücke F oder „Einsteigen“.',8000);
+      }else message('Zu Fuß · Pfeiltasten, WASD oder linker Stick · F zum Einsteigen');
     }else{
       if(target!==ship){
         const type=marina.type;

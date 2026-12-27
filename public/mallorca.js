@@ -138,18 +138,6 @@ const Mallorca=(()=>{
       c.lineWidth=w;c.strokeStyle=color;c.stroke();
     }
     shape([[-53,-7],[-34,-5],[-34,5],[-53,7]],'#ead3a9','#897254');
-    for(const side of [-1,1]){
-      c.save();c.translate(23,side*60);
-      const glow=c.createRadialGradient(5,0,1,5,0,night?38:20);
-      glow.addColorStop(0,'#ffecbacc');glow.addColorStop(1,'#ffb74c00');
-      c.fillStyle=glow;c.fillRect(-39,-39,88,78);
-      c.strokeStyle='#3e352c';c.lineWidth=2.5;c.beginPath();c.moveTo(-8,0);c.lineTo(7,0);c.stroke();
-      shape([[1,-7],[12,-7],[14,6],[0,6]],'#372f29','#1d1b18');
-      c.fillStyle='#ffdc8c';c.fillRect(3,-5,8,9);
-      c.strokeStyle='#765235';c.lineWidth=1;c.beginPath();c.moveTo(7,-5);c.lineTo(7,4);c.stroke();
-      shape([[-1,-7],[7,-13],[15,-7]],'#514333','#2b2621');
-      c.restore();
-    }
     gateSprites.set(night,canvas);return canvas;
   }
   function drawGates(c,t,overview,light='Mittag'){
@@ -158,6 +146,11 @@ const Mallorca=(()=>{
       c.save();c.translate(x,y);c.rotate(a);
       c.drawImage(sprite,-136,-110,220,220);
       c.restore();
+      for(const side of [-1,1]){
+        const px=x+23*Math.cos(a)-side*60*Math.sin(a);
+        const py=y+23*Math.sin(a)+side*60*Math.cos(a);
+        Daylight.lantern(c,px,py,0,1.35);
+      }
     }
   }
   const towns=[
@@ -450,9 +443,11 @@ const Mallorca=(()=>{
             Daylight.lantern(c,x+offsetX,y+offsetY,strength,.65);
           }
           const g=p.gate;
-          c.save();c.translate(g.x,g.y);c.rotate(g.a);
-          for(const side of [-1,1])Daylight.lamp(c,28,side*60,21,strength);
-          c.restore();
+          for(const side of [-1,1]){
+            const x=g.x+23*Math.cos(g.a)-side*60*Math.sin(g.a);
+            const y=g.y+23*Math.sin(g.a)+side*60*Math.cos(g.a);
+            Daylight.lantern(c,x,y,strength,1.35);
+          }
         }
         // Coastal lights at the capes and headlands of the stylized island.
         const beacons=[[1020,524],[1833,156],[2385,779],[1556,1612],[452,943],[373,863],[2142,1016]];
