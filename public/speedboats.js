@@ -394,6 +394,7 @@ const Speedboats=(()=>{
           course.paint(c,bounds);
           if(leader&&leader.x<route.width){
             Luxury.foam(c,leader,rivalType.length,ship.waveTime??0);
+            Luxury.bowWave(c,leader,rivalType.length,ship.waveTime??0);
             drawBoat(c,leader,rivalType);
             c.fillStyle='#dfffaf';c.font='bold 18px system-ui';c.textAlign='center';c.fillText('VERFOLGTES BOOT',leader.x,leader.y-35);
           }

@@ -271,13 +271,24 @@ const Mallorca=(()=>{
         c.restore();drawReefs(c,true);
         for(const boat of traffic){c.fillStyle='#b8e4de';c.beginPath();c.arc(boat.x,boat.y,15,0,Math.PI*2);c.fill();}
       },
-      draw(c,ship,time,overview){
+      draw(c,ship,time,overview,drawWake){
         chart(c,map,overview,visited);
+        c.save();
+        const water=new Path2D();water.rect(0,0,width,height);
+        for(const island of [coast,dragonera]){
+          island.forEach(([x,y],i)=>i?water.lineTo(x+offsetX,y+offsetY):water.moveTo(x+offsetX,y+offsetY));
+          water.closePath();
+        }
+        c.clip(water,"evenodd");
+        drawWake?.();
         for(const boat of traffic){
           Luxury.foam(c,boat,boat.drawType[3],time);
+          Luxury.bowWave(c,boat,boat.drawType[3],time);
+        }
+        c.restore();
+        for(const boat of traffic){
           c.save();
           Luxury.rock(c,boat,ship,type[3],time);
-          Luxury.bowWave(c,{...boat,v:boat.speed/57},boat.drawType[3],time);
           Marinas.boat(c,boat,boat.drawType);
           c.restore();
         }

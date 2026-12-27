@@ -146,30 +146,104 @@ const Luxury=(()=>{
     }
     c.restore();
   }
-  function bowWave(c,b,length,time){
-    const power=Math.min(1,(b.v||0)/1.4)*(1-.85*(b.lift||0));
-    if(power<.04)return;
-    c.save();
-    c.translate(b.x,b.y);c.rotate(b.a);
-    const k=length/100;
-    c.scale(k,k);
+  const bowStates=new WeakMap();
+  function waveCrest(c,front,inner,tail,outer,opacity,thickness,bend){
+    if(opacity<.004)return;
+    const foam=c.createLinearGradient(front,inner,tail,outer);
+    foam.addColorStop(0,'rgba(239,255,255,0)');
+    foam.addColorStop(.12,'rgba(244,255,255,.92)');
+    foam.addColorStop(.36,'rgba(235,252,255,.65)');
+    foam.addColorStop(.7,'rgba(204,244,249,.24)');
+    foam.addColorStop(1,'rgba(206,248,255,0)');
+    c.beginPath();c.moveTo(front,inner);
+    c.bezierCurveTo(front-9,inner+outer*.23+bend,
+      tail+(front-tail)*.42,outer*.84+bend,tail,outer);
     c.lineCap='round';
-    for(const side of [-1,1]){
-      c.save();c.scale(1,side);
-      for(let j=0;j<4;j++){
-        const phase=(time*1.6+j/4)%1;
-        c.globalAlpha=power*(1-phase)*.67;
-        c.strokeStyle=j%2?'#b4edf5':'#ffffff';
-        c.lineWidth=1.5+3*phase;
-        c.beginPath();c.moveTo(51-phase*6,1);
-        c.quadraticCurveTo(32,14+phase*12,-42-phase*40,24+phase*30+power*14);
-        c.stroke();
+    c.globalAlpha=opacity*.30;
+    c.strokeStyle=foam;c.lineWidth=thickness*2.7;c.stroke();
+    c.globalAlpha=opacity;c.lineWidth=thickness;c.stroke();
+  }
+  function bowWave(c,b,length,time){
+    let state=bowStates.get(b);
+    if(!state||time<state.time){
+      state={x:b.x,y:b.y,sample:time,time,power:0,speed:0,packets:[],next:time,serial:0};
+      bowStates.set(b,state);
+    }
+    const dt=Math.max(0,Math.min(.2,time-state.time));
+    state.time=time;
+    const elapsed=time-state.sample;
+    if(elapsed>=.045){
+      const dx=b.x-state.x,dy=b.y-state.y;
+      // Use forward travel through the water, including traffic without a velocity field.
+      const forward=(dx*Math.cos(b.a)+dy*Math.sin(b.a))/elapsed/57;
+      if(Math.hypot(dx,dy)>1800*elapsed+length){
+        state.speed=state.power=0;state.packets.length=0;
+      }else state.speed=Math.max(0,forward);
+      Object.assign(state,{x:b.x,y:b.y,sample:time});
+    }
+    const speed=state.speed;
+    const lift=1-.86*Math.max(0,Math.min(1,b.lift??0));
+    const demand=(1-Math.exp(-speed/1.9))*lift;
+    const previous=state.power;
+    state.power+=(demand-state.power)*(1-Math.exp(-dt/(demand>state.power?.32:.48)));
+    const power=state.power;
+    const surge=Math.max(0,Math.min(1,(demand-previous)*2));
+    const k=length/100;
+    const packets=state.packets;
+    const lifetime=3.4;
+    while(packets.length&&time-packets[0].time>lifetime)packets.shift();
+    if(power>.075&&speed>.12&&time>=state.next){
+      const phase=++state.serial*2.399963;
+      packets.push({x:b.x,y:b.y,a:b.a,time,power,phase,speed});
+      // Slightly irregular groups of waves, closer together as the boat accelerates.
+      state.next=time+.32/(1+speed*.10)+.075*(1+Math.sin(phase));
+    }
+    c.save();
+    // Released waves stay in world space, travelling outwards after the hull passes.
+    for(const wave of packets){
+      const age=time-wave.time,t=age/lifetime;
+      const fade=Math.min(1,age/.15)*Math.pow(1-t,1.8);
+      c.save();c.translate(wave.x,wave.y);c.rotate(wave.a);c.scale(k,k);
+      for(const side of [-1,1]){
+        c.save();c.scale(1,side);
+        const shift=Math.sin(wave.phase+side*.8);
+        const outward=13+64*t+wave.power*(9+t*14);
+        waveCrest(c,48-35*t,3+24*t,-28-91*t,outward,
+          wave.power*fade*(.37+.10*shift),.8+1.9*t,shift*4);
+        waveCrest(c,38-37*t,6+27*t,-46-85*t,outward+8+shift*3,
+          wave.power*fade*.19,.65+1.4*t,shift*5);
+        c.restore();
       }
-      for(let i=0;i<34;i++){
-        const t=(i*.618+time*1.3)%1;
-        c.globalAlpha=power*(1-t)*.83;
-        c.fillStyle='#edffff';c.beginPath();
-        c.arc(49-86*t,3+Math.sqrt(t)*(18+i%11)+t*(i%6)*3,.45+i%4*.33,0,Math.PI*2);c.fill();
+      c.restore();
+    }
+    // Continuous pressure wave at the bow and shoulders, with a strength that follows speed.
+    if(power>.015){
+      c.save();c.translate(b.x,b.y);c.rotate(b.a);c.scale(k,k);
+      for(const side of [-1,1]){
+        c.save();c.scale(1,side);
+        const phase=time*(2.1+Math.min(5,speed*.3))+side*.85;
+        const pulse=.83+.11*Math.sin(phase)+.06*Math.sin(phase*.47+1.6);
+        const shoulder=12+power*16+surge*5;
+        const reach=45+power*49+Math.min(28,speed*3.1);
+        waveCrest(c,51,1.4,-reach,shoulder+21+power*16,
+          power*pulse*.73,1.15+power*.65+surge*.7,2*Math.sin(phase*.7));
+        waveCrest(c,47,3,-reach*.87,shoulder+8,
+          power*pulse*.44,.65+power*1.1,2.4*Math.cos(phase));
+        waveCrest(c,42,6,-reach*.74,shoulder,
+          power*(.21+surge*.27),2+power*1.9,Math.sin(phase)*2);
+        // Uneven flecks of aerated water peel from the crest and dissipate at the shoulders.
+        for(let i=0;i<18;i++){
+          const offset=i*.61803398875;
+          const t=(offset+time*(.54+Math.min(speed,10)*.065))%1;
+          const variation=Math.sin(i*12.9898+side*7.2);
+          const x=48-(48+reach*.68)*t;
+          const y=2+Math.sqrt(t)*(shoulder+variation*6)+t*t*(10+power*9);
+          c.globalAlpha=power*pulse*Math.sin(Math.PI*t)*(.12+.20*(variation+1)/2);
+          c.fillStyle='#f0ffff';c.beginPath();
+          c.ellipse(x,y,.4+power*(.35+.3*(variation+1)),.42+power*.28,
+            -.36+variation*.3,0,Math.PI*2);c.fill();
+        }
+        c.restore();
       }
       c.restore();
     }
@@ -208,20 +282,34 @@ const Luxury=(()=>{
       }
       Object.assign(wake,{x:boat.x,y:boat.y,time});
     }
-    c.save();c.lineCap='round';c.lineJoin='round';
+    c.save();c.lineCap='butt';c.lineJoin='round';
     for(let i=1;i<points.length;i++){
       const a=points[i-1],b=points[i],age=time-b.time;
       if(b.time-a.time>.24)continue;
-      const fade=Math.pow(Math.max(0,1-age/ageLimit),1.6)*b.power;
+      const fade=Math.pow(Math.max(0,1-age/ageLimit),1.85)*b.power;
       for(const side of [-1,0,1]){
-        const spread=p=>side*(length*.055+(time-p.time)*(4+length*.075)*p.power);
+        const spread=p=>{
+          const elapsed=time-p.time;
+          const ripple=Math.sin(p.time*8.6+side*2.7)*(.6+elapsed*.8)*p.power;
+          return side*(length*.045+elapsed*(6+length*.09)*p.power)+ripple;
+        };
         const ax=a.x-Math.sin(a.angle)*spread(a),ay=a.y+Math.cos(a.angle)*spread(a);
         const bx=b.x-Math.sin(b.angle)*spread(b),by=b.y+Math.cos(b.angle)*spread(b);
-        const width=length*.035+1.5+age*(1.1+length*.015);
-        for(const [opacity,scale] of [[.13,2.4],[.32,1],[.22,.35]]){
-          c.strokeStyle='rgba(246,255,255,'+fade*opacity*(side===0?.8:1)+')';
+        const pulse=.72+.18*Math.sin(b.time*11+side*3)+.10*Math.sin(b.time*3.1);
+        const width=(length*.035+1.5+age*(1.9+length*.022))*(side===0?1.8:1);
+        for(const [opacity,scale] of [[.095,2.7],[.19,1],[.12,.36]]){
+          c.strokeStyle='rgba(246,255,255,'+fade*opacity*pulse+')';
           c.lineWidth=width*scale;c.beginPath();c.moveTo(ax,ay);c.lineTo(bx,by);c.stroke();
         }
+        // Short, broken foam streaks vary in length and gently drift with the widening water.
+        const variation=.5+.5*Math.sin(b.time*37.13+side*4);
+        const start=.12+variation*.48,end=Math.min(1,start+.19+variation*.25);
+        const offset=(variation-.5)*width*.9;
+        const nx=-Math.sin(b.angle)*offset,ny=Math.cos(b.angle)*offset;
+        c.strokeStyle='rgba(248,255,255,'+fade*(.13+.12*variation)+')';
+        c.lineWidth=Math.max(.6,width*.17);
+        c.beginPath();c.moveTo(ax+(bx-ax)*start+nx,ay+(by-ay)*start+ny);
+        c.lineTo(ax+(bx-ax)*end+nx,ay+(by-ay)*end+ny);c.stroke();
       }
     }
     c.restore();

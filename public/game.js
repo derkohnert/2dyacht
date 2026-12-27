@@ -2990,7 +2990,9 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
         MapEdges.outside(ctx,view,marina.width,marina.height,marina.exterior);
       }
       else {ctx.save();ctx.scale(W/viewW,H/viewH);ctx.translate(-left,-top);}
-      drawWake();marina.draw(ctx,ship,time,!zoomMode||islandOverview);
+      // Mallorca redraws the water with its chart, so paint wakes on top of it.
+      if(marina.name!=='Mallorca')drawWake();
+      marina.draw(ctx,ship,time,!zoomMode||islandOverview,drawWake);
       if(useHeading)MapEdges.boundary(ctx,view,marina.width,marina.height);
       ctx.restore();
       drawOverview(view,marina.width,marina.height);
