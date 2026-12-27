@@ -348,7 +348,7 @@ const Speedboats=(()=>{
       leader.a=Math.atan2(slope,1);
       leader.v=speed/57;
     }
-    return {route,type,start,distance,chase:!!leader,timeTrial:!!course&&timeTrial,leader,limit,gap,tick,shorelines:obstacles,shoreBank:course?.bank,
+    return {channelCenter:course?.center,route,type,start,distance,chase:!!leader,timeTrial:!!course&&timeTrial,leader,limit,gap,tick,shorelines:obstacles,shoreBank:course?.bank,
       get penalty(){return penalty;},
       slowLimit:x=>course?.zone(x)?.limit,warning:x=>course?.warning(x),
       overview(c){
@@ -378,7 +378,7 @@ const Speedboats=(()=>{
         if(course)return course.collision(poly);
         return null;
       },
-      draw(c,ship,view,drawWake,victory,drawArmament){
+      draw(c,ship,view,drawWake,victory,drawArmament,sinking=0){
         const scale=960/view.width;
         const angle=view.angle??0,cos=Math.cos(angle),sin=Math.sin(angle);
         const cx=view.x+view.width/2,cy=view.y+view.height/2;
@@ -404,8 +404,12 @@ const Speedboats=(()=>{
           }
         }
         drawWake();
+        c.save();
+        c.translate(ship.x,ship.y);c.rotate(sinking*.42);c.scale(1-sinking*.35,1-sinking*.65);c.translate(-ship.x,-ship.y);
+        c.globalAlpha*=1-sinking;
         drawBoat(c,ship,type,ship.lift??0);
         drawArmament?.();
+        c.restore();
         if(view.heading){c.restore();MapEdges.boundary(c,view,route.width,route.height,24);}
         c.restore();
         const project=(x,y)=>[480+((x-cx)*cos-(y-cy)*sin)*scale,300+((x-cx)*sin+(y-cy)*cos)*scale];
@@ -456,7 +460,6 @@ const Speedboats=(()=>{
       index=routeIndex;selected=typeIndex;
       dialog.querySelector('h2').textContent=routes[index].name;
       const chase=routes[index].chase;
-      if(chase&&boats[selected]?.armed)selected=0;
       const mode=dialog.querySelector('#chase-mode'),ranking=dialog.querySelector('#race-ranking');
       const difficulty=dialog.querySelector('#chase-difficulty');
       difficulty.parentElement.hidden=!chase;
@@ -487,7 +490,6 @@ const Speedboats=(()=>{
       function populate(){
         grid.replaceChildren();
         boats.forEach((type,i)=>{
-          if(chase&&type.armed)return;
           const button=document.createElement('button'),preview=document.createElement('canvas'),detail=document.createElement('small');
           preview.width=120;preview.height=44;
           drawBoat(preview.getContext('2d'),{x:60,y:22,a:0},type);

@@ -364,13 +364,13 @@ body.fullscreen-fallback{overflow:hidden}
 #game-frame #coin-count{color:#ffe097;font:bold 16px/1 monospace}
 .coin-award{animation:coin-reward .65s ease-out}
 @keyframes coin-reward{50%{transform:scale(1.19);filter:brightness(1.35)}}
-#repair-dialog{
+#helm-dialog,#repair-dialog{
   width:min(680px,95vw);max-height:95dvh;padding:18px 22px;
   border:1px solid #b89a56;border-radius:16px;background:#102e3a;color:#fff4dc;
   overflow:auto;overscroll-behavior:contain;touch-action:pan-y;
   box-shadow:0 12px 55px #031820aa;
 }
-#repair-dialog::backdrop{background:#031c28c9;backdrop-filter:blur(4px)}
+#helm-dialog::backdrop,#repair-dialog::backdrop{background:#031c28c9;backdrop-filter:blur(4px)}
 .repair-header,.repair-stats{display:flex;justify-content:space-between;align-items:center;gap:8px}
 .repair-eyebrow{font:700 11px/1.2 system-ui;letter-spacing:1px;color:#ffd483}
 .repair-wallet b{font:bold 17px/1 monospace}
@@ -829,3 +829,13 @@ body.fullscreen-fallback{overflow:hidden}
 #game-frame #fuel-gauge{min-width:105px;color:#dcf7ed}
 #fuel-value{white-space:nowrap}#fuel-fill{background:linear-gradient(90deg,#81ccac,#f3cb76,#e87652)}
 @media(max-width:1100px){#game-frame #fuel-gauge{min-width:0}#game-frame #fuel-meter{display:none}}
+
+#shore-action:not([hidden]){display:block;position:absolute;left:50%;top:12%;transform:translateX(-50%);z-index:24;background:#ffda75;color:#103644;font:bold 15px system-ui;border:2px solid #fff3be;border-radius:22px;padding:9px 18px;white-space:nowrap;box-shadow:0 3px 12px #00253666;touch-action:manipulation;pointer-events:auto}
+#game-frame.walking :is(#port-task,#fire-button,#weapon-button,#right-stick,#aim-stick){visibility:hidden}
+
+#helm-dialog{width:min(460px,94vw);font:15px/1.4 system-ui}
+#helm-dialog h2,#helm-dialog p{margin:6px 0}
+.helm-track{height:32px;margin:18px 4px;position:relative;background:repeating-linear-gradient(90deg,#456470 0 2px,#08222d 2px 5%);border-radius:6px}
+#helm-zone,#helm-needle{position:absolute;inset-block:0;background:#39ba87;border-inline:2px solid #afffcd;box-sizing:border-box}
+#helm-needle{inset-block:-6px;background:white;width:5px;border:none;border-radius:4px;transform:translateX(-50%);box-shadow:0 0 5px #081621}
+#helm-hit{background:#ffda75;color:#103644;flex:1;touch-action:manipulation}

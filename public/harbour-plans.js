@@ -1,11 +1,24 @@
 /* Local coordinates keep the sea on the left. Sampled banks are shared by
    the chart, the promenade and the convex strips used for hull contacts. */
 const HarbourPlans=(()=>{
-  function build(style,walls,length){
-    const soller=style==='soller',island=soller||style==='andratx';
+  // Entrance cliffs, outer coves, quay depths, inner basin and breakwater position.
+  const bays={
+    palma:   [165,268,140,165,1040,1110,1030,970,1850,1080],
+    pollenca:[302,383,237,210,944,805,897,1020,1710,1270],
+    alcudia: [120,176,302,250,1090,930,1100,1080,1870,910],
+    cristo:  [390,271,415,302,815,949,784,860,1780,1180],
+    dor:     [226,405,318,255,867,744,980,935,1880,995],
+    jordi:   [355,213,167,188,960,825,1060,895,1660,1130]
+  };
+  function build(style,walls,length,landmark){
+    const bay=bays[style],soller=style==='soller',island=!!bay||soller||style==='andratx';
+    const [a,b,d,n,e,f,g,s,head,arm]=bay||[];
     const west=style==='west',wide=length>90;
     const quay=wide?115:190;
-    const banks=soller?[
+    const banks=bay?[
+      [[0,a],[159,b],[293,b-85],[420,d],[524,d+24],[610,n],[1550,n],[head-80,n+70],[head,590]],
+      [[0,e],[140,f],[258,f+47],[425,g],[535,g-32],[610,s],[1550,s],[head-60,s-80],[head,590]]
+    ]:soller?[
       [[0,330],[154,431],[225,412],[345,300],[460,340],[555,227],[655,200],[1540,200],[1660,276],[1770,440],[1810,632]],
       [[0,881],[152,751],[246,769],[382,909],[510,952],[685,1080],[966,1100],[1190,1030],[1360,987],[1530,946],[1680,884],[1770,774],[1810,632]]
     ]:island?[
@@ -53,7 +66,10 @@ const HarbourPlans=(()=>{
         walls.push(poly);blocks.push(poly);walks.push([x,y,X,Y]);
       }
     }
-    if(soller){
+    if(bay){
+      mole([[arm,n-12],[arm,n+112],[arm+47,n+145]],10);
+      mole([[510,g+10],[563,780],[645,751]],12);
+    }else if(soller){
       mole([[482,291],[558,440],[752,477]],14);
       mole([[1112,190],[1112,365],[1154,433]],10);
       mole([[1440,970],[1440,886],[1512,857]],9);
@@ -73,7 +89,7 @@ const HarbourPlans=(()=>{
       walks.push([620,600,1750,600]);
     }
     // Each group has level moorings, with gaps for the protective arms.
-    const groups=soller?[[[784,1060,200],[1195,1535,200]],[[712,1012,1021]]]:
+    const groups=bay?[[[682,arm-46,n],[arm+90,1500,n]],[[700,1480,s]]]:soller?[[[784,1060,200],[1195,1535,200]],[[712,1012,1021]]]:
       island?[[[795,975,174],[1128,1408,174]],[[991,1535,969]]]:
       [[[502,1710,quay]],[[502,1710,1200-quay]]];
     if(soller)mole([[684,1090],[684,1030],[1028,1030],[1028,1100]],9);
@@ -86,9 +102,10 @@ const HarbourPlans=(()=>{
       const y=(soller?598:568)+sign*58;
       return [[x,y],[580,y],[318,614+sign*58],[125,592+sign*58],[-110,592+sign*58]];
     }
+    const moleWalks=walks.slice();
     const tram=shores[1].filter(([x])=>x>=1040).map(([x,y])=>[x+38,y+34]);
     function draw(c){
-      let seed=127;
+      let seed=bay?head:127;
       const rand=()=>((seed=seed*16807%2147483647)/2147483647);
       const box=(x,y,w,h,color)=>{c.fillStyle=color;c.fillRect(x,y,w,h);};
       const circle=(x,y,r,color)=>{c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fillStyle=color;c.fill();};
@@ -130,6 +147,48 @@ const HarbourPlans=(()=>{
           }
         }
       }
+      if(island){
+        const edge=bay?n:soller?200:174;
+        const names=['Cafè Mar','Forn','Bodega','Peix fresc','Gelats','Sa Cuina','Mercat','Tapes'];
+        const start=bay?709:800;
+        box(start-8,edge-146,710,123,'#d9c6a5');
+        for(let i=0;i<8;i++){
+          const k=(i+(head||0)/10)%8,ink=['#167674','#ab4636','#32567c','#66823d'][k%4];
+          const x=start+i*88,y=edge-87-(k%3)*3,w=74+(i%3)*4,h=35+9*(k%3);
+          c.save();c.translate(x,y);
+          box(5,-h+6,w,84,'#50382655');
+          box(0,-h,w,h+22,['#fff0c8','#f4bf92','#efddb9','#fffcdf'][k%4]);
+          box(-2,-h-9,w+4,26,'#994b34');box(-2,-h-9,w+4,12,'#dc895a');
+          for(let j=0;j<w;j+=4)box(j,-h-8,1,24,'#ffdea44d');
+          box(9,-h-12,7,10,'#e6c598');box(8,-h-13,9,3,'#83402e');
+          for(let j=8;j<w-6;j+=17){
+            box(j-3,-h+20,14,10,ink);box(j,-h+19,8,11,'#fff7dc');
+            box(j+1,-h+20,6,9,'#496475');box(j+3,-h+20,1,9,'#ffefcc');
+            if(h>32){box(j-1,-h+30,10,3,'#507239');circle(j+2,-h+30,1.8,'#dc4361');}
+          }
+          box(5,5,w-10,15,'#2c5358');
+          for(let j=6;j<w-5;j+=12)box(j,6,2,14,'#ffeac4');
+          box(2,-1,w-4,9,ink);
+          for(let j=2;j<w-5;j+=8)box(j,0,4,8,'#fff4cd');
+          box(9,-2,w-18,11,ink);c.fillStyle='#fffae5';c.textAlign='center';c.font='bold 8px system-ui';c.fillText(names[k],w/2,6);
+          if(k===1||k===3||k===6){
+            // Shopfronts with a produce stand, crates and a potted citrus tree.
+            box(8,28,33,12,'#8e5a36');
+            for(let u=0;u<7;u++)for(let v=0;v<2;v++)circle(12+4*u,32+4*v,2,['#edab38','#b6c353','#ce5840'][u%3]);
+            circle(58,34,10,'#4e473866');circle(56,32,8,'#b56340');circle(56,32,7,'#406340');
+            circle(54,30,5,'#85a545');circle(53,31,1.8,'#ffc056');circle(58,28,1.6,'#ffd055');
+          }else for(const j of [16,54]){
+            for(const side of [-1,1])box(j+side*9-2,33,5,6,'#885031');
+            circle(j,36,6,'#fff6dc');circle(j+4,39,9,'#53372855');
+            for(let l=0;l<8;l++){
+              c.beginPath();c.moveTo(j,36);c.arc(j,36,9,l*Math.PI/4,(l+1)*Math.PI/4);
+              c.fillStyle=l%2?ink:'#fff4d8';c.fill();
+            }
+            circle(j-9,36,2.4,'#653b2a');
+          }
+          c.restore();
+        }
+      }
       if(soller){
         line(shores[1].filter(([x])=>x>1040),86,'#f9df9e');
         line(tram,12,'#837363');line(tram,8,'#ded2ab');line(tram,5,'#847566');
@@ -145,7 +204,7 @@ const HarbourPlans=(()=>{
         line([[630,600],[1810,600]],30,'#626966');
         c.setLineDash([12,10]);line([[650,600],[1810,600]],2,'#f4dda1');c.setLineDash([]);
       }
-      const labels=soller?[[175,380,'Far de sa Creu'],[152,823,'Cap Gros'],[1240,1144,'Platja d’en Repic']]:
+      const labels=bay?[[420,d-76,landmark]]:soller?[[175,380,'Far de sa Creu'],[152,823,'Cap Gros'],[1240,1144,'Platja d’en Repic']]:
         island?[[942,94,'Club de Vela'],[1295,1050,'Moll de pescadors'],[276,922,'La Mola']]:
         [[1020,574,west?'Westhafen Tower':'Wendebecken']];
       for(const [x,y,text] of labels){
@@ -155,9 +214,13 @@ const HarbourPlans=(()=>{
         c.textAlign='center';c.font='bold 19px system-ui';c.lineWidth=5;c.strokeStyle='#23383b';c.strokeText(text,x,y);
         c.fillStyle='#fff4d1';c.fillText(text,x,y);
       }
-      for(const [x,y,X,Y] of walks)if(island){
+      for(const [x,y,X,Y] of moleWalks)if(island){
         circle(X,Y,7,'#233640');circle(X,Y,5,Y<600?'#ff6553':'#58edab');circle(X-1,Y-1,2,'white');
       }
+    }
+    if(island){
+      const y=(bay?n:soller?200:174)-30;
+      for(let x=805;x<1380;x+=140)walks.push([x,y,x+126,y]);
     }
     function animate(c,t){
       if(!soller)return;
