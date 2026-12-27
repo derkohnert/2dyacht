@@ -59,12 +59,14 @@ function panorama(light){
 }
 
 const common=`
-  uniform sampler2D sky;
+  uniform sampler2D sky,sky2;
+  uniform float skyMix;
   uniform float t, sunHeight;
   uniform vec2 offset, bow;
   varying vec3 pos;
   vec3 horizon(vec3 d){
-    return texture2D(sky,vec2(.5+atan(d.z,d.x)/6.283185,.12+asin(clamp(d.y,-1.,1.))*.88)).rgb;
+    vec2 uv=vec2(.5+atan(d.z,d.x)/6.283185,.12+asin(clamp(d.y,-1.,1.))*.88);
+    return mix(texture2D(sky,uv).rgb,texture2D(sky2,uv).rgb,skyMix);
   }
 `;
 const waves=`
@@ -77,7 +79,7 @@ const waves=`
 `;
 const surface=`
   uniform vec3 deep;
-  uniform float speed,beam,drive;
+  uniform float speed,beam,drive,boatLight,lightRange;
   uniform vec2 path[16];
   float hash(vec2 p){return fract(sin(dot(mod(p,256.),vec2(41.3,289.1)))*4375.5);}
   float noise(vec2 p){
@@ -116,8 +118,36 @@ const surface=`
       }
     }
     color=mix(color,vec3(.87,.97,1.),speed*smoothstep(.12,1.,foam*(.18+n+f)));
+    float ahead=x-3.5;
+    float cone=smoothstep(0.,2.,ahead)*(1.-smoothstep(3.,lightRange,ahead))*(1.-smoothstep(.0,1.3,abs(z)/(1.+ahead*.24)));
+    color+=boatLight*cone*vec3(.25,.21,.13);
     gl_FragColor=vec4(mix(color,horizon(normalize(vec3(-v.x,.001,-v.z))),smoothstep(100.,410.,dist)),1.);
   }`;
+
+function makeCrew(){
+  const group=new T.Group(),people=[];
+  const skin=new T.MeshPhongMaterial({color:0xe9b38c}),hair=new T.MeshPhongMaterial({color:0x493122}),
+    clothes=[new T.MeshPhongMaterial({color:0xf0d89d}),new T.MeshPhongMaterial({color:0xd75c4d})],
+    trousers=new T.MeshPhongMaterial({color:0x263e50});
+  function part(parent,geometry,material,x,y,z){const mesh=new T.Mesh(geometry,material);mesh.position.set(x,y,z);parent.add(mesh);return mesh;}
+  for(let i=0;i<2;i++){
+    const person=new T.Group();person.position.set(-1.25,.84,i?-.49:.49);group.add(person);
+    const torso=new T.Group();person.add(torso);
+    part(torso,new T.CylinderGeometry(.17,.19,.52,10),clothes[i],0,.56,0);
+    part(torso,new T.SphereGeometry(.16,12,10),skin,.025,.97,0);
+    part(torso,new T.SphereGeometry(.145,12,8,0,Math.PI*2,0,Math.PI*.48),hair,.025,1.005,0);
+    for(const z of [-.11,.11]){const leg=part(person,new T.CylinderGeometry(.075,.07,.45,8),trousers,.18,.18,z);leg.rotation.z=-.75;}
+    const arms=[];
+    for(const side of [-1,1]){
+      const arm=new T.Group();arm.position.set(0,.76,side*.19);torso.add(arm);
+      const upper=part(arm,new T.CylinderGeometry(.065,.05,.38,8),clothes[i],0,-.17,0);
+      part(arm,new T.SphereGeometry(.066,8,6),skin,0,-.37,0);
+      arms.push(arm);
+    }
+    people.push({torso,arms});
+  }
+  group.visible=false;return {group,people};
+}
 
 export function createSea(){
   const renderer=new T.WebGLRenderer({antialias:true,alpha:false});
@@ -125,7 +155,7 @@ export function createSea(){
   const skies=[],models=new Map();
   const path=Array.from({length:16},()=>new T.Vector2());
   const uniforms={};
-  for(const name of ['t','offset','bow','sky','sunHeight','deep','speed','beam','drive','path'])uniforms[name]={value:null};
+  for(const name of ['t','offset','bow','sky','sunHeight','deep','speed','beam','drive','path','sky2','skyMix','boatLight','lightRange'])uniforms[name]={value:null};
   uniforms.path.value=path;
   const dome=new T.Mesh(new T.SphereGeometry(800,48,32),new T.ShaderMaterial({
     uniforms,side:T.BackSide,depthWrite:false,vertexShader:common+`
@@ -151,8 +181,13 @@ export function createSea(){
   const mist=new T.Points(spray,new T.PointsMaterial({color:0xe9fcff,size:.085,transparent:true,opacity:.68,depthWrite:false}));
   mist.frustumCulled=false;scene.add(mist);
   const trail=[];
+  const lamps=new T.Group();
+  const front=new T.Mesh(new T.SphereGeometry(.075,10,8),new T.MeshBasicMaterial({color:0xffe6a8}));
+  front.position.set(3.75,.65,0);lamps.add(front);
+  for(const z of [-.72,.72]){const rear=new T.Mesh(new T.SphereGeometry(.065,10,8),new T.MeshBasicMaterial({color:0xff3020}));rear.position.set(-4,.52,z);lamps.add(rear);}
+  const crew=makeCrew();
   let previous,model,bank=0,lastTime=0,orbit=0;
-  return (ctx,run,ship,t,view,light,zoom)=>{
+  return (ctx,run,ship,t,view,light,zoom,fade)=>{
     const {type,route}=run,scale=8/type.length;
     const {x,y,a,lift}=ship,cs=Math.cos(a),sn=Math.sin(a);
     const speed=Math.min(1,Math.abs(ship.v)/type.max),drive=ship.v<0?-1:1;
@@ -160,7 +195,7 @@ export function createSea(){
     if(previous!==run){
       if(model)scene.remove(model);
       if(!models.has(type))models.set(type,boat(type));
-      model=models.get(type);scene.add(model);
+      model=models.get(type);scene.add(model);model.add(lamps,crew.group);
       previous=run;
       land.children.forEach(o=>{o.geometry.dispose();o.material.dispose();});land.clear();
       for(const [ix,iy,r] of route.obstacles){
@@ -195,11 +230,14 @@ export function createSea(){
       trail.unshift(stern);trail.length=Math.min(16,trail.length);
     }
     path.forEach((v,i)=>v.copy(i?trail[Math.min(i-1,trail.length-1)]:stern).sub(offset));
-    const deep=new T.Color(palettes[light][6]).convertLinearToSRGB();
-    const settings={t,offset,bow,sky:(skies[light]??=panorama(light)),deep,speed,drive,beam:type.width*scale*.5,sunHeight:[.39,.097,.22][light]};
+    const next=fade?.to??light,mix=fade?.amount??0;
+    const deep=new T.Color(palettes[light][6]).convertLinearToSRGB().lerp(new T.Color(palettes[next][6]).convertLinearToSRGB(),mix);
+    const darkness=T.MathUtils.lerp([0,.26,.65][light],[0,.26,.65][next],mix);
+    const boatLight=T.MathUtils.clamp((darkness-.30)/.18,0,1);lamps.visible=boatLight>.005;
+    const settings={t,offset,bow,sky:(skies[light]??=panorama(light)),sky2:(skies[next]??=panorama(next)),skyMix:mix,deep,speed,drive,boatLight,lightRange:25*type.length/70,beam:type.width*scale*.5,sunHeight:T.MathUtils.lerp([.39,.097,.22][light],[.39,.097,.22][next],mix)};
     for(const name in settings)uniforms[name].value=settings[name];
-    ambient.intensity=[1.94,1.42,.84][light];key.intensity=[2.1,1.85,.76][light];
-    key.color.set([0xfffaf3,0xffc284,0x9dbcff][light]);key.position.set(6,5,-3);
+    ambient.intensity=T.MathUtils.lerp([1.94,1.42,.84][light],[1.94,1.42,.84][next],mix);key.intensity=T.MathUtils.lerp([2.1,1.85,.76][light],[2.1,1.85,.76][next],mix);
+    key.color.set([0xfffaf3,0xffc284,0x9dbcff][light]).lerp(new T.Color([0xfffaf3,0xffc284,0x9dbcff][next]),mix);key.position.set(6,5,-3);
     const wave=(d)=>{
       const u=offset.x+d*cs,v=offset.y+d*sn;
       return .106*Math.sin(.51*u+.28*v-t*1.65)+.064*Math.sin(-.34*u+.83*v-t*1.91)+.035*Math.sin(1.68*u-.46*v+t*2.35);
@@ -207,6 +245,15 @@ export function createSea(){
     bank+=(Math.max(-1,Math.min(1,ship.turn||0))*speed-bank)*dt*5;
     model.rotation.set(.035*Math.sin(t*2)-bank*.18,-a,(wave(3)-wave(-3))/6+speed*.052,'YZX');
     model.position.y=wave(0)*.68+lift*.98+(ship.hop||0);
+    crew.group.visible=speed>.30;
+    for(let i=0;i<crew.people.length;i++){
+      const {torso,arms}=crew.people[i],waveHand=Math.sin(t*.57+i*2.7)>.79;
+      torso.rotation.z=-.14*speed+Math.sin(t*5+i)*(.035+.10*speed)+(ship.waveRoll??0)*.13;
+      torso.rotation.x=Math.sin(t*3.2+i)*.04*speed;
+      arms[0].rotation.z=-1.05;arms[0].rotation.x=-.35;
+      arms[1].rotation.z=waveHand?2.45+.35*Math.sin(t*12):-.85;
+      arms[1].rotation.x=waveHand?.22*Math.sin(t*8):.48;
+    }
     mist.rotation.y=-a;mist.visible=speed>.035;
     for(let i=0;i<drops.length/3;i++){
       const u=(i*.618034+t*(1.65+(i%17)*.055))%1,b=(i*17%113)/113,jitter=(i*31%107)/107;

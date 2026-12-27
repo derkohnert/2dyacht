@@ -121,8 +121,8 @@ const HarbourPlans=(()=>{
         c.beginPath();points.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));
         c.lineWidth=w;c.strokeStyle=color;c.stroke();
       }
-      function roof(x,y,a,w,h){
-        obstacle(x,y,w,h,a);
+      function roof(x,y,a,w,h,hiddenByPromenade=false){
+        if(!hiddenByPromenade)obstacle(x,y,w,h,a);
         c.save();c.translate(x,y);c.rotate(a);
         box(4,6,w,h,'#23343666');box(0,0,w,h,'#fff2d6');
         box(2,2,w-4,h-4,island?'#b4603d':'#435b68');
@@ -139,7 +139,14 @@ const HarbourPlans=(()=>{
       c.save();c.clip();box(0,0,1920,1200,island?'#818849':'#a79c86');
       for(let i=0;i<3200;i++){
         const x=rand()*1920,y=rand()*1200;
-        if(!island||x>655&&rand()<.52)roof(x,y,Math.sin(x*.009)*.5,23+rand()*27,18+rand()*15);
+        if(!island||x>655&&rand()<.52){
+          const w=23+rand()*27,h=18+rand()*15,angle=Math.sin(x*.009)*.5;
+          // The paved shoreline and shop square are painted over the background roofs.
+          const nearShore=shores.some(bank=>bank.some(([sx,sy])=>Math.hypot(sx-(x+w/2),sy-(y+h/2))<90));
+          const edge=bay?n:soller?200:174,start=bay?709:800;
+          const underSquare=island&&x+w>start-8&&x<start+702&&y+h>edge-146&&y<edge-23;
+          roof(x,y,angle,w,h,nearShore||underSquare);
+        }
         else{
           circle(x+4,y+6,17,'#24392566');
           circle(x,y,15,['#425f37','#687b36','#33553c'][i%3]);circle(x-4,y-5,9,'#94a84e77');
@@ -194,7 +201,6 @@ const HarbourPlans=(()=>{
             circle(58,34,10,'#4e473866');circle(56,32,8,'#b56340');circle(56,32,7,'#406340');
             circle(54,30,5,'#85a545');circle(53,31,1.8,'#ffc056');circle(58,28,1.6,'#ffd055');
           }else for(const j of [16,54]){
-            obstacle(x+j-9,y+27,18,18);
             for(const side of [-1,1])box(j+side*9-2,33,5,6,'#885031');
             circle(j,36,6,'#fff6dc');circle(j+4,39,9,'#53372855');
             for(let l=0;l<8;l++){
@@ -241,7 +247,8 @@ const HarbourPlans=(()=>{
     }
     if(island){
       const y=(bay?n:soller?200:174)-30;
-      for(let x=805;x<1380;x+=140)walks.push([x,y,x+126,y]);
+      const start=bay?709:800;
+      for(let x=start+12;x<start+690;x+=140)walks.push([x,y,Math.min(x+126,start+700),y]);
     }
     function lighting(c,t,light){
       for(const [x,y,r] of windowLights){

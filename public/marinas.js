@@ -635,7 +635,7 @@ const Marinas=(()=>{
         }
         if(!Luxury.visible(v.x,v.y,v.type[3]))return;
         c.save();Luxury.rock(c,v,ship,type[3],t);
-        if(v.speedboat)Speedboats.drawBoat(c,v,v.speedboat);else {boat(c,v,v.type);crew(c,v,v.type,t,i);}c.restore();
+        if(v.speedboat)Speedboats.drawBoat(c,v,v.speedboat);else {boat(c,v,v.type);if(v.type[3]<90&&Math.abs(v.speed??0)>20)BoatCrew.draw(c,v,v.type[3],v.type[3]*.35,54,t);else crew(c,v,v.type,t,i);}c.restore();
       });
       const half=berthWidth/2-2;
       c.strokeStyle='#ffed84';c.lineWidth=2;c.setLineDash([9,5]);c.lineDashOffset=-t*16;
@@ -646,7 +646,7 @@ const Marinas=(()=>{
         c.font='bold 14px system-ui';c.fillStyle='#06374ccc';c.fillRect(12,665,117,27);
         c.fillStyle='#afffea';c.fillText('← Mallorca',70,684);
       }
-      if(speedboat)Speedboats.drawBoat(c,ship,speedboat,ship.lift);else {boat(c,ship,type);crew(c,ship,type,t,2);}
+      if(speedboat)Speedboats.drawBoat(c,ship,speedboat,ship.lift);else {boat(c,ship,type);if(type[3]<90&&Math.abs(ship.v)>(type[4]??1)*.7)BoatCrew.draw(c,ship,type[3],type[3]*.35,(3.3*Math.sqrt((type[4]??1)/1.15)),t);else crew(c,ship,type,t,2);}
       for(const burst of bursts)firework(c,burst);
       c.restore();
     }

@@ -490,7 +490,10 @@ const Mallorca=(()=>{
           Speedboats.drawBoat(c,{...ship,x:0,y:0},speedboat,ship.lift??0);
           c.restore();
         }
-        if(this.speedboat)drawFast(c,ship);else Marinas.boat(c,ship,this.type);
+        if(this.speedboat)drawFast(c,ship);else {
+          Marinas.boat(c,ship,this.type);
+          if(this.type[3]<90)BoatCrew.draw(c,ship,this.type[3],this.type[3]*.35,this.topSpeed,time);
+        }
         drawGates(c,time,overview,'Mittag');
         if(burst)Marinas.firework(c,burst);
       }

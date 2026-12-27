@@ -1145,14 +1145,15 @@
         message('Du kannst auch andere Boote betreten! Geh am Steg zu einem Boot und drücke F oder „Einsteigen“.',8000);
       }else message('Zu Fuß · Pfeiltasten, WASD oder linker Stick · F zum Einsteigen');
     }else{
-      if(target!==ship){
-        if(soundOn&&enableAudio()){
-          for(const delay of [0,.28]){
-            voice(880,.48,'sine',.032,870,delay);
-            voice(1760,.25,'sine',.012,1730,delay);
-            voice(2380,.18,'sine',.006,2350,delay);
-          }
+      // Two light strikes confirm boarding, including returning to the same boat.
+      if(soundOn&&!audioPlaybackFailed&&enableAudio())try{
+        for(const delay of [0,.28]){
+          voice(880,.48,'sine',.032,870,delay);
+          voice(1760,.25,'sine',.012,1730,delay);
+          voice(2380,.18,'sine',.006,2350,delay);
         }
+      }catch(error){reportAudioFailure(error);}
+      if(target!==ship){
         const type=marina.type;
         marina.traffic.splice(marina.traffic.indexOf(target),1);
         marina.traffic.push({...ship,type,drawType:type,speedboat:marina.speedboat,originalLength:marina.originalLength,speed:0,saved:ship});
@@ -1200,7 +1201,17 @@
     ctx.fillStyle='#193c55';ctx.fillRect(3,-2,2.5,4);ctx.restore();
   }
   let voyage,energy=Energy.create(),daylightElapsed=0,daylightStart='Mittag';
-  const activeDaylight=()=>Daylight.state(daylightStart,daylightElapsed);
+  let daylightTransition=null,seaDaylightTransition=null;
+  function activeDaylight(){
+    if(!daylightTransition)return Daylight.state(daylightStart,daylightElapsed);
+    const {from,to,started}=daylightTransition,p=Math.min(1,(performance.now()-started)/15000),f=p*p*(3-2*p);
+    if(p>=1){
+      daylightTransition=null;daylightStart=to.name;daylightElapsed=0;
+      if(speedRun?.route.sea&&!seaDaylightTransition)seaLight.selectedIndex=to.name==='Nacht'?2:to.name==='Abend'?1:0;
+      return Daylight.state(daylightStart,0);
+    }
+    return {name:p<.5?from.name:to.name,warm:from.warm+(to.warm-from.warm)*f,dark:from.dark+(to.dark-from.dark)*f,lamps:from.lamps+(to.lamps-from.lamps)*f};
+  }
   function changeChart(gate){
     const inbound=!!marina.gates;
     const model=[...marina.type],fast=marina.speedboat;
@@ -1242,7 +1253,7 @@
   }
   function resetLevel(continueDaylight=false){
     if(!continueDaylight){
-      daylightElapsed=0;
+      daylightElapsed=0;daylightTransition=null;seaDaylightTransition=null;
       const initial=baseHarborLight(level());
       daylightStart=harborChoice?.light??(harborChoice||speedChoice?'Mittag':initial==='night'?'Nacht':initial==='dusk'?'Abend':'Mittag');
     }
@@ -2796,7 +2807,14 @@
     b.unload.forEach((item,i)=>transfer(item,freightShorePosition(dock,waiting[b.dockIndex].length+i),deck.get(item.id),1-unloading));
     b.load.forEach(item=>transfer(item,freightShorePosition(dock,waiting[b.dockIndex].indexOf(item)),future.get(item.id),loading));
   }
-  function drawPerson(x,y,i,panic=false){if(panic?time<(ship.cheerUntil||0):mode==='victory'||anim<landCheerUntil){ctx.strokeStyle='#ffc794';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x-3,y);ctx.lineTo(x-7,y-8+Math.sin(anim*.012+i)*2);ctx.moveTo(x+3,y);ctx.lineTo(x+7,y-8-Math.sin(anim*.012+i)*2);ctx.stroke();}if(panic&&time<(ship.panicUntil||0)){ctx.strokeStyle="#ffe4b9";ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x-3,y+1);ctx.lineTo(x-8,y-5+Math.sin(anim/65+i)*4);ctx.moveTo(x+3,y+1);ctx.lineTo(x+8,y-5-Math.sin(anim/65+i)*4);ctx.stroke();}
+  function drawPerson(x,y,i,panic=false){
+    if(panic&&Math.abs(ship.v)>normalTopSpeed()*.42){
+      const strength=Math.min(1,Math.abs(ship.v)/normalTopSpeed()),sway=Math.sin(anim*.008+i)*strength*2;
+      x+=sway;
+      const wave=Math.sin(anim*.00055+i*2.1)>.8;
+      ctx.save();ctx.strokeStyle='#ffc794';ctx.lineWidth=2;ctx.lineCap='round';ctx.beginPath();
+      ctx.moveTo(x-3,y);ctx.lineTo(x-7,y+3);ctx.moveTo(x+3,y);ctx.lineTo(x+7,y+(wave?-8+Math.sin(anim*.012)*3:3));ctx.stroke();ctx.restore();
+    }if(panic?time<(ship.cheerUntil||0):mode==='victory'||anim<landCheerUntil){ctx.strokeStyle='#ffc794';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x-3,y);ctx.lineTo(x-7,y-8+Math.sin(anim*.012+i)*2);ctx.moveTo(x+3,y);ctx.lineTo(x+7,y-8-Math.sin(anim*.012+i)*2);ctx.stroke();}if(panic&&time<(ship.panicUntil||0)){ctx.strokeStyle="#ffe4b9";ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x-3,y+1);ctx.lineTo(x-8,y-5+Math.sin(anim/65+i)*4);ctx.moveTo(x+3,y+1);ctx.lineTo(x+8,y-5-Math.sin(anim/65+i)*4);ctx.stroke();}
 const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.ellipse(x,y+9,5,2,0,0,Math.PI*2);ctx.fill();ctx.fillStyle=['#f0b37f','#ded48f','#c6d9bb','#d4b8db'][i%4];ctx.beginPath();ctx.arc(x,y+bob,4,0,Math.PI*2);ctx.fill();ctx.fillStyle='#533e3a';ctx.beginPath();ctx.arc(x,y-2+bob,2.2,Math.PI,0);ctx.fill();}
   function drawBuilding(x,y,c,base){if(base&&!base.alive)return;ctx.fillStyle='rgba(25,49,41,.3)';ctx.beginPath();ctx.roundRect(x+3,y+4,54,31,4);ctx.fill();const wall=ctx.createLinearGradient(x,y,x,y+30);wall.addColorStop(0,base?'#efd0ae':c);wall.addColorStop(1,'#b89b72');ctx.fillStyle=wall;ctx.beginPath();ctx.roundRect(x,y,54,30,3);ctx.fill();ctx.strokeStyle=base?'#9c4f4a':'#9b805f';ctx.lineWidth=1;ctx.stroke();ctx.save();ctx.beginPath();ctx.moveTo(x-3,y+1);ctx.lineTo(x+27,y-13);ctx.lineTo(x+58,y+1);ctx.closePath();ctx.clip();ctx.fillStyle=texture('wood')||'#aa7958';ctx.fillRect(x-4,y-14,64,17);ctx.restore();ctx.strokeStyle=base?'#873f3d':'#6b4c39';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(x-3,y+1);ctx.lineTo(x+27,y-13);ctx.lineTo(x+58,y+1);ctx.stroke();ctx.fillStyle='#315b60';ctx.fillRect(x+8,y+10,9,11);ctx.fillStyle='#91b6ae';ctx.fillRect(x+9,y+11,3,8);ctx.fillStyle='#7d6046';ctx.fillRect(x+35,y+10,10,20);ctx.fillStyle='#d2ae76';ctx.beginPath();ctx.arc(x+41,y+19,1,0,Math.PI*2);ctx.fill();if(base){ctx.fillStyle='#d54f49';ctx.fillRect(x+22,y+3,12,5);ctx.fillStyle='#fff0d7';ctx.font='6px DM Mono, monospace';ctx.textAlign='center';ctx.fillText('FEIND',x+28,y+9);ctx.fillStyle='#381f22';ctx.fillRect(x+15,y+34,26,3);ctx.fillStyle='#f0a36f';ctx.fillRect(x+15,y+34,26*(base.hp/2),3);}}
   const patrolShapes=[
@@ -3463,7 +3481,7 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
   function inSeaView(){return speedRun?.route.sea&&seaCamera.selectedIndex>0;}
   seaCamera.onchange=()=>{
     if(inSeaView()&&!seaLoading){
-      seaLoading=import('./sea.bundle.js?v=1').then(module=>{
+      seaLoading=import('./sea.bundle.js?v=3').then(module=>{
         seaRenderer=module.createSea();
       }).catch(error=>{
         console.error(error);seaLoading=null;seaCamera.selectedIndex=0;
@@ -3473,7 +3491,7 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
     updateZoomButton();
     seaCamera.blur();
   };
-  seaLight.onchange=()=>seaLight.blur();
+  seaLight.onchange=()=>{seaDaylightTransition=null;seaLight.blur();};
   const seaScales=[1,1.35,1.75,.7];
   zoomButton.addEventListener('click',()=>{
     if(inSeaView()){
@@ -3621,7 +3639,13 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
       headingView=view;
       Luxury.setView(view);
       if(inSeaView()&&seaRenderer&&mode==='playing'){
-        seaRenderer(ctx,speedRun,ship,anim*.001,seaCamera.selectedIndex,seaLight.selectedIndex,seaScales[seaZoom]);
+        let fade;
+        if(seaDaylightTransition){
+          const p=Math.min(1,(performance.now()-seaDaylightTransition.started)/15000);
+          fade={to:seaDaylightTransition.to,amount:p*p*(3-2*p)};
+          if(p>=1){seaLight.selectedIndex=fade.to;seaDaylightTransition=null;fade=undefined;}
+        }
+        seaRenderer(ctx,speedRun,ship,anim*.001,seaCamera.selectedIndex,seaLight.selectedIndex,seaScales[seaZoom],fade);
       }else speedRun.draw(ctx,ship,view,drawWake,mode==='victory'||mode==='won',drawArmament,mode==='sinking'?Math.min(1,sinkingElapsed/2600):mode==='sunk'?1:0,lightCycle);
       drawOverview(view,speedRun.route.width,speedRun.route.height);
       if(mode==='victory')Marinas.firework(ctx,{x:480,y:235,age:victoryTime/1000});
@@ -3667,6 +3691,8 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
       if(useHeading)MapEdges.boundary(ctx,view,marina.width,marina.height);
       Daylight.shade(ctx,view,lightCycle);
       marina.drawLighting?.(ctx,time,lightCycle,islandOverview||!zoomMode);
+      for(const boat of marina.traffic)Daylight.boat(ctx,boat,boat.drawType?.[3]??boat.type?.[3]??boat.speedboat?.length??45,lightCycle);
+      Daylight.boat(ctx,ship,marina.type[3],lightCycle);
       ctx.restore();
       drawOverview(view,marina.width,marina.height);
       drawTransition();return;
@@ -3715,7 +3741,7 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
     drawCoastLife(ctx,l,light,time,anim);
     drawLandFires(ctx,l,time,anim);
     for(const enemy of enemies)if(enemy.alive||time-enemy.sunkAt<2.6)drawEnemy(enemy);if(!l.freight&&routeStage===0&&!boarding){for(let i=0;i<l.count;i++){const [x,y]=personPosition(l.pickup,i);drawShorePerson(x,y,i);}}
-    drawAim();drawPorts(ship);drawShip();drawPassengers();drawRepairCrew();if(time<(ship.panicUntil||0)&&(passengerCount||freightOnboard().some(item=>item.person))){ctx.save();ctx.font="bold 12px system-ui";ctx.textAlign="center";ctx.fillStyle="#fff2bd";ctx.strokeStyle="#17313a";ctx.lineWidth=3;const cry="Hilfe!";ctx.strokeText(cry,ship.x,ship.y-42);ctx.fillText(cry,ship.x,ship.y-42);ctx.restore();}drawDockGuide();drawRescue();drawCombat();drawWildlife();Daylight.shade(ctx,headingView??{x:0,y:0,width:W,height:H},lightCycle);drawHarborLights(l,l.houses,light,lightCycle.lamps);drawHighlights();if(headingUp){MapEdges.boundary(ctx,headingView,W,H);drawTimers();ctx.restore();}if(mode==='victory')drawVictory();drawTransition();if(!headingUp)drawTimers();
+    drawAim();drawPorts(ship);drawShip();drawPassengers();drawRepairCrew();if(time<(ship.panicUntil||0)&&(passengerCount||freightOnboard().some(item=>item.person))){ctx.save();ctx.font="bold 12px system-ui";ctx.textAlign="center";ctx.fillStyle="#fff2bd";ctx.strokeStyle="#17313a";ctx.lineWidth=3;const cry="Hilfe!";ctx.strokeText(cry,ship.x,ship.y-42);ctx.fillText(cry,ship.x,ship.y-42);ctx.restore();}drawDockGuide();drawRescue();drawCombat();drawWildlife();Daylight.shade(ctx,headingView??{x:0,y:0,width:W,height:H},lightCycle);drawHarborLights(l,l.houses,light,lightCycle.lamps);for(const vessel of traffic)if(!['canoe','swimmer'].includes(vessel.kind))Daylight.boat(ctx,vessel,45,lightCycle);for(const enemy of enemies)if(enemy.alive)Daylight.boat(ctx,enemy,110,lightCycle);Daylight.boat(ctx,ship,length*effectiveShipScale(),lightCycle);drawHighlights();if(headingUp){MapEdges.boundary(ctx,headingView,W,H);drawTimers();ctx.restore();}if(mode==='victory')drawVictory();drawTransition();if(!headingUp)drawTimers();
   }
   let readyAt=0,pendingWeapon=null,victoryTime=0,landCheerUntil=0;
   function armedPort(){if(pedestrian)return false;return !!marina?.speedboat?.armed||!!speedRun?.type.armed||!!marina&&['patrol','assault'].includes(marina.type[0]);}
@@ -4770,6 +4796,13 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
     Marinas.showInertia(restartDialog,marina&&!marina.speedboat?(marina.originalLength??marina.type[3]):0);
     restartDialog.showModal();
   }
+  $('#next-daylight').addEventListener('click',()=>{
+    const from=activeDaylight(),to=Daylight.next(from.name);
+    const started=performance.now();
+    daylightTransition={from,to,started};
+    if(speedRun?.route.sea)seaDaylightTransition={to:to.name==='Nacht'?2:to.name==='Abend'?1:0,started};
+    closeRestart();message(to.name+' beginnt in 15 Sekunden.',3500);
+  });
   function updateWeaponShop(){
     for(const [name,price] of [['cannon',3],['torpedo',5]]){
       const button=$('#buy-'+name);
