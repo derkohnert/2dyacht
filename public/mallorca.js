@@ -46,42 +46,81 @@ const Mallorca=(()=>{
     ['Port de Sóller',1050,540,-117],['Port de Pollença',1620,279,9],
     ['Port d’Alcúdia',1788,438,21],['Porto Cristo',2080,1082,32],
     ['Cala d’Or',1837,1356,40],['Colònia de Sant Jordi',1442,1549,140]
-  ].map(([name,x,y,angle])=>{
+  ].map(([name,x,y,angle],i)=>{
     const a=angle*Math.PI/180,u=Math.cos(a),v=Math.sin(a);
     const point=(d,w)=>[x+d*u-w*v,y+d*v+w*u];
     const [cx,cy]=point(84,0);
-    const [gx,gy]=point(name==='Palma'?137:150,0);
-    const gate={x:gx+offsetX,y:gy+offsetY,a:name==='Port de Pollença'?-.25:a,name};
+    // Each fictional passage has its own coastal site, clear of the docking basin.
+    const [sx,sy,bearing]=[
+      [1149,1139,160],[629,1201,130],[910,623,-125],[1558,254,-90],
+      [1818,598,-55],[2240,931,0],[1922,1255,25],[1296,1456,100]
+    ][i];
+    const direction=bearing*Math.PI/180;
+    const gx=sx+110*Math.cos(direction),gy=sy+110*Math.sin(direction);
+    const gate={x:gx+offsetX,y:gy+offsetY,a:direction,name};
     return {gate,name,x:cx,y:cy,point,quay:[point(-10,-7),point(42,-7),point(42,7),point(-10,7)]};
   });
   const gates=ports.map(p=>p.gate);
+  const gatePiers=gates.flatMap(({x,y,a})=>[-1,1].map(side=>
+    [[-110,49],[-24,47],[20,47],[20,78],[-110,78]].map(([d,w])=>
+      [x+d*Math.cos(a)-side*w*Math.sin(a),y+d*Math.sin(a)+side*w*Math.cos(a)])));
   function crossing(from,to){
     return gates.find(({x,y,a})=>{
       const u=Math.cos(a),v=Math.sin(a);
       const before=(from.x-x)*u+(from.y-y)*v,after=(to.x-x)*u+(to.y-y)*v;
       if(before<=0||after>0)return false;
       const t=before/(before-after);
-      return Math.abs((from.y-y+t*(to.y-from.y))*u-(from.x-x+t*(to.x-from.x))*v)<39;
+      return Math.abs((from.y-y+t*(to.y-from.y))*u-(from.x-x+t*(to.x-from.x))*v)<47;
     });
   }
-  function drawGates(c,t,overview){
+  function drawGates(c,t,overview,light='Mittag'){
+    const night=light==='Nacht'||light==='Abend';
     for(const {x,y,a} of gates){
       c.save();c.translate(x,y);c.rotate(a);
-      c.strokeStyle='#99fff5';c.lineWidth=overview?5:2;c.setLineDash([5,5]);
-      c.beginPath();c.moveTo(0,-39);c.lineTo(0,39);c.stroke();c.setLineDash([]);
+      // Limestone causeways tie both abutments into the coast.
       for(const side of [-1,1]){
-        c.shadowBlur=14;c.shadowColor=c.fillStyle=side>0?'#ff6656':'#47ffb4';
-        c.beginPath();c.arc(0,side*39,overview?10:7,0,7);c.fill();
-        c.strokeStyle='#123949';c.lineWidth=3;c.stroke();
-        c.fillStyle='#fff';c.beginPath();c.arc(-1,side*39-1,3,0,7);c.fill();
+        c.save();c.scale(1,side);
+        const rock=[[-126,18],[-94,36],[-69,58],[-24,55],[12,53],[22,68],[5,89],[-37,99],[-92,76],[-135,56]];
+        path(c,rock);c.lineWidth=13;c.strokeStyle='#76e2cf70';c.stroke();
+        c.lineWidth=5;c.strokeStyle='#695b49';c.stroke();c.fillStyle='#b9a17c';c.fill();
+        for(let i=0;i<19;i++){
+          const px=-120+i*6,py=50+17*Math.sin(i*.27);
+          c.fillStyle=['#a38b69','#d2ba92','#8b795e'][i%3];
+          c.beginPath();c.ellipse(px,py,8,5,.3*Math.sin(i),0,7);c.fill();
+        }
+        // Squared abutment, masonry courses and coping.
+        c.fillStyle='#594d3d';c.fillRect(-21,45,46,34);
+        c.fillStyle='#d2bd98';c.fillRect(-24,43,44,32);
+        for(let i=0;i<4;i++){
+          c.strokeStyle='#927d60';c.lineWidth=1.5;
+          c.beginPath();c.moveTo(-24,45+i*8);c.lineTo(20,45+i*8);c.stroke();
+          for(let j=0;j<4;j++)c.strokeRect(-24+j*12+(i%2)*4,45+i*8,12,8);
+        }
+        c.fillStyle='#f0dbad';c.fillRect(-27,42,49,5);
+        // Lanterns sit on iron brackets facing the water.
+        const g=c.createRadialGradient(27,58,2,27,58,night?42:25);
+        g.addColorStop(0,'#fff0aecc');g.addColorStop(1,'#ffb74c00');
+        c.fillStyle=g;c.fillRect(-18,13,90,90);
+        c.strokeStyle='#362e27';c.lineWidth=3;c.beginPath();c.moveTo(17,58);c.lineTo(31,58);c.stroke();
+        c.fillStyle='#49382c';c.fillRect(23,51,13,15);c.fillStyle='#ffdc89';c.fillRect(25,53,9,10);
+        c.strokeStyle='#634728';c.lineWidth=1.5;c.strokeRect(25,53,9,10);
+        c.beginPath();c.moveTo(21,51);c.lineTo(29.5,46);c.lineTo(38,51);c.closePath();c.fillStyle='#342e29';c.fill();
+        c.restore();
       }
-      c.shadowBlur=0;c.lineJoin='round';
-      for(let i=0;i<2;i++){
-        const dx=9+i*12-3*Math.sin(t*3);
-        c.beginPath();c.moveTo(dx+9,-11);c.lineTo(dx,0);c.lineTo(dx+9,11);
-        c.strokeStyle='#063749';c.lineWidth=8;c.stroke();c.strokeStyle='#a5fff4';c.lineWidth=4;c.stroke();
+      // A projected stone arch spans the navigable opening. Individual
+      // wedge-shaped voussoirs follow the curve, with a central keystone.
+      c.save();c.translate(8,0);c.scale(1,.98);
+      const inner=49,outer=65;
+      for(let i=0;i<15;i++){
+        const angle=Math.PI*i/15-Math.PI/2,end=angle+Math.PI/15-.022;
+        const p=(r,b)=>[-r*Math.cos(b)*.72,r*Math.sin(b)];
+        const block=[p(inner,angle),p(outer,angle),p(outer,end),p(inner,end)];
+        path(c,block);c.fillStyle=i===7?'#f4dfb6':['#d8c29b','#c4ab82','#e3cda5'][i%3];c.fill();
+        c.strokeStyle='#78664e';c.lineWidth=1.3;c.stroke();
       }
       c.restore();
+      c.restore();
+      label(c,'Detailhafen',x+Math.cos(a)*38,y+Math.sin(a)*38-18,overview?21:13,'#fff0c4');
     }
   }
   const towns=[
@@ -299,7 +338,7 @@ const Mallorca=(()=>{
       hull(){return this.type===type?outline:Marinas.hullFor(this.type);},
       collision(player,contact){
         const [x,y]=player[0];
-        for(const pier of piers){const hit=contact(player,pier);if(hit)return hit;}
+        for(const pier of [...piers,...gatePiers]){const hit=contact(player,pier);if(hit)return hit;}
         for(const reef of reefWalls){
           if(Math.abs(x-reef[0][0])>100||Math.abs(y-reef[0][1])>100)continue;
           const hit=contact(player,reef);if(hit)return hit;
@@ -354,7 +393,6 @@ const Mallorca=(()=>{
       },
       draw(c,ship,time,overview,drawWake){
         chart(c,map,overview,visited);
-        drawGates(c,time,overview);
         c.save();c.fillStyle='#be9364';c.strokeStyle='#694831';c.lineWidth=1.5;
         for(const pier of piers){path(c,pier);c.fill();c.stroke();}
         c.restore();
@@ -385,6 +423,7 @@ const Mallorca=(()=>{
           c.restore();
         }
         if(this.speedboat)drawFast(c,ship);else Marinas.boat(c,ship,this.type);
+        drawGates(c,time,overview,light);
         if(burst)Marinas.firework(c,burst);
       }
     };
@@ -659,7 +698,7 @@ const Mallorca=(()=>{
     const preview=()=>{
       const c=dialog.querySelector(':scope > canvas').getContext('2d');
       c.setTransform(960/width,0,0,600/height,0,0);c.fillStyle='#176e84';c.fillRect(0,0,width,height);
-      if(practice===null){chart(c,terrain(select.value),true);drawGates(c,0,true);}
+      if(practice===null){chart(c,terrain(select.value),true);drawGates(c,0,true,select.value);}
       else {const map=practiceMaps[practice];c.setTransform(960/(map.width??practiceWidth),0,0,600/(map.height??practiceHeight),0,0);practiceChart(c,practice,select.value,false);practiceFlag(c,map,0,true);}
     };
     function updateShop(result,chosen){
