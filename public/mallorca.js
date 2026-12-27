@@ -310,8 +310,8 @@ const Mallorca=(()=>{
   const practiceMaps=[
     {name:'Freie See',detail:'Viel freies Wasser · 2 kleine Inseln',obstacles:[[790,320,120,95],[2650,1690,125,85]]},
     {name:'Ruhige Lagune',detail:'Geschützte Bucht · weite Fahrflächen',obstacles:[[1600,-30,1430,260],[2720,510,260,170],[470,1630,180,145]]},
-    {name:'Inselbogen',detail:'Drei übersichtliche Inseln zum Umfahren',obstacles:[[850,610,175,145],[1660,1000,220,155],[2390,1420,170,135]]},
-    {name:'Weite Flussmündung',detail:'Breite Wasserstraße · sanfte Ufer',obstacles:[[800,-80,1040,360],[2630,40,870,285],[1650,2050,1510,300],[2600,1370,110,80]]}
+    {name:'Inselbogen',detail:'Vierfache Fläche · Deutschlandboje',width:6400,height:4000,flag:true,obstacles:[[1700,1220,175,145],[2650,1700,220,155],[4780,2840,170,135]]},
+    {name:'Weite Flussmündung',detail:'Vierfache Fläche · Deutschlandboje',width:6400,height:4000,flag:true,obstacles:[[1600,-80,2080,360],[5260,40,1740,285],[3300,4050,3020,300],[5200,2740,110,80]]}
   ];
   const practiceWidth=3200,practiceHeight=2000;
   // Irregular, deterministic shorelines shared by the artwork, collision strips and surf audio.
@@ -326,7 +326,8 @@ const Mallorca=(()=>{
     return {x,y,rx,ry,phase,points};
   }));
   function practiceChart(c,index,light,overview=false){
-    const [water,shade,glow]=lights[light],w=practiceWidth,h=practiceHeight;
+    const map=practiceMaps[index];
+    const [water,shade,glow]=lights[light],w=map.width??practiceWidth,h=map.height??practiceHeight;
     c.fillStyle='#26727b';c.fillRect(0,0,w,h);
     c.fillStyle=water;c.fillRect(0,0,w,h);
     let seed=1271+index*877;
@@ -440,8 +441,31 @@ const Mallorca=(()=>{
     c.fillStyle=shade;c.fillRect(0,0,w,h);
   }
   function practiceLayer(index,light){
+    const map=practiceMaps[index],w=map.width??practiceWidth,h=map.height??practiceHeight;
+    // Keep the expanded maps' cached terrain at the same pixel budget.
     const layer=document.createElement('canvas');layer.width=practiceWidth;layer.height=practiceHeight;
-    practiceChart(layer.getContext('2d'),index,light);return layer;
+    const c=layer.getContext('2d');c.scale(layer.width/w,layer.height/h);
+    practiceChart(c,index,light);return layer;
+  }
+  function practiceFlag(c,map,time=0,overview=false){
+    if(!map.flag)return;
+    const x=map.width/2,y=map.height/2,k=overview?2.8:1;
+    c.save();c.translate(x,y);c.scale(k,k);
+    if(!overview){
+      c.strokeStyle='#c9fff0a0';c.lineWidth=1.5;
+      c.beginPath();c.ellipse(0,0,17+2*Math.sin(time*2),12+Math.sin(time*2),0,0,Math.PI*2);c.stroke();
+    }
+    c.fillStyle='#622e29';c.beginPath();c.ellipse(1,3,11,8,0,0,Math.PI*2);c.fill();
+    c.fillStyle='#e65d42';c.beginPath();c.ellipse(0,0,10,7,0,0,Math.PI*2);c.fill();
+    c.fillStyle='#f9e6d0';c.fillRect(-8,-2,16,3);
+    c.strokeStyle='#e7e7db';c.lineWidth=2;c.beginPath();c.moveTo(0,0);c.lineTo(0,-29);c.stroke();
+    const wave=overview?0:Math.sin(time*3)*2;
+    ['#171717','#d82d35','#ffce42'].forEach((color,i)=>{
+      const y=-29+i*6;
+      c.fillStyle=color;c.beginPath();c.moveTo(1,y);c.quadraticCurveTo(13,y-2,25,y+wave);
+      c.lineTo(25,y+6+wave);c.quadraticCurveTo(13,y+4,1,y+6);c.closePath();c.fill();
+    });
+    c.restore();
   }
   function practiceSurf(c,index,time){
     c.save();c.lineCap='round';
@@ -466,6 +490,7 @@ const Mallorca=(()=>{
   }
   function createPractice({practice,light,model=Marinas.fleet[0],size=1,speedboat}){
     const map=practiceMaps[practice],length=speedboat?.length??model[3];
+    const w=map.width??practiceWidth,h=map.height??practiceHeight;
     const type=speedboat?['speed',speedboat.name,speedboat.category,length,speedboat.turn,speedboat.color]:[...model];
     type[3]*=size;
     const outline=(speedboat?Speedboats.hull(speedboat):Marinas.hullFor(model)).map(([x,y])=>[x*size,y*size]);
@@ -475,15 +500,19 @@ const Mallorca=(()=>{
       return {x,y,X,Y,poly:[[x+u,y+v],[X+u,Y+v],[X-u,Y-v],[x-u,y-v]]};
     }));
     const terrain=practiceLayer(practice,light);
-    const water=new Path2D();water.rect(0,0,practiceWidth,practiceHeight);
+    const water=new Path2D();water.rect(0,0,w,h);
     for(const points of shorelines){points.forEach(([x,y],i)=>i?water.lineTo(x,y):water.moveTo(x,y));water.closePath();}
     const topSpeed=3.3*Math.sqrt(type[4]/1.15);
     return {
       name:map.name,practice:true,light,type,speedboat,originalLength:length,topSpeed,turboSpeed:topSpeed*4.8/3.3,
-      width:practiceWidth,height:practiceHeight,zoom:practiceWidth/1200,start:{x:380,y:1000},
+      width:w,height:h,zoom:w/1200,start:{x:380,y:h/2},
       traffic:[],shorelines,guests:0,exterior:{water:'#26727b'},hull:()=>outline,
       collision(player,contact){
         const [px,py]=player[0],margin=type[3]+12;
+        if(map.flag&&Math.hypot(px-w/2,py-h/2)<margin+12){
+          const buoy=Array.from({length:12},(_,i)=>[w/2+10*Math.cos(i*Math.PI/6),h/2+10*Math.sin(i*Math.PI/6)]);
+          const hit=contact(player,buoy);if(hit)return hit;
+        }
         for(const wall of walls){
           if(Math.min(wall.x,wall.X)>px+margin||Math.max(wall.x,wall.X)<px-margin||
              Math.min(wall.y,wall.Y)>py+margin||Math.max(wall.y,wall.Y)<py-margin)continue;
@@ -493,10 +522,11 @@ const Mallorca=(()=>{
       tick(){},inspectBoat(){return null;},
       confirm(){return 'Freie Übungsfahrt · Du kannst jederzeit weiterfahren.';},
       get task(){return 'Freie Übungsfahrt · Boot ausprobieren';},
-      overview(c){practiceChart(c,practice,light,true);},
+      overview(c){practiceChart(c,practice,light,true);practiceFlag(c,map,0,true);},
       draw(c,ship,time,overview,drawWake){
-        c.drawImage(terrain,0,0);
+        c.drawImage(terrain,0,0,w,h);
         c.save();c.clip(water,'evenodd');practiceSurf(c,practice,time);drawWake?.();c.restore();
+        practiceFlag(c,map,time,overview);
         if(speedboat){
           c.save();c.translate(ship.x,ship.y);c.scale(size,size);
           Speedboats.drawBoat(c,{...ship,x:0,y:0},speedboat,ship.lift??0);c.restore();
@@ -548,7 +578,7 @@ const Mallorca=(()=>{
       const c=dialog.querySelector(':scope > canvas').getContext('2d');
       c.setTransform(960/width,0,0,600/height,0,0);c.fillStyle='#176e84';c.fillRect(0,0,width,height);
       if(practice===null)chart(c,terrain(select.value),true);
-      else {c.setTransform(960/practiceWidth,0,0,600/practiceHeight,0,0);practiceChart(c,practice,select.value,false);}
+      else {const map=practiceMaps[practice];c.setTransform(960/(map.width??practiceWidth),0,0,600/(map.height??practiceHeight),0,0);practiceChart(c,practice,select.value,false);practiceFlag(c,map,0,true);}
     };
     function updateShop(result,chosen){
       if(result){
