@@ -1,5 +1,6 @@
 // North up. The bays and harbour entrances are widened for the game's hull scale.
 const Mallorca=(()=>{
+  const simpleWaterWidth=1600;
   const width=4800,height=3000,offsetX=960,offsetY=600;
   const islandWidth=2880,islandHeight=1800;
   // Sparse rocks sit in open water, well away from every harbour approach.
@@ -172,16 +173,25 @@ const Mallorca=(()=>{
     c.beginPath();points.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));
     if(closed)c.closePath();
   }
-  let labelCull=false;
+  let labelCull=false,labelShip;
   function label(c,text,x,y,size,color='#fff',align='center',worldX=x,worldY=y){
     if(labelCull&&!Luxury.visible(worldX+offsetX,worldY+offsetY,130))return;
     const transform=c.getTransform(),scale=Math.hypot(transform.a,transform.b)/(c.canvas.width/960);
     size/=Math.max(1,scale);
     c.font='bold '+size+'px system-ui';c.textAlign=align;c.textBaseline='middle';
     c.lineJoin='round';c.lineWidth=size*.28;c.strokeStyle='#092f40ed';
+    if(labelShip){
+      const dx=worldX+offsetX-labelShip.x,dy=worldY+offsetY-labelShip.y;
+      const limit=labelShip.radius+size*.7;
+      if(Math.abs(dy)<limit&&Math.abs(dx)<limit+c.measureText(text).width*(align==='center'?.5:1)){
+        y+=(dy<0?-limit:limit)-dy;
+      }
+    }
     c.strokeText(text,x,y);c.fillStyle=color;c.fillText(text,x,y);
   }
+  let daytimeTerrain;
   function terrain(light){
+    if(light==='Mittag'&&daytimeTerrain)return daytimeTerrain;
     const map=document.createElement('canvas');map.width=islandWidth;map.height=islandHeight;
     const c=map.getContext('2d'),[,shade,glow]=lights[light];
     map.light=light;
@@ -203,9 +213,11 @@ const Mallorca=(()=>{
       c.fillRect(0,0,20+rand()*55,14+rand()*30);c.restore();
     }
     // Tramuntana ridge and the smaller eastern hills.
+    const hills=[];
     for(let i=0;i<640;i++){
       const x=400+rand()*1850,y=x<1720?1260-x*.59+rand()*165:3100-x*1.05+rand()*128;
       const r=20+rand()*58,g=c.createRadialGradient(x-12,y-12,2,x,y,r);
+      hills.push([x+offsetX,y+offsetY,r]);
       g.addColorStop(0,'#c7be98');g.addColorStop(.52,'#648454');g.addColorStop(1,'#33574300');
       c.fillStyle=g;c.fillRect(x-r,y-r,2*r,2*r);
     }
@@ -239,11 +251,12 @@ const Mallorca=(()=>{
       for(const [x,y] of windows)c.fillRect(x,y,3,2);
       for(const {point} of ports)for(const d of [0,20,40])c.fillRect(...point(d,0),5,5);
     }
-    map.windows=windows;map.buildings=buildings;
+    map.windows=windows;map.buildings=buildings;map.hills=hills;
+    if(light==='Mittag')daytimeTerrain=map;
     return map;
   }
 
-  function chart(c,map,overview,visited,quality=0){
+  function chart(c,map,overview,visited,quality=0,deferLabels=false){
     const [water,shade]=lights[map.light];
     if(!map.waterColor){
       const pixel=document.createElement('canvas');pixel.width=pixel.height=1;
@@ -262,10 +275,13 @@ const Mallorca=(()=>{
       compact.getContext('2d').drawImage(map,0,0,compact.width,compact.height);
     }
     c.drawImage(quality>=2?map.compact:map,offsetX,offsetY,islandWidth,islandHeight);
+    if(!deferLabels)drawLabels(c,overview,visited,quality);
+    drawReefs(c,overview);
+  }
+  function drawLabels(c,overview,visited,quality){
     labelCull=!!visited;
     c.save();c.translate(offsetX,offsetY);chartLabels(c,overview,visited,quality);c.restore();
     labelCull=false;
-    drawReefs(c,overview);
   }
   function chartLabels(c,overview,visited,quality=0){
     const size=overview?34:17;
@@ -454,15 +470,15 @@ const Mallorca=(()=>{
       for(const pier of piers){if(!Luxury.visible(pier[0][0],pier[0][1],180))continue;path(c,pier);c.fill();c.stroke();}
       c.restore();
     }
-    function paintChart(c,overview,view,quality){
+    function paintChart(c,overview,view,quality,deferLabels){
       if(quality<2||!view||view.angle||view.x!==0||view.y!==0||view.width!==width||view.height!==height){
-        chart(c,map,overview,visited,quality);paintPiers(c);return;
+        chart(c,map,overview,visited,quality,deferLabels);paintPiers(c);return;
       }
-      const key=visited.size+':'+overview;
+      const key=visited.size+':'+overview+':'+deferLabels;
       if(fullChart?.key!==key){
         const layer=document.createElement('canvas');layer.width=960;layer.height=600;
         const paint=layer.getContext('2d');paint.scale(layer.width/width,layer.height/height);
-        chart(paint,map,overview,visited,quality);paintPiers(paint);
+        chart(paint,map,overview,visited,quality,deferLabels);paintPiers(paint);
         fullChart={key,layer};
       }
       c.drawImage(fullChart.layer,0,0,width,height);
@@ -488,7 +504,7 @@ const Mallorca=(()=>{
     let activeType=type;
     const find=s=>ports.find(p=>distance(s,p)<=Math.max(34,activeType[3]*.56));
     return {
-      name:'Mallorca',endless:true,guestPaths,waveAt:(x,y)=>difficulty===2?Math.min(1,.34+waveAt(x,y)*1.25):waveAt(x,y),wavePhase,visited,gates,traffic,shorelines:[...([coast,dragonera].map(points=>points.map(([x,y])=>[x+offsetX,y+offsetY]))),...reefWalls],originalLength:length,light,topSpeed,turboSpeed:topSpeed*4.8/3.3,type,speedboat,width,height,zoom:5,start:{x:948+offsetX,y:1160+offsetY},guests:0,
+      name:'Mallorca',endless:true,guestPaths,simpleWaterWidth,hills:map.hills,waveAt:(x,y)=>difficulty===2?Math.min(1,.34+waveAt(x,y)*1.25):waveAt(x,y),wavePhase,visited,gates,traffic,shorelines:[...([coast,dragonera].map(points=>points.map(([x,y])=>[x+offsetX,y+offsetY]))),...reefWalls],originalLength:length,light,topSpeed,turboSpeed:topSpeed*4.8/3.3,type,speedboat,width,height,zoom:5,start:{x:948+offsetX,y:1160+offsetY},guests:0,
       exterior:{water:'#26727b'},
       ground,zoomGround:[...ports.map(p=>world(p.quay)),...piers],walkingObstacles,
       walkingObstaclesAt:(x,y)=>buildingCells.get(Math.floor(x/cellSize)+','+Math.floor(y/cellSize))??[],
@@ -603,21 +619,29 @@ const Mallorca=(()=>{
           if(Luxury.visible(X,Y,200))Daylight.lighthouse(c,X,Y,.8,time,light,i*1.7,quality);
         }
       },
-      draw(c,ship,time,overview,drawWake,view,quality=0){
-        paintChart(c,overview,view,quality);
+      draw(c,ship,time,overview,drawWake,view,quality=0,opacity=1,drawModels){
+        const distant=view.width>=simpleWaterWidth;
+        paintChart(c,overview,view,quality,!!drawModels);
         c.save();
         c.clip(waterPath,'evenodd');
-        if(!quality)Luxury.waterMotion(c,{x:ship.x-600,y:ship.y-450,width:1200,height:900},time);
-        drawSwells(c,time,ship,difficulty===2,quality);
-        drawWake?.();
-        for(const boat of traffic){
+        if(!distant&&!quality)Luxury.waterMotion(c,{x:ship.x-600,y:ship.y-450,width:1200,height:900},time);
+        if(!distant)drawSwells(c,time,ship,difficulty===2,quality);
+        drawWake?.(distant);
+        if(!distant)for(const boat of traffic){
           if(!boat.route||!Luxury.visible(boat.x,boat.y,boat.drawType[3]+120))continue;
           Luxury.updatePitch(boat,boat.type[3],boat.speed/57,time,waveAt(boat.x,boat.y),wavePhase(boat.x,boat.y,time));
           if(quality<3)Luxury.foam(c,boat,boat.drawType[3],time,true);
           if(quality<2)Luxury.bowWave(c,boat,boat.drawType[3],time);
         }
         c.restore();
-        for(const boat of traffic){
+        const spatial=drawModels?.();
+        if(drawModels){
+          // Keep the text above rooftops without painting labels over the helm.
+          labelShip={x:ship.x,y:ship.y,radius:this.type[3]*.58};
+          drawLabels(c,overview,visited,quality);
+          labelShip=null;
+        }
+        if(!spatial)for(const boat of traffic){
           if(!Luxury.visible(boat.x,boat.y,boat.drawType[3]))continue;
           c.save();
           Luxury.rock(c,boat,ship,this.type[3],time);
@@ -633,11 +657,17 @@ const Mallorca=(()=>{
           Speedboats.drawBoat(c,{...ship,x:0,y:0,crewOwner:ship},speedboat,ship.lift??0);
           c.restore();
         }
+        if(spatial){
+          if(burst)Marinas.firework(c,burst);
+          return;
+        }
+        c.save();c.globalAlpha*=opacity;
         if(this.speedboat){drawFast(c,ship);BoatCrew.leisure(c,ship,this.type[3],this.type[3]*.35,this.speedboat.max,time,traffic,false);}else {
           Marinas.boat(c,ship,this.type);
           BoatCrew.leisure(c,ship,this.type[3],this.type[3]*.26,this.topSpeed,time,traffic,this.originalLength>=70);
           if(this.type[3]<90)BoatCrew.draw(c,ship,this.type[3],this.type[3]*.35,this.topSpeed,time);
         }
+        c.restore();
         drawGates(c,time,overview,'Mittag',quality);
         if(burst)Marinas.firework(c,burst);
       }

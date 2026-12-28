@@ -491,7 +491,7 @@ const Speedboats=(()=>{
         const timeTrial=chase&&mode.value==='time';
         ranking.hidden=!timeTrial;
         dialog.querySelector('#speed-description').textContent=routes[index].sea?
-          'Ziehe zum Drehen der Kamera. Fahre zum gelben Ziel. Gesperrte Boote kannst du in der Hafenauswahl oder auf Mallorca freischalten.':timeTrial?
+          'Ziehe zum Drehen der Kamera. Bei „3D · Crew 1:1“ stehen zwei Personen mit 1,80 m und 1,68 m Körpergröße am Steuerstand.':timeTrial?
           'Fahre diese Schlucht ohne Gegner auf Bestzeit. Je schneller, desto mehr Goldmünzen. Zu hohes Tempo in Langsamfahrstellen kostet Strafzeit.':chase?
           'Hole das grüne Computerboot ein. Die Schlucht wird enger. Am Ziel muss der Abstand im grünen Bereich liegen.':
           'Wähle dein Boot. Nach dem Start folgt die vergrößerte Karte deinem Boot. Der gelbe Pfeil zeigt Richtung Ziel.';
@@ -510,6 +510,10 @@ const Speedboats=(()=>{
       previewMap();
       let state={boats:[]};
       const start=dialog.querySelector('#speed-start');
+      const shop=dialog.querySelector('.premium-shop');
+      shop.hidden=!routes[index].sea;
+      shop.open=false;
+      shop.querySelector('.premium-status').textContent='';
       const locked=type=>!!type.purchase&&!Marinas.unlocked(type.purchase,state);
       function populate(){
         start.disabled=locked(boats[selected]);
@@ -519,15 +523,25 @@ const Speedboats=(()=>{
           if(routes[index].sea?type.armed:type.yacht)return;
           grid.append(Marinas.catalogCard(type,i===selected,locked(type),()=>{selected=i;populate();}));
         });
+        if(routes[index].sea)Marinas.renderShop(dialog,state,(result,model)=>{
+          if(!dialog.open||start.onclick!==session)return;
+          if(result){
+            state=result;
+            const purchased=boats.findIndex(b=>b.yacht===model[0]);
+            if(purchased>=0)selected=purchased;
+          }
+          populate();
+        },boats.filter(b=>b.purchase).map(b=>b.purchase));
       }
       populate();
       start.onclick=()=>{
         if(locked(boats[selected]))return;
         dialog.close();if(parent.open)parent.close();callback({index,auto:index===0&&window.confirm('Mit Autopilot starten? OK = Autopilot · Abbrechen = selbst fahren'),type:boats[selected],difficulty:chase?difficulty.selectedIndex:undefined,timeTrial:chase&&mode.value==='time'});
       };
+      const session=start.onclick;
       dialog.showModal();dialog.scrollTop=0;refreshRanking();
       if(routes[index].sea){
-        const name=CaptainProfile.currentName(),session=start.onclick;
+        const name=CaptainProfile.currentName();
         Marinas.api(undefined,name).then(result=>{
           if(dialog.open&&start.onclick===session&&name===CaptainProfile.currentName()){state=result;populate();}
         }).catch(()=>{if(start.onclick===session)dialog.querySelector('#speed-description').textContent='Flotte offline · Kaufboote derzeit gesperrt.';});
@@ -538,6 +552,7 @@ const Speedboats=(()=>{
       const b=document.createElement('button'),detail=document.createElement('small');
       b.textContent=route.name;detail.textContent=route.sea?'Offenes Meer · 3D-Kameras & Drohne':route.chase?['Verfolgung oder Zeitfahrt','Kurvenreicher Fluss','Enge Kurve mit Warnschild','Zwei enge Kurven mit Warnschildern'][route.variant]:['Lange Gerade mit Inseln','Weite Inselpassage','Längste Strecke · Riffe'][i];
       if(i===0)b.insertAdjacentHTML('beforeend',' <span class="auto-badge">Demo</span>');
+      if(route.sea)detail.textContent+=' · 3D mit Crew 1:1 – Liberty 25, Shadow 900 und Tecnomar 63';
       b.append(detail);b.onclick=()=>open(i);parent.append(b);
     });
     return open;

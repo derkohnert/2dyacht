@@ -958,3 +958,9 @@ body.fullscreen-fallback{overflow:hidden}
 .catalog-selection:has(.catalog-more:not([hidden])){position:relative;top:auto}.catalog-more h4{font:700 13px system-ui;color:#f5d399;margin:15px 0 3px}.catalog-more .catalog-source{display:inline-block;color:#a8e8d8;font:600 12px system-ui;margin-top:10px}
 
 #game-frame #fuel-total[hidden]{display:none!important}#game-frame #fuel-total{min-width:0;color:#e8d6a5}#fuel-total-value{white-space:normal;overflow-wrap:anywhere;font-size:10px}
+#island-view{width:min(370px,90vw);border:1px solid #75b9ad;border-radius:18px;background:linear-gradient(155deg,#184e59,#0b2936);color:#fff4dc;padding:24px;text-align:center;max-height:92dvh;overflow:auto}
+#island-view::backdrop{background:#021823ca;backdrop-filter:blur(4px)}
+#island-view h2{margin:0;color:#ffdd97}
+#island-view button{display:block;width:100%;margin:10px 0;padding:14px;border:1px solid #83c8ba;border-radius:10px;background:#1a5861;color:#fff4dc;font:bold 16px system-ui;cursor:pointer}
+#island-view button[value="3d"]{background:#ffcf77;color:#102e3a;border-color:#ffeab3}
+#island-view small{display:block;color:#bae0de;line-height:1.45;margin-top:16px}

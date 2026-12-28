@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {buildDetailedBoat,buildCrew} from './detail-boats.js';
 import {RoundedBoxGeometry} from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
@@ -16,7 +17,7 @@ export function boat(type){
     batches.get(color).push(g);
   }
   function box(x,y,z,l,h,w,c,angle=0){
-    add(new RoundedBoxGeometry(l,h,w,2,Math.min(l,h,w)*.21),c,x,y,z,
+    add(group.userData.metric&&Math.min(l,h,w)<.05?new T.BoxGeometry(l,h,w):new RoundedBoxGeometry(l,h,w,2,Math.min(l,h,w)*.21),c,x,y,z,
       new T.Quaternion().setFromAxisAngle(new T.Vector3(0,0,1),angle));
   }
   function rod(a,b,r,c=steel){
@@ -49,18 +50,24 @@ export function boat(type){
     aurora:  [1.24,1.19,.67,.23,4,-2.6,1.76,.67,'#d7e3ed'],
     wally:   [1.27,1.27,.64,.04,0,-1.3,.96,.42,'#183735'],
     marauder:[1.09,.86,.54,.11,0,-1.9,.31,.83,'#fff7ef'],
-    shadow:  [1.21,1.26,.62,.06,0,-1.45,1,.49,'#bf2931'],
-    liberty: [1.03,1.11,.66,.17,0,-1.43,.95,.42,'#e7c090'],
-    pzero:   [1.20,1.04,.59,.21,0,-1.38,1,.69,'#e13a37'],
-    l63:     [1.26,.97,.56,.14,1,-2.32,1.52,1.46,'#21282c']
+    pzero:   [1.20,1.04,.59,.21,0,-1.38,1,.69,'#e13a37']
   };
   const id=type.yacht,profile=profiles[id];
-  if(profile){
+  if(buildDetailedBoat(type,group,{add,box,rod,loft})){
+    finish(group);
+    batches.clear();
+    buildCrew(group.userData.metric,{add,rod});
+    const people=new T.Group();
+    people.name='crew';
+    finish(people);
+    group.add(people);
+    batches.clear();
+  }else if(profile){
     const [stern,shoulder,h,rise,levels,aft,bow,rake,trim]=profile;
-    const out=id==='shadow'||id==='wally',x0=out?-3.36:-4;
-    const liner=id==='cruise',classic=id==='liberty',raceBoat=id==='marauder',rib=id==='pzero';
-    const plank=classic?'#98572e':raceBoat?paint:'#b58962';
-    const cushion=id==='shadow'?'#ca3438':raceBoat?dark:'#ede1cd';
+    const out=id==='wally',x0=out?-3.36:-4;
+    const liner=id==='cruise',raceBoat=id==='marauder',rib=id==='pzero';
+    const plank=raceBoat?paint:'#b58962';
+    const cushion=raceBoat?dark:'#ede1cd';
     const frames=[[x0,stern,0],[-2.8,1.31,0],[-.4,1.36,0],[1,1.29,rise*.14],
       [2.1,shoulder,rise*.38],[3,shoulder*.69,rise*.68],[3.68,shoulder*.26,rise*.91],[4,0,rise]];
     const bands=[[-.48,0,dark],[-.04,.78,trim],[.06,.87,paint],[h*.71,.99,trim],[h*.82,1,paint],[h,1,steel]];
@@ -87,14 +94,13 @@ export function boat(type){
         loft([[aft,h+.12],[bow-rake,h+.60],[bow,h+.09]].map(([x,y])=>[[x,h,s*.99],[x,y,s*.91]]),glass);
         if(out)rod([aft,h,s*.97],[aft+.34,h+1.01,s*.82],.046,dark);
       }
-      if(id==='l63')loft([[-3.61,h],[-1.85,h+.56],[.46,h+.54]].map(([x,y])=>[[x,h,s*1.21],[x,y,s*.96]]),paint);
     }
     if(!levels){
       loft([-1,1].map(s=>[[bow,h,s*.99],[bow-rake,h+.60,s*.91]]),glass);
       box(bow-.32,h+.16,0,.4,.32,1.7,dark);
       if(out){
         box(-.36,h+1.02,0,2.35,.105,1.86,dark);
-        const n=id==='wally'?4:2;
+        const n=4;
         for(let i=0;i<n;i++){
           const z=(i-(n-1)/2)*(n===4?.54:.77);
           box(-3.67,.37,z,.63,.94,.49,dark);box(-3.67,.68,z,.65,.07,.5,trim);
@@ -263,12 +269,20 @@ export function boat(type){
       box(-2.95,2.68,0,.11,.14,.11,white);
     }
   }
-  for(const [color,parts] of batches){
-    group.add(new T.Mesh(mergeGeometries(parts),new T.MeshPhongMaterial({
+  function finish(parent){
+    for(const [color,parts] of batches){
+      const geometry=mergeGeometries(parts);
+      if(group.userData.metric){
+        const {scale}=group.userData.metric;
+        geometry.scale(scale,scale,scale);
+      }
+      parent.add(new T.Mesh(geometry,new T.MeshPhongMaterial({
       color,side:T.DoubleSide,shininess:color===glass?95:32,
       specular:color===glass||color===steel?0xffffff:0x555555
-    })));
+      })));
+    }
   }
-  group.scale.z=type.width/type.length*8/2.72;
+  finish(group);
+  if(!group.userData.metric)group.scale.z=type.width/type.length*8/2.72;
   return group;
 }

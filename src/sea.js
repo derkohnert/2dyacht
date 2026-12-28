@@ -221,6 +221,13 @@ export function createSea(){
       if(model)scene.remove(model);
       if(!models.has(type))models.set(type,boat(type));
       model=models.get(type);scene.add(model);model.add(lamps,crew.group,tackle);
+      const metric=model.userData.metric;
+      front.position.y=metric?model.userData.deck+.21:.65;
+      for(const rear of lamps.children){
+        if(rear===front||rear===cabin)continue;
+        rear.position.y=metric?model.userData.deck:.52;
+        rear.position.z=Math.sign(rear.position.z)*(metric?metric.halfBeam*metric.scale*.65:.72);
+      }
       cabin.position.set(-1.85,(model.userData.deck??.73)+.84,0);
       heave=pitch=0;
       previous=run;
@@ -303,8 +310,8 @@ export function createSea(){
     uniforms.lampDir.value=new T.Vector2(lightDirection.x,lightDirection.z).normalize();
     uniforms.lightRange.value*=1+rise*.45;
     const visit=t%58,relaxed=speed<=.30&&visit>12&&visit<23;
-    crew.group.visible=true;
-    for(let i=0;i<crew.people.length;i++){
+    crew.group.visible=!model.userData.metric;
+    for(let i=0;crew.group.visible&&i<crew.people.length;i++){
       const {person,torso,arms,suit}=crew.people[i],waveHand=(()=>{const clock=t+i*11.37,cycle=Math.floor(clock/68),phase=clock-cycle*68;return (cycle+i*3)%5===0&&phase>=8&&phase<10;})();
       const target=ship.anchor||speed>.30||relaxed&&(i===0||visit>18)?1:0;
       person.userData.appear=(person.userData.appear??0)+(target-(person.userData.appear??0))*(1-Math.exp(-dt*2));
@@ -366,3 +373,4 @@ export function createSea(){
     ctx.translate(-69,0);ctx.rotate(bearing);ctx.beginPath();ctx.moveTo(0,-12);ctx.lineTo(8,9);ctx.lineTo(0,5);ctx.lineTo(-8,9);ctx.fill();ctx.restore();
   };
 }
+export {createIsland} from './island.js';

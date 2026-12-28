@@ -97,7 +97,7 @@ const Marinas=(()=>{
   function catalogDetails(container,type,locked=false){
     const name=type.name??type[1],category=type.category??type[2]??'Wassersport';
     const header=document.createElement('div');header.className='catalog-detail-header';
-    const heading=document.createElement('strong');heading.textContent=name;
+    const heading=document.createElement('strong');heading.textContent=name+(type.detailed3D?' · 3D mit Crew':'');
     const info=document.createElement('button');info.type='button';info.className='catalog-info';info.textContent='ⓘ';info.setAttribute('aria-label','Katalogdetails zu '+name);info.setAttribute('aria-expanded','false');
     header.append(heading,info);
     const price=document.createElement('p');price.className='catalog-price';price.textContent='≈ '+catalogPrice(type)+' · fiktiver Kaufpreis';
@@ -126,6 +126,10 @@ const Marinas=(()=>{
     if(Array.isArray(type)||type.yacht)Luxury.whenReady(Array.isArray(type)?type:[type.yacht],paint);
     const name=document.createElement('strong');name.textContent=type.name??type[1];
     const meta=document.createElement('small');meta.textContent=(type.category??type[2]??'Wassersport')+' · '+dataFor(type)[0]+' m';
+    if(type.detailed3D){
+      const badge=document.createElement('small');badge.className='auto-badge';
+      badge.textContent='3D · Crew 1:1';button.append(badge);
+    }
     const cost=document.createElement('small');cost.className='catalog-card-price';cost.textContent=(locked?'🔒  ':'')+'≈ '+catalogPrice(type);
     button.append(preview,name,meta,cost);button.onclick=action;return button;
   }
@@ -171,13 +175,13 @@ const Marinas=(()=>{
     if(type[6]==='Premium')return !!state.purchased?.includes(type[0]);
     return !type[6]||state.boats.includes(fleet.find(b=>b[6]===type[6])[0])||state.purchased?.includes(type[0]);
   }
-  function renderShop(dialog,state,onPurchase){
+  function renderShop(dialog,state,onPurchase,available=orderedFleet()){
     const shop=dialog.querySelector('.premium-shop'),items=shop.querySelector('.premium-items'),status=shop.querySelector('.premium-status');
     items.replaceChildren();
     const wallet=document.createElement('p');
     wallet.textContent='Verfügbar · '+CaptainProfile.balance().coins.toLocaleString('de-DE')+' Goldmünzen';
     items.append(wallet);
-    for(const type of orderedFleet().filter(type=>type[6])){
+    for(const type of available.filter(type=>type[6])){
       const price=state.prices?.[type[0]];
       if(!price||unlocked(type,state))continue;
       const b=document.createElement('button');
@@ -185,7 +189,7 @@ const Marinas=(()=>{
       b.disabled=shop.dataset.busy==='true'||CaptainProfile.balance().coins<price;
       b.onclick=async()=>{
         const name=CaptainProfile.currentName();
-        shop.dataset.busy='true';renderShop(dialog,state,onPurchase);
+        shop.dataset.busy='true';renderShop(dialog,state,onPurchase,available);
         status.textContent='Kauf wird geprüft …';
         try{
           const result=await CaptainProfile.buyBoat(type[0]);
@@ -765,7 +769,7 @@ const Marinas=(()=>{
       c.lineTo(goal.x,goal.y);c.stroke();
     }
     let quayLayer;
-    function draw(c,ship,t){
+    function draw(c,ship,t,overview,wake,view,quality,opacity=1){
       if(!quayLayer){
         quayLayer=document.createElement('canvas');
         quayLayer.width=width;quayLayer.height=height;
@@ -819,7 +823,9 @@ const Marinas=(()=>{
         c.font='bold 14px system-ui';c.fillStyle='#06374ccc';c.fillRect(12,665,117,27);
         c.fillStyle='#afffea';c.fillText('← Mallorca',70,684);
       }
+      c.save();c.globalAlpha*=opacity;
       if(speedboat)Speedboats.drawBoat(c,ship,speedboat,ship.lift);else {boat(c,ship,type);const visiting=BoatCrew.leisure(c,ship,type[3],type[3]*(type[7]?.beam?2*type[7].beam/100:.26),3.3*Math.sqrt(type[4]/1.15),t,traffic);const bracing=type[3]<90&&BoatCrew.draw(c,ship,type[3],type[3]*.35,3.3*Math.sqrt((type[4]??1)/1.15),t);if(!visiting&&!bracing)crew(c,ship,type,t,2);}
+      c.restore();
       for(const burst of bursts)firework(c,burst);
       c.restore();
     }
@@ -972,7 +978,8 @@ const Marinas=(()=>{
     const [yacht,name,category,length,turn,color]=type;
     const [meters,,knots]=dataFor(type),beam=detailedFacts(type).beam;
     const size=Math.max(42,length*1.3);
-    return {yacht,name,category,color,length:size,width:size*beam/meters,max:Math.min(16,3+knots*.16),turn,accel:turn*1.05};
+    const detailed3D=['liberty','shadow','l63'].includes(yacht);
+    return {yacht,name,category,color,meters,beam,detailed3D,length:size,width:size*beam/meters,max:Math.min(16,3+knots*.16),turn,accel:turn*1.05};
   }
   return {seaModel,markings,catalogDetails,catalogCard,islandPort,portCount:ports.length,localBoats,create,choose,orderedFleet,dataFor,specPanel,showInertia,inertia,api,fleet,firework,boat,hullFor,unlocked,renderShop,inspectTraffic};
 })();
