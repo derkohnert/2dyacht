@@ -141,6 +141,36 @@ export function buildDetailedBoat(type,group,{add,box,loft,rod}){
     box(-2.85,floor+.49,0,1.35,.15,1.12,teak);
     for(const z of [-1.56,1.56])box(-3.64,floor+.35,z,3.28,.56,.67,fabric);
   }
+  // Detailed deck hardware and seating surfaces, kept inside the scale hull.
+  const metal='#c5d2d7',cushionTrim=classic?'#caad82':twin?'#501e23':'#9eba39';
+  for(const side of [-1,1]){
+    const z=side*seat;
+    // Raised display bezels, tactile buttons and polished throttle lever.
+    for(let i=0;i<4;i++)box(helm-.155,floor+.91,z+(i-1.5)*.081,.025,.045,.045,metal);
+    rod([helm-.20,floor+.90,z+side*.24],[helm-.34,floor+1.02,z+side*.24],.022,metal);
+    box(helm-.36,floor+1.035,z+side*.24,.075,.045,.095,black);
+    for(let i=0;i<4;i++)box(crewX-.48,floor+.531,z+(i-1.5)*.105,.37,.012,.014,cushionTrim);
+    if(classic){
+      // Brightwork, mahogany deck seams and classic circular ventilators.
+      for(let x=1.6;x<2.8;x+=.24){
+        const w=Math.max(.08,.65-(x-1.6)*.38);
+        box(x,deck+.11+(x-1.6)*.085,side*w*.43,.21,.012,.012,'#e2af78',.06);
+      }
+      rod([2.48,deck+.18,side*.26],[2.65,deck+.18,side*.26],.025,metal);
+      add(new T.CylinderGeometry(.065,.065,.09,18),metal,1.52,deck+.13,side*.50);
+    }else if(twin){
+      // Split cockpit cushions, grab handles and visible outboard grille.
+      for(let j=0;j<5;j++)box(-5.41,.7+j*.09,side*.59,.85,.025,.025,metal);
+      for(let j=0;j<3;j++)box(3.21+(j-1)*.52,deck+.285,side*.59,.016,.018,.92,cushionTrim,.05);
+      rod([-3.10,deck+.22,side*1.35],[-2.63,deck+.22,side*1.35],.031,metal);
+    }else{
+      // Angular sports-car-style cockpit detailing and Y-shaped stern lights.
+      for(let j=0;j<5;j++)box(-7.93+(j-2)*.32,deck+.36,side*.95,.018,.018,1.64,cushionTrim);
+      box(helm-.20,floor+1.18,z,.035,.15,.32,black);
+      for(const d of [-1,1])rod([-9.33,deck+.19,side*1.53],[-9.14,deck+.29,side*1.53+d*.14],.022,'#f15645');
+      rod([-4.75,top+.08,side*1.38],[-.2,top+.14,side*1.78],.025,black);
+    }
+  }
   return true;
 }
 

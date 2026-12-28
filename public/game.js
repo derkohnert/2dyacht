@@ -4186,7 +4186,7 @@
     }
   }
   const anchor3dButton=$('#anchor-3d');
-  function loadGraphicsModule(){return import('./sea.bundle.js?v=17');}
+  function loadGraphicsModule(){return import('./sea.bundle.js?v=18');}
   function loadSea(){
     if(!seaLoading)seaLoading=loadGraphicsModule().then(module=>{
       seaRenderer=module.createSea();
@@ -5329,6 +5329,13 @@
     const acceleration=type.accel*Math.max(.28,Math.min(1,Math.sqrt(9/meters)))*(1+.45*ship.lift)*(turbo?1.22*energy.power:1);
     const max=turbo?turboTopSpeed():normalTopSpeed();
     const target=throttle<0?-2.8:max*Math.max(0,throttle)*(1-.28*rough);
+    // Reverse thrust first arrests forward motion, then drives astern.
+    if(throttle<-.05&&ship.v>0){
+      const size=Marinas.dataFor(type)[0];
+      const stopTime=Math.max(.65,Math.min(1.7,.65+size*.025));
+      ship.v*=Math.exp(-seconds*Math.abs(throttle)/stopTime);
+      if(ship.v<.06)ship.v=0;
+    }
     const difference=target-ship.v;
     const maxChange=(difference<0?acceleration*1.35:acceleration)*seconds;
     ship.v+=Speedboats.clamp(difference,-maxChange,maxChange)*Math.max(.15,ship.thrust);
@@ -5513,6 +5520,12 @@
       ship.v=topSpeed+Math.max(0,oldV-topSpeed)*Math.exp(-dt/(850*inertia));
     }else if(ship.v< -1.55){
       ship.v=-1.55+Math.min(0,oldV+1.55)*Math.exp(-dt/350);
+    }
+    if(throttle<-.05&&oldV>0){
+      const size=marina?Marinas.dataFor(marina.type)[0]:12;
+      const stopTime=Math.max(650,Math.min(1700,650+size*25));
+      ship.v=Math.min(ship.v,oldV*Math.exp(-dt*Math.abs(throttle)/stopTime));
+      if(ship.v<.06)ship.v=0;
     }
     if(braking&&!kidsMode){const braking=Math.exp(-dt/(450*inertia));ship.v*=braking;ship.sway*=braking;ship.thrust*=braking;}
     let moveX=(Math.cos(ship.a)*ship.v-Math.sin(ship.a)*ship.sway)*dt*.057,moveY=(Math.sin(ship.a)*ship.v+Math.cos(ship.a)*ship.sway)*dt*.057;

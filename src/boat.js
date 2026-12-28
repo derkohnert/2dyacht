@@ -63,13 +63,17 @@ export function boat(type){
       new T.Quaternion().setFromUnitVectors(new T.Vector3(0,1,0),dir.normalize()));
   }
   function loft(rows,c){
-    const vertices=[];
+    const vertices=rows.flat(2),indices=[],columns=rows[0].length;
     for(let i=1;i<rows.length;i++){
-      const a=rows[i-1],b=rows[i];
-      for(let j=1;j<a.length;j++)vertices.push(...a[j-1],...b[j-1],...a[j],...a[j],...b[j-1],...b[j]);
+      for(let j=1;j<columns;j++){
+        const a=(i-1)*columns+j-1,b=i*columns+j-1;
+        indices.push(a,b,a+1,a+1,b,b+1);
+      }
     }
     const g=new T.BufferGeometry();
     g.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
+    g.setIndex(indices);
+    // Shared vertices make curved topsides catch the light continuously.
     g.computeVertexNormals();add(g,c);
   }
   // Stern breadth, forward shoulder, freeboard, sheer, saloon levels,
@@ -161,6 +165,74 @@ export function boat(type){
       box((left+right-rake)/2,top,0,right-left-rake+.35,.078,width*2.08,id==='l63'?paint:white);
     }
     const roof=h+step*levels;
+    // Dedicated deck fittings inspired by the models' photographic galleries.
+    const soft='#e9dfcf',teak='#bb8a59',shadow='#26353b';
+    if(levels){
+      const large=id==='ocean'||id==='grande'||id==='sun100'||id==='aurora';
+      const aftDeck=large?-2.8:-2.95;
+      box(aftDeck,h+.025,0,large?1.32:1.04,.045,1.95,teak);
+      for(let z=-.87;z<.92;z+=.115)box(aftDeck,h+.049,z,large?1.29:1.01,.006,.009,shadow);
+      for(const side of [-1,1]){
+        box(aftDeck,h+.16,side*.73,.82,.22,.38,soft);
+        box(aftDeck,h+.33,side*.94,.82,.26,.12,soft);
+        box(aftDeck-.43,h+.28,side*.73,.13,.24,.4,soft);
+        for(let x=-3.52;x<-2.48;x+=.19)rod([x,h+.06,side*1.04],[x,h+.26,side*1.04],.012,steel);
+        rod([-3.52,h+.26,side*1.04],[-2.53,h+.26,side*1.04],.018,steel);
+        // Long, dark flush glazing and stainless steel trim near the waterline.
+        const sideFrames=frames.slice(1,6);
+        loft(sideFrames.map(([x,w,r])=>[[x,h*.41+r,side*w*.993],[x,h*.59+r,side*w*.995]]),glass);
+        for(const [x,w,r] of sideFrames.slice(1,-1))rod([x,h*.41+r,side*w],[x,h*.59+r,side*w],.008,trim);
+      }
+      rod([aftDeck,h+.06,0],[aftDeck,h+.37,0],.055,steel);
+      box(aftDeck,h+.38,0,.62,.055,.72,teak);
+      if(large){
+        const roofSide=id==='grande'?1.0:.87;
+        box(-.48,roof+.07,0,1.85,.075,roofSide*1.7,teak);
+        for(const side of [-1,1]){
+          box(.11,roof+.21,side*.43,.78,.20,.56,soft);
+          box(.49,roof+.32,side*.43,.15,.37,.56,soft);
+          rod([-1.22,roof+.07,side*.77],[-1.22,roof+.67,side*.77],.034,steel);
+          rod([.85,roof+.07,side*.77],[.61,roof+.67,side*.77],.033,steel);
+        }
+        // Raised hardtop, rounded leading edge and recessed skylight.
+        box(-.34,roof+.69,0,2.38,.13,1.73,id==='sun100'?trim:white);
+        box(-.35,roof+.768,0,1.45,.025,1.08,glass);
+        if(id==='ocean'){
+          box(-3.55,h*.29,0,.52,.085,2.31,teak);
+          for(const side of [-1,1])box(-3.43,h*.39,side*.59,.60,.13,.60,soft);
+        }
+      }else if(id==='princess'||id==='hawk55'){
+        box(-.45,roof+.053,0,1.22,.045,1.32,glass);
+        box(-3.72,h*.33,0,.45,.08,2.0,teak);
+      }
+    }else if(raceBoat||rib||out){
+      const consoleX=raceBoat?-1.28:-.3;
+      box(consoleX,h+.27,0,.30,.40,1.54,shadow);
+      for(const side of [-1,1]){
+        box(consoleX-.17,h+.40,side*.37,.026,.18,.52,glass);
+        for(let j=0;j<3;j++)box(consoleX-.19,h+.37,side*.37+(j-1)*.12,.025,.025,.035,steel);
+        rod([consoleX-.34,h+.40,side*.47],[consoleX-.10,h+.27,side*.47],.027,steel);
+        const wheel=new T.TorusGeometry(.14,.016,8,24);
+        wheel.rotateY(Math.PI/2);add(wheel,shadow,consoleX-.35,h+.41,side*.46);
+        if(raceBoat){
+          box(-2.39,h+.16,side*.53,.65,.26,.55,soft);
+          box(-2.70,h+.38,side*.53,.13,.56,.52,shadow);
+          for(let j=0;j<5;j++)box(-3.35+j*.13,h+.06,side*.64,.075,.025,.37,shadow);
+        }else if(rib){
+          for(let i=1;i<frames.length;i++){
+            const [x,w,r]=frames[i];
+            if(w>.2)box(x,h+r+.035,side*w*.91,.13,.045,.24,shadow);
+          }
+          box(1.34,h+.38,0,.86,.54,1.32,trim);
+          box(1.80,h+.45,0,.035,.28,1.13,glass);
+        }else{
+          // Wally's folding beach terraces and walk-around deck.
+          box(-2.3,h-.03,side*1.24,1.1,.08,.28,teak);
+          box(-2.28,h+.1,side*1.16,.82,.22,.10,trim);
+          box(1.92,h+.105,side*.5,1.3,.16,.73,soft);
+        }
+      }
+    }
     // Deck hardware and cabin ventilation are modelled in shallow relief.
     for(const side of [-1,1]){
       for(let j=0;j<5;j++)box(-2.87+j*.14,h+.036,side*.89,.065,.028,.16,trim);
@@ -271,6 +343,24 @@ export function boat(type){
       rod([-1.8,roof,side*.76],[-1.3,roof+.47,side*.64],.045,trim);
       rod([-1.3,roof+.46,side*.64],[-1.4,roof+.88,side*.64],.012);
       add(new T.SphereGeometry(.135,16,12),white,-1.34,roof+.55,side*.39);
+    }
+    // Separate the flybridge yacht from the low-slung Predator.
+    box(-2.84,.765,0,1.25,.04,1.93,teak);
+    for(let z=-.87;z<.9;z+=.105)box(-2.84,.788,z,1.21,.007,.009,trim);
+    box(-2.5,.92,0,.62,.06,.65,teak);
+    rod([-2.5,.76,0],[-2.5,.92,0],.045,steel);
+    box(-.45,roof+.085,0,1.15,.023,1.16,glass);
+    if(sport){
+      for(let j=0;j<8;j++){
+        const f=j/7;
+        box(-3.18+f*1.45,.82+f*.74,-.99,.19,.055,.34,teak);
+      }
+      rod([-3.15,.96,-1.15],[-1.68,1.72,-1.15],.026,trim);
+      box(-.45,roof+.24,.44,.53,.42,.55,trim);
+      box(-.21,roof+.48,.44,.035,.18,.48,glass);
+    }else{
+      box(-3.0,.95,0,.75,.19,1.38,'#eddbbd');
+      box(-3.36,1.08,0,.13,.27,1.38,'#eddbbd');
     }
     box(-3.64,.27,0,.09,.93,2.12,paint);
     box(-3.79,.19,0,.55,.09,2.22,teak);
