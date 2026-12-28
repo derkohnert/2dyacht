@@ -94,7 +94,39 @@ export function boat(type){
     pzero:   [1.20,1.04,.59,.21,0,-1.38,1,.69,'#e13a37']
   };
   const id=type.yacht,profile=profiles[id];
-  if(buildDetailedBoat(type,group,{add,box,rod,loft})){
+  if(type.special){
+    const body=(x,y,l,h,w,c)=>box(x,y,0,l,h,w,c);
+    if(type.special==='hovercraft'){
+      body(0,.15,8,.65,2.72,dark);body(0,.62,7.6,.38,2.6,paint);
+      for(let x=-3.3;x<3.6;x+=.55)for(const z of [-1.25,1.25])box(x,.25,z,.16,.48,.12,steel);
+      body(.65,1.02,3.8,.40,1.9,white);body(1.05,1.36,.3,.38,1.7,glass);
+      body(-.25,1.14,.65,.25,1.6,dark);
+      const ring=new T.TorusGeometry(1.05,.10,10,32);
+      add(ring,steel,-2.5,1.6,0,new T.Quaternion().setFromAxisAngle(new T.Vector3(0,1,0),Math.PI/2));
+      for(let i=0;i<6;i++){
+        const a=i*Math.PI/3;
+        rod([-2.5,1.6,0],[-2.5,1.6+.91*Math.cos(a),.91*Math.sin(a)],.065,dark);
+      }
+      body(-2.8,1.6,.16,.24,.24,paint);
+    }else if(type.special==='waterbike'){
+      for(const z of [-1,1]){
+        box(0,.25,z,7.5,.48,.65,paint);
+        box(0,.08,z,7.3,.15,.65,dark);
+      }
+      for(const x of [-1.8,1.5])body(x,.65,.15,.16,2.45,steel);
+      body(0,.84,4.7,.18,.28,paint);body(-1.3,1.1,1,.23,.55,dark);
+      rod([1.5,.8,0],[1.8,1.8,0],.07,steel);rod([1.8,1.8,-.72],[1.8,1.8,.72],.07,dark);
+    }else{
+      body(0,.24,7.8,.55,2.55,dark);body(.25,.58,7.1,.35,2.4,paint);
+      if(type.special==='standup'){
+        body(-1.7,.86,3.4,.15,1.9,dark);body(1.8,1.05,2,.75,1.55,white);
+        rod([1.8,1.1,0],[.1,2.1,0],.10,dark);rod([.1,2.1,-.8],[.1,2.1,.8],.07,steel);
+      }else{
+        body(-.4,.82,4,.2,2.05,white);body(-1.15,1.05,.85,.32,1.8,dark);
+        body(1.5,1.16,.22,.46,2,glass);body(-3.7,.4,.7,.25,.65,steel);
+      }
+    }
+  }else if(buildDetailedBoat(type,group,{add,box,rod,loft})){
     finish(group);
     batches.clear();
     const people=new T.Group();

@@ -171,7 +171,7 @@
   let freight=[],cargoPlan=null;
   let passengerCount = 0, routeStage=0, lostPassengers=[], ship = {x:150,y:450,a:-.35,v:0,sway:0,energy:2,turbo:100,cannon:3,torpedo:2};
   const joystick = {x:0,y:0,pointerId:null};
-  const coinReward=()=>selectedDifficulty===2?30:20;
+  const coinReward=()=>(selectedDifficulty===2?30:20)+(!marina&&!speedRun?Math.max(0,level().n)*3:0);
   const repairCost=5,repairDuration=10,repairRequired=.75;
   let coins=CaptainProfile.balance().coins,totalPoints=CaptainProfile.balance().points,repairOffered=false,repairChallenge=null,repairAttempts=0,repairWon=false;
   let repairLevel=-1;
@@ -342,6 +342,8 @@
   const motorWaves=new Map();
   function motorId(type){
     if(Array.isArray(type))return type[0];
+    if(type?.special==='waterbike')return 'launch';
+    if(type?.special==='hovercraft'||type?.special==='minijet'||type?.special==='standup')return 'ski';
     if(type?.yacht)return type.yacht;
     if(type?.jet)return 'ski';
     if(type?.armed)return type.armed==='assault'?'patrol':type.armed;
@@ -942,6 +944,7 @@
       ship.energy,ship.rudderDamage,energy.count,energy.refilling,Math.ceil(ship.turbo),weaponMode,weaponSpecial,ship.cannon,ship.torpedo,specialAmmo.cannon,specialAmmo.torpedo,freight.map(item=>item.status).join(','),
       !!boarding,fireHeld,Math.ceil(Math.max(0,readyAt-time)*10),Math.ceil(Math.max(0,ship.refillAt-time)),
       fireHeld?Math.min(100,Math.round((time*1000-chargingAt)/18)):0,
+      speedRun?.collection?.coins,speedRun?.collection?.eligible(ship),
       lostPassengers.length?Math.ceil(lostPassengers[0].age/1000):0].join('|');
     if(key===lastHud)return;
     lastHud=key;
@@ -978,6 +981,17 @@
       $('#upgrade-when').textContent='Ziel in '+Math.round(speedRun.distance(ship)/50)*50+' m (Spielkarte)';
       $('#upgrade-progress').style.width=100*Math.max(0,1-speedRun.distance(ship)/speedRun.distance(speedRun.start))+'%';
     }
+    if(speedRun?.collection){
+      const run=speedRun.collection;
+      $('#objective').textContent=mode==='victory'||mode==='won'?'Münzen gesichert!':
+        run.eligible(ship)?'Münzen sammeln · Grüne Ausfahrt zum Sichern anfahren':'Zu langsam · Gas geben zum Sammeln';
+      $('#level-count').textContent=run.coins+' Münzen an Bord';
+      $('#upgrade-title').textContent=run.coins+' Goldmünzen';
+      $('#upgrade-emblem').textContent='✦';
+      $('#upgrade-copy').textContent='TNT kostet 25 % der gesammelten Münzen.';
+      $('#upgrade-when').textContent=(run.distance/1000).toFixed(2).replace('.',',')+' km · '+run.points+' Punkte';
+      $('#upgrade-progress').style.width=(run.distance%1000)/10+'%';
+    }
     if(marina){
       $('#level-name').textContent=marina.name;
       $('#level-count').textContent=activeDaylight().name;
@@ -1002,7 +1016,7 @@
       }else if(fanfare.paused||fanfare.ended)openingSound(true);
     }
     introduced.clear();
-    applyGraphics();if(speedChoice)transition=null;else beginTransition();$('#level-code-input').value='';$('#code-feedback').textContent='Code nach einem Levelaufstieg notieren und hier eingeben.';$('#code-feedback').classList.remove('error');mode='playing';syncFullscreen();$('#overlay').classList.add('hidden');time=0;score=0;repairLevel=-1;resetLevel();updateHud();message(speedRun?'Fahre zum markierten Ziel.':marina?marina.task:level().text);}
+    applyGraphics();if(speedChoice)transition=null;else beginTransition();$('#level-code-input').value='';$('#code-feedback').textContent='Code nach einem Levelaufstieg notieren und hier eingeben.';$('#code-feedback').classList.remove('error');mode='playing';syncFullscreen();$('#overlay').classList.add('hidden');time=0;score=0;repairLevel=-1;resetLevel();updateHud();message(speedRun?.collection?'Halte Mindesttempo und fahre in eine grüne Ausfahrt zum Sichern.':speedRun?'Fahre zum markierten Ziel.':marina?marina.task:level().text);}
   function showReplayChoice(){
     const button=$('#replay-level');
     button.textContent='↻ Level erneut spielen';
@@ -1029,7 +1043,7 @@
     $('#replay-level').hidden=true;$('#race-result-ranking').hidden=true;
     $('#overlay').classList.add('hidden');
     last=performance.now();
-    message(speedRun?'Fahre zum markierten Ziel.':level().text);
+    message(speedRun?.collection?'Halte Mindesttempo und fahre in eine grüne Ausfahrt zum Sichern.':speedRun?'Fahre zum markierten Ziel.':level().text);
   }
   function advanceCampaign(){
     beginTransition();levelIndex=selectedDifficulty*20+level().n+1;resetLevel(true);mode='playing';
@@ -1040,6 +1054,14 @@
   function nextLevel(){
     if(speedRun){
       mode='won';jingle('win');
+      if(speedRun.collection){
+        const run=speedRun.collection;
+        setOverlay('MÜNZEN GESICHERT','Ausfahrt erreicht',
+          '+'+run.coins+' Goldmünzen · '+run.points+' Punkte · '+(run.distance/1000).toFixed(2).replace('.',',')+' km',
+          'Neue Sammelfahrt',replayCompletedLevel,'✦');
+        const menu=$('#replay-level');menu.hidden=false;menu.textContent='Zur Startseite';menu.onclick=()=>$('#back-menu').click();
+        return;
+      }
       if(speedRun.timeTrial){
         const index=Speedboats.routes.findIndex(r=>r.chase&&r.variant===(speedRun.route.variant+1)%4);
         const result=raceFinish;
@@ -1051,7 +1073,7 @@
         renderRaceResult(result);
         return;
       }
-      const chase=speedRun.chase,index=chase?speedChoice.index:(speedChoice.index+1)%Speedboats.routes.filter(r=>!r.chase).length;
+      const chase=speedRun.chase,index=chase?speedChoice.index:(speedChoice.index+1)%Speedboats.routes.filter(r=>!r.chase&&!r.coinRun).length;
       setOverlay(chase?'SCHLUCHT-JAGD · GEWONNEN':'SPEEDBOOT · ZIEL ERREICHT',speedRun.route.name,
         'Fahrzeit '+time.toFixed(1).replace('.',',')+' s · '+(chase?'Abstand '+Math.round(speedRun.gap(ship))+' m · ':'')+'+'+coinReward()+' Goldmünzen',
         'Nächste Strecke',()=>chooseSpeed(chase?Speedboats.routes.findIndex(r=>r.chase&&r.variant===(speedRun.route.variant+1)%4):index,Speedboats.boats.indexOf(speedChoice.type)),'⚡');
@@ -1132,7 +1154,7 @@
       picker.value='l0';
     }else{
       const available=Speedboats.boats.filter(boat=>!boat.armed&&!boat.yacht);
-      const routes=Speedboats.routes.map((route,index)=>({route,index})).filter(({route})=>!route.chase&&!route.sea);
+      const routes=Speedboats.routes.map((route,index)=>({route,index})).filter(({route})=>!route.chase&&!route.sea&&!route.coinRun);
       speedChoice={index:pick(routes).index,type:pick(available)};
       picker.value='l0';
     }
@@ -1197,7 +1219,8 @@
       const age=Math.max(0,time-guest.joined),p=Math.min(1,age/3);
       const along=-marina.type[3]*(.30-i*.12),side=(i%2?1:-1)*marina.type[3]*.055;
       const x=ship.x+along*Math.cos(ship.a)-side*Math.sin(ship.a),y=ship.y+along*Math.sin(ship.a)+side*Math.cos(ship.a);
-      const activity=age>3?BoatCrew.activity(age,guest.id,'deck'):'look';
+      const party=marina.type[3]>=70&&Math.floor(time/48)%5===2;
+      const activity=age>3?(party?'wave':BoatCrew.activity(age,guest.id,'deck')):'look';
       const leg=guest.land??guest,first=p<.65;
       const f=first?p/.65:(p-.65)/.35;
       const from=first?guest:leg,to=first?leg:{x,y};
@@ -1270,9 +1293,13 @@
   }
   const helmDialog=$('#helm-dialog');
   let helm=null;
+  const helmTimeLimit=15000;
   function setHelmRound(missed=false){
     const hits=helm.hits;
-    helm.center=[.68,.29,.58][hits];
+    const previous=helm.center;
+    let center=.2+Math.random()*.6;
+    if(previous!==undefined&&Math.abs(center-previous)<.18)center=previous<.5?Math.min(.8,previous+.2+Math.random()*(.6-previous)):.2+Math.random()*Math.max(0,previous-.4);
+    helm.center=center;
     helm.radius=.15-.025*hits;
     helm.elapsed=0;helm.position=0;
     $('#helm-zone').style.left=(helm.center-helm.radius)*100+'%';
@@ -1302,8 +1329,9 @@
     releaseControls();
     // Use the original length so chart scaling never changes the requirement.
     if(pedestrian&&target!==ship&&(target.originalLength??target.type[3])>=63){
-      helm={target,hits:0};mode='helm';
+      helm={target,hits:0,totalElapsed:0};mode='helm';
       $('#helm-title').textContent=target.type[1];
+      $('#helm-time').textContent='15 s';
       setHelmRound();helmDialog.showModal();return;
     }
     enterTransport(target);
@@ -1341,6 +1369,7 @@
         marina.traffic.push({...ship,type,drawType:type,speedboat:marina.speedboat,originalLength:marina.originalLength,speed:0,saved:ship});
         marina.board(target);
         ship=target.saved??{x:target.x,y:target.y,a:target.a,v:0,sway:0,thrust:0,engineDir:1,sideJet:0,bowJet:0,sternJet:0,steerPower:0,turboWait:0,energy:2,turbo:100,refillAt:0,cannon:6,torpedo:2,lift:0,waveRoll:0,waveTime:0};
+        if(!tankLevels.has(ship))tankLevels.set(ship,.1+Math.random()*.5);
         weaponAngle=ship.a;weaponMode='cannon';weaponSpecial=false;pendingWeapon=null;wakeTrail=[];
       }
       pedestrian=null;message(marina.type[1]+' · '+marina.task);
@@ -1534,7 +1563,7 @@
     }
     $('#game-frame').classList.toggle('in-speed',!!speedRun);
     marina=harborChoice?.mallorca?Mallorca.create({...harborChoice,difficulty:selectedDifficulty}):harborChoice?.practice!=null?Mallorca.createPractice(harborChoice):harborChoice?Marinas.create(harborChoice.port,harborChoice.type,harborChoice.parking,selectedDifficulty,harborChoice.speedboat):null;
-    energy=Energy.create();energy.place(marina,speedRun,contact);
+    energy=Energy.create();if(!speedRun?.collection)energy.place(marina,speedRun,contact);
     $('#game-frame').classList.toggle('in-port',!!marina);
     $('#game-frame').classList.toggle('armed-port',armedPort());
     lastHud='';
@@ -1901,7 +1930,7 @@
       (i)=>i%4<2?.25+Math.random()*.12:.64+Math.random()*.12
     ];
     const pattern=patterns[Math.floor(Math.random()*patterns.length)];
-    const points=[.5,...Array.from({length:count},(_,i)=>Math.max(.16,Math.min(.84,pattern(i+1))))];
+    const points=[.5,...Array.from({length:count},(_,i)=>Math.max(.16,Math.min(.84,pattern(i+1)+(Math.random()-.5)*.16)))];
     const tolerance=.065+.04/(1+difficulty*.16);
     const obstacles=[];
     if(daily.count>=3&&Math.random()<.65){
@@ -2054,7 +2083,7 @@
     const difficulty=boat===ship?[.8,1,1.3][selectedDifficulty]:1;
     const multiplier=boat===ship&&speedRun?1.8:1;
     const damage=Math.min(speedRun&&boat===ship?1:.65,(.025+.075*impact+.025*impact*impact)*difficulty*multiplier);
-    hurt(boat,damage,point,impact>=2.5);
+    if(!(boat===ship&&speedRun?.collection))hurt(boat,damage,point,impact>=2.5);
     if(boat===ship&&mode==='playing'&&(passengerCount||freightUsed())&&impact>.85&&
       (impact>=1.8||Math.random()<.45))losePassenger(point);
     if(boat===ship||Math.hypot(ship.x-boat.x,ship.y-boat.y)<160)jingle('bump');
@@ -3666,7 +3695,8 @@
   }
   let zoomMode=0,cameraX=W/2,cameraY=H/2;
   const smoothZoomStates=new WeakMap();
-  let autoZoomMin=68,autoZoomMax=136,autoZoomScale=1,autoZoomTime=0,autoZoomNear=false,autoZoomSample=0;
+  let autoZoomMin=68,autoZoomMax=136,autoZoomDynamics=50,autoZoomScale=1,autoZoomTime=0,autoZoomNear=false,autoZoomSample=0;
+  let autoZoomMotion=0;
   try{
     const saved=localStorage.getItem('harbor-auto-zoom');
     const minimum=localStorage.getItem('harbor-auto-zoom-min'),maximum=localStorage.getItem('harbor-auto-zoom-max');
@@ -3675,14 +3705,17 @@
       autoZoomMin=Math.round(100-strength*.65);autoZoomMax=Math.round(100+strength*.72);
     }
     if(minimum!==null&&Number.isFinite(Number(minimum)))autoZoomMin=Speedboats.clamp(Number(minimum),35,100);
-    if(maximum!==null&&Number.isFinite(Number(maximum)))autoZoomMax=Speedboats.clamp(Number(maximum),100,172);
+    if(maximum!==null&&Number.isFinite(Number(maximum)))autoZoomMax=Speedboats.clamp(Number(maximum),35,400);
+    autoZoomMin=Math.min(autoZoomMin,autoZoomMax);
+    const dynamics=localStorage.getItem('harbor-auto-zoom-dynamics');
+    if(dynamics!==null&&Number.isFinite(Number(dynamics)))autoZoomDynamics=Speedboats.clamp(Number(dynamics),0,100);
   }catch{}
-  const autoZoomMinControl=$('#auto-zoom-min'),autoZoomMaxControl=$('#auto-zoom-max');
+  const autoZoomMinControl=$('#auto-zoom-min'),autoZoomMaxControl=$('#auto-zoom-max'),autoZoomDynamicsControl=$('#auto-zoom-dynamics');
   function zoomLimits(){
     return {min:autoZoomMin/100,max:autoZoomMax/100};
   }
   function syncAutoZoomControl(){
-    for(const [control,value,label] of [[autoZoomMinControl,autoZoomMin,'Min'],[autoZoomMaxControl,autoZoomMax,'Max']]){
+    for(const [control,value,label] of [[autoZoomMinControl,autoZoomMin,'Min'],[autoZoomMaxControl,autoZoomMax,'Max'],[autoZoomDynamicsControl,autoZoomDynamics,'Dynamik']]){
       control.value=value;
       control.style.setProperty('--zoom-strength',100*(value-Number(control.min))/(Number(control.max)-Number(control.min))+'%');
       control.previousElementSibling.textContent=label+' '+value+' %';
@@ -3690,17 +3723,23 @@
     }
   }
   syncAutoZoomControl();
-  for(const control of [autoZoomMinControl,autoZoomMaxControl])control.addEventListener('input',()=>{
+  for(const control of [autoZoomMinControl,autoZoomMaxControl,autoZoomDynamicsControl])control.addEventListener('input',()=>{
     autoZoomMin=Number(autoZoomMinControl.value);autoZoomMax=Number(autoZoomMaxControl.value);
+    if(autoZoomMin>autoZoomMax){
+      if(control===autoZoomMaxControl)autoZoomMin=autoZoomMax;
+      else autoZoomMax=autoZoomMin;
+    }
+    autoZoomDynamics=Number(autoZoomDynamicsControl.value);
     syncAutoZoomControl();
     try{
       localStorage.setItem('harbor-auto-zoom-min',String(autoZoomMin));
       localStorage.setItem('harbor-auto-zoom-max',String(autoZoomMax));
+      localStorage.setItem('harbor-auto-zoom-dynamics',String(autoZoomDynamics));
     }catch{}
   });
   // A tap selects the current setting. Drag relative to the starting value,
   // even when the finger leaves the small slider.
-  for(const control of [autoZoomMinControl,autoZoomMaxControl]){
+  for(const control of [autoZoomMinControl,autoZoomMaxControl,autoZoomDynamicsControl,$('#sound-volume'),$('#music-volume')]){
     const label=control.parentElement;
     let drag=null;
     label.addEventListener('pointerdown',e=>{
@@ -3723,7 +3762,7 @@
   function updateAutoZoom(){
     const now=performance.now(),dt=Math.min(.1,Math.max(0,(now-(autoZoomTime||now))/1000));
     autoZoomTime=now;
-    const eligible=(autoZoomMin<100||autoZoomMax>100)&&mode==='playing'&&!pedestrian&&!transition;
+    const eligible=(autoZoomMin!==100||autoZoomMax!==100)&&mode==='playing'&&!pedestrian&&!transition;
     const speed=Math.hypot(ship.v||0,ship.sway||0)/Math.max(.1,normalTopSpeed());
     if(eligible&&marina?.ground&&now-autoZoomSample>180){
       autoZoomSample=now;
@@ -3736,10 +3775,14 @@
     let target=1;
     if(eligible){
       const {min,max}=zoomLimits();
-      if(autoZoomNear)target=max;
-      else if(speed>.5)target=1-(1-min)*Math.min(1,(speed-.5)/.5);
-    }
-    autoZoomScale+=(target-autoZoomScale)*(1-Math.exp(-dt*5.5));
+      const start=autoZoomNear?max:Math.max(min,Math.min(max,1));
+      const throttle=Math.max(0,ship.thrust??0,ship.propellerDrive??0);
+      const motion=Math.min(1,Math.max(speed,throttle*.12));
+      target=start+(min-start)*motion;
+      if(motion>.015&&motion>=autoZoomMotion-.002)target=Math.min(target,autoZoomScale);
+      autoZoomMotion=motion;
+    }else autoZoomMotion=0;
+    autoZoomScale+=(target-autoZoomScale)*(1-Math.exp(-dt*(1.2+autoZoomDynamics*.086)));
     if(target===1&&Math.abs(autoZoomScale-1)<.001)autoZoomScale=1;
   }
   const walkingZoomWidths=[900,720,600,480,400,320,280,240];
@@ -3903,7 +3946,7 @@
   const tankLevels=new Map();
   let tankWarning=false,fuelService=null;
   const fuelAction=$('#fuel-action'),fuelDialog=$('#fuel-dialog');
-  function tankKey(){return motorId(marina?.speedboat??speedRun?.type??marina?.type);}
+  function tankKey(){return ship;}
   function tankCapacity(){
     const boat=marina?.speedboat??speedRun?.type??marina?.type;
     return Math.max(50,Marinas.dataFor(boat)[0]*32);
@@ -3919,13 +3962,14 @@
     $('#fuel-message').textContent=station.attended?'Ein Tankwart erwartet dich.':'Selbstbedienung · Du steigst zum Tanken aus.';
     $('#fuel-premium').hidden=!station.attended;
     $('#fuel-choices').hidden=false;$('#fuel-progress').hidden=true;$('#fuel-payment').hidden=true;
-    releaseControls();ship.v=ship.sway=ship.thrust=0;fuelDialog.show();
+    releaseControls();ship.v=ship.sway=ship.thrust=0;fuelDialog.showModal();
   };
   $('#fuel-cancel').onclick=()=>{fuelService=null;fuelDialog.close();};
   fuelDialog.addEventListener('close',()=>{if(!fuelDialog.open)fuelService=null;});
   function beginFuel(premium){
     if(!fuelService||premium&&!fuelService.station.attended)return;
-    fuelService.phase='fuel';fuelService.premium=premium;fuelService.elapsed=0;
+    fuelService.phase='fuel';fuelService.premium=premium;fuelService.elapsed=0;fuelService.nextSound=0;
+    tone(480,.12,'sine',.04,620);
     $('#fuel-choices').hidden=true;$('#fuel-progress').hidden=false;
   }
   $('#fuel-fill-up').onclick=()=>beginFuel(false);
@@ -3936,7 +3980,7 @@
       fuelService.phase='cash';fuelService.elapsed=0;
       $('#fuel-payment').hidden=true;$('#fuel-progress').hidden=false;
       $('#fuel-status').textContent='Der Koffer mit Bargeld wird übergeben …';
-    }else{fuelService=null;fuelDialog.close();message('Tankvorgang bestätigt · '+(method==='cash'?'Bargeld':'Kreditkarte'));}
+    }else{if(soundOn&&enableAudio()){voice(780,.1,'sine',.06,1100);voice(1100,.16,'sine',.045,1300,.12);}fuelService=null;fuelDialog.close();message('Tankvorgang bestätigt · '+(method==='cash'?'Bargeld':'Kreditkarte'));}
   }
   $('#fuel-card').onclick=()=>confirmFuelPayment('card');
   $('#fuel-cash').onclick=()=>confirmFuelPayment('cash');
@@ -3945,10 +3989,11 @@
     if(!fuelService||fuelService.phase==='choice'||fuelService.phase==='payment')return;
     const service=fuelService;service.elapsed+=dt/1000;
     if(service.phase==='cash'){
-      if(service.elapsed>=2.5){fuelService=null;fuelDialog.close();message('Bargeld übergeben · Tankvorgang bestätigt');}
+      if(service.elapsed>=2.5){if(soundOn&&enableAudio()){voice(780,.1,'sine',.06,1100);voice(1100,.16,'sine',.045,1300,.12);}fuelService=null;fuelDialog.close();message('Bargeld übergeben · Tankvorgang bestätigt');}
       return;
     }
     const progress=Math.min(1,service.elapsed/(service.premium?9:5));
+    if(service.elapsed>=service.nextSound){service.nextSound=service.elapsed+.45;if(soundOn&&enableAudio())spray(850,.20,.035);}
     tankLevels.set(tankKey(),service.initial+(1-service.initial)*progress);
     $('#fuel-progress progress').value=progress*100;
     $('#fuel-status').textContent=service.premium?'Tanken, Bootwäsche und Verpflegung · '+Math.round(progress*100)+' %':(service.station.attended?'Der Tankwart betankt dein Boot · ':'Du betankst dein Boot · ')+Math.round(progress*100)+' %';
@@ -4081,6 +4126,17 @@
     const lifted=!!type?.glider&&ship.lift>.12;
     speedGauge.classList.toggle('gliding',lifted);
     speedCaption.textContent=pct>100?'TURBO':type?.glider?(ship.lift>.85?'GLEITFAHRT':ship.lift>.05?'HEBT AB':'TEMPO · AB 20,8 kn'):'TEMPO';
+    const collection=speedRun?.collection,minimum=$('#collection-speed-marker');
+    minimum.hidden=!collection;
+    speedGauge.classList.toggle('collecting',!!collection&&collection.eligible(ship));
+    speedGauge.classList.toggle('too-slow',!!collection&&!collection.eligible(ship));
+    if(collection){
+      minimum.style.left=collection.minSpeed/max*100+'%';
+      const minKnots=(collection.minSpeed/normal*normalSpeedKnots()).toLocaleString('de-DE',{maximumFractionDigits:1});
+      speedCaption.textContent=collection.eligible(ship)?'SAMMELTEMPO':'ZU LANGSAM';
+      speedMeter.setAttribute('aria-valuetext',speedValue.textContent+' · Mindesttempo '+minKnots+' kn');
+      minimum.title='Mindesttempo '+minKnots+' kn';
+    }
   }
   function drawLocalOverview(c){
     const l=level();
@@ -4200,7 +4256,7 @@
     }
   }
   const anchor3dButton=$('#anchor-3d');
-  function loadGraphicsModule(){return import('./sea.bundle.js?v=20');}
+  function loadGraphicsModule(){return import('./sea.bundle.js?v=22');}
   function loadSea(){
     if(!seaLoading)seaLoading=loadGraphicsModule().then(module=>{
       seaRenderer=module.createSea();
@@ -4460,7 +4516,7 @@
       const magnification=marinaMagnification();
       const viewW=marina.width/magnification,viewH=marina.height/magnification;
       cameraX=pedestrian?.x??ship.x;cameraY=pedestrian?.y??ship.y;
-      const wrapView=marina.endless&&marina.practice&&magnification>1;
+      const wrapView=marina.endless&&marina.practice;
       const left=wrapView?cameraX-viewW/2:Speedboats.clamp(cameraX-viewW/2,0,marina.width-viewW);
       const top=wrapView?cameraY-viewH/2:Speedboats.clamp(cameraY-viewH/2,0,marina.height-viewH);
       const useHeading=headingFollowsShip();
@@ -4469,7 +4525,7 @@
       Luxury.setView(view,deckDetailLevel());
       if(useHeading){
         applyHeadingTransform(ctx,view);
-        MapEdges.outside(ctx,view,marina.width,marina.height,marina.exterior);
+        if(!marina.endless)MapEdges.outside(ctx,view,marina.width,marina.height,marina.exterior);
       }
       else {ctx.save();ctx.scale(W/viewW,H/viewH);ctx.translate(-left,-top);}
       // Mallorca redraws the water with its chart, so paint wakes on top of it.
@@ -5257,10 +5313,11 @@
       const driveMillis=Math.round(time*1000),penalty=Math.round(speedRun.penalty*1000);
       raceFinish={driveMillis,penalty,millis:driveMillis+penalty,ticketPromise:raceTicket};
       submitRace(raceFinish);
-    }else changeCoins(coinReward());
+    }else if(speedRun?.collection){score+=speedRun.collection.points;CaptainProfile.add(speedRun.collection.points,speedRun.collection.coins);}
+    else {changeCoins(coinReward());if(!speedRun)changeScore((level().n+1)*25);}
     const wallet=$('#coin-wallet');
     wallet.classList.remove('coin-award');void wallet.offsetWidth;wallet.classList.add('coin-award');
-    message(speedRun?.timeTrial?'Ziel erreicht! Bestzeit wird gespeichert.':(speedRun?'Ziel erreicht!':level().freight?'Alle Aufträge geliefert!':'Alle sicher angekommen!')+' · +'+coinReward()+' Goldmünzen');
+    message(speedRun?.collection?'Ausfahrt erreicht · '+speedRun.collection.coins+' Münzen gesichert!':speedRun?.timeTrial?'Ziel erreicht! Bestzeit wird gespeichert.':(speedRun?'Ziel erreicht!':level().freight?'Alle Aufträge geliefert!':'Alle sicher angekommen!')+' · +'+coinReward()+' Goldmünzen');
     updateHud();$('#objective').textContent='Fahrt abgeschlossen';
   }
   function finishBoarding(){
@@ -5360,7 +5417,8 @@
     const maxChange=(difference<0?acceleration*1.35:acceleration)*seconds;
     ship.v+=Speedboats.clamp(difference,-maxChange,maxChange)*Math.max(.15,ship.thrust);
     if(!throttle&&!turbo)ship.v*=Math.exp(-seconds*(.31-.16*ship.lift));
-    ship.sway+=(sideInput*1.25+ship.waveRoll*1.6-ship.sway)*(1-Math.exp(-seconds*(1.6-.7*ship.lift)));
+    const lateralResponse=type.special==='hovercraft'?.65:1.6-.7*ship.lift;
+    ship.sway+=(sideInput*1.25+ship.waveRoll*1.6-ship.sway)*(1-Math.exp(-seconds*lateralResponse));
     if(braking&&!kidsMode){
       const decay=Math.exp(-seconds*2.6);ship.v*=decay;ship.sway*=decay;
     }
@@ -5369,8 +5427,24 @@
     // Keep individual collision steps short even at maximum speed.
     const steps=Math.max(1,Math.ceil(Math.hypot(ship.v,ship.sway)*step/18));
     for(let i=0;i<steps&&mode==='playing';i++){
+      const from={x:ship.x,y:ship.y};
       moveHull((c*ship.v-s*ship.sway)*step/steps,(s*ship.v+c*ship.sway)*step/steps,step/steps);
-      if(speedRun&&mode==='playing'&&speedRun.distance(ship)<=(speedRun.route.chase?0:100)){
+      if(speedRun?.collection&&mode==='playing'){
+        for(const event of speedRun.collection.advance(ship,from,ship.waveTime,contact,boatHull())){
+          if(event.kind==='exit'){
+            completeLevel();return;
+          }
+          if(event.kind==='tnt'){
+            ship.v*=.55;ship.sway*=.55;
+            tone(120,.35,'sawtooth',.06,45);
+            navigator.vibrate?.(160);message('TNT! −'+event.amount+' Münzen',2300);
+          }else{
+            tone(event.kind==='km'?1100:850,.12,'triangle',.04,1400);
+            if(event.kind==='km')message('+ '+event.amount+' Münze · Kilometerbonus');
+          }
+        }
+      }
+      if(speedRun&&!speedRun.collection&&mode==='playing'&&speedRun.distance(ship)<=(speedRun.route.chase?0:100)){
         if(speedRun.chase&&speedRun.gap(ship)>speedRun.limit){
           const gap=Math.round(speedRun.gap(ship));
           mode='lost';releaseControls();ship.v=ship.sway=ship.thrust=0;
@@ -5607,7 +5681,15 @@
     const dt=Math.min(100,realDelta);last=now;
     updateAdaptivePerformance(now,mode==='playing'&&!transition&&!helm&&!document.hidden&&!document.querySelector('dialog[open]'));
     if(helm){
-      if(!document.hidden)helm.elapsed+=dt;
+      if(!document.hidden){
+        helm.elapsed+=dt;
+        helm.totalElapsed+=realDelta;
+      }
+      if(helm.totalElapsed>=helmTimeLimit){
+        finishHelm(false);message('Zeit abgelaufen · Versuche die Ruderprobe erneut.');
+        requestAnimationFrame(loop);return;
+      }
+      $('#helm-time').textContent=Math.ceil((helmTimeLimit-helm.totalElapsed)/1000)+' s';
       helm.position=1-Math.abs(1-(helm.elapsed/(1450-helm.hits*160))%2);
       $('#helm-needle').style.left=helm.position*100+'%';
       requestAnimationFrame(loop);return;
@@ -5630,7 +5712,7 @@
       if(marina){const value=tankFraction();$("#tank-value").textContent=Math.round(value*100)+" %";$("#tank-needle").style.transform=`rotate(${-125+250*value}deg)`;tank.classList.toggle("low",value<.1);}
       const action=shoreAction();
       shoreButton.hidden=!action;
-      invitedCandidate=action&&!pedestrian&&(ship.socialGuests?.length??0)<3?harborGuests().find(g=>Math.hypot(g.x-action.x,g.y-action.y)<65):null;
+      invitedCandidate=action&&!pedestrian&&(ship.socialGuests?.length??0)+(ship.deckPassengers??0)<Math.max(0,Marinas.passengerCapacity(marina.speedboat??marina.type)-1)?harborGuests().find(g=>Math.hypot(g.x-action.x,g.y-action.y)<65):null;
       inviteButton.hidden=!invitedCandidate;
       if(action){
         const label=pedestrian?'Einsteigen · '+(action===ship?marina.type:action.type)[1]:'Aussteigen';
@@ -5770,10 +5852,9 @@
     last=performance.now();
   });
   $('#pause-button').addEventListener('click',()=>{if(mode==='playing'){mode='paused';setOverlay('KURZE PAUSE','Einmal durchatmen.','Dein Boot treibt ganz gemütlich im Hafen. Wenn du bereit bist, geht es weiter.','Weiterfahren',()=>{mode='playing';$('#overlay').classList.add('hidden');},'Ⅱ');}else if(mode==='paused'){mode='playing';$('#overlay').classList.add('hidden');}});
-  $('#sound-toggle').addEventListener('click',e=>{$('#sound-volume-wrap').hidden=!$('#sound-volume-wrap').hidden;soundOn=!soundOn;e.currentTarget.setAttribute("aria-pressed",String(soundOn));e.currentTarget.innerHTML=(soundOn?'♫':'♪')+' <span>'+(soundOn?'TON AN':'TON AUS')+'</span>';if(!soundOn)fadeOpening();else if(firstDeparture&&!introPlayed){enableAudio();tryIntro();}else tone(650,.1);});
+  $('#sound-toggle').addEventListener('click',e=>{soundOn=!soundOn;e.currentTarget.setAttribute("aria-pressed",String(soundOn));e.currentTarget.innerHTML=(soundOn?'♫':'♪')+' <span>'+(soundOn?'TON AN':'TON AUS')+'</span>';if(!soundOn)fadeOpening();else if(firstDeparture&&!introPlayed){enableAudio();tryIntro();}else tone(650,.1);});
   $('#music-toggle').addEventListener('click',e=>{
     if(!enableAudio())return;
-    $('#music-volume-wrap').hidden=!$('#music-volume-wrap').hidden;
     musicOn=!musicOn;
     e.currentTarget.setAttribute('aria-pressed',String(musicOn));
     e.currentTarget.innerHTML=(musicOn?'♫':'♪')+' <span>'+(musicOn?'MUSIK AN':'MUSIK AUS')+'</span>';
@@ -5784,17 +5865,31 @@
   for(const [id,key] of [['sound','soundVolume'],['music','musicVolume']]){
     const slider=$('#'+id+'-volume');
     slider.value=Math.round((id==='sound'?soundVolume:musicVolume)*100);
+    slider.parentElement.querySelector('output').textContent=slider.value+' %';
     slider.addEventListener('input',()=>{
+      slider.parentElement.querySelector('output').textContent=slider.value+' %';
       const value=Number(slider.value)/100;
       if(id==='sound'){soundVolume=value;if(soundBus)soundBus.gain.setTargetAtTime(value,audio.currentTime,.05);}
       else{musicVolume=value;if(musicBus)musicBus.gain.setTargetAtTime(musicOn?.52*value:0,audio.currentTime,.05);}
       try{localStorage.setItem('harbor.'+key,String(value));}catch{}
     });
   }
+  const settingsPopups=[['auto-zoom-button','auto-zoom-popup'],['sound-volume-button','sound-volume-wrap'],['music-volume-button','music-volume-wrap']].map(([button,popup])=>({button:$('#'+button),popup:$('#'+popup)}));
+  function closeSettings(){for(const item of settingsPopups){item.popup.hidden=true;item.button.setAttribute('aria-expanded','false');}}
+  for(const item of settingsPopups)item.button.addEventListener('click',()=>{
+    const opening=item.popup.hidden;closeSettings();item.popup.hidden=!opening;item.button.setAttribute('aria-expanded',String(opening));
+  });
+  document.addEventListener('pointerdown',e=>{if(!settingsPopups.some(item=>item.button.contains(e.target)||item.popup.contains(e.target)))closeSettings();});
+  document.addEventListener('keydown',e=>{if(e.key==='Escape')closeSettings();});
   document.querySelectorAll('[data-difficulty]').forEach(button=>button.addEventListener('click',()=>{selectedDifficulty=Number(button.dataset.difficulty);document.querySelectorAll('[data-difficulty]').forEach(b=>b.classList.toggle('selected',b===button));$('#level-code-input').value='';$('#code-feedback').textContent='Code nach einem Levelaufstieg notieren und hier eingeben.';$('#code-feedback').classList.remove('error');}));
   // Analog touch joystick: up/down throttle, left/right steering.
   const stopHolds=[];
   const stick=$('#joystick');
+  const stickLock=$('#joystick-lock');
+  let stickLocked=false,resetLeftStick=()=>{};
+  function setStickLock(active){stickLocked=active;stickLock.setAttribute('aria-pressed',String(active));stickLock.setAttribute('aria-label',active?'Joystick-Feststellung lösen':'Joystick feststellen');}
+  stickLock.addEventListener('pointerdown',e=>e.stopPropagation());
+  stickLock.addEventListener('click',e=>{e.stopPropagation();setStickLock(!stickLocked);if(!stickLocked)resetLeftStick();stickLock.blur();});
   const kidsButton=$('#kids'),normalStickLabel=stick.getAttribute('aria-label');
   let kidsMode=false;
   function setKidsMode(active){
@@ -5846,6 +5941,7 @@
       element.classList.toggle('boost',state===rightStick&&(state.y<-.55&&Math.abs(state.x)<.22));
     }
     function reset(){
+      if(state===joystick)setStickLock(false);
       const id=state.pointerId;
       state.pointerId=null;state.x=state.y=0;
       press=null;lastTap=-Infinity;
@@ -5853,6 +5949,7 @@
       element.classList.remove('active','boost');
       handle.style.transform='translate(-50%,-50%)';
     }
+    if(state===joystick)resetLeftStick=reset;
     element.addEventListener('pointerdown',e=>{
       if(mode!==activeMode)return;
       if(activeMode==='playing')takeWheel();
@@ -5873,6 +5970,11 @@
     for(const name of ['pointerup','pointercancel','lostpointercapture']){
       element.addEventListener(name,e=>{
         if(state.pointerId!==e.pointerId)return;
+        if(state===joystick&&stickLocked&&name==='pointerup'){
+          state.pointerId=null;press=null;lastTap=-Infinity;
+          if(element.hasPointerCapture(e.pointerId))element.releasePointerCapture(e.pointerId);
+          return;
+        }
         const now=performance.now();
         const tap=name==='pointerup'&&press&&!press.moved&&now-press.at<=300;
         reset();
@@ -5942,7 +6044,7 @@
     $('#screen-button').textContent=mode!=='title'?'☰ Optionen':active?'⤢ Beenden':'⛶ Vollbild';
     fullscreenHudButton.textContent=mode!=='title'?'☰':active?'⤢':'⛶';
     const target=active||compactScreen.matches?$('#screen-audio'):$('.top-actions');
-    target.append($('#sound-toggle'),$('#sound-volume-wrap'),$('#music-toggle'),$('#music-volume-wrap'));
+    target.append($('#sound-toggle'),$('#sound-volume-button'),$('#sound-volume-wrap'),$('#music-toggle'),$('#music-volume-button'),$('#music-volume-wrap'));
     $('#sound-toggle').setAttribute('aria-pressed',String(soundOn));
     $('#music-toggle').setAttribute('aria-pressed',String(musicOn));
   }
@@ -6023,7 +6125,7 @@
   for(const name of ['wheel','gesturestart','gesturechange','touchmove']){
     document.addEventListener(name,e=>{
       if(!full())return;
-      if(name==='touchmove'&&e.target.closest?.('.auto-zoom-control,#sea-zoom-control')&&e.touches.length===1)return;
+      if(name==='touchmove'&&e.target.closest?.('.settings-popup,#sea-zoom-control')&&e.touches.length===1)return;
       if(e.target.closest?.('.overlay,#destinations,#mallorca-dialog,#fleet-dialog,#speed-dialog,#keys-dialog,#cargo-dialog,#restart-dialog,#helm-dialog,#repair-dialog:not(:has(#repair-stick.active))')&&!e.ctrlKey&&!name.startsWith('gesture')&&!(e.touches?.length>1))return;
       e.preventDefault();
     },{passive:false});

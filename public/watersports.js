@@ -2,8 +2,45 @@ const WaterSports=(()=>{
   function choices(){
     return [...Speedboats.boats.slice(0,3),
       {name:'Jetski',jet:true,length:30,width:13,max:8.6,accel:3.4,turn:2.6,color:'#ff6842'},
+      {name:'Hovercraft',special:'hovercraft',length:36,width:24,max:6.8,accel:2.3,turn:1.55,color:'#f7c74d',specs:[4.2,'Luftschraube · Luftkissen',32,.65,false],facts:{beam:2.7,fuel:35,people:'3 Personen'}},
+      {name:'Stand-up Jetski',special:'standup',length:25,width:10,max:8.2,accel:3.8,turn:2.9,color:'#79ce42',specs:[2.4,'Wasserstrahl',40,.18,false],facts:{beam:.9,fuel:18,people:'1 Person'}},
+      {name:'Mini Jetboot',special:'minijet',length:33,width:18,max:7.6,accel:3.1,turn:2.5,color:'#ef6256',specs:[3.1,'Wasserstrahl',36,.42,false],facts:{beam:1.7,fuel:30,people:'2 Personen'}},
+      {name:'Elektro-Wasserbike',special:'waterbike',length:27,width:15,max:3.8,accel:1.6,turn:2.1,color:'#49c9da',specs:[2.8,'Elektroantrieb',14,.12,false],facts:{beam:1.5,people:'1 Person'}},
       ...['Zugboot','Skifahrer'].map((role,i)=>({...Speedboats.boats[0],name:'Wasserski · '+role,
-        tow:true,skier:!!i,max:5.4,accel:2.3,color:'#ffba36'}))];
+        tow:true,skier:!!i,max:5.4,accel:2.3,color:'#ffba36'}))].map(type=>({...type,rental:true}));
+  }
+
+  function special(c,b,type){
+    c.save();c.translate(b.x,b.y);c.rotate(b.a);c.scale(type.length/36,type.width/24);
+    const color=type.color,t=b.waveTime??0;
+    function oval(x,y,rx,ry,fill){c.fillStyle=fill;c.beginPath();c.ellipse(x,y,rx,ry,0,0,Math.PI*2);c.fill();}
+    function panel(x,y,w,h,r,fill){c.fillStyle=fill;c.beginPath();c.roundRect(x,y,w,h,r);c.fill();}
+    function line(x,y,X,Y,stroke,width=1){c.strokeStyle=stroke;c.lineWidth=width;c.beginPath();c.moveTo(x,y);c.lineTo(X,Y);c.stroke();}
+    if(type.special==='hovercraft'){
+      oval(-1,2,18,11,'#102d3770');panel(-18,-11,36,22,10,'#202b30');
+      for(let x=-13;x<15;x+=3)for(const y of [-10,10])line(x,y-1,x,y+1,'#68767b');
+      panel(-15,-8.5,30,17,7,color);panel(-10,-6,19,12,4,'#e7e4d6');
+      panel(-15,-8,9,16,5,'#364c58');oval(-10,0,4,7,'#162c35');
+      for(let y=-5;y<=5;y+=2)line(-13,y,-7,y,'#b8c5c6',.7);
+      line(-10,-6,-10,6,'#ebc74b',1.8);line(-3,-8,-3,8,'#465b61',1.5);
+      panel(1,-5,7,10,2,'#45697e');panel(8,-5,3,10,1,'#bfe4e9');
+      if(Math.abs(b.v??0)>.05){c.strokeStyle='#e7ffff88';c.lineWidth=1;for(let i=0;i<5;i++){const a=(t*4+i/5)%1;c.beginPath();c.ellipse(-a*9,0,18+a*9,11+a*5,0,.7,Math.PI*2-.7);c.stroke();}}
+    }else if(type.special==='standup'){
+      oval(0,0,17,10,'#263944');oval(2,0,14,8,color);panel(-15,-6,15,12,3,'#263036');
+      for(let x=-13;x<-1;x+=3)line(x,-5,x,5,'#54686b');
+      panel(5,-5,8,10,2,'#f1f5e9');line(8,0,0,0,'#1b2b31',2);line(0,-7,0,7,'#152631',2);
+    }else if(type.special==='minijet'){
+      oval(0,0,18,11,'#263a48');oval(1,0,16,9,color);panel(-10,-7,19,14,4,'#e9eee6');
+      panel(-8,-6,7,12,2,'#233c49');panel(4,-7,3,14,1,'#68a5ba');oval(2,-3,2.4,2.4,'#243740');
+      for(const y of [-6,6])line(-14,y,-8,y,'#e8ebdc',1.2);
+      panel(-18,-3,4,6,1,'#526976');
+    }else{
+      for(const y of [-8,8]){oval(0,y,17,4,'#183b4e');oval(1,y,15,3,color);line(-8,y+1,9,y+1,'#e5ffff',1);}
+      for(const x of [-9,7])line(x,-8,x,8,'#b9d1d1',2);
+      line(-8,0,11,0,'#e4f2e7',2);panel(-6,-3,6,6,2,'#253944');line(8,-5,8,5,'#263644',2);oval(2,0,2,2,'#d7e7e8');
+    }
+    if(!b.empty){const x=type.special==='hovercraft'?0:type.special==='minijet'?-4:-3;oval(x,0,3.8,3.1,'#f4a745');oval(x+2,0,1.9,1.8,'#ffe0ba');}
+    c.restore();
   }
 
   function jet(c,b){
@@ -107,5 +144,5 @@ const WaterSports=(()=>{
     }
     return {start,control,draw,instruction};
   }
-  return {choices,jet,session};
+  return {choices,jet,special,session};
 })();

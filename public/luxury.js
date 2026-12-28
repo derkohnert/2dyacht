@@ -563,7 +563,7 @@ const Luxury=(()=>{
   function updatePitch(boat,length,normalSpeed,time,rough=0,swellPhase,hullLength=length){
     let state=pitchStates.get(boat);
     if(!state||time<state.time){
-      state={time,sample:time,x:boat.x,y:boat.y,a:boat.a,phase:0,speed:0,yaw:0,rise:0,underway:0,acceleration:0,launch:0,nextBreak:time};
+      state={time,sample:time,x:boat.x,y:boat.y,a:boat.a,phase:0,speed:0,yaw:0,rise:0,underway:0,acceleration:0,launch:0,nextBreak:time,launchPulse:0,launchAge:0,launchArmed:true};
       pitchStates.set(boat,state);
     }
     const dt=Math.max(0,Math.min(.2,time-state.time));
@@ -573,7 +573,7 @@ const Luxury=(()=>{
       const dx=boat.x-state.x,dy=boat.y-state.y;
       const forward=(dx*Math.cos(boat.a)+dy*Math.sin(boat.a))/elapsed/57;
       const angle=Math.atan2(Math.sin(boat.a-state.a),Math.cos(boat.a-state.a));
-      state.yaw=Math.abs(angle)/elapsed;
+      state.yaw=angle/elapsed;
       const speed=forward>.025?Math.max(0,boat.v??forward):0;
       const acceleration=Math.max(0,Math.min(8,(speed-state.speed)/elapsed));
       state.acceleration+=(acceleration-state.acceleration)*(1-Math.exp(-elapsed*5));
@@ -592,8 +592,16 @@ const Luxury=(()=>{
     const agility=Math.max(.24,Math.min(1.25,Math.sqrt(12/Math.max(3,hullLength))));
     const launchTarget=Math.min(1.2,state.acceleration*.54)*agility*Math.max(0,1-ratio*.78);
     state.launch+=(launchTarget-state.launch)*(1-Math.exp(-dt*(launchTarget>state.launch?7:1.55)));
+    if(state.acceleration<.12)state.launchArmed=true;
+    if(state.launchArmed&&state.acceleration>.3&&ratio<.8){
+      state.launchPulse=Math.min(1,state.acceleration*.65)*agility;
+      state.launchAge=0;state.launchArmed=false;
+    }
+    state.launchAge+=dt;
+    const bounce=state.launchPulse*Math.exp(-state.launchAge*.65)*(.5+.5*Math.cos(state.launchAge*6.2));
+    if(state.launchAge>7)state.launchPulse=0;
     const pace=Math.min(1.5,ratio*(.7+.3*agility));
-    const straight=Math.max(0,1-Math.max(Math.abs(boat.turn??0)*1.25,state.yaw*.8));
+    const straight=Math.max(0,1-Math.max(Math.abs(boat.turn??0)*1.25,Math.abs(state.yaw)*.8));
     const irregular=1+.13*Math.sin(time*.73+length*.11)+.09*Math.sin(time*1.91+length*.031);
     state.phase+=dt*(2+3.3*ratio)*irregular/Math.sqrt(Math.max(.75,length/80));
     // Spend two thirds of each cycle climbing, then settle rapidly.
@@ -602,7 +610,7 @@ const Luxury=(()=>{
     const sea=Math.min(1,Math.abs(rough));
     const swell=.5+.5*Math.cos(swellPhase??state.phase);
     const lift=1-.76*(boat.lift??0);
-    const target=state.launch+mass*lift*(speedFactor*(.6+.4*straight)*crest*(.74+.13*Math.sin(state.phase*.42))
+    const target=state.launch*.55+bounce+mass*lift*(speedFactor*(.6+.4*straight)*crest*(.74+.13*Math.sin(state.phase*.42))
       +sea*(.4+.75*pace+state.launch*.42)*swell);
     const previous=state.rise;
     const response=target>previous?6:14;
@@ -624,10 +632,16 @@ const Luxury=(()=>{
       const impact=(previous-state.rise)/dt*.58*pace**1.5*size*lift*buildup;
       boat.bowImpact=Math.max(boat.bowImpact,Math.min(1,impact));
     }
+    if(dt>0&&previous>state.rise&&state.launchAge<7){
+      const impact=(previous-state.rise)/dt*.24*state.launchPulse*lift;
+      boat.bowImpact=Math.max(boat.bowImpact,Math.min(1,impact));
+    }
     if((breaking||previousImpact<=.04)&&boat.bowImpact>.04&&time-(boat.lastBowSound??-10)>.23){
       boat.lastBowSound=time;
       boat.bowSoundPending=boat.bowImpact;
     }
+    const leanTarget=Math.max(-1,Math.min(1,state.yaw/1.2))*Math.min(1,ratio/.55);
+    boat.turnLean=(boat.turnLean??0)+(leanTarget-(boat.turnLean??0))*(1-Math.exp(-dt*3));
     boat.launchRise=state.launch;
     boat.pitchRise=state.rise;
     return state.rise;
@@ -643,6 +657,7 @@ const Luxury=(()=>{
   }
   function pitchHull(c,boat,halfL){
     const rise=boat.pitchRise??0;
+    c.translate(0,(boat.turnLean??0)*halfL*.09);
     if(rise<.002)return;
     // Foreshorten around the stern: the bow rises towards the viewer as the stern stays in the water.
     const anchor=-halfL*.82;

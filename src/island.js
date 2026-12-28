@@ -114,7 +114,7 @@ export function createIsland(){
     camera.top=view.height*dy/2;camera.bottom=-camera.top;
     camera.updateProjectionMatrix();
     player.position.set(ship.x,0,ship.y);
-    const roll=(ship.waveRoll||0)*.10-(ship.turn||0)*.04;
+    const roll=(ship.waveRoll||0)*.10+(ship.turnLean||0)*.28;
     const pitch=(ship.pitchRise||0)*.05;
     player.rotation.set(roll,-ship.a,pitch,'YXZ');
     animateDeckCrew(player,performance.now()/1000,roll,pitch,ship.turn||0,Math.min(1,Math.abs(ship.v)/5),.016);

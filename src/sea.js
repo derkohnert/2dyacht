@@ -298,7 +298,7 @@ export function createSea(){
     const yawRate=lastHeading===null||dt<=0?0:Math.atan2(Math.sin(a-lastHeading),Math.cos(a-lastHeading))/dt;
     lastHeading=a;
     const turning=T.MathUtils.clamp(yawRate/1.2,-1,1);
-    const targetBank=turning*T.MathUtils.smoothstep(speed,.03,.55)*drive;
+    const targetBank=turning*T.MathUtils.smoothstep(speed,.03,.55);
     bank+=(targetBank-bank)*(1-Math.exp(-dt*3));
     const rise=ship.pitchRise??0,impact=ship.bowImpact??0;
     const plane=T.MathUtils.smoothstep(speed,.28,.82);
@@ -307,7 +307,7 @@ export function createSea(){
     heave+=((1-.54*plane)*surface-heave)*response;
     pitch+=((fore-aft)/6*(1-.64*plane)-pitch)*response;
 
-    model.rotation.set(.035*Math.sin(t*2)*(1-.7*plane)-bank*.28,-a,pitch+speed*.035+rise*.14*(1-.42*plane)+(ship.launchRise??0)*.20,'YZX');
+    model.rotation.set(.035*Math.sin(t*2)*(1-.7*plane)+bank*.28,-a,pitch+speed*.035+rise*.14*(1-.42*plane)+(ship.launchRise??0)*.20,'YZX');
     model.position.y=heave+lift*.98+rise*.20*(1-.5*plane)+plane*.11+(ship.hop||0)*.25;
     model.updateMatrixWorld(true);
     const lightOrigin=front.getWorldPosition(new T.Vector3()),lightDirection=new T.Vector3(1,-.12,0).applyQuaternion(model.quaternion);

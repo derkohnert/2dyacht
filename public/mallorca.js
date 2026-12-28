@@ -674,10 +674,13 @@ const Mallorca=(()=>{
     };
   }
   const practiceMaps=[
-    {name:'Freie See',endless:true,detail:'Viel freies Wasser · 2 kleine Inseln',obstacles:[[790,320,120,95],[2650,1690,125,85]]},
+    {name:'Freie See',endless:true,detail:'Endlos · viel freies Wasser · 2 kleine Inseln',obstacles:[[790,320,120,95],[2650,1690,125,85]]},
     {name:'Ruhige Lagune',detail:'Geschützte Bucht · weite Fahrflächen',obstacles:[[1600,-30,1430,260],[2720,510,260,170],[470,1630,180,145]]},
-    {name:'Inselbogen',endless:true,detail:'Vierfache Fläche · Deutschlandboje',width:6400,height:4000,flag:true,obstacles:[[1700,1220,175,145],[2650,1700,220,155],[4780,2840,170,135]]},
-    {name:'Weite Flussmündung',detail:'Vierfache Fläche · Deutschlandboje',width:6400,height:4000,flag:true,obstacles:[[1600,-80,2080,360],[5260,40,1740,285],[3300,4050,3020,300],[5200,2740,110,80]]}
+    {name:'Inselbogen',endless:true,detail:'Endlos · große Fläche · Deutschlandboje',width:6400,height:4000,flag:true,obstacles:[[1700,1220,175,145],[2650,1700,220,155],[4780,2840,170,135]]},
+    {name:'Weite Flussmündung',detail:'Vierfache Fläche · Deutschlandboje',width:6400,height:4000,flag:true,obstacles:[[1600,-80,2080,360],[5260,40,1740,285],[3300,4050,3020,300],[5200,2740,110,80]]},
+    {name:'Endloses Inselmeer',endless:true,detail:'Endlos · viele Inseln und breite Wasserwege',width:6400,height:4000,obstacles:[[1100,850,210,155],[2350,1900,260,180],[3900,1000,190,145],[5100,2400,280,185],[1250,3100,160,130],[3600,3200,210,160]]},
+    {name:'Endlose Weite',endless:true,detail:'Endlos · viel Platz für schnelle Boote',width:6400,height:4000,obstacles:[[1400,950,110,95],[4800,3000,140,110]]},
+    {name:'Endloser Archipel',endless:true,detail:'Endlos · kleinere Inselgruppen zum Manövrieren',obstacles:[[700,450,125,100],[1050,750,95,115],[1550,380,145,100],[2180,1050,160,125],[2600,1420,110,90],[1250,1500,125,95]]}
   ];
   const practiceWidth=3200,practiceHeight=2000;
   // Irregular, deterministic shorelines shared by the artwork, collision strips and surf audio.

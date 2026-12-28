@@ -64,7 +64,7 @@ const Marinas=(()=>{
     aurora:[72,'2 Diesel · Wellen',20,1300],patrol:[24,'2 Diesel · Wellen',28,55],assault:[29,'2 Diesel · Wellen',32,85],
     sport:[8.5,'2 Außenborder',32,3.5],offshore:[12,'2 Sportmotoren',48,7],glider:[13,'2 Antriebe · Tragflügel',52,8]
   };
-  function dataFor(type){if(type.jet)return [3.3,'Wasserstrahl',40,.35,false];return specs[Array.isArray(type)?type[0]:type.yacht??type.armed??(type.glider?'glider':type.offshore?'offshore':'sport')]??specs.sport;}
+  function dataFor(type){if(type.specs)return type.specs;if(type.jet)return [3.3,'Wasserstrahl',40,.35,false];return specs[Array.isArray(type)?type[0]:type.yacht??type.armed??(type.glider?'glider':type.offshore?'offshore':'sport')]??specs.sport;}
   const catalogPrices={marauder:1300000,shadow:540000,liberty:110000,pzero:495000,l63:3700000,taxi:420000,rib:85000,launch:125000,tug:1800000,sail:580000,ferry:2500000,yacht:3100000,liner:24000000,riva:650000,ocean:8500000,grande:16000000,cruise:1850000000,sun100:11000000,pred65:2800000,hawk55:1550000,pershing:6400000,princess:1300000,wally:1250000,aurora:78000000,patrol:6500000,assault:12000000,mini:16000,skiff:65000,classic:38000,sport:115000,offshore:290000,glider:380000,jet:18000,tow:145000};
   // Match travel speeds to listed knots while retaining the existing pace of
   // dinghies, the starter fleet and racing craft.
@@ -96,6 +96,7 @@ const Marinas=(()=>{
   // Illustrative values for fictional craft, deliberately separate from manufacturer figures.
   const fictionalFacts={taxi:[3.8,1,420,120,'2 × 160 PS','12 Personen'],rib:[2.7,.45,180,25,'200 PS','8 Personen'],launch:[3.1,.65,0,45,'25 kW elektrisch','8 Personen'],tug:[5.5,2.1,3500,450,'900 PS','4 Crew'],sail:[4.8,2.3,300,450,'80 PS Hilfsmotor','8 Personen'],ferry:[6.5,1.9,4500,600,'2 × 600 PS','80 Personen'],yacht:[5.3,1.65,3500,750,'2 × 850 PS','8 Gäste'],liner:[8.8,2.8,18000,5500,'2 × 1.400 PS','120 Gäste'],aurora:[12.5,4,125000,22000,'2 × 2.500 PS','12 Gäste + Crew'],patrol:[5.8,1.8,4500,600,'2 × 1.200 PS','8 Crew'],assault:[6.2,2,6500,900,'2 × 1.600 PS','10 Crew'],sport:[2.9,.55,240,40,'2 × 150 PS','6 Personen'],offshore:[3.5,.75,550,60,'2 × 450 PS','4 Personen'],glider:[3.7,1.2,700,70,'2 × 500 PS','4 Personen'],jet:[1.2,.3,65,0,'170 PS','2 Personen'],tow:[2.9,.55,200,30,'350 PS','6 Personen'],mini:[1.45,.25,25,0,'20 PS','3 Personen'],skiff:[2.1,.65,90,25,'65 PS','4 Personen'],classic:[2.2,.48,110,30,'150 PS','4 Personen']};
   function detailedFacts(type){
+    if(type.facts)return type.facts;
     const id=catalogId(type),real=catalogFacts[id];
     if(real)return real;
     const [beam,draft,fuel,water,power,people]=fictionalFacts[id]??fictionalFacts.sport;
@@ -108,7 +109,7 @@ const Marinas=(()=>{
     const heading=document.createElement('strong');heading.textContent=name+(type.detailed3D?' · 3D mit Crew':'');
     const info=document.createElement('button');info.type='button';info.className='catalog-info';info.textContent='ⓘ';info.setAttribute('aria-label','Katalogdetails zu '+name);info.setAttribute('aria-expanded',String(expanded));
     header.append(heading,info);
-    const price=document.createElement('p');price.className='catalog-price';price.textContent='≈ '+catalogPrice(type)+' · fiktiver Kaufpreis';
+    const price=document.createElement('p');price.className='catalog-price';price.textContent=type.rental?'Palma · Wassersport vor Ort':'≈ '+catalogPrice(type)+' · fiktiver Kaufpreis';
     const more=document.createElement('div');more.className='catalog-more';more.hidden=!expanded;
     const [length,drive,knots,mass,real]=dataFor(type),handling=Array.isArray(type)?type[4]:type.turn;
     const facts=detailedFacts(type),fmt=n=>n.toLocaleString('de-DE',{maximumFractionDigits:2});
@@ -121,7 +122,7 @@ const Marinas=(()=>{
     appendList(entries);
     if(facts.source){const source=document.createElement('a');source.href=facts.source;source.target='_blank';source.rel='noopener noreferrer';source.textContent='Original-Datenblatt ansehen ↗';source.className='catalog-source';more.append(source);}
     const game=document.createElement('h4');game.textContent='Im Spiel';more.append(game);
-    appendList([['Fahrverhalten',handling>=1.3?'Wendig und direkt':handling>=1?'Ausgewogen':'Ruhig, größerer Wendekreis'],['Einsatz',length<12?'Tagesausflüge und Hafenmanöver':length<30?'Küstenfahrten und längere Ausflüge':'Große Fahrten und vorausschauende Hafenmanöver'],['Preisgrundlage','Geschätzter, fiktiver Kaufpreis.'],['Verfügbarkeit',locked?'Im Spiel freischaltbar':'Fahrbereit']]);
+    appendList([['Fahrverhalten',handling>=1.3?'Wendig und direkt':handling>=1?'Ausgewogen':'Ruhig, größerer Wendekreis'],['Einsatz',length<12?'Tagesausflüge und Hafenmanöver':length<30?'Küstenfahrten und längere Ausflüge':'Große Fahrten und vorausschauende Hafenmanöver'],['Preisgrundlage',type.rental?undefined:'Geschätzter, fiktiver Kaufpreis.'],['Verfügbarkeit',type.rental?'Vor Ort in Palma':locked?'Im Spiel freischaltbar':'Fahrbereit']]);
     info.onclick=()=>{more.hidden=!more.hidden;info.setAttribute('aria-expanded',String(!more.hidden));};
     container.replaceChildren(header,specPanel(type),price,more);
   }
@@ -138,7 +139,7 @@ const Marinas=(()=>{
       const badge=document.createElement('small');badge.className='auto-badge';
       badge.textContent='3D · Crew 1:1';button.append(badge);
     }
-    const cost=document.createElement('small');cost.className='catalog-card-price';cost.textContent=(locked?'🔒  ':'')+'≈ '+catalogPrice(type);
+    const cost=document.createElement('small');cost.className='catalog-card-price';cost.textContent=type.rental?'Vor Ort fahrbar':(locked?'🔒  ':'')+'≈ '+catalogPrice(type);
     button.append(preview,name,meta,cost);button.onclick=action;return button;
   }
   function specPanel(type){
@@ -432,10 +433,11 @@ const Marinas=(()=>{
     const rentals=style==='palma'?WaterSports.choices():[];
     for(let row=0;row<2;row++){
       const sign=row?-1:1,profile=row?bottom:top;
+      const sportsPitch=style==='palma'&&row===1?Math.min(pitch,60):pitch;
       const positions=[];
       if(plan){
         for(const [left,right,y] of plan.groups[row]){
-          const n=Math.floor((right-left)/pitch);
+          const n=Math.floor((right-left)/sportsPitch);
           for(let j=0;j<n;j++)positions.push([left+(j+.5)*(right-left)/n,y]);
         }
       }else for(let i=0;i<count;i++){
@@ -459,7 +461,7 @@ const Marinas=(()=>{
         const length=reserved?type[3]:model[3];
         const reach=Math.max(54,length+9);
         const slot={x,edge:y,y:y+sign*(length/2+(reserved?8:5)),a:sign*Math.PI/2,row,i,model,label:(row?'B':'A')+(i+1)};
-        const gap=reserved?berthWidth:pitch-7;
+        const gap=reserved?Math.min(berthWidth,sportsPitch-7):sportsPitch-7;
         for(const side of [-1,1]){
           if(sternOnly&&(side<0||i%5!==4))continue;
           const pier=[x+side*(gap/2+3)-3,row?y-reach:y,6,reach];
@@ -547,15 +549,38 @@ const Marinas=(()=>{
       }
       if(!lane.moving)return;
       const moving=lane.moving,v=moving.vessel,[x,y]=moving.steps[0],dx=x-v.x,dy=y-v.y;
+      if(moving.fueling>0){moving.fueling-=dt;v.motionSpeed=0;return;}
       const distance=Math.hypot(dx,dy);
       const docking=moving.inbound&&moving.steps.length===1;
       const speed=docking?Math.min(14,Math.max(3,distance*.75)):[26,39,54][difficulty];
       const next=Luxury.steerTraffic(v,x,y,dt,speed,docking?v.slot.a:undefined);
+      moving.recovery??={x:v.x,y:v.y,age:0,reverse:0,ghost:0};
+      const recovery=moving.recovery;
+      if(recovery.ghost>0){
+        recovery.ghost-=dt;
+        if(recovery.ghost<=0)Object.assign(recovery,{x:v.x,y:v.y,age:0});
+      }else if(recovery.reverse>0){
+        recovery.reverse-=dt;
+        const back={x:v.x-Math.cos(v.a)*speed*.5*dt,y:v.y-Math.sin(v.a)*speed*.5*dt,reached:false};
+        if(!resolveTraffic||resolveTraffic(v,back,dt)){v.x=back.x;v.y=back.y;}
+        if(recovery.reverse<=0){
+          if(Math.hypot(v.x-recovery.x,v.y-recovery.y)>12)Object.assign(recovery,{x:v.x,y:v.y,age:0});
+          else recovery.ghost=3;
+        }
+        return;
+      }else if(Math.hypot(v.x-recovery.x,v.y-recovery.y)>12){
+        Object.assign(recovery,{x:v.x,y:v.y,age:0});
+      }else{
+        recovery.age+=dt;
+        if(recovery.age>=5){recovery.reverse=1.5;return;}
+      }
       const gap=Math.hypot(next.x-ship.x,next.y-ship.y);
-      if(resolveTraffic){if(!resolveTraffic(v,next,dt))return;}
+      if(recovery.ghost>0){}
+      else if(resolveTraffic){if(!resolveTraffic(v,next,dt))return;}
       else if(gap<(type[3]+v.type[3])*.5+6&&gap<=Math.hypot(v.x-ship.x,v.y-ship.y))return;
       v.x=next.x;v.y=next.y;
       if(!next.reached)return;
+      if(moving.fuelStop){moving.fuelStop=false;moving.fueling=6;}
       if(docking&&Math.abs(Speedboats.angleDiff(v.slot.a,v.a))>.025)return;
       moving.steps.shift();
       if(moving.steps.length)return;
@@ -576,7 +601,14 @@ const Marinas=(()=>{
         steps.push([x+(lane.cycle%2?1:-1)*4,y+Math.sin(a)*23],[x,y+Math.sin(a)*13]);
       }
       steps.push([v.slot.x,v.slot.y]);
-      lane.moving={vessel:v,inbound:true,steps:Luxury.roundedRoute([[v.x,v.y],...steps],24).slice(1)};
+      const fuelDue=(v.fuelTrips=(v.fuelTrips??Math.floor(Math.random()*3))+1)>=3;
+      const returnSteps=Luxury.roundedRoute([[v.x,v.y],...steps],24).slice(1);
+      if(fuelDue&&fuelStations.length){
+        v.fuelTrips=0;
+        const station=fuelStations[Math.floor(Math.random()*fuelStations.length)];
+        returnSteps.unshift([station.stopX,station.stopY]);
+      }
+      lane.moving={vessel:v,inbound:true,fuelStop:fuelDue&&fuelStations.length>0,steps:returnSteps};
     }
     let activeRow=0;
     // The demonstration reserves the fairway. Traffic resumes at handover.
@@ -816,7 +848,7 @@ const Marinas=(()=>{
         const moving=lanes.some(l=>l.moving?.vessel===v);
         if(v.speedboat){
           if(v.skier&&moving&&v.x>260&&Math.abs(v.y-height/2)<150)v.skier.draw(c,{...v,v:2},t);
-          Speedboats.drawBoat(c,v.speedboat.jet&&!v.visit?.aboard?{...v,empty:true}:v,v.speedboat);
+          Speedboats.drawBoat(c,(v.speedboat.jet||v.speedboat.special)&&!v.visit?.aboard?{...v,empty:true}:v,v.speedboat);
         }else {boat(c,v,v.type);if(moving&&!v.visit){const visiting=BoatCrew.leisure(c,v,v.type[3],v.type[3]*(v.type[7]?.beam?2*v.type[7].beam/100:.26),54,t,[ship,...traffic]);if(!visiting)crew(c,v,v.type,t,i);}}
         c.restore();
       });
@@ -992,5 +1024,6 @@ const Marinas=(()=>{
     const detailed3D=['liberty','shadow','l63'].includes(yacht);
     return {yacht,name,category,color,meters,beam,detailed3D,length:size,width:size*beam/meters,max:calibratedSpeed(type,3+knots*.16),turn,accel:turn*1.05};
   }
-  return {seaModel,calibratedSpeed,markings,catalogDetails,catalogCard,islandPort,portCount:ports.length,localBoats,create,choose,orderedFleet,dataFor,specPanel,showInertia,inertia,api,fleet,firework,boat,hullFor,unlocked,renderShop,inspectTraffic};
+  function passengerCapacity(type){return Math.max(1,Number((detailedFacts(type).people??'').match(/\d+/)?.[0]??6));}
+  return {passengerCapacity,seaModel,calibratedSpeed,markings,catalogDetails,catalogCard,islandPort,portCount:ports.length,localBoats,create,choose,orderedFleet,dataFor,specPanel,showInertia,inertia,api,fleet,firework,boat,hullFor,unlocked,renderShop,inspectTraffic};
 })();

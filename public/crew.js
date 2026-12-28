@@ -216,6 +216,11 @@ const BoatCrew=(()=>{
   }
   function passengers(c,b,length,t){
     const transfer=b.passengerTransfer,count=transfer?.count??b.deckPassengers??0;
+    const party=length>=70&&!transfer&&count>0&&(Math.floor(t/48)%5===2);
+    if(party){
+      c.save();c.translate(b.x,b.y);c.rotate(b.a);c.globalCompositeOperation='lighter';
+      for(let i=0;i<3;i++){c.globalAlpha=.22;c.fillStyle=['#ff578d','#55dfff','#d9ff63'][(i+Math.floor(t*4))%3];c.beginPath();c.arc(-length*.12+i*length*.12,Math.sin(t*3+i)*length*.07,length*.08,0,Math.PI*2);c.fill();}c.restore();
+    }
     for(let i=0;i<count;i++){
       const along=-length*.16+i*length*.14;
       const x=b.x+Math.cos(b.a)*along,y=b.y+Math.sin(b.a)*along;
@@ -224,7 +229,7 @@ const BoatCrew=(()=>{
         const f=transfer.loading?phase:1-phase;
         const sx=transfer.x+i*5,sy=transfer.y;
         guest(c,sx+(x-sx)*f,sy+(y-sy)*f,Math.atan2(y-sy,x-sx)+(transfer.loading?0:Math.PI),t,i,'walk',3.6);
-      }else guest(c,x,y,b.a,t,i,activity(t,i,'deck'),3.6);
+      }else if(length>=45)guest(c,x,y,b.a+(party?Math.sin(t*5+i)*.45:0),t,i,party?'wave':activity(t,i,'deck'),3.6);
     }
   }
   function guest(c,x,y,a,t,id,activity='look',size=4){
