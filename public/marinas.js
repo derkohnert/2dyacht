@@ -49,6 +49,9 @@ const Marinas=(()=>{
     ['classic','Holzflitzer','Sport',36,1.75,'#bf4832']
   ];
   const specs={
+    marauder:[15.24,'2 Mercury Racing',113,null,true],shadow:[11.73,'2 Außenborder',60,4.3,true],
+    liberty:[7.22,'Volvo Penta D3 · Diesel',30,1.7,true],pzero:[13.79,'2 Diesel',45,null,true],
+    l63:[20,'2 MAN V12',60,null,true],
     mini:[2.6,'Außenborder',9,.12,false],skiff:[5,'Diesel',14,.8,false],classic:[6,'Benzin',29,1.1,false],
     taxi:[12,'Diesel · Welle',16,9],rib:[7,'Außenborder',32,1.8],launch:[10,'Elektromotor',8,3.8],
     tug:[15,'Diesel · Welle',10,35],sail:[16,'Segel / Hilfsdiesel',9,16],ferry:[23,'2 Diesel · Wellen',14,80],
@@ -62,11 +65,16 @@ const Marinas=(()=>{
     sport:[8.5,'2 Außenborder',32,3.5],offshore:[12,'2 Sportmotoren',48,7],glider:[13,'2 Antriebe · Tragflügel',52,8]
   };
   function dataFor(type){if(type.jet)return [3.3,'Wasserstrahl',40,.35,false];return specs[Array.isArray(type)?type[0]:type.yacht??type.armed??(type.glider?'glider':type.offshore?'offshore':'sport')]??specs.sport;}
-  const catalogPrices={taxi:420000,rib:85000,launch:125000,tug:1800000,sail:580000,ferry:2500000,yacht:3100000,liner:24000000,riva:650000,ocean:8500000,grande:16000000,cruise:1850000000,sun100:11000000,pred65:2800000,hawk55:1550000,pershing:6400000,princess:1300000,wally:1250000,aurora:78000000,patrol:6500000,assault:12000000,mini:16000,skiff:65000,classic:38000,sport:115000,offshore:290000,glider:380000,jet:18000,tow:145000};
+  const catalogPrices={marauder:1300000,shadow:540000,liberty:110000,pzero:495000,l63:3700000,taxi:420000,rib:85000,launch:125000,tug:1800000,sail:580000,ferry:2500000,yacht:3100000,liner:24000000,riva:650000,ocean:8500000,grande:16000000,cruise:1850000000,sun100:11000000,pred65:2800000,hawk55:1550000,pershing:6400000,princess:1300000,wally:1250000,aurora:78000000,patrol:6500000,assault:12000000,mini:16000,skiff:65000,classic:38000,sport:115000,offshore:290000,glider:380000,jet:18000,tow:145000};
   function catalogId(type){return Array.isArray(type)?type[0]:type.yacht??(type.jet?'jet':type.tow?'tow':type.armed??(type.glider?'glider':type.offshore?'offshore':'sport'));}
   function catalogPrice(type){return new Intl.NumberFormat('de-DE',{style:'currency',currency:'EUR',maximumFractionDigits:0}).format(catalogPrices[catalogId(type)]??115000);}
   // Catalogue specifications. Real models retain the load condition and engine variant where relevant.
   const catalogFacts={
+    marauder:{source:'https://cigaretteracing.com/2013-50-marauder/',beam:2.44,draft:.94,power:'2 × 1.550 hp',fuel:1136,extras:[['Kraftstoff','Rennbenzin · 112 AKI']]},
+    shadow:{source:'https://www.eyachts.com.au/boats/brabus-shadow-900/',beam:3.35,draft:.85,power:'2 × 450 hp',fuel:730},
+    liberty:{source:'https://www.clarkeandcarter.co.uk/2005-petticrows-liberty-25/',beam:2.43,draft:.45,material:'Carbon-Sandwich',extras:[['Antrieb','Z-Antrieb mit Doppelpropeller']]},
+    pzero:{source:'https://www.mondialbroker.com/Allegati/Listino_prezzi2016_2017.pdf#page=4',beam:3.64,power:'2 × 370 hp',water:250,extras:[['Schlauchdurchmesser','50 cm']]},
+    l63:{source:'https://tecnomar.com/fleet/tecnomar-for-lamborghini-63/',beam:5.42,power:'2 × 2.000 hp',cruise:'40 kn',fuel:3500,material:'Carbonfaser',extras:[['Wasserlinienlänge','17,85 m']]},
     pershing:{source:'https://www.pershing-yacht.com/en-us/Yachts/Model/p/6-279-417-PUB/n/Pershing-8X',beam:5.86,draft:1.4,fuel:6200,water:1300,power:'2 × 2.638 PS',cruise:'41 kn',range:'310 sm bei 41 kn',cabins:'4 (optional 3) + 2 Crew',people:'16 Personen',material:'Carbonfaser',extras:[['Wasserlinienlänge','19,60 m'],['Rumpflänge','22,85 m'],['Verdrängung voll beladen','67 t'],['Bäder','3 + 1 Crew']]},
     pred65:{source:'https://www.sunseeker.com/range/predator-65',beam:5.1,draft:1.6,fuel:3500,water:800,power:'2 × 900 oder 2 × 1.000 PS',range:'750 sm bei 10 kn',cabins:'3 (optional 4)',extras:[['Schwarzwasser','200 l'],['Generator','13,5 kW'],['Bäder','4'],['Antriebsoptionen','Volvo Penta IPS 1200 / 1350']]},
     hawk55:{source:'https://www.sunseeker.com/es/range/superhawk-55',beam:4.93,draft:1.43,fuel:1800,water:430,power:'2 × 725 PS',people:'4 Gäste',extras:[['Schwarzwasser','150 l'],['Motoren','Volvo Penta IPS 950'],['Generator','11–11,5 kW']]},
@@ -96,8 +104,8 @@ const Marinas=(()=>{
     const more=document.createElement('div');more.className='catalog-more';more.hidden=true;
     const [length,drive,knots,mass,real]=dataFor(type),handling=Array.isArray(type)?type[4]:type.turn;
     const facts=detailedFacts(type),fmt=n=>n.toLocaleString('de-DE',{maximumFractionDigits:2});
-    const entries=[['Bootsklasse',category],['Gesamtlänge',fmt(length)+' m'],['Breite',fmt(facts.beam)+' m'],['Tiefgang',fmt(facts.draft)+' m'],['Verdrängung',mass==null?'Nicht veröffentlicht':fmt(mass)+' t'],['Antrieb',drive],['Motorleistung',facts.power],['Höchsttempo',knots+' kn · '+Math.round(knots*1.852)+' km/h'],['Reisegeschwindigkeit',facts.cruise],['Reichweite',facts.range],['Kraftstofftank',facts.fuel==null?undefined:fmt(facts.fuel)+' l'],['Frischwassertank',facts.water==null?undefined:fmt(facts.water)+' l'],['Kabinen',facts.cabins],['Kapazität',facts.people],['Baumaterial',facts.material],...(facts.extras??[])];
-    const section=document.createElement('h4');section.textContent=facts.source?'Technische Daten · Hersteller / Datenblatt':'Technische Daten · fiktive Spielwerte';more.append(section);
+    const entries=[['Bootsklasse',category],['Gesamtlänge',fmt(length)+' m'],['Breite',fmt(facts.beam)+' m'],['Tiefgang',facts.draft==null?undefined:fmt(facts.draft)+' m'],['Verdrängung',mass==null?'Nicht veröffentlicht':fmt(mass)+' t'],['Antrieb',drive],['Motorleistung',facts.power],['Höchsttempo',knots+' kn · '+Math.round(knots*1.852)+' km/h'],['Reisegeschwindigkeit',facts.cruise],['Reichweite',facts.range],['Kraftstofftank',facts.fuel==null?undefined:fmt(facts.fuel)+' l'],['Frischwassertank',facts.water==null?undefined:fmt(facts.water)+' l'],['Kabinen',facts.cabins],['Kapazität',facts.people],['Baumaterial',facts.material],...(facts.extras??[])];
+    const section=document.createElement('h4');section.textContent=facts.source?'Technische Daten · Modellreferenz':'Technische Daten · fiktive Spielwerte';more.append(section);
     function appendList(rows){
       const list=document.createElement('dl');
       for(const [key,value] of rows){if(value==null)continue;const term=document.createElement('dt'),description=document.createElement('dd');term.textContent=key;description.textContent=value;list.append(term,description);}more.append(list);
@@ -112,9 +120,10 @@ const Marinas=(()=>{
   function catalogCard(type,selected,locked,action){
     const button=document.createElement('button');button.type='button';button.className='catalog-card';button.setAttribute('aria-pressed',String(selected));
     const preview=document.createElement('canvas');preview.width=192;preview.height=84;
-    const c=preview.getContext('2d'),length=type.length??type[3],ratio=Math.min(2.6,168/length);
+    const c=preview.getContext('2d'),length=Array.isArray(type)?type[3]:type.length,ratio=Math.min(2.6,168/length);
     const paint=()=>{c.clearRect(0,0,192,84);c.save();c.translate(96,42);c.scale(ratio,ratio);if(Array.isArray(type))boat(c,{x:0,y:0,a:0},type);else Speedboats.drawBoat(c,{x:0,y:0,a:0},type);c.restore();};
-    paint();if(Array.isArray(type))Luxury.whenReady(type,paint);
+    paint();
+    if(Array.isArray(type)||type.yacht)Luxury.whenReady(Array.isArray(type)?type:[type.yacht],paint);
     const name=document.createElement('strong');name.textContent=type.name??type[1];
     const meta=document.createElement('small');meta.textContent=(type.category??type[2]??'Wassersport')+' · '+dataFor(type)[0]+' m';
     const cost=document.createElement('small');cost.className='catalog-card-price';cost.textContent=(locked?'🔒  ':'')+'≈ '+catalogPrice(type);
@@ -730,20 +739,8 @@ const Marinas=(()=>{
       const progress=returning?phase-walkTime-pause:phase;
       const moving=progress<walkTime;
       const f=returning?1-Math.min(1,progress/walkTime):Math.min(1,progress/walkTime);
-      const stride=moving?Math.sin(t*9+i)*1.6:0;
-      c.save();c.translate(x+(X-x)*f,y+(Y-y)*f);
-      c.rotate(Math.atan2(Y-y,X-x)+(returning?Math.PI:0));c.scale(size,size);
-      c.fillStyle='#13222f77';c.beginPath();c.ellipse(-1,1,4,3,0,0,7);c.fill();
-      for(const side of [-1,1]){
-        c.fillStyle='#192e43';c.fillRect(side*stride-1,side*1.1-.7,3,1.4);
-        c.fillStyle='#efb381';c.fillRect(-side*stride-1,side*2.7-.7,2,1.4);
-      }
-      c.fillStyle=['#fff9e8','#ff6551','#34cfea','#ffc934','#593f97'][i%5];
-      c.beginPath();c.ellipse(0,0,2.1,3,0,0,7);c.fill();
-      c.fillStyle=i%3?'#522d20':'#f0bf74';c.beginPath();c.arc(.6,0,1.65,0,7);c.fill();
-      c.fillStyle='#f6c499';c.fillRect(1.6,-.9,1,1.8);
-      if(!moving&&BoatCrew.activity(t,i,'land')==='smoke')BoatCrew.smoke(c,2,0,t,i,size);
-      c.restore();
+      BoatCrew.guest(c,x+(X-x)*f,y+(Y-y)*f,Math.atan2(Y-y,X-x)+(returning?Math.PI:0),
+        t,i,moving?'walk':BoatCrew.activity(t,i,'land'),4.5*size);
     }
     function crew(c,v,model,t,i){
       const length=model[3];
@@ -971,5 +968,11 @@ const Marinas=(()=>{
     });
     window.addEventListener('captain-balance',()=>{if(dialog.open)updateShop(null);});
   }
-  return {markings,catalogDetails,catalogCard,islandPort,portCount:ports.length,localBoats,create,choose,orderedFleet,dataFor,specPanel,showInertia,inertia,api,fleet,firework,boat,hullFor,unlocked,renderShop,inspectTraffic};
+  function seaModel(type){
+    const [yacht,name,category,length,turn,color]=type;
+    const [meters,,knots]=dataFor(type),beam=detailedFacts(type).beam;
+    const size=Math.max(42,length*1.3);
+    return {yacht,name,category,color,length:size,width:size*beam/meters,max:Math.min(16,3+knots*.16),turn,accel:turn*1.05};
+  }
+  return {seaModel,markings,catalogDetails,catalogCard,islandPort,portCount:ports.length,localBoats,create,choose,orderedFleet,dataFor,specPanel,showInertia,inertia,api,fleet,firework,boat,hullFor,unlocked,renderShop,inspectTraffic};
 })();

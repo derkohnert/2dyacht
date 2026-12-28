@@ -99,27 +99,31 @@ const Daylight=(()=>{
     if(!v||!Number.isFinite(v.x)||!Number.isFinite(v.y)||!Number.isFinite(v.a))return;
     const strength=Math.max(0,Math.min(1,(light.dark-.30)/.18));
     const tail=Math.max(0,Math.min(1,(light.dark-.08)/.12));
-    const deck=parked?mooredLight:(length>=70?Math.max(0,Math.min(1,(light.lamps-.32)/.4)):0);
+    const illumination=Math.min(1,Math.max(0,(light.lamps-.12)/.78));
+    const deck=illumination*(v.anchor?.62:parked?mooredLight:length>=55?.86:.52);
     if(tail<=.005&&strength<=.005&&deck<=.005)return;
     const L=Math.max(20,Math.min(200,length)),range=L*1.6+45,beam=L*.31+12;
     c.save();c.translate(v.x,v.y);c.rotate(v.a);
     const rise=v.pitchRise??0;
     const x=L*(.46-.148*rise);
-    // Restore the original deck colors through narrow inward-facing strips.
+    // A single, low-opacity repaint preserves grain and upholstery under the warm pools.
     if(deck>.005&&paintDeck&&hull?.length){
       const base=c.getTransform(),w=Math.max(...hull.map(p=>Math.abs(p[1])));
       c.save();Luxury.pitchHull(c,v,L/2);
       c.beginPath();hull.forEach(([u,z],i)=>i?c.lineTo(u,z):c.moveTo(u,z));c.closePath();c.clip();
-      for(const side of [-1,1]){
-        for(let band=0;band<2;band++){
-          c.save();
-          const outer=w*(1-band*.3),inner=w*(.7-band*.3);
-          c.beginPath();c.rect(-L*.43,Math.min(side*outer,side*inner),L*.72,outer-inner);c.clip();
-          c.setTransform(base);c.rotate(-v.a);c.translate(-v.x,-v.y);
-          c.globalAlpha=deck*(.86-band*.32);paintDeck();
-          c.restore();
-        }
+      c.save();c.setTransform(base);c.rotate(-v.a);c.translate(-v.x,-v.y);
+      c.globalAlpha*=deck*.33;paintDeck();c.restore();
+      c.globalCompositeOperation='screen';c.globalAlpha*=deck;
+      function pool(x,y,rx,ry,core){
+        c.save();c.translate(x,y);c.scale(rx,ry);
+        const g=c.createRadialGradient(0,0,0,0,0,1);
+        g.addColorStop(0,core);g.addColorStop(.35,'#ffd39248');
+        g.addColorStop(.72,'#ffb76313');g.addColorStop(1,'#ffad5000');
+        c.fillStyle=g;c.fillRect(-1,-1,2,2);c.restore();
       }
+      pool(-L*.09,0,L*.37,w*1.1,'#ffdfaa68');
+      for(const s of [-1,1])pool(-L*.19,w*.52*s,L*.24,w*.53,'#fff2c29c');
+      if(L>65)pool(L*.19,0,L*.17,w*.73,'#ffe9b970');
       c.restore();
     }
     if(!parked&&strength*headlight>.005){

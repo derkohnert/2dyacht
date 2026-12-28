@@ -429,7 +429,7 @@ const Mallorca=(()=>{
     let activeType=type;
     const find=s=>ports.find(p=>distance(s,p)<=Math.max(34,activeType[3]*.56));
     return {
-      name:'Mallorca',guestPaths,waveAt:(x,y)=>difficulty===2?Math.min(1,.34+waveAt(x,y)*1.25):waveAt(x,y),wavePhase,visited,gates,traffic,shorelines:[...([coast,dragonera].map(points=>points.map(([x,y])=>[x+offsetX,y+offsetY]))),...reefWalls],originalLength:length,light,topSpeed,turboSpeed:topSpeed*4.8/3.3,type,speedboat,width,height,zoom:5,start:{x:948+offsetX,y:1160+offsetY},guests:0,
+      name:'Mallorca',endless:true,guestPaths,waveAt:(x,y)=>difficulty===2?Math.min(1,.34+waveAt(x,y)*1.25):waveAt(x,y),wavePhase,visited,gates,traffic,shorelines:[...([coast,dragonera].map(points=>points.map(([x,y])=>[x+offsetX,y+offsetY]))),...reefWalls],originalLength:length,light,topSpeed,turboSpeed:topSpeed*4.8/3.3,type,speedboat,width,height,zoom:5,start:{x:948+offsetX,y:1160+offsetY},guests:0,
       exterior:{water:'#26727b'},
       ground,zoomGround:[...ports.map(p=>world(p.quay)),...piers],walkingObstacles:map.buildings.map(world),atPort:s=>!!find(s),available:v=>!v.route,
       board(v){
@@ -573,9 +573,9 @@ const Mallorca=(()=>{
     };
   }
   const practiceMaps=[
-    {name:'Freie See',detail:'Viel freies Wasser · 2 kleine Inseln',obstacles:[[790,320,120,95],[2650,1690,125,85]]},
+    {name:'Freie See',endless:true,detail:'Viel freies Wasser · 2 kleine Inseln',obstacles:[[790,320,120,95],[2650,1690,125,85]]},
     {name:'Ruhige Lagune',detail:'Geschützte Bucht · weite Fahrflächen',obstacles:[[1600,-30,1430,260],[2720,510,260,170],[470,1630,180,145]]},
-    {name:'Inselbogen',detail:'Vierfache Fläche · Deutschlandboje',width:6400,height:4000,flag:true,obstacles:[[1700,1220,175,145],[2650,1700,220,155],[4780,2840,170,135]]},
+    {name:'Inselbogen',endless:true,detail:'Vierfache Fläche · Deutschlandboje',width:6400,height:4000,flag:true,obstacles:[[1700,1220,175,145],[2650,1700,220,155],[4780,2840,170,135]]},
     {name:'Weite Flussmündung',detail:'Vierfache Fläche · Deutschlandboje',width:6400,height:4000,flag:true,obstacles:[[1600,-80,2080,360],[5260,40,1740,285],[3300,4050,3020,300],[5200,2740,110,80]]}
   ];
   const practiceWidth=3200,practiceHeight=2000;
@@ -598,11 +598,13 @@ const Mallorca=(()=>{
     let seed=1271+index*877;
     const rand=()=>((seed=seed*16807%2147483647)/2147483647);
     if(!overview){
-      const depths=c.createLinearGradient(0,0,w,h);
+      // Keep opposite water edges the same shade.
+      const depths=map.endless?c.createRadialGradient(w/2,h/2,0,w/2,h/2,h/2):c.createLinearGradient(0,0,w,h);
       depths.addColorStop(0,'#1b4e7424');depths.addColorStop(.46,'#71cec815');
       depths.addColorStop(1,'#0c496b26');c.fillStyle=depths;c.fillRect(0,0,w,h);
       for(let i=0;i<32;i++){
-        const x=rand()*w,y=rand()*h,r=180+rand()*380;
+        const edge=map.endless?560:0;
+        const x=edge+rand()*(w-2*edge),y=edge+rand()*(h-2*edge),r=180+rand()*380;
         const gradient=c.createRadialGradient(x,y,0,x,y,r);
         gradient.addColorStop(0,i%3?'#3aa5b517':'#82d9c31d');
         gradient.addColorStop(1,'#2a899600');
@@ -732,14 +734,14 @@ const Mallorca=(()=>{
     });
     c.restore();
   }
-  function practiceSurf(c,index,time){
+  function practiceSurf(c,index,time,dx=0,dy=0){
     c.save();c.lineCap='round';
     for(const coast of practiceCoasts[index]){
       const {x,y,points,phase}=coast;
       for(let i=0;i<points.length;i+=3){
         if(Math.sin(i*.27+phase)<-.4)continue;
         const a=points[i],b=points[(i+2)%points.length];
-        if(!Luxury.visibleSegment(a[0],a[1],b[0],b[1],48))continue;
+        if(!Luxury.visibleSegment(a[0]+dx,a[1]+dy,b[0]+dx,b[1]+dy,48))continue;
         const pulse=(time*.48+i*.13)%1,spread=3+18*pulse;
         const offset=p=>{
           const dx=p[0]-x,dy=p[1]-y,d=Math.max(1,Math.hypot(dx,dy));
@@ -769,7 +771,7 @@ const Mallorca=(()=>{
     for(const points of shorelines){points.forEach(([x,y],i)=>i?water.lineTo(x,y):water.moveTo(x,y));water.closePath();}
     const topSpeed=3.3*Math.sqrt(type[4]/1.15);
     return {
-      name:map.name,practice:true,light,type,speedboat,originalLength:length,topSpeed,turboSpeed:topSpeed*4.8/3.3,
+      name:map.name,endless:!!map.endless,practice:true,light,type,speedboat,originalLength:length,topSpeed,turboSpeed:topSpeed*4.8/3.3,
       width:w,height:h,zoom:w/1200,start:{x:380,y:h/2},
       traffic:[],shorelines,guests:0,exterior:{water:'#26727b'},hull:()=>outline,
       collision(player,contact){
@@ -788,10 +790,23 @@ const Mallorca=(()=>{
       confirm(){return 'Freie Übungsfahrt · Du kannst jederzeit weiterfahren.';},
       get task(){return 'Freie Übungsfahrt · Boot ausprobieren';},
       overview(c){practiceChart(c,practice,light,true);practiceFlag(c,map,0,true);},
-      draw(c,ship,time,overview,drawWake){
-        c.drawImage(terrain,0,0,w,h);
-        c.save();c.clip(water,'evenodd');Luxury.waterMotion(c,{x:ship.x-600,y:ship.y-450,width:1200,height:900},time);practiceSurf(c,practice,time);drawWake?.();c.restore();
-        practiceFlag(c,map,time,overview);
+      draw(c,ship,time,overview,drawWake,view){
+        const {x,y,width,height,angle=0}=view;
+        const cs=Math.abs(Math.cos(angle)),sn=Math.abs(Math.sin(angle));
+        const rx=(width*cs+height*sn)/2,ry=(width*sn+height*cs)/2;
+        const cx=x+width/2,cy=y+height/2;
+        const tiles=new Path2D();
+        for(let i=map.endless?Math.floor((cx-rx)/w):0;i<=(map.endless?Math.floor((cx+rx)/w):0);i++){
+          for(let j=map.endless?Math.floor((cy-ry)/h):0;j<=(map.endless?Math.floor((cy+ry)/h):0);j++){
+            const dx=i*w,dy=j*h;
+            c.save();c.translate(dx,dy);c.drawImage(terrain,0,0,w,h);
+            c.save();c.clip(water,'evenodd');practiceSurf(c,practice,time,dx,dy);c.restore();
+            practiceFlag(c,map,time,overview);c.restore();
+            tiles.addPath(water,new DOMMatrix().translate(dx,dy));
+          }
+        }
+        c.save();c.clip(tiles,'evenodd');
+        Luxury.waterMotion(c,{...view,period:map.endless?[w,h]:null},time);drawWake?.();c.restore();
         if(speedboat){
           c.save();c.translate(ship.x,ship.y);c.scale(size,size);
           Speedboats.drawBoat(c,{...ship,x:0,y:0},speedboat,ship.lift??0);c.restore();

@@ -216,18 +216,9 @@ function drawVillage(c,l,ship,traffic,anim,light,time,flee,cheer){
     for(const b of traffic)if(b.kind!=='swimmer'&&Math.hypot(b.x-plot.x,b.y-plot.y)<Math.hypot(nearest.x-plot.x,nearest.y-plot.y))nearest=b;
     for(const table of [-17,0,17])for(const side of [-1,1]){
       const {x,y,running}=flee(plot.x+table+side*6,plot.y+10+side*2);
-      if(running){
-        const swing=Math.sin(anim*.017+table);
-        line(x,y+2,x+4*swing,y+7,'#40382e',1.8);
-        line(x,y+2,x-4*swing,y+7,'#40382e',1.8);
-      }
-      if(cheer){line(x-2,y,x-7,y-7+Math.sin(anim*.012+table)*2,'#ffd3a3',1.8);line(x+2,y,x+7,y-7-Math.sin(anim*.012+table)*2,'#ffd3a3',1.8);}
-      oval(x,y,3,3.8,side>0?'#26618a':'#d85239');
-      oval(x,y-2,2.8,2.8,'#53382e');
-      const a=Math.atan2(nearest.y-y,nearest.x-x);
-      oval(x+1.6*Math.cos(a),y-2+1.6*Math.sin(a),1.9,1.9,'#ffd3a3');
       const id=Math.abs(Math.round(plot.x+table*3+side));
-      if(!running&&BoatCrew.activity(t,id,'land')==='smoke')BoatCrew.smoke(c,x+2,y-2,t,id);
+      const a=Math.atan2(nearest.y-y,nearest.x-x);
+      BoatCrew.guest(c,x,y,running?a+Math.PI:a,t,id,running?'walk':cheer?'wave':BoatCrew.activity(t,id,'land'),5);
     }
   }
 }

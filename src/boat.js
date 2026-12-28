@@ -34,7 +34,98 @@ export function boat(type){
     g.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
     g.computeVertexNormals();add(g,c);
   }
-  if(type.yacht){
+  // Stern breadth, forward shoulder, freeboard, sheer, saloon levels,
+  // aft and forward ends of the cabin, roof rake, topside trim.
+  const profiles={
+    ferry:   [1.32,1.20,.69,.08,1,-2.8,2.4,.28,'#156787'],
+    yacht:   [1.10,1.01,.70,.24,1,-2.1,1.6,.88,'#303f59'],
+    liner:   [1.23,1.08,.82,.16,3,-2.9,2.0,.38,'#5b457a'],
+    ocean:   [1.28,1.22,.72,.10,2,-2.3,1.9,.56,'#24364c'],
+    grande:  [1.16,1.18,.66,.13,3,-2.4,1.6,.75,'#324355'],
+    cruise:  [1.34,1.31,.53,.04,6,-3.3,2.9,.18,'#086292'],
+    sun100:  [1.17,1.05,.74,.15,2,-2.5,1.75,.79,'#303c50'],
+    hawk55:  [1.18,.94,.59,.22,1,-1.7,1.3,1.02,'#35424a'],
+    princess:[1.08,.96,.68,.26,1,-2.0,1.7,1.13,'#fff6df'],
+    aurora:  [1.24,1.19,.67,.23,4,-2.6,1.76,.67,'#d7e3ed'],
+    wally:   [1.27,1.27,.64,.04,0,-1.3,.96,.42,'#183735'],
+    marauder:[1.09,.86,.54,.11,0,-1.9,.31,.83,'#fff7ef'],
+    shadow:  [1.21,1.26,.62,.06,0,-1.45,1,.49,'#bf2931'],
+    liberty: [1.03,1.11,.66,.17,0,-1.43,.95,.42,'#e7c090'],
+    pzero:   [1.20,1.04,.59,.21,0,-1.38,1,.69,'#e13a37'],
+    l63:     [1.26,.97,.56,.14,1,-2.32,1.52,1.46,'#21282c']
+  };
+  const id=type.yacht,profile=profiles[id];
+  if(profile){
+    const [stern,shoulder,h,rise,levels,aft,bow,rake,trim]=profile;
+    const out=id==='shadow'||id==='wally',x0=out?-3.36:-4;
+    const liner=id==='cruise',classic=id==='liberty',raceBoat=id==='marauder',rib=id==='pzero';
+    const plank=classic?'#98572e':raceBoat?paint:'#b58962';
+    const cushion=id==='shadow'?'#ca3438':raceBoat?dark:'#ede1cd';
+    const frames=[[x0,stern,0],[-2.8,1.31,0],[-.4,1.36,0],[1,1.29,rise*.14],
+      [2.1,shoulder,rise*.38],[3,shoulder*.69,rise*.68],[3.68,shoulder*.26,rise*.91],[4,0,rise]];
+    const bands=[[-.48,0,dark],[-.04,.78,trim],[.06,.87,paint],[h*.71,.99,trim],[h*.82,1,paint],[h,1,steel]];
+    for(const s of [-1,1]){
+      const frame=([x,w,u],[y,k])=>[x-Math.max(0,x-3)*(h-y)*(out?.06:.38),y+u,s*w*k];
+      for(let j=1;j<bands.length;j++){
+        const pair=bands.slice(j-1,j+1);
+        loft(frames.map(f=>pair.map(b=>frame(f,b))),bands[j-1][2]);
+        loft(pair.map(([y,k])=>[[x0,y,0],[x0,y,s*stern*k]]),bands[j-1][2]);
+      }
+      loft(frames.map(([x,w,u])=>[[x,h+u,0],[x,h+u,s*w]]),plank);
+      for(let j=1;j<frames.length;j++){
+        const edge=([x,w,u])=>[x,h+u,s*w*(rib?.87:.98)];
+        rod(edge(frames[j-1]),edge(frames[j]),rib?.18:.026,rib?'#4b525b':steel);
+      }
+      if(!liner){
+        box(2.24,h+rise*.47+.07,s*.37,1.32,.11,.69,raceBoat?trim:cushion,rise*.31);
+        box(-2.87,h+.09,s*.45,.77,.17,.84,cushion);
+        box(-3.19,h+.22,s*.45,.12,.27,.83,cushion);
+      }
+      if(!levels){
+        box(-.66,h+.18,s*.47,.55,.3,.62,cushion);
+        box(-.98,h+.43,s*.47,.13,.69,.65,cushion,.15);
+        loft([[aft,h+.12],[bow-rake,h+.60],[bow,h+.09]].map(([x,y])=>[[x,h,s*.99],[x,y,s*.91]]),glass);
+        if(out)rod([aft,h,s*.97],[aft+.34,h+1.01,s*.82],.046,dark);
+      }
+      if(id==='l63')loft([[-3.61,h],[-1.85,h+.56],[.46,h+.54]].map(([x,y])=>[[x,h,s*1.21],[x,y,s*.96]]),paint);
+    }
+    if(!levels){
+      loft([-1,1].map(s=>[[bow,h,s*.99],[bow-rake,h+.60,s*.91]]),glass);
+      box(bow-.32,h+.16,0,.4,.32,1.7,dark);
+      if(out){
+        box(-.36,h+1.02,0,2.35,.105,1.86,dark);
+        const n=id==='wally'?4:2;
+        for(let i=0;i<n;i++){
+          const z=(i-(n-1)/2)*(n===4?.54:.77);
+          box(-3.67,.37,z,.63,.94,.49,dark);box(-3.67,.68,z,.65,.07,.5,trim);
+        }
+      }
+    }
+    const step=liner?.19:levels>2?.32:levels===2?.44:.66;
+    for(let i=0;i<levels;i++){
+      const left=aft+i*(liner?.08:.36),right=bow-i*(liner?.04:.28),base=h+i*step;
+      const width=1.09-i*.048,top=base+step;
+      for(const s of [-1,1]){
+        loft([[left,.04],[right,rake]].map(([x,d])=>[[x,base,s*width],[x-d,top,s*width*.89]]),glass);
+        for(let x=left;x<right-rake;x+=liner?.33:.66)rod([x,base,s*width],[x-.06,top,s*width*.89],.017,steel);
+      }
+      for(const [x,d] of [[left,.04],[right,rake]])
+        loft([-1,1].map(s=>[[x,base,s*width],[x-d,top,s*width*.89]]),glass);
+      box((left+right-rake)/2,top,0,right-left-rake+.35,.078,width*2.08,id==='l63'?paint:white);
+    }
+    const roof=h+step*levels;
+    if(levels>=2||id==='ferry'){
+      box(-.54,roof+.1,0,1.53,.16,1.48,trim);
+      rod([-.58,roof,0],[-.76,roof+.62,0],.04);
+      box(-.76,roof+.61,0,.14,.08,.92,white);
+      for(const s of [-1,1])add(new T.SphereGeometry(.14,12,8),white,-.88,roof+.26,s*.51);
+      if(liner||id==='liner')for(const x of [-2,-1.52])box(x,roof+.23,0,.36,.53,.82,trim,.18);
+      else box(-1.6,roof+.075,0,.94,.08,1.17,'#41bace');
+    }
+    group.userData.deck=h;
+    if(liner)group.userData.aftCrew=[-3.63,h+.02];
+    group.userData.bow=liner?roof+.09:h+rise*.48+.15;
+  }else if(type.yacht){
     const sport=type.yacht==='pershing',teak='#bb8a59',trim='#28333f';
     // Half-breadths and sheer at each frame, in an eight-unit waterline frame.
     const frames=[[-3.65,1.08,0],[-3,1.23,0],[-1.8,1.34,.01],[0,1.36,.03],

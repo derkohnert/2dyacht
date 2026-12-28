@@ -40,14 +40,7 @@ const BoatCrew=(()=>{
       const x=-length*(.05+.17*intensity)+sway*(i?-.8:1),y=(i?1:-1)*width*.20*intensity;
       const waving=waveBriefly(t,i);
       c.save();c.translate(x,y);c.rotate(-.16*intensity+Math.sin(t*5+i)*.12*intensity);
-      c.lineCap='round';c.lineWidth=size*.35;c.strokeStyle='#e7ae80';c.beginPath();
-      c.moveTo(-size*.1,-size*.34);c.lineTo(size*.5,-size*.75);
-      c.moveTo(-size*.1,size*.34);
-      if(waving)c.lineTo(size*(.6+.35*Math.sin(t*12)),size*(1.1+.35*Math.cos(t*12)));
-      else c.lineTo(-size*.5,size*.8);
-      c.stroke();c.fillStyle=i?'#ef7155':'#e6d9a1';c.beginPath();c.ellipse(0,0,size*.58,size*.46,0,0,Math.PI*2);c.fill();
-      c.fillStyle='#eec09a';c.beginPath();c.arc(size*.45,0,size*.35,0,Math.PI*2);c.fill();
-      c.fillStyle=i?'#5e3a2b':'#aa8051';c.beginPath();c.arc(size*.52,-size*.07,size*.24,0,Math.PI*2);c.fill();c.restore();
+      figure(c,size,looks[i],waving?'wave':'look',t);c.restore();
     }
     c.restore();return true;
   }
@@ -236,7 +229,7 @@ const BoatCrew=(()=>{
   }
   function guest(c,x,y,a,t,id,activity='look',size=4){
     c.save();c.translate(x,y);c.rotate(a);
-    figure(c,size,looks[id%looks.length],activity,t);c.restore();
+    figure(c,size,looks[Math.abs(Math.trunc(id)||0)%looks.length],activity,t);c.restore();
   }
   return {passengers,activity,smoke,atAnchor,draw,drawLocal,leisure,visit,guest,waveBriefly};
 })();

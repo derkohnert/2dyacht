@@ -169,7 +169,8 @@
   let freight=[],cargoPlan=null;
   let passengerCount = 0, routeStage=0, lostPassengers=[], ship = {x:150,y:450,a:-.35,v:0,sway:0,energy:2,turbo:100,cannon:3,torpedo:2};
   const joystick = {x:0,y:0,pointerId:null};
-  const coinReward=20,repairCost=5,repairDuration=10,repairRequired=.75;
+  const coinReward=()=>selectedDifficulty===2?30:20;
+  const repairCost=5,repairDuration=10,repairRequired=.75;
   let coins=CaptainProfile.balance().coins,totalPoints=CaptainProfile.balance().points,repairOffered=false,repairChallenge=null,repairAttempts=0,repairWon=false;
   let repairLevel=-1;
   const repairPrice=()=>repairCost*(repairAttempts?2:1);
@@ -321,6 +322,8 @@
     yacht:[43,159,.25,'diesel'],ocean:[39,151,.29,'diesel'],grande:[35,125,.34,'heavy'],
     sun100:[38,143,.32,'diesel'],pred65:[50,202,.18,'sport'],hawk55:[56,228,.16,'sport'],
     riva:[51,212,.16,'sport'],pershing:[48,196,.2,'sport'],princess:[46,178,.23,'diesel'],
+    marauder:[65,310,.11,'sport'],shadow:[58,255,.13,'outboard'],liberty:[46,160,.21,'diesel'],
+    pzero:[49,197,.17,'diesel'],l63:[47,225,.15,'sport'],
     wally:[61,244,.14,'outboard'],sport:[62,250,.13,'outboard'],offshore:[53,285,.12,'sport'],
     glider:[78,325,.16,'turbine'],patrol:[45,165,.23,'diesel'],ski:[78,310,.09,'outboard']
   };
@@ -1034,7 +1037,7 @@
       }
       const chase=speedRun.chase,index=chase?speedChoice.index:(speedChoice.index+1)%Speedboats.routes.filter(r=>!r.chase).length;
       setOverlay(chase?'SCHLUCHT-JAGD · GEWONNEN':'SPEEDBOOT · ZIEL ERREICHT',speedRun.route.name,
-        'Fahrzeit '+time.toFixed(1).replace('.',',')+' s · '+(chase?'Abstand '+Math.round(speedRun.gap(ship))+' m · ':'')+'+'+coinReward+' Goldmünzen',
+        'Fahrzeit '+time.toFixed(1).replace('.',',')+' s · '+(chase?'Abstand '+Math.round(speedRun.gap(ship))+' m · ':'')+'+'+coinReward()+' Goldmünzen',
         'Nächste Strecke',()=>chooseSpeed(chase?Speedboats.routes.findIndex(r=>r.chase&&r.variant===(speedRun.route.variant+1)%4):index,Speedboats.boats.indexOf(speedChoice.type)),'⚡');
       showReplayChoice();
       return;
@@ -1055,7 +1058,7 @@
     if(level().n===19){
       jingle('win');setOverlay('HAFEN-TAXI · FERTIG','Was für eine Fahrt!',`Du hast die Hafentour abgeschlossen und ${score} Punkte gesammelt.`,'Neue Hafentour',()=>{picker.value='';start();},'✦');
     }else{
-      setOverlay('LEVEL GESCHAFFT',level().name,'+'+coinReward+' Goldmünzen · Weiter zu Level '+(level().n+2),'Nächstes Level',advanceCampaign,'✦');
+      setOverlay('LEVEL GESCHAFFT',level().name,'+'+coinReward()+' Goldmünzen · Weiter zu Level '+(level().n+2),'Nächstes Level',advanceCampaign,'✦');
     }
     showReplayChoice();
   }
@@ -1348,17 +1351,11 @@
     updateHud();
   }
   function drawWalker(){
-    const p=pedestrian,stride=Math.sin(p.step)*2.6;
+    const p=pedestrian;
     ctx.save();ctx.translate(p.x,p.y);ctx.rotate(p.a);
     ctx.shadowColor='#00253688';ctx.shadowBlur=3;
     ctx.beginPath();ctx.arc(0,0,10,0,Math.PI*2);ctx.strokeStyle='#ffdf62';ctx.lineWidth=1.5;ctx.stroke();
-    for(const d of [-1,1]){
-      ctx.fillStyle='#192e45';ctx.fillRect(d*stride-3,d*2-1.4,6,2.8);
-      ctx.fillStyle='#ff8050';ctx.fillRect(-d*stride-2,d*5-1.5,5,3);
-    }
-    ctx.fillStyle='#e44725';ctx.beginPath();ctx.ellipse(0,0,4,5,0,0,7);ctx.fill();
-    ctx.fillStyle='#fff4dc';ctx.beginPath();ctx.arc(1,0,3.3,0,7);ctx.fill();
-    ctx.fillStyle='#193c55';ctx.fillRect(3,-2,2.5,4);ctx.restore();
+    BoatCrew.guest(ctx,0,0,0,p.step/9,3,'walk',6);ctx.restore();
   }
   let voyage,energy=Energy.create(),daylightElapsed=0,daylightStart='Mittag';
   let daylightTransition=null,seaDaylightTransition=null;
@@ -1407,7 +1404,7 @@
   function checkPassage(from){
     if(marina?.ski)return;
     if(mode!=='playing'||!marina)return;
-    if(marina.gates){
+    if(marina.endless){
       const dx=ship.x<0?marina.width:ship.x>=marina.width?-marina.width:0;
       const dy=ship.y<0?marina.height:ship.y>=marina.height?-marina.height:0;
       if(dx||dy){
@@ -1415,6 +1412,7 @@
         for(const p of wakeTrail){p.x+=dx;p.y+=dy;}
         from.x+=dx;from.y+=dy;overviewPaint=null;
       }
+      if(!marina.gates)return;
       const gate=Mallorca.crossing(from,ship);
       if(gate)changeChart(gate);
     }else if(marina.connected&&ship.x<from.x&&Math.min(...boatHull().map(p=>p[0]))<=24)changeChart();
@@ -1535,7 +1533,7 @@
     if(speedRun)return speedRun.collision(hull,contact);
     const maxX=marina?.width??W,maxY=marina?.height??H;
     for(const [x,y] of hull){
-      if(marina?.name==='Mallorca')break;
+      if(marina?.endless)break;
       // The detail harbour has open water beyond the western edge.
       if(x<15&&!marina?.connected)return {nx:1,ny:0,depth:15-x};
       if(x>maxX-15)return {nx:-1,ny:0,depth:x-maxX+15};
@@ -2933,10 +2931,8 @@
   function drawShorePerson(x,y,i){
     const p=fleeingPosition(x,y);
     if(p.running){
-      const swing=Math.sin(anim*.017+i)*5;
-      ctx.strokeStyle='#4d4036';ctx.lineWidth=2;ctx.beginPath();
-      ctx.moveTo(p.x,p.y+2);ctx.lineTo(p.x+swing,p.y+8);
-      ctx.moveTo(p.x,p.y+2);ctx.lineTo(p.x-swing,p.y+8);ctx.stroke();
+      BoatCrew.guest(ctx,p.x,p.y,Math.atan2(p.y-y,p.x-x),anim*.0017,i,'walk',5);
+      return;
     }
     drawPerson(p.x,p.y,i);
   }
@@ -2975,7 +2971,8 @@
       const path=[[shore.x,shore.y],[bx,hinge],[bx,end],seat(i)];
       const j=Math.min(2,Math.floor(phase*3)),u=phase*3-j;
       const [x,y]=path[j],[ex,ey]=path[j+1];
-      drawPerson(x+(ex-x)*u,y+(ey-y)*u,i);
+      const outbound=b.kind==='drop'||b.kind!=='pickup'&&t<.5;
+      BoatCrew.guest(ctx,x+(ex-x)*u,y+(ey-y)*u,Math.atan2(ey-y,ex-x)+(outbound?Math.PI:0),anim*.001,i,t>0&&t<1?'walk':'look',5);
     }
   }
   function drawCrate(x,y,item){
@@ -3052,14 +3049,11 @@
     b.load.forEach(item=>transfer(item,freightShorePosition(dock,waiting[b.dockIndex].indexOf(item)),future.get(item.id),loading));
   }
   function drawPerson(x,y,i,panic=false){
-    if(panic&&Math.abs(ship.v)>normalTopSpeed()*.42){
-      const strength=Math.min(1,Math.abs(ship.v)/normalTopSpeed()),sway=Math.sin(anim*.008+i)*strength*2;
-      x+=sway;
-      const wave=BoatCrew.waveBriefly(anim*.001,i);
-      ctx.save();ctx.strokeStyle='#ffc794';ctx.lineWidth=2;ctx.lineCap='round';ctx.beginPath();
-      ctx.moveTo(x-3,y);ctx.lineTo(x-7,y+3);ctx.moveTo(x+3,y);ctx.lineTo(x+7,y+(wave?-8+Math.sin(anim*.012)*3:3));ctx.stroke();ctx.restore();
-    }if(panic?time<(ship.cheerUntil||0):mode==='victory'||anim<landCheerUntil){ctx.strokeStyle='#ffc794';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x-3,y);ctx.lineTo(x-7,y-8+Math.sin(anim*.012+i)*2);ctx.moveTo(x+3,y);ctx.lineTo(x+7,y-8-Math.sin(anim*.012+i)*2);ctx.stroke();}if(panic&&time<(ship.panicUntil||0)){ctx.strokeStyle="#ffe4b9";ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x-3,y+1);ctx.lineTo(x-8,y-5+Math.sin(anim/65+i)*4);ctx.moveTo(x+3,y+1);ctx.lineTo(x+8,y-5-Math.sin(anim/65+i)*4);ctx.stroke();}
-const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.ellipse(x,y+9,5,2,0,0,Math.PI*2);ctx.fill();ctx.fillStyle=['#f0b37f','#ded48f','#c6d9bb','#d4b8db'][i%4];ctx.beginPath();ctx.arc(x,y+bob,4,0,Math.PI*2);ctx.fill();ctx.fillStyle='#533e3a';ctx.beginPath();ctx.arc(x,y-2+bob,2.2,Math.PI,0);ctx.fill();}
+    const cheer=panic?time<(ship.cheerUntil||0)||time<(ship.panicUntil||0):mode==='victory'||anim<landCheerUntil;
+    const t=anim*.001,fast=panic&&Math.abs(ship.v)>normalTopSpeed()*.42;
+    const activity=cheer||fast&&BoatCrew.waveBriefly(t,i)?'wave':panic?'look':BoatCrew.activity(t,i,'land');
+    BoatCrew.guest(ctx,x+(fast?Math.sin(t*8+i)*1.5:0),y,panic?0:Math.PI/2,t,i,activity,5);
+  }
   function drawBuilding(x,y,c,base){if(base&&!base.alive)return;ctx.fillStyle='rgba(25,49,41,.3)';ctx.beginPath();ctx.roundRect(x+3,y+4,54,31,4);ctx.fill();const wall=ctx.createLinearGradient(x,y,x,y+30);wall.addColorStop(0,base?'#efd0ae':c);wall.addColorStop(1,'#b89b72');ctx.fillStyle=wall;ctx.beginPath();ctx.roundRect(x,y,54,30,3);ctx.fill();ctx.strokeStyle=base?'#9c4f4a':'#9b805f';ctx.lineWidth=1;ctx.stroke();ctx.save();ctx.beginPath();ctx.moveTo(x-3,y+1);ctx.lineTo(x+27,y-13);ctx.lineTo(x+58,y+1);ctx.closePath();ctx.clip();ctx.fillStyle=texture('wood')||'#aa7958';ctx.fillRect(x-4,y-14,64,17);ctx.restore();ctx.strokeStyle=base?'#873f3d':'#6b4c39';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(x-3,y+1);ctx.lineTo(x+27,y-13);ctx.lineTo(x+58,y+1);ctx.stroke();ctx.fillStyle='#315b60';ctx.fillRect(x+8,y+10,9,11);ctx.fillStyle='#91b6ae';ctx.fillRect(x+9,y+11,3,8);ctx.fillStyle='#7d6046';ctx.fillRect(x+35,y+10,10,20);ctx.fillStyle='#d2ae76';ctx.beginPath();ctx.arc(x+41,y+19,1,0,Math.PI*2);ctx.fill();if(base){ctx.fillStyle='#d54f49';ctx.fillRect(x+22,y+3,12,5);ctx.fillStyle='#fff0d7';ctx.font='6px DM Mono, monospace';ctx.textAlign='center';ctx.fillText('FEIND',x+28,y+9);ctx.fillStyle='#381f22';ctx.fillRect(x+15,y+34,26,3);ctx.fillStyle='#f0a36f';ctx.fillRect(x+15,y+34,26*(base.hp/2),3);}}
   const patrolShapes=[
     [[43,0],[25,-10],[-30,-12],[-41,-7],[-44,0],[-41,7],[-30,12],[25,10]],
@@ -3482,11 +3476,17 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
     if(saved!==null)autoZoom=saved==='off'?0:saved==='on'?50:saved==='dynamic'?100:Math.max(0,Math.min(100,Number(saved)||0));
   }catch{}
   const autoZoomControl=$('#auto-zoom');
+  function zoomLimits(){
+    return {min:1-autoZoom*.0065,max:1+autoZoom*.0072};
+  }
   function syncAutoZoomControl(){
     autoZoomControl.value=autoZoom;
     autoZoomControl.style.setProperty('--zoom-strength',autoZoom+'%');
-    autoZoomControl.title='Auto-Zoom: '+autoZoom+' %';
-    autoZoomControl.setAttribute('aria-valuetext',autoZoom?autoZoom+' Prozent':'Aus');
+    const {min,max}=zoomLimits();
+    const label=autoZoom?Math.round(min*100)+'–'+Math.round(max*100)+' %':'Aus';
+    autoZoomControl.previousElementSibling.textContent='Dyn. '+label;
+    autoZoomControl.title='Zoom relativ zur gewählten Ansicht · '+label;
+    autoZoomControl.setAttribute('aria-valuetext',label);
   }
   syncAutoZoomControl();
   autoZoomControl.addEventListener('input',()=>{
@@ -3496,26 +3496,24 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
   function updateAutoZoom(){
     const now=performance.now(),dt=Math.min(.1,Math.max(0,(now-(autoZoomTime||now))/1000));
     autoZoomTime=now;
-    const intensity=autoZoom/100;
-    const eligible=intensity>0&&mode==='playing'&&!pedestrian&&!transition;
+    const eligible=autoZoom>0&&mode==='playing'&&!pedestrian&&!transition;
     const speed=Math.hypot(ship.v||0,ship.sway||0)/Math.max(.1,normalTopSpeed());
     if(eligible&&marina?.ground&&now-autoZoomSample>180){
       autoZoomSample=now;
       const ground=nearestGround(ship.x,ship.y,marina.zoomGround??marina.ground);
       const approach=(ground.x-ship.x)*Math.cos(ship.a)+(ground.y-ship.y)*Math.sin(ship.a);
-      const range=110+intensity*290;
-      const limit=.24+intensity*.36;
+      const range=300,limit=.42;
       if(!autoZoomNear)autoZoomNear=ground.distance<range&&speed<limit&&(approach*ship.v>0||speed<.04);
       else autoZoomNear=ground.distance<range+60&&speed<limit+.12&&!(approach*ship.v<-.2&&speed>.07);
     }else if(!eligible||!marina)autoZoomNear=false;
     let target=1;
     if(eligible){
-      const speedThreshold=.72-intensity*.44;
-      if(autoZoomNear&&zoomMode!==5)target=1+intensity*.72;
-      else if(speed>speedThreshold)target=1-intensity*.65*Math.min(1,(speed-speedThreshold)/.48);
+      const {min,max}=zoomLimits();
+      if(autoZoomNear&&zoomMode!==5)target=max;
+      else if(speed>.5)target=1-(1-min)*Math.min(1,(speed-.5)/.5);
     }
-    autoZoomScale+=(target-autoZoomScale)*(1-Math.exp(-dt*(1.4+intensity*2.7)));
-    if(Math.abs(autoZoomScale-1)<.001)autoZoomScale=1;
+    autoZoomScale+=(target-autoZoomScale)*(1-Math.exp(-dt*2.75));
+    if(target===1&&Math.abs(autoZoomScale-1)<.001)autoZoomScale=1;
   }
   const walkingZoomWidths=[900,720,600,480,400,320,280,240];
   let walkingZoom=3;
@@ -3617,6 +3615,7 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
   // Approximate full-load fuel use in litres per hour for the game fleet.
   const fuelRates={taxi:48,rib:85,launch:0,tug:120,sail:7,ferry:250,yacht:330,liner:650,
     riva:145,ocean:560,grande:950,cruise:9800,sun100:900,pred65:340,hawk55:270,
+    marauder:1050,shadow:320,liberty:38,pzero:155,l63:850,
     pershing:1050,princess:190,wally:380,aurora:1500,patrol:220,assault:310,
     sport:120,offshore:260,glider:210};
   const fuelGauge=$('#fuel-gauge'),fuelValue=$('#fuel-value'),fuelFill=$('#fuel-fill'),fuelMeter=$('#fuel-meter');
@@ -3629,7 +3628,7 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
   function fuelConsumption(){
     const boat=speedRun?.type??marina?.speedboat??marina?.type;
     const id=boat?.tow?'tow':motorId(boat);
-    const kind=id==='launch'?'electric':['rib','mini','classic','wally','sport','offshore','ski','tow'].includes(id)?'petrol':'diesel';
+    const kind=id==='launch'?'electric':['rib','mini','classic','wally','marauder','shadow','sport','offshore','ski','tow'].includes(id)?'petrol':'diesel';
     const full=kind==='electric'?25:id==='ski'?35:id==='tow'?85:fuelRates[id]??80;
     const demand=Math.max(0,Math.min(1,Math.max(ship.thrust??0,(ship.propellerDrive??0)*.75,
       Math.abs(ship.sideJet??0)*.35,Math.abs(ship.bowJet??0)*.25)));
@@ -3773,7 +3772,7 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
     c.save();c.translate(focus.x*scale,focus.y*scale);c.rotate(focus.a);
     c.beginPath();c.moveTo(8,0);c.lineTo(-5,-5);c.lineTo(-3,0);c.lineTo(-5,5);c.closePath();
     c.fillStyle='#fffbec';c.strokeStyle='#102c38';c.lineWidth=2.5;c.stroke();c.fill();c.restore();
-    if(marina?.name==='Mallorca'){c.fillStyle='#fff3c6';c.font='bold 10px system-ui';c.fillText('↔ Kartenrand verbindet sich ↕',4,h-4);}
+    if(marina?.endless){c.fillStyle='#fff3c6';c.font='bold 10px system-ui';c.fillText('↔ Kartenrand verbindet sich ↕',4,h-4);}
     // Choose the corner furthest from the boat in the current camera view.
     // The top strip is reserved for zoom and overview controls.
     const wrapElement=overviewMap.parentElement,wrap=wrapElement.getBoundingClientRect();
@@ -3852,7 +3851,7 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
   }
   const anchor3dButton=$('#anchor-3d');
   function loadSea(){
-    if(!seaLoading)seaLoading=import('./sea.bundle.js?v=10').then(module=>{
+    if(!seaLoading)seaLoading=import('./sea.bundle.js?v=11').then(module=>{
       seaRenderer=module.createSea();
     }).catch(error=>{
       console.error(error);seaLoading=null;anchored3D=false;anchorRun=null;seaCamera.selectedIndex=0;
@@ -3867,7 +3866,7 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
       const model=marina.speedboat,kind=marina.type;
       const length=model?.length??kind[3];
       const beam=model?.width??Math.max(8,Math.max(...Marinas.hullFor(kind).map(p=>Math.abs(p[1])))*2);
-      const type=model??{name:kind[1],length,width:beam,max:normalTopSpeed(),color:kind[5],yacht:kind[0]==='pershing'||kind[0]==='pred65'?kind[0]:undefined};
+      const type=model??(kind[6]?Marinas.seaModel(kind):{name:kind[1],length,width:beam,max:normalTopSpeed(),color:kind[5]});
       anchorRun={type,difficulty:selectedDifficulty,anchoredView:true,route:{width:marina.width,height:marina.height,obstacles:[],goal:[ship.x,ship.y]}};
       freeView.angle=Math.PI;freeView.elevation=.18;
       loadSea();
@@ -4120,8 +4119,8 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
       }
       if(pedestrian){cameraX=pedestrian.x;cameraY=pedestrian.y;}
       else if(!zoomMode&&autoZoomScale>1.001){cameraX=ship.x;cameraY=ship.y;}
-      const left=!pedestrian&&islandOverview?960:marina.name==='Mallorca'?cameraX-viewW/2:Speedboats.clamp(cameraX-viewW/2,0,marina.width-viewW);
-      const top=!pedestrian&&islandOverview?600:marina.name==='Mallorca'?cameraY-viewH/2:Speedboats.clamp(cameraY-viewH/2,0,marina.height-viewH);
+      const left=!pedestrian&&islandOverview?960:marina.endless?cameraX-viewW/2:Speedboats.clamp(cameraX-viewW/2,0,marina.width-viewW);
+      const top=!pedestrian&&islandOverview?600:marina.endless?cameraY-viewH/2:Speedboats.clamp(cameraY-viewH/2,0,marina.height-viewH);
       const useHeading=!pedestrian&&headingUp&&!islandOverview;
       const view=useHeading?rotatedView(viewW,viewH):{x:left,y:top,width:viewW,height:viewH};
       headingView=view;
@@ -4133,7 +4132,7 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
       else {ctx.save();ctx.scale(W/viewW,H/viewH);ctx.translate(-left,-top);}
       // Mallorca redraws the water with its chart, so paint wakes on top of it.
       if(marina.name!=='Mallorca'&&!marina.practice){Luxury.waterMotion(ctx,view,anim*.001);drawWake();}
-      marina.draw(ctx,ship,time,!pedestrian&&(!zoomMode||islandOverview),drawWake);
+      marina.draw(ctx,ship,time,!pedestrian&&(!zoomMode||islandOverview),drawWake,view);
       for(const mark of ship.scars??[]){
         const age=time-mark.at;
         if(!mark.burning||age<0||age>=5)continue;
@@ -4145,7 +4144,7 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
         ctx.fillStyle='#ffd35b';ctx.beginPath();ctx.moveTo(-3,3);ctx.quadraticCurveTo(-4,-2,0,-9);ctx.quadraticCurveTo(4,-2,3,3);ctx.fill();ctx.restore();
       }
       if(!pedestrian)drawArmament();
-      if(useHeading&&marina.name!=='Mallorca')MapEdges.boundary(ctx,view,marina.width,marina.height);
+      if(useHeading&&!marina.endless)MapEdges.boundary(ctx,view,marina.width,marina.height);
       Daylight.shade(ctx,view,lightCycle);
       marina.drawLighting?.(ctx,time,lightCycle,islandOverview||!zoomMode);
       for(const boat of marina.traffic){
@@ -4309,7 +4308,7 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
     rounded(W/2-132,52,264,62,20,'#10353def');
     ctx.textAlign='center';ctx.font='bold 19px system-ui';ctx.fillStyle='#ffeaac';
     ctx.fillText('★  Ziel erreicht!  ★',W/2,77);
-    ctx.font='bold 14px system-ui';ctx.fillText('+'+coinReward+' Goldmünzen',W/2,99);
+    ctx.font='bold 14px system-ui';ctx.fillText(speedRun?.timeTrial?'Bestzeit wird ausgewertet':('+'+coinReward()+' Goldmünzen'),W/2,99);
     ctx.restore();
   }
   function aimBy(delta){if(!weaponAvailable('cannon'))return;weaponAngle+=delta;aimVisibleUntil=time*1000+1450;updateHud();}
@@ -4901,10 +4900,10 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
       const driveMillis=Math.round(time*1000),penalty=Math.round(speedRun.penalty*1000);
       raceFinish={driveMillis,penalty,millis:driveMillis+penalty,ticketPromise:raceTicket};
       submitRace(raceFinish);
-    }else changeCoins(coinReward);
+    }else changeCoins(coinReward());
     const wallet=$('#coin-wallet');
     wallet.classList.remove('coin-award');void wallet.offsetWidth;wallet.classList.add('coin-award');
-    message(speedRun?.timeTrial?'Ziel erreicht! Bestzeit wird gespeichert.':(speedRun?'Ziel erreicht!':level().freight?'Alle Aufträge geliefert!':'Alle sicher angekommen!')+' · +'+coinReward+' Goldmünzen');
+    message(speedRun?.timeTrial?'Ziel erreicht! Bestzeit wird gespeichert.':(speedRun?'Ziel erreicht!':level().freight?'Alle Aufträge geliefert!':'Alle sicher angekommen!')+' · +'+coinReward()+' Goldmünzen');
     updateHud();$('#objective').textContent='Fahrt abgeschlossen';
   }
   function finishBoarding(){
@@ -5631,6 +5630,7 @@ const bob=Math.sin(anim/160+i)*1.5;ctx.fillStyle='#224f56';ctx.beginPath();ctx.e
   for(const name of ['wheel','gesturestart','gesturechange','touchmove']){
     document.addEventListener(name,e=>{
       if(!full())return;
+      if(name==='touchmove'&&e.target.closest?.('#auto-zoom')&&e.touches.length===1)return;
       if(e.target.closest?.('.overlay,#destinations,#mallorca-dialog,#fleet-dialog,#speed-dialog,#keys-dialog,#cargo-dialog,#restart-dialog,#helm-dialog,#repair-dialog:not(:has(#repair-stick.active))')&&!e.ctrlKey&&!name.startsWith('gesture')&&!(e.touches?.length>1))return;
       e.preventDefault();
     },{passive:false});

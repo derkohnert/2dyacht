@@ -33,7 +33,8 @@ const Speedboats=(()=>{
     {name:'Patrouillenboot',category:'Kanone',length:78,width:29,max:7.8,accel:1.26,turn:1.42,color:'#637d79',armed:'patrol'},
     {name:'Torpedoboot',category:'Kanone und Torpedos',length:95,width:34,max:8.8,accel:1.38,turn:1.26,color:'#52676f',armed:'assault'},
     {name:'Pershing 8X',yacht:'pershing',category:'Sportfly',length:112,width:25.7,max:10.8,accel:1.04,turn:.89,color:'#afbdc7'},
-    {name:'Sunseeker Predator 65',yacht:'pred65',category:'Sportyacht',length:90,width:22.4,max:8.4,accel:1.26,turn:1.12,color:'#f7f4e9'}
+    {name:'Sunseeker Predator 65',yacht:'pred65',category:'Sportyacht',length:90,width:22.4,max:8.4,accel:1.26,turn:1.12,color:'#f7f4e9'},
+    ...Marinas.fleet.filter(m=>m[6]&&!['pershing','pred65'].includes(m[0])).map(m=>({...Marinas.seaModel(m),purchase:m}))
   ];
   const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
   const angleDiff=(a,b)=>Math.atan2(Math.sin(a-b),Math.cos(a-b));
@@ -44,7 +45,7 @@ const Speedboats=(()=>{
   }
   function drawBoat(c,ship,type,lift=0){
     if(type.yacht){
-      const model=Luxury.models.find(m=>m[0]===type.yacht);
+      const model=Marinas.fleet.find(m=>m[0]===type.yacht);
       Marinas.boat(c,ship,[...model.slice(0,3),type.length,...model.slice(4)]);
       return;
     }
@@ -490,7 +491,7 @@ const Speedboats=(()=>{
         const timeTrial=chase&&mode.value==='time';
         ranking.hidden=!timeTrial;
         dialog.querySelector('#speed-description').textContent=routes[index].sea?
-          '★ Detailliertes 3D-Modell · Starte von oben. Wähle im Kameramenü eine Ansicht und zoome mit der Lupe. Freie Fahrt bis zum gelben Ziel.':timeTrial?
+          'Ziehe zum Drehen der Kamera. Fahre zum gelben Ziel. Gesperrte Boote kannst du in der Hafenauswahl oder auf Mallorca freischalten.':timeTrial?
           'Fahre diese Schlucht ohne Gegner auf Bestzeit. Je schneller, desto mehr Goldmünzen. Zu hohes Tempo in Langsamfahrstellen kostet Strafzeit.':chase?
           'Hole das grüne Computerboot ein. Die Schlucht wird enger. Am Ziel muss der Abstand im grünen Bereich liegen.':
           'Wähle dein Boot. Nach dem Start folgt die vergrößerte Karte deinem Boot. Der gelbe Pfeil zeigt Richtung Ziel.';
@@ -507,19 +508,30 @@ const Speedboats=(()=>{
       difficulty.onchange=()=>{previewMap();refreshRanking();};
       mode.onchange=refreshRanking;
       previewMap();
+      let state={boats:[]};
+      const start=dialog.querySelector('#speed-start');
+      const locked=type=>!!type.purchase&&!Marinas.unlocked(type.purchase,state);
       function populate(){
-        Marinas.catalogDetails(dialog.querySelector('.catalog-selection'),boats[selected]);
+        start.disabled=locked(boats[selected]);
+        Marinas.catalogDetails(dialog.querySelector('.catalog-selection'),boats[selected],start.disabled);
         grid.replaceChildren();
         boats.forEach((type,i)=>{
           if(routes[index].sea?type.armed:type.yacht)return;
-          grid.append(Marinas.catalogCard(type,i===selected,false,()=>{selected=i;populate();}));
+          grid.append(Marinas.catalogCard(type,i===selected,locked(type),()=>{selected=i;populate();}));
         });
       }
       populate();
-      dialog.querySelector('#speed-start').onclick=()=>{
+      start.onclick=()=>{
+        if(locked(boats[selected]))return;
         dialog.close();if(parent.open)parent.close();callback({index,auto:index===0&&window.confirm('Mit Autopilot starten? OK = Autopilot · Abbrechen = selbst fahren'),type:boats[selected],difficulty:chase?difficulty.selectedIndex:undefined,timeTrial:chase&&mode.value==='time'});
       };
       dialog.showModal();dialog.scrollTop=0;refreshRanking();
+      if(routes[index].sea){
+        const name=CaptainProfile.currentName(),session=start.onclick;
+        Marinas.api(undefined,name).then(result=>{
+          if(dialog.open&&start.onclick===session&&name===CaptainProfile.currentName()){state=result;populate();}
+        }).catch(()=>{if(start.onclick===session)dialog.querySelector('#speed-description').textContent='Flotte offline · Kaufboote derzeit gesperrt.';});
+      }
     }
     const heading=document.createElement('h3');heading.textContent='Speedboot';parent.append(heading);
     routes.forEach((route,i)=>{
