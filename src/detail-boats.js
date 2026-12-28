@@ -19,7 +19,8 @@ const designs={
 export function buildDetailedBoat(type,group,{add,box,loft,rod}){
   const design=designs[type.yacht];
   if(!design)return false;
-  const {stations,deck,floor,console:helm,crewX,seat,hull,trim,fabric}=design;
+  const {stations,deck,floor,console:helm,crewX,seat,trim,fabric}=design;
+  const hull=type.color||design.hull;
   const classic=type.yacht==='liberty',twin=type.yacht==='shadow';
   const teak=classic?'#98572e':'#ac8966',black='#121b23',glass='#235269',silver='#c5d2d7';
   const stern=stations[0][0],halfBeam=type.beam/2;

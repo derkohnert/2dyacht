@@ -119,7 +119,7 @@ const surface=`
         foam=max(foam,(1.-smoothstep(.35,1.2,d))*(1.-age));
       }
     }
-    color=mix(color,vec3(.87,.97,1.),speed*smoothstep(.12,1.,foam*(.18+n+f)));
+    color=mix(color,vec3(.87,.97,1.),min(1.,sqrt(speed)*1.3)*smoothstep(.08,.85,foam*(.25+n+f)));
     vec2 lampDelta=pos.xz-lampOrigin;
     float ahead=dot(lampDelta,lampDir);
     float lightSide=abs(dot(lampDelta,vec2(-lampDir.y,lampDir.x)));
@@ -211,7 +211,7 @@ export function createSea(){
     fluke.position.z=sign*.1;fluke.rotation.x=sign*.87;hook.add(fluke);
   }
   tackle.add(chain,hook);
-  let previous,model,bank=0,lastTime=0,orbit=0,heave=0,pitch=0;
+  let previous,model,bank=0,lastTime=0,orbit=0,heave=0,pitch=0,lastHeading=null;
   return (ctx,run,ship,t,view,light,zoom,fade,freeView,bowSlap)=>{
     const {type,route}=run,scale=8/type.length;
     const meters=type.meters??Marinas.dataFor(type)[0];
@@ -254,7 +254,7 @@ export function createSea(){
       }
       const finish=new T.Mesh(new T.TorusGeometry(9,.45,10,64),new T.MeshBasicMaterial({color:0xffcb43}));
       finish.rotation.y=Math.PI/2;finish.position.set(route.goal[0]*scale,0,route.goal[1]*scale);land.add(finish);
-      trail.length=0;bank=0;
+      trail.length=0;bank=0;lastHeading=null;
     }
     land.position.set(-x*scale,0,-y*scale);
     if(t-lastTime>.3)trail.length=0;
@@ -295,7 +295,11 @@ export function createSea(){
       const swell=T.MathUtils.smoothstep(Math.sin(.019*u+.011*v-t*.21),.22,.91);
       return seaState*(swell*.28*Math.sin(.23*u+.14*v-t*1.28)+.016*Math.sin(.91*u+2.4*v-t*3.1)+.106*Math.sin(.51*u+.28*v-t*1.65)+.064*Math.sin(-.34*u+.83*v-t*1.91)+.035*Math.sin(1.68*u-.46*v+t*2.35));
     };
-    bank+=(Math.max(-1,Math.min(1,ship.turn||0))*speed-bank)*dt*5;
+    const yawRate=lastHeading===null||dt<=0?0:Math.atan2(Math.sin(a-lastHeading),Math.cos(a-lastHeading))/dt;
+    lastHeading=a;
+    const turning=T.MathUtils.clamp(yawRate/1.2,-1,1);
+    const targetBank=turning*T.MathUtils.smoothstep(speed,.03,.55)*drive;
+    bank+=(targetBank-bank)*(1-Math.exp(-dt*3));
     const rise=ship.pitchRise??0,impact=ship.bowImpact??0;
     const plane=T.MathUtils.smoothstep(speed,.28,.82);
     const fore=wave(3),aft=wave(-3),response=1-Math.exp(-dt*(9-6*plane));
@@ -303,7 +307,7 @@ export function createSea(){
     heave+=((1-.54*plane)*surface-heave)*response;
     pitch+=((fore-aft)/6*(1-.64*plane)-pitch)*response;
 
-    model.rotation.set(.035*Math.sin(t*2)*(1-.7*plane)-bank*.18,-a,pitch+speed*.035+rise*.14*(1-.42*plane)+(ship.launchRise??0)*.20,'YZX');
+    model.rotation.set(.035*Math.sin(t*2)*(1-.7*plane)-bank*.28,-a,pitch+speed*.035+rise*.14*(1-.42*plane)+(ship.launchRise??0)*.20,'YZX');
     model.position.y=heave+lift*.98+rise*.20*(1-.5*plane)+plane*.11+(ship.hop||0)*.25;
     model.updateMatrixWorld(true);
     const lightOrigin=front.getWorldPosition(new T.Vector3()),lightDirection=new T.Vector3(1,-.12,0).applyQuaternion(model.quaternion);

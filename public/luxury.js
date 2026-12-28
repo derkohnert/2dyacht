@@ -399,7 +399,7 @@ const Luxury=(()=>{
     }
     const speed=state.speed;
     const lift=1-.86*Math.max(0,Math.min(1,b.lift??0));
-    const demand=(1-Math.exp(-speed/1.9))*lift;
+    const demand=(1-Math.exp(-speed/1.05))*lift;
     const previous=state.power;
     state.power+=(demand-state.power)*(1-Math.exp(-dt/(demand>state.power?.32:.48)));
     const power=state.power;
@@ -408,7 +408,7 @@ const Luxury=(()=>{
     const packets=state.packets;
     const lifetime=3.4/(1+performanceLevel*.35);
     while(packets.length&&time-packets[0].time>lifetime)packets.shift();
-    if(power>.075&&speed>.12&&time>=state.next){
+    if(power>.04&&speed>.08&&time>=state.next){
       const phase=++state.serial*2.399963;
       packets.push({x:b.x,y:b.y,a:b.a,time,power,phase,speed});
       // Slightly irregular groups of waves, closer together as the boat accelerates.

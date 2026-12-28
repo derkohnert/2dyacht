@@ -914,6 +914,8 @@ body.fullscreen-fallback{overflow:hidden}
 
 #game-frame #anchor-3d{pointer-events:auto;background:#123d4be8;color:white;border:1px solid #a4d5c9;border-radius:9px;padding:0 7px;min-height:38px;white-space:nowrap;touch-action:manipulation}
 #game-frame #anchor-3d[aria-pressed=true]{background:#a55720}
+#game-frame #sea-zoom-control:not([hidden]){display:flex;align-items:center;gap:4px;padding:2px 6px;border:1px solid #a4d5c9;border-radius:9px;background:#123d4be8;color:#fff;font:700 11px system-ui;white-space:nowrap;pointer-events:auto}
+#game-frame #sea-zoom-range{width:clamp(55px,8vw,100px);touch-action:none}
 
 .random-start{display:none}.welcome .random-start{display:block;width:90%;margin:8px auto 0;border-radius:9px;background:#1a5661;color:#f4ffef;border:1px solid #84b9a9;font-size:14px}.welcome .random-start:hover,.welcome .random-start:focus-visible{background:#33756e;outline:2px solid #f5d894;outline-offset:1px}
 

@@ -142,10 +142,9 @@ const HarbourPlans=(()=>{
         if(!island||x>655&&rand()<.52){
           const w=23+rand()*27,h=18+rand()*15,angle=Math.sin(x*.009)*.5;
           // The paved shoreline and shop square are painted over the background roofs.
-          const nearShore=shores.some(bank=>bank.some(([sx,sy])=>Math.hypot(sx-(x+w/2),sy-(y+h/2))<90));
           const edge=bay?n:soller?200:174,start=bay?709:800;
           const underSquare=island&&x+w>start-8&&x<start+702&&y+h>edge-146&&y<edge-23;
-          roof(x,y,angle,w,h,nearShore||underSquare);
+          roof(x,y,angle,w,h,underSquare);
         }
         else{
           circle(x+4,y+6,17,'#24392566');
