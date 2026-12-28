@@ -2617,15 +2617,47 @@
   let renderWater=null,gpuActive=false,coastCache=null;
   const renderChoices=[...document.querySelectorAll('[data-render-quality]')];
   let renderQuality='auto',autoResolution=null,lastPhysicalScale=0;
-  let qualitySampleAt=0,qualityFrames=0;
+  const performanceChoices=[...document.querySelectorAll('[data-adaptive-performance]')];
+  const performanceScales=[1,.8,.65,.5];
+  let adaptivePerformance=true,performanceLevel=0;
+  let qualitySampleAt=null,qualityFrames=0,qualityRecovery=0;
+  function resetQualitySample(){
+    qualitySampleAt=null;qualityFrames=qualityRecovery=0;
+  }
+  function updateAdaptivePerformance(now,active){
+    if(!adaptivePerformance||!active){resetQualitySample();return;}
+    if(qualitySampleAt===null){qualitySampleAt=now;return;}
+    qualityFrames++;
+    if(now-qualitySampleAt<2000)return;
+    const rate=qualityFrames*1000/(now-qualitySampleAt);
+    qualitySampleAt=now;qualityFrames=0;
+    const previous=performanceLevel;
+    if(rate<25){
+      performanceLevel=Math.min(performanceScales.length-1,performanceLevel+1);
+      qualityRecovery=0;
+    }else if(rate>=35&&performanceLevel>0){
+      if(++qualityRecovery>=3){performanceLevel--;qualityRecovery=0;}
+    }else qualityRecovery=0;
+    if(previous!==performanceLevel)sizeControls();
+  }
   try{
     const saved=localStorage.getItem('harbor.renderQuality');
     if(['auto','1','1.5','2'].includes(saved))renderQuality=saved;
+    adaptivePerformance=localStorage.getItem('harbor.adaptivePerformance')!=='0';
   }catch{}
+  for(const choice of performanceChoices){
+    choice.checked=adaptivePerformance;
+    choice.addEventListener('change',()=>{
+      adaptivePerformance=choice.checked;
+      for(const other of performanceChoices)other.checked=adaptivePerformance;
+      try{localStorage.setItem('harbor.adaptivePerformance',adaptivePerformance?'1':'0');}catch{}
+      performanceLevel=0;resetQualitySample();sizeControls();
+    });
+  }
   for(const choice of renderChoices){
     choice.value=renderQuality;
     choice.addEventListener('change',()=>{
-      renderQuality=choice.value;autoResolution=null;
+      renderQuality=choice.value;autoResolution=null;performanceLevel=0;resetQualitySample();
       for(const other of renderChoices)other.value=renderQuality;
       try{localStorage.setItem('harbor.renderQuality',renderQuality);}catch{}
       sizeControls();
@@ -2668,14 +2700,14 @@
       coastCache={layer,l,grass};
     }
     ctx.drawImage(coastCache.layer,0,0,W,H);
-    drawShoreWaves(ctx,l,anim*.001);
+    if(performanceLevel<2)drawShoreWaves(ctx,l,anim*.001);
   }
   function swellStrength(){
     return [0,.76,1.45][selectedDifficulty];
   }
   function drawWater(){
     if(gpuActive){
-      try{renderWater(ctx,level(),channel,ship,anim*.001,false,swellStrength());}catch(error){fallback(error);}
+      try{renderWater(ctx,level(),channel,ship,anim*.001,false,swellStrength(),performanceScales[performanceLevel]);}catch(error){fallback(error);}
     }
     if(!gpuActive)drawClassicWater();
     if(swellStrength())drawSwell(ctx,level().depth,anim*.001,swellStrength(),false);
@@ -2683,7 +2715,7 @@
   }
   let waterCache=null;
   function drawClassicWater(){
-    const t=anim*.001,bucket=Math.floor(anim/85),l=level(),strength=swellStrength();
+    const t=anim*.001,bucket=Math.floor(anim/(85*(performanceLevel+1))),l=level(),strength=swellStrength();
     const available=art.water.complete&&art.water.naturalWidth;
     if(!waterCache){
       const layer=document.createElement('canvas');layer.width=W;layer.height=H;
@@ -2711,7 +2743,7 @@
     // Schools of fish below the wake, clipped by the land drawn afterwards.
     ctx.save();
     ctx.fillStyle='#103b484d';
-    for(let i=0;i<7;i++){
+    for(let i=0;i<(performanceLevel?0:7);i++){
       const x=(time*24+i*17)%1100-90,y=360+48*Math.sin(time*.6+i*.24)+i%3*12;
       ctx.beginPath();ctx.ellipse(x,y,6,2.1,Math.sin(time*5+i)*.3,0,Math.PI*2);ctx.fill();
       ctx.beginPath();ctx.moveTo(x-4,y);ctx.lineTo(x-9,y-3);ctx.lineTo(x-9,y+3);ctx.fill();
@@ -3284,7 +3316,7 @@
     }
   }
   function drawWildlife(){
-    if(mode!=='playing'||harborLight(level())==='night')return;
+    if(performanceLevel||mode!=='playing'||harborLight(level())==='night')return;
     const t=(time+levelIndex*3)%28;
     ctx.save();
     if(t<11)for(let i=0;i<4;i++){
@@ -3567,6 +3599,7 @@
   }
   function largeMap(){return !!(speedRun||marina?.width>W||marina?.height>H);}
   function deckDetailLevel(){
+    if(performanceLevel>=2)return 0;
     if(pedestrian)return Math.max(0,walkingZoom-walkingZoomWidths.length+4);
     return [3,9,4].indexOf(zoomMode)+1;
   }
@@ -3754,7 +3787,7 @@
     if(overviewMap.hidden){overviewPaint=null;return;}
     const source=marina??speedRun??level(),now=performance.now();
     const viewZoom=pedestrian?`walk-${walkingZoom}`:zoomMode;
-    if(overviewPaint?.source===source&&overviewPaint.zoom===viewZoom&&overviewPaint.heading===headingUp&&now-overviewPaint.now<90)return;
+    if(overviewPaint?.source===source&&overviewPaint.zoom===viewZoom&&overviewPaint.heading===headingUp&&now-overviewPaint.now<90*(performanceLevel+1))return;
     overviewPaint={source,zoom:viewZoom,heading:headingUp,now};
     const c=overviewContext,w=overviewMap.width,h=overviewMap.height;
     const scale=Math.min(w/worldWidth,h/worldHeight);
@@ -4131,7 +4164,7 @@
       }
       else {ctx.save();ctx.scale(W/viewW,H/viewH);ctx.translate(-left,-top);}
       // Mallorca redraws the water with its chart, so paint wakes on top of it.
-      if(marina.name!=='Mallorca'&&!marina.practice){Luxury.waterMotion(ctx,view,anim*.001);drawWake();}
+      if(marina.name!=='Mallorca'&&!marina.practice){if(!performanceLevel)Luxury.waterMotion(ctx,view,anim*.001);drawWake();}
       marina.draw(ctx,ship,time,!pedestrian&&(!zoomMode||islandOverview),drawWake,view);
       for(const mark of ship.scars??[]){
         const age=time-mark.at;
@@ -5220,6 +5253,7 @@
   function loop(now){
     const realDelta=Math.max(0,now-last);
     const dt=Math.min(100,realDelta);last=now;
+    updateAdaptivePerformance(now,mode==='playing'&&!transition&&!helm&&!document.hidden&&!document.querySelector('dialog[open]'));
     if(helm){
       if(!document.hidden)helm.elapsed+=dt;
       helm.position=1-Math.abs(1-(helm.elapsed/(1450-helm.hits*160))%2);
@@ -5249,22 +5283,13 @@
       }
       draw();lastPaint=now;
     }
-    if(renderQuality==='auto'&&active&&!transition&&!guide.open){
-      if(!qualitySampleAt){qualitySampleAt=now;qualityFrames=0;}
-      qualityFrames++;
-      if(now-qualitySampleAt>=2500){
-        const rate=qualityFrames*1000/(now-qualitySampleAt);
-        if(rate<52&&autoResolution>1){autoResolution=Math.max(1,autoResolution-.25);sizeControls();}
-        qualitySampleAt=now;qualityFrames=0;
-      }
-    }else{qualitySampleAt=0;qualityFrames=0;}
     if(!fps.hidden){
       if(!active||guide.open){sampleAt=now;frames=work=0;}
       else{
         frames++;work+=performance.now()-begin;
         const span=now-sampleAt;
         if(span>=750){
-          fps.textContent=(gpuActive&&!marina&&!speedRun?'WebGL 2':'2D')+' · '+Math.round(frames*1000/span)+' FPS · '+canvas.width+' × '+canvas.height+' · '+(work/frames).toFixed(1)+' ms JS';
+          fps.textContent=(gpuActive&&!marina&&!speedRun?'WebGL 2':'2D')+' · '+Math.round(frames*1000/span)+' FPS · '+canvas.width+' × '+canvas.height+' · '+(work/frames).toFixed(1)+' ms JS'+(performanceLevel?' · FPS-Optimierung '+performanceLevel:'');
           sampleAt=now;frames=work=0;
         }
       }
@@ -5658,7 +5683,7 @@
   $('#close-keys').addEventListener('click',()=>guide.close());
   guide.addEventListener('close',()=>{last=performance.now();$('#keys-button').blur();});
   window.addEventListener('blur',releaseControls);
-  document.addEventListener('visibilitychange',()=>{if(document.hidden){releaseControls();engineSound();}});
+  document.addEventListener('visibilitychange',()=>{if(document.hidden){resetQualitySample();releaseControls();engineSound();}});
   $('#screen-button').addEventListener('click',screenControl);
   function sizeControls(){
     const width=viewport.clientWidth,height=viewport.clientHeight;
@@ -5668,9 +5693,9 @@
     // On very large displays start at a lower internal resolution and scale the canvas.
     if(autoResolution===null||Math.abs(lastPhysicalScale-physicalScale)>.35){
       autoResolution=physicalScale>=2.4?1.25:Math.max(1,Math.min(1.75,Math.ceil(physicalScale*4)/4));
-      qualitySampleAt=0;qualityFrames=0;lastPhysicalScale=physicalScale;
+      resetQualitySample();lastPhysicalScale=physicalScale;
     }
-    const resolution=renderQuality==='auto'?autoResolution:Number(renderQuality);
+    const resolution=(renderQuality==='auto'?autoResolution:Number(renderQuality))*performanceScales[performanceLevel];
     if(canvas.width!==Math.round(W*resolution)){
       canvas.width=Math.round(W*resolution);canvas.height=Math.round(H*resolution);
       ctx.setTransform(canvas.width/W,0,0,canvas.height/H,0,0);

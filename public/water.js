@@ -192,8 +192,13 @@ function makeWaterRenderer(width,height,onLoss){
     gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,level.depth.layer);
     lastRoute=route;
   }
-  return (ctx,level,route,ship,seconds,night=false,strength=0)=>{
+  return (ctx,level,route,ship,seconds,night=false,strength=0,quality=1)=>{
     if(gl.isContextLost())throw Error('WebGL-Kontext verloren');
+    const targetWidth=Math.round(width*.75*quality),targetHeight=Math.round(height*.75*quality);
+    if(surface.width!==targetWidth||surface.height!==targetHeight){
+      surface.width=targetWidth;surface.height=targetHeight;
+      gl.viewport(0,0,targetWidth,targetHeight);
+    }
     if(lastRoute!==route)uploadField(level,route);
     gl.uniform1f(clock,seconds);
     gl.uniform1f(swell,strength);
