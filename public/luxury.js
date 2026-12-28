@@ -1,4 +1,6 @@
 const Luxury=(()=>{
+  let performanceLevel=0;
+  function setPerformance(level){performanceLevel=level;}
   // Deck coordinates in hundredths of hull length, positive x towards the bow.
   const models=[
     ['sun100','Sunseeker 100 Yacht','30 m · Doppelwelle',100,.72,'#eedfc5',20,
@@ -153,7 +155,7 @@ const Luxury=(()=>{
     const starting=power>.02&&(!b.washOn||b.washReverse!==reverse);
     b.washOn=power>.02;
     b.washReverse=reverse;
-    if(!starting&&trail.length&&trail.at(-1).age<32)return;
+    if(!starting&&trail.length&&trail.at(-1).age<32*(1+performanceLevel*.6))return;
     const cos=Math.cos(b.a),sin=Math.sin(b.a);
     function emit(key,x,y,vx,vy,power,spin,propeller=false){
       trail.push({key,x:b.x+k*(x*cos-y*sin),y:b.y+k*(x*sin+y*cos),
@@ -195,7 +197,7 @@ const Luxury=(()=>{
         c.globalAlpha=alpha*(.37+.4*Math.exp(-q.age/60));
         c.fillStyle='#efffff';c.beginPath();
         c.ellipse(radius*.55,0,radius*1.15,radius*.53,0,0,Math.PI*2);c.fill();
-        for(let i=0;i<7;i++){
+        for(let i=0;i<Math.max(0,7-performanceLevel*2);i++){
           const a=q.seed+i*2.4+phase;
           const spread=radius*(.52+i*.125);
           c.globalAlpha=alpha*(.8-i*.09);
@@ -206,12 +208,12 @@ const Luxury=(()=>{
       }
       const prev=last.get(q.key);
       last.set(q.key,{x,y,age:q.age});
-      if(!prev||prev.age-q.age>80)continue;
+      if(!prev||prev.age-q.age>80+performanceLevel*32)continue;
       c.beginPath();c.moveTo(prev.x,prev.y);c.lineTo(x,y);
       c.globalAlpha=fade*(.2+.65*q.power);
       c.strokeStyle='rgba(99,230,224,.36)';c.lineWidth=r*2.6;c.stroke();
       c.strokeStyle='#edffff';c.lineWidth=.4+fade*q.r*.6;c.stroke();
-      if(Math.floor(q.age/32)%4===0){
+      if(performanceLevel<2&&Math.floor(q.age/32)%4===0){
         c.beginPath();c.ellipse(x,y,r*1.35,r*.77,phase,0,4.7);
         c.lineWidth=.7;c.stroke();
       }
@@ -341,6 +343,11 @@ const Luxury=(()=>{
   const bowStates=new WeakMap();
   function waveCrest(c,front,inner,tail,outer,opacity,thickness,bend){
     if(opacity<.004)return;
+    if(performanceLevel>=2){
+      c.beginPath();c.moveTo(front,inner);
+      c.quadraticCurveTo(front-10,outer*.65+bend,tail,outer);
+      c.globalAlpha=opacity*.75;c.strokeStyle='#e6feff';c.lineWidth=thickness;c.stroke();return;
+    }
     const foam=c.createLinearGradient(front,inner,tail,outer);
     foam.addColorStop(0,'rgba(239,255,255,0)');
     foam.addColorStop(.12,'rgba(244,255,255,.92)');
@@ -364,7 +371,7 @@ const Luxury=(()=>{
         c.save();c.scale(1,side);
         const reach=length*(.18+.26*impact);
         waveCrest(c,front,1,front-length*.52,reach,impact,1+impact*4,2);
-        for(let i=0;i<24;i++){
+        for(let i=0;i<Math.ceil(24/(1+performanceLevel));i++){
           const age=(time*2.4+i*.618)%1;
           c.globalAlpha=impact*(1-age);c.fillStyle='#edffff';
           c.beginPath();c.arc(front-age*length*.4,age*reach*(.6+i%7*.11),.5+impact*(i%3)*.65,0,7);c.fill();
@@ -399,20 +406,20 @@ const Luxury=(()=>{
     const surge=Math.max(0,Math.min(1,(demand-previous)*2));
     const k=length/100;
     const packets=state.packets;
-    const lifetime=3.4;
+    const lifetime=3.4/(1+performanceLevel*.35);
     while(packets.length&&time-packets[0].time>lifetime)packets.shift();
     if(power>.075&&speed>.12&&time>=state.next){
       const phase=++state.serial*2.399963;
       packets.push({x:b.x,y:b.y,a:b.a,time,power,phase,speed});
       // Slightly irregular groups of waves, closer together as the boat accelerates.
-      state.next=time+.32/(1+speed*.10)+.075*(1+Math.sin(phase));
+      state.next=time+(.22/(1+speed*.12)+.045*(1+Math.sin(phase)))*(1+performanceLevel*.45);
     }
     c.save();
     // Released waves stay in world space, travelling outwards after the hull passes.
     for(const wave of packets){
       if(!visible(wave.x,wave.y,length*1.6))continue;
       const age=time-wave.time,t=age/lifetime;
-      const fade=Math.min(1,age/.15)*Math.pow(1-t,1.8);
+      const fade=Math.min(1,age/.09)*Math.pow(1-t,1.8);
       c.save();c.translate(wave.x,wave.y);c.rotate(wave.a);c.scale(k,k);
       for(const side of [-1,1]){
         c.save();c.scale(1,side);
@@ -420,7 +427,7 @@ const Luxury=(()=>{
         const outward=13+64*t+wave.power*(9+t*14);
         waveCrest(c,48-35*t,3+24*t,-28-91*t,outward,
           wave.power*fade*(.37+.10*shift),.8+1.9*t,shift*4);
-        waveCrest(c,38-37*t,6+27*t,-46-85*t,outward+8+shift*3,
+        if(performanceLevel<2)waveCrest(c,38-37*t,6+27*t,-46-85*t,outward+8+shift*3,
           wave.power*fade*.19,.65+1.4*t,shift*5);
         c.restore();
       }
@@ -442,7 +449,7 @@ const Luxury=(()=>{
         waveCrest(c,42,6,-reach*.74,shoulder,
           power*(.21+surge*.27),2+power*1.9,Math.sin(phase)*2);
         // Uneven flecks of aerated water peel from the crest and dissipate at the shoulders.
-        for(let i=0;i<18;i++){
+        for(let i=0;i<Math.max(0,18-performanceLevel*5);i++){
           const offset=i*.61803398875;
           const t=(offset+time*(.54+Math.min(speed,10)*.065))%1;
           const variation=Math.sin(i*12.9898+side*7.2);
@@ -495,10 +502,10 @@ const Luxury=(()=>{
       wakes.set(boat,wake);
     }
     const points=wake.points;
-    const maxLifetime=22;
+    const lifeScale=1/(1+performanceLevel*.38),maxLifetime=22*lifeScale;
     while(points.length&&time-points[0].time>maxLifetime)points.shift();
     const dx=boat.x-wake.x,dy=boat.y-wake.y,elapsed=time-wake.time;
-    if(elapsed>=(traffic ? .26 : .12)){
+    if(elapsed>=(traffic ? .26 : .12)*(1+performanceLevel*.4)){
       const distance=Math.hypot(dx,dy),speed=distance/elapsed;
       if(distance>.65&&speed<1800){
         const angle=Math.atan2(dy,dx),power=Math.min(1,speed/170);
@@ -517,18 +524,18 @@ const Luxury=(()=>{
     }
     for(let i=1;i<points.length;i++){
       const a=points[i-1],b=points[i];
-      if(b.time-a.time>(traffic ? .75 : .40))continue;
+      if(b.time-a.time>(traffic ? .75 : .40)*(1+performanceLevel*.4))continue;
       const age=time-b.time;
-      if(age>=b.life||!visibleSegment(a.x,a.y,b.x,b.y,length+age*(13+length*.18)))continue;
+      if(age>=b.life*lifeScale||!visibleSegment(a.x,a.y,b.x,b.y,length+age*(13+length*.18)))continue;
       const segmentLength=Math.hypot(b.x-a.x,b.y-a.y);
       // Fixed sampling in world space prevents visible jumps as the foam ages.
-      const count=Math.max(1,Math.min(16,Math.ceil(segmentLength/Math.max(traffic?12:7,length*(traffic ? .23 : .14)))));
+      const count=Math.max(1,Math.min(16,Math.ceil(segmentLength/(Math.max(traffic?12:7,length*(traffic ? .23 : .14))*(1+performanceLevel*.65)))));
       const spacing=Math.max(1,segmentLength/count);
       const angleChange=Math.atan2(Math.sin(b.angle-a.angle),Math.cos(b.angle-a.angle));
       for(let j=0;j<count;j++){
         const f=(j+.5)/count;
         const age=time-(a.time+(b.time-a.time)*f);
-        const life=a.life+(b.life-a.life)*f;
+        const life=(a.life+(b.life-a.life)*f)*lifeScale;
         const power=a.power+(b.power-a.power)*f;
         const fade=Math.pow(Math.max(0,1-age/life),1.25)*power;
         if(fade<.003)continue;
@@ -539,7 +546,7 @@ const Luxury=(()=>{
         const ripple=Math.sin((a.time+(b.time-a.time)*f)*8.6)*Math.min(3,age*.35)*power;
         const edge=length*.046+2+age*(2.2+length*.025);
         // A single broad cloud keeps distant traffic inexpensive, even in the full-island view.
-        if(traffic){
+        if(traffic||performanceLevel>=2){
           stamp(x+nx*ripple,y+ny*ripple,Math.max(core*1.35,spread+edge*.85),fade,spacing,.8);
           continue;
         }
@@ -556,7 +563,7 @@ const Luxury=(()=>{
   function updatePitch(boat,length,normalSpeed,time,rough=0,swellPhase){
     let state=pitchStates.get(boat);
     if(!state||time<state.time){
-      state={time,sample:time,x:boat.x,y:boat.y,a:boat.a,phase:0,speed:0,yaw:0,rise:0,underway:0};
+      state={time,sample:time,x:boat.x,y:boat.y,a:boat.a,phase:0,speed:0,yaw:0,rise:0,underway:0,nextBreak:time};
       pitchStates.set(boat,state);
     }
     const dt=Math.max(0,Math.min(.2,time-state.time));
@@ -571,11 +578,11 @@ const Luxury=(()=>{
       Object.assign(state,{x:boat.x,y:boat.y,a:boat.a,sample:time});
     }
     const ratio=Math.max(0,Math.min(1.45,state.speed/Math.max(.15,normalSpeed)));
-    // The bow needs a little sustained travel before repeated impacts build up.
+    // Pressure at the bow builds up quickly whenever the hull advances through water.
     if(ratio<.12)state.underway=0;
     else if(ratio>.22)state.underway=Math.min(8,state.underway+dt);
     else state.underway=Math.max(0,state.underway-dt*2);
-    const buildup=Math.max(0,Math.min(1,(state.underway-2)/4));
+    const buildup=Math.max(0,Math.min(1,state.underway/.65));
     // A longer hull spans more waves and has a slower, smaller response.
     const mass=Math.max(.22,Math.min(1,Math.pow(82/length,1.65)));
     const speedFactor=Math.min(1.2,Math.max(0,(ratio-.4)/.6));
@@ -594,14 +601,23 @@ const Luxury=(()=>{
     const response=target>previous?6:14;
     state.rise+=(Math.min(1,target)-previous)*(1-Math.exp(-dt*response));
     const previousImpact=boat.bowImpact??0;
-    boat.bowImpact=Math.max(0,previousImpact-dt*2.6);
+    boat.bowImpact=Math.max(0,previousImpact-dt*3.1);
+    let breaking=false;
+    if((ratio>.13||sea>.35)&&time>=state.nextBreak){
+      const pressure=Math.min(1.15,ratio*1.1+.26*sea);
+      // Short-lived breaking crests are caused by forward pressure even on flat water.
+      const impact=(.12+pressure*.45)*Math.max(.35,lift)*(.8+.2*mass);
+      boat.bowImpact=Math.max(boat.bowImpact,Math.min(1,impact));
+      state.nextBreak=time+(.88-.45*Math.min(1,ratio)+.08*Math.sin(state.phase))*Math.sqrt(Math.max(.7,length/90));
+      breaking=true;
+    }
     if(dt>0&&previous>state.rise&&buildup>0){
       const pace=Math.max(0,Math.min(1.35,(ratio-.15)/.85));
       const size=Math.max(.35,Math.min(1.1,Math.sqrt(length/65)));
       const impact=(previous-state.rise)/dt*.58*pace**1.5*size*lift*buildup;
       boat.bowImpact=Math.max(boat.bowImpact,Math.min(1,impact));
     }
-    if(previousImpact<=.04&&boat.bowImpact>.04&&time-(boat.lastBowSound??-10)>.35){
+    if((breaking||previousImpact<=.04)&&boat.bowImpact>.04&&time-(boat.lastBowSound??-10)>.23){
       boat.lastBowSound=time;
       boat.bowSoundPending=boat.bowImpact;
     }
@@ -668,5 +684,5 @@ const Luxury=(()=>{
     }
     c.stroke();c.restore();
   }
-  return {waterMotion,deckDetails,roundedRoute,steerTraffic,models,hull,draw,whenReady,update,water,bowWave,rock,foam,updatePitch,pitchShadow,pitchHull,setView,visible,visibleSegment};
+  return {waterMotion,deckDetails,roundedRoute,steerTraffic,models,hull,draw,whenReady,update,water,bowWave,rock,foam,updatePitch,pitchShadow,pitchHull,setView,setPerformance,visible,visibleSegment};
 })();

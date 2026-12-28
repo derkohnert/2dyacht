@@ -16,6 +16,7 @@ const Daylight=(()=>{
   }
   function next(name){return phases[(Math.max(0,phases.findIndex(p=>p.name===name))+1)%phases.length];}
   function shade(c,view,light){
+    if(light.warm<=0&&light.dark<=0)return;
     c.save();
     const r=Math.hypot(view.width,view.height),x=view.x+view.width/2-r,y=view.y+view.height/2-r;
     c.globalAlpha=light.warm;c.fillStyle='#bc6846';c.fillRect(x,y,r*2,r*2);
@@ -63,8 +64,14 @@ const Daylight=(()=>{
     c.fillStyle='#e2d9be';c.fillRect(3,-12,3,3);
     lamp(c,4,-10,11,strength);c.restore();
   }
-  function lighthouse(c,x,y,scale,t,light,offset=0){
+  function lighthouse(c,x,y,scale,t,light,offset=0,quality=0){
     c.save();c.translate(x,y);c.scale(scale,scale);
+    if(quality>=3){
+      c.fillStyle='#d5cec0';c.fillRect(-6,-34,12,34);
+      c.fillStyle='#a84838';c.fillRect(-5,-23,10,8);c.fillRect(-7,-44,14,6);
+      c.fillStyle='#526c71';c.fillRect(-5,-38,10,6);
+      lamp(c,0,-38,18,light.lamps,'#ffe8ae');c.restore();return;
+    }
     c.filter='brightness('+(1-light.dark*.55)+')';
     // Circular limestone plinth, tapered tower, gallery and lantern house.
     c.fillStyle='#24333466';c.beginPath();c.ellipse(8,6,16,10,0,0,7);c.fill();
@@ -95,7 +102,7 @@ const Daylight=(()=>{
     }
     c.restore();
   }
-  function boat(c,v,length,light,parked=false,headlight=1,mooredLight=0,paintDeck,hull){
+  function boat(c,v,length,light,parked=false,headlight=1,mooredLight=0,paintDeck,hull,quality=0){
     if(!v||!Number.isFinite(v.x)||!Number.isFinite(v.y)||!Number.isFinite(v.a))return;
     const strength=Math.max(0,Math.min(1,(light.dark-.30)/.18));
     const tail=Math.max(0,Math.min(1,(light.dark-.08)/.12));
@@ -129,10 +136,11 @@ const Daylight=(()=>{
     if(!parked&&strength*headlight>.005){
       c.save();c.translate(0,-(v.lift??0)*16+(v.waveRoll??0)*5-(v.hop??0)*5);
       c.rotate((v.waveRoll??0)*.09);
-      for(let i=8;i>=1;i--){
-        const width=beam*i/8,g=c.createLinearGradient(x,0,x+range,0);
-        g.addColorStop(0,'rgba(255,244,197,.065)');g.addColorStop(.24,'rgba(255,238,180,.028)');g.addColorStop(1,'rgba(255,239,181,0)');
-        c.globalAlpha=strength*headlight;c.fillStyle=g;c.beginPath();c.moveTo(x,-L*.055*i/8);c.lineTo(x+range,-width);c.quadraticCurveTo(x+range+12,0,x+range,width);c.lineTo(x,L*.055*i/8);c.closePath();c.fill();
+      const layers=quality>=2?3:8,g=c.createLinearGradient(x,0,x+range,0);
+      g.addColorStop(0,`rgba(255,244,197,${.065*8/layers})`);g.addColorStop(.24,`rgba(255,238,180,${.028*8/layers})`);g.addColorStop(1,'rgba(255,239,181,0)');
+      for(let i=layers;i>=1;i--){
+        const width=beam*i/layers;
+        c.globalAlpha=strength*headlight;c.fillStyle=g;c.beginPath();c.moveTo(x,-L*.055*i/layers);c.lineTo(x+range,-width);c.quadraticCurveTo(x+range+12,0,x+range,width);c.lineTo(x,L*.055*i/layers);c.closePath();c.fill();
       }
       c.globalAlpha=1;lamp(c,x,0,Math.max(6,L*.12),strength*headlight,'#ffe8ae');c.restore();
     }
