@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {boat} from './boat.js';
+import {boat,animateDeckCrew} from './boat.js';
 
 const palettes=[
   ['#2265ad','#85cff3','#e9f4f3','#74949e','#688594','#466574','#09627b','#fffde8'],
@@ -214,6 +214,7 @@ export function createSea(){
   let previous,model,bank=0,lastTime=0,orbit=0,heave=0,pitch=0;
   return (ctx,run,ship,t,view,light,zoom,fade,freeView,bowSlap)=>{
     const {type,route}=run,scale=8/type.length;
+    const meters=type.meters??Marinas.dataFor(type)[0];
     const {x,y,a,lift=0}=ship,cs=Math.cos(a),sn=Math.sin(a);
     const speed=Math.min(1,Math.abs(ship.v)/type.max),drive=ship.v<0?-1:1;
     const dt=Math.max(0,Math.min(.1,t-lastTime));
@@ -313,12 +314,15 @@ export function createSea(){
     crew.group.visible=!model.userData.metric;
     for(let i=0;crew.group.visible&&i<crew.people.length;i++){
       const {person,torso,arms,suit}=crew.people[i],waveHand=(()=>{const clock=t+i*11.37,cycle=Math.floor(clock/68),phase=clock-cycle*68;return (cycle+i*3)%5===0&&phase>=8&&phase<10;})();
-      const target=ship.anchor||speed>.30||relaxed&&(i===0||visit>18)?1:0;
+      const target=1;
       person.userData.appear=(person.userData.appear??0)+(target-(person.userData.appear??0))*(1-Math.exp(-dt*2));
       const appear=person.userData.appear;
       person.visible=appear>.025;
-      const bodyScale=type.yacht?(type.yacht==='pershing'?.42:.52):1;
-      person.scale.setScalar(bodyScale*Math.min(1,appear*3));
+      // A seated adult stands approximately 1.25 metres from soles to crown.
+      // All hulls use eight scene units from stern to bow.
+      const bodyScale=(8/meters)*1.25/1.13*(i?.94:1);
+      const widthScale=model.scale.z||1;
+      person.scale.set(bodyScale,bodyScale,bodyScale/widthScale);
       person.rotation.z=0;
       person.position.set(-.35+(relaxed?-2.45:-.9)*appear,.84, (i?-.49:.49)*appear);
       person.rotation.y=relaxed?(i?1:-1)*Math.PI/2:0;
@@ -336,12 +340,16 @@ export function createSea(){
         person.rotation.y=kiss*(i?-1:1)*Math.PI/2;
         person.rotation.z=(1-kiss)*1.45;
       }
-      torso.rotation.z=-.14*speed+Math.sin(t*5+i)*(.035+.10*speed)+(ship.waveRoll??0)*.13;
-      torso.rotation.x=Math.sin(t*3.2+i)*.04*speed;
+      const counterPitch=-pitch*.75+Math.sin(t*3.4+i)*(.016+.034*speed);
+      const counterRoll=-model.rotation.x*.68+bank*.12+Math.sin(t*2.7+i)*.015;
+      const bodyResponse=1-Math.exp(-dt*5);
+      torso.rotation.z+=(counterPitch-torso.rotation.z)*bodyResponse;
+      torso.rotation.x+=(counterRoll-torso.rotation.x)*bodyResponse;
       arms[0].rotation.z=relaxed?-.55:-1.05;arms[0].rotation.x=-.35;
       arms[1].rotation.z=waveHand?2.45+.35*Math.sin(t*12):-.85;
       arms[1].rotation.x=waveHand?.22*Math.sin(t*8):.48;
     }
+    animateDeckCrew(model,t,model.rotation.x,pitch,bank,speed,dt);
     mist.rotation.y=-a;mist.visible=speed>.035;
     for(let i=0;i<drops.length/3;i++){
       const u=(i*.618034+t*(1.65+(i%17)*.055))%1,b=(i*17%113)/113,jitter=(i*31%107)/107;
@@ -359,7 +367,7 @@ export function createSea(){
     camera.position.set(radius*Math.cos(a+angle),target+distance*Math.sin(elevation),radius*Math.sin(a+angle));
     const lead=view===1?8:0;
     camera.lookAt(cs*lead,target+lead*.094,sn*lead);
-    camera.fov=view===1?52:42;camera.zoom=zoom;camera.updateProjectionMatrix();dome.position.copy(camera.position);
+    camera.fov=view===1?52:42;camera.zoom=zoom*T.MathUtils.clamp(1.35+Math.log2(meters/8.5)*.24,1.25,1.85);camera.updateProjectionMatrix();dome.position.copy(camera.position);
     const width=Math.min(1440,ctx.canvas.width);
     if(renderer.domElement.width!==width)renderer.setSize(width,width/1.6,false);
     renderer.render(scene,camera);

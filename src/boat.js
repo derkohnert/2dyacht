@@ -7,19 +7,25 @@ import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 const textures=new Map();
 function surfaceTexture(kind){
   if(textures.has(kind))return textures.get(kind);
-  const size=128,data=new Uint8Array(size*size*4);
+  const size=256,data=new Uint8Array(size*size*4);
   for(let y=0;y<size;y++)for(let x=0;x<size;x++){
     const i=(y*size+x)*4, noise=((x*73+y*151+x*y*17)%31)-15;
-    let value=kind==='wood'?208+Math.sin(y*.75+x*.016)*12+noise*.65:
-      kind==='metal'?230+Math.sin(y*2.7)*8+noise*.25:239+noise*.65;
-    if(kind==='wood'&&y%16<2)value=126;
-    if(kind==='fabric')value-=((x%4===0)||(y%4===0))?20:0;
+    const grain=Math.sin(y*.85+Math.sin(x*.038)*1.5)+.6*Math.sin(y*1.7+x*.012);
+    let value=kind==='wood'?211+grain*13+noise*.48:
+      kind==='metal'?234+Math.sin(y*2.7)*7+noise*.18:244+noise*.32;
+    if(kind==='wood'){
+      value+=Math.sin(Math.floor(y/32)*2.1)*12;
+      if(y%32<2)value=118;
+      if((x+Math.floor(y/32)*67)%256<2)value=158;
+    }
+    if(kind==='fabric')value-=((x%4===0)||(y%4===0))?22:0;
+    if(kind==='carbon')value=216+18*Math.sin(Math.floor(x/4)*Math.PI/2+Math.floor(y/4)*Math.PI/2)+noise*.3;
     data[i]=data[i+1]=data[i+2]=value;data[i+3]=255;
   }
   const texture=new T.DataTexture(data,size,size,T.RGBAFormat);
   texture.wrapS=texture.wrapT=T.RepeatWrapping;
   texture.magFilter=T.LinearFilter;texture.minFilter=T.LinearMipmapLinearFilter;
-  texture.generateMipmaps=true;texture.needsUpdate=true;
+  texture.generateMipmaps=true;texture.anisotropy=4;texture.needsUpdate=true;
   textures.set(kind,texture);return texture;
 }
 function textureGeometry(geometry){
@@ -87,12 +93,16 @@ export function boat(type){
   if(buildDetailedBoat(type,group,{add,box,rod,loft})){
     finish(group);
     batches.clear();
-    buildCrew(group.userData.metric,{add,rod});
     const people=new T.Group();
     people.name='crew';
-    finish(people);
+    buildCrew(group.userData.metric,{add,rod},(x,y,z)=>{
+      const person=new T.Group(),scale=group.userData.metric.scale;
+      finish(person);
+      person.position.set(x*scale,y*scale,z*scale);
+      people.add(person);
+      batches.clear();
+    });
     group.add(people);
-    batches.clear();
   }else if(profile){
     const [stern,shoulder,h,rise,levels,aft,bow,rake,trim]=profile;
     const out=id==='wally',x0=out?-3.36:-4;
@@ -151,6 +161,52 @@ export function boat(type){
       box((left+right-rake)/2,top,0,right-left-rake+.35,.078,width*2.08,id==='l63'?paint:white);
     }
     const roof=h+step*levels;
+    // Deck hardware and cabin ventilation are modelled in shallow relief.
+    for(const side of [-1,1]){
+      for(let j=0;j<5;j++)box(-2.87+j*.14,h+.036,side*.89,.065,.028,.16,trim);
+      if(levels){
+        rod([aft-.13,h+.18,side*1.03],[aft-.13,h+.38,side*1.03],.018);
+        for(let x=aft+.3;x<bow-.6;x+=liner?.18:.36){
+          box(x,h+.08,side*1.18,liner?.10:.17,.09,.024,glass);
+        }
+      }
+    }
+    for(let i=0;i<4;i++)box(-.65+i*.13,roof+.05,0,.062,.025,.5,steel);
+    // Fine seams, deck railings and non-skid edging give the upper decks depth.
+    if(levels){
+      const edge=1.03-(levels-1)*.048;
+      for(const side of [-1,1]){
+        const left=aft+(levels-1)*(liner?.08:.36)+.18;
+        const right=bow-(levels-1)*(liner?.04:.28)-rake-.18;
+        if(right>left){
+          rod([left,roof+.12,side*edge],[right,roof+.12,side*edge],.012,steel);
+          for(let x=left;x<right;x+=.32)rod([x,roof+.04,side*edge],[x,roof+.12,side*edge],.009,steel);
+        }
+      }
+    }
+    if(liner){
+      // Forward bridge wings, glazed observation lounge and a pool deck.
+      box(2.12,h+step*4,0,.72,.13,2.38,white);
+      box(2.34,h+step*4+.10,0,.29,.12,2.17,glass);
+      box(-.45,roof+.12,0,.92,.035,.68,'#f3d9a3');
+      box(-.45,roof+.143,0,.79,.016,.54,'#247c9b');
+      for(const side of [-1,1]){
+        for(let x=-1.24;x<-.6;x+=.16)box(x,roof+.08,side*.4,.095,.07,.29,'#ededdf');
+        rod([-1.83,roof+.04,side*.67],[-.06,roof+.04,side*.67],.018,steel);
+      }
+      for(const side of [-1,1]){
+        box(-2.05,roof+.18,side*.23,.38,.32,.28,white,-.16);
+        box(-2.01,roof+.35,side*.23,.31,.045,.24,trim,-.16);
+      }
+    }
+    if(liner){
+      for(const side of [-1,1]){
+        for(let x=-2.7;x<2.1;x+=.31){
+          box(x,h+.59,side*1.13,.24,.14,.14,'#de9954');
+          box(x,h+.67,side*1.13,.19,.035,.15,white);
+        }
+      }
+    }
     if(levels>=2||id==='ferry'){
       box(-.54,roof+.1,0,1.53,.16,1.48,trim);
       rod([-.58,roof,0],[-.76,roof+.62,0],.04);
@@ -317,12 +373,16 @@ export function boat(type){
       }
       textureGeometry(geometry);
       const tint=new T.Color(color);
-      const kind=tint.r>tint.g*1.35&&tint.g>tint.b*1.18?'wood':
-        color===steel?'metal':tint.r>.65&&tint.g>.5?'fabric':'paint';
+      const wood=['#b58962','#bb8a59','#bb7546','#98572e','#ac8966','#e2af78'];
+      const fabric=['#f2deba','#b32932','#c1b399','#eddbbd','#ede1cd','#ef7359','#ecf1f3','#1a3248'];
+      const kind=wood.includes(color)?'wood':
+        fabric.includes(color)?'fabric':
+        color===steel||color==='#c5d2d7'?'metal':
+        tint.r<.08&&tint.g<.10&&tint.b<.12?'carbon':'paint';
       const map=surfaceTexture(kind);
       parent.add(new T.Mesh(geometry,new T.MeshPhongMaterial({
       map:color===glass?null:map,bumpMap:color===glass?null:map,bumpScale:kind==='wood'?.012:.004,
-      color,side:T.DoubleSide,shininess:color===glass?95:32,
+      color,side:T.DoubleSide,shininess:color===glass?140:kind==='fabric'?8:kind==='wood'?26:kind==='metal'?100:65,
       specular:color===glass||color===steel?0xffffff:0x555555
       })));
     }
@@ -330,4 +390,17 @@ export function boat(type){
   finish(group);
   if(!group.userData.metric)group.scale.z=type.width/type.length*8/2.72;
   return group;
+}
+
+// Feet remain on deck; balance and inertia move the upper body over the stance.
+export function animateDeckCrew(model,time,roll,pitch,turn,speed,dt){
+  const crew=model.getObjectByName('crew');
+  if(!crew)return;
+  const response=1-Math.exp(-Math.max(0,dt)*5);
+  crew.children.forEach((person,i)=>{
+    const x=-roll*.72+turn*speed*.105+Math.sin(time*2.7+i)*.012;
+    const z=-pitch*.65+Math.sin(time*2.1+i*.7)*.016;
+    person.rotation.x+=(x-person.rotation.x)*response;
+    person.rotation.z+=(z-person.rotation.z)*response;
+  });
 }

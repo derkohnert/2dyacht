@@ -660,16 +660,22 @@ const Luxury=(()=>{
     const bearing=Math.atan2(dy,dx);
     const desired=heading??bearing;
     const error=Math.atan2(Math.sin(desired-v.a),Math.cos(desired-v.a));
-    const rate=Math.max(.45,Math.min(1.7,85/(v.type?.[3]??45)));
+    const length=v.type?Marinas.dataFor(v.type)[0]:16;
+    const handling=Math.max(.10,Math.min(1,Math.sqrt(16/length)));
+    const rate=Math.max(.12,Math.min(1.7,85/(v.type?.[3]??45)))*handling;
     const rudder=Math.max(-rate,Math.min(rate,error*2.7));
-    v.yawRate=(v.yawRate??0)+(rudder-(v.yawRate??0))*(1-Math.exp(-dt*3.4));
+    v.yawRate=(v.yawRate??0)+(rudder-(v.yawRate??0))*(1-Math.exp(-dt*3.4*handling));
     v.a+=v.yawRate*dt;
     const alignment=Math.max(0,Math.cos(error));
-    const target=maxSpeed*(.12+.88*alignment)**2;
-    v.motionSpeed=(v.motionSpeed??0)+(target-(v.motionSpeed??0))*(1-Math.exp(-dt*2.5));
+    const target=maxSpeed*(.08+.92*alignment)**2;
+    v.motionSpeed=(v.motionSpeed??0)+(target-(v.motionSpeed??0))*(1-Math.exp(-dt*2.5*handling));
     v.roll=(v.roll??0)+(v.yawRate*.15*Math.min(1,v.motionSpeed/maxSpeed)-(v.roll??0))*(1-Math.exp(-dt*4));
-    const step=Math.min(distance,v.motionSpeed*dt);
-    return {x:v.x+Math.cos(bearing)*step,y:v.y+Math.sin(bearing)*step,reached:distance<=step+.001};
+        const step=Math.min(distance,v.motionSpeed*dt);
+    // Keep the final docking approach precise, but let large vessels describe
+    // a broader arc on the way to each waypoint.
+    const pathAngle=!v.route||heading!==undefined||distance<Math.max(5,step*2)?bearing:
+      bearing-Math.atan2(Math.sin(bearing-v.a),Math.cos(bearing-v.a))*(1-handling)*.8;
+    return {x:v.x+Math.cos(pathAngle)*step,y:v.y+Math.sin(pathAngle)*step,reached:distance<=step+.001};
   }
   function waterMotion(c,view,t){
     const spacing=view.period?50:Math.max(46,Math.round(view.width/28));

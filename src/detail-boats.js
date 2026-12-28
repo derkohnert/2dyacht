@@ -145,14 +145,14 @@ export function buildDetailedBoat(type,group,{add,box,loft,rod}){
 }
 
 // Standing posture with both feet on the cockpit sole. All dimensions in metres.
-export function buildCrew({crewX,floor,seat},{add,rod}){
+export function buildCrew({crewX,floor,seat},{add,rod},finishPerson){
   for(const side of [-1,1]){
     const skipper=side===1, height=skipper?1.8:1.68, k=height/1.8;
     const shirt=skipper?'#ecf1f3':'#ef7359',skin=skipper?'#ac7154':'#e5af85';
     const pants='#1a3248',hair=skipper?'#302622':'#87472d';
-    const point=(x,y,z)=>[crewX+x*k,floor+y*k,seat*side+z*k];
+    const point=(x,y,z)=>[x*k,y*k,z*k];
     function oval(x,y,z,rx,ry,rz,color){
-      const shape=new T.SphereGeometry(1,12,10);
+      const shape=new T.SphereGeometry(1,20,14);
       shape.scale(rx*k,ry*k,rz*k);
       add(shape,color,...point(x,y,z));
     }
@@ -175,7 +175,13 @@ export function buildCrew({crewX,floor,seat},{add,rod}){
       rod(shoulder,point(.055,1.22,s*.213),.078*k,shirt);
       oval(.01,1.38,s*.18,.082,.086,.084,shirt);
       rod(elbow,hand,.044*k,skin);
-      add(new T.SphereGeometry(.055*k,10,8),skin,...hand);
+      add(new T.SphereGeometry(.055*k,12,10),skin,...hand);
     }
+    // Small shirt collar, belt, ears and soles.
+    rod(point(.1,1.44,-.065),point(.126,1.38,0),.012*k,shirt);
+    rod(point(.1,1.44,.065),point(.126,1.38,0),.012*k,shirt);
+    for(const s of [-1,1])oval(.026,1.66,s*.096,.027,.039,.023,skin);
+    oval(.044,.985,0,.136,.026,.172,'#2b2826');
+    finishPerson(crewX,floor,seat*side);
   }
 }

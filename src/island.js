@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {boat} from './boat.js';
+import {boat,animateDeckCrew} from './boat.js';
 
 // X/Z are chart coordinates. Project the sea plane exactly onto the existing
 // chart so picking, collisions, labels and wakes all share the same transform.
@@ -114,7 +114,10 @@ export function createIsland(){
     camera.top=view.height*dy/2;camera.bottom=-camera.top;
     camera.updateProjectionMatrix();
     player.position.set(ship.x,0,ship.y);
-    player.rotation.set(0,-ship.a,(ship.pitchRise||0)*.05,'YXZ');
+    const roll=(ship.waveRoll||0)*.10-(ship.turn||0)*.04;
+    const pitch=(ship.pitchRise||0)*.05;
+    player.rotation.set(roll,-ship.a,pitch,'YXZ');
+    animateDeckCrew(player,performance.now()/1000,roll,pitch,ship.turn||0,Math.min(1,Math.abs(ship.v)/5),.016);
     if(opacity!==lastOpacity)player.traverse(m=>{
       if(!m.isMesh)return;
       m.material.transparent=opacity<1;

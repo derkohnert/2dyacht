@@ -66,6 +66,13 @@ const Marinas=(()=>{
   };
   function dataFor(type){if(type.jet)return [3.3,'Wasserstrahl',40,.35,false];return specs[Array.isArray(type)?type[0]:type.yacht??type.armed??(type.glider?'glider':type.offshore?'offshore':'sport')]??specs.sport;}
   const catalogPrices={marauder:1300000,shadow:540000,liberty:110000,pzero:495000,l63:3700000,taxi:420000,rib:85000,launch:125000,tug:1800000,sail:580000,ferry:2500000,yacht:3100000,liner:24000000,riva:650000,ocean:8500000,grande:16000000,cruise:1850000000,sun100:11000000,pred65:2800000,hawk55:1550000,pershing:6400000,princess:1300000,wally:1250000,aurora:78000000,patrol:6500000,assault:12000000,mini:16000,skiff:65000,classic:38000,sport:115000,offshore:290000,glider:380000,jet:18000,tow:145000};
+  // Match travel speeds to listed knots while retaining the existing pace of
+  // dinghies, the starter fleet and racing craft.
+  function calibratedSpeed(type,fallback){
+    const knots=dataFor(type)[2];
+    const fastModel=Array.isArray(type)?(type[6]||dataFor(type)[4]):type.yacht;
+    return fastModel&&knots>=20?Math.max(fallback,3.2+knots*.22):fallback;
+  }
   function catalogId(type){return Array.isArray(type)?type[0]:type.yacht??(type.jet?'jet':type.tow?'tow':type.armed??(type.glider?'glider':type.offshore?'offshore':'sport'));}
   function catalogPrice(type){return new Intl.NumberFormat('de-DE',{style:'currency',currency:'EUR',maximumFractionDigits:0}).format(catalogPrices[catalogId(type)]??115000);}
   // Catalogue specifications. Real models retain the load condition and engine variant where relevant.
@@ -770,12 +777,14 @@ const Marinas=(()=>{
       c.lineTo(goal.x,goal.y);c.stroke();
     }
     let quayLayer;
+    function prepareQuays(){
+      if(quayLayer)return;
+      quayLayer=document.createElement('canvas');
+      quayLayer.width=width;quayLayer.height=height;
+      drawQuays(quayLayer.getContext('2d'));
+    }
     function draw(c,ship,t,overview,wake,view,quality,opacity=1){
-      if(!quayLayer){
-        quayLayer=document.createElement('canvas');
-        quayLayer.width=width;quayLayer.height=height;
-        drawQuays(quayLayer.getContext('2d'));
-      }
+      prepareQuays();
       c.save();
       c.drawImage(quayLayer,0,0);
       const transform=c.getTransform();
@@ -875,7 +884,7 @@ const Marinas=(()=>{
       Daylight.lighthouse(c,54,entryBanks[0]-18,1.05,t,light,index*.7);
       if(connected)Daylight.lighthouse(c,67,entryBanks[1]+24,.73,t,light,index*.7+2);
     }
-    return {guestPaths,ski,connected,index,speedboat,walkingObstacles:plan?plan.walkingObstacles:walkingObstacles,drawLighting,setDemo,tick,confirm,draw,traffic,shorelines:walls,ground:walls,
+    return {guestPaths,ski,connected,index,speedboat,prepareQuays,walkingObstacles:plan?plan.walkingObstacles:walkingObstacles,drawLighting,setDemo,tick,confirm,draw,traffic,shorelines:walls,ground:walls,
       available:v=>!lanes.some(l=>l.moving?.vessel===v),
       board(v){
         for(const lane of lanes)lane.eligible=lane.eligible.filter(b=>b!==v);
@@ -980,7 +989,7 @@ const Marinas=(()=>{
     const [meters,,knots]=dataFor(type),beam=detailedFacts(type).beam;
     const size=Math.max(42,length*1.3);
     const detailed3D=['liberty','shadow','l63'].includes(yacht);
-    return {yacht,name,category,color,meters,beam,detailed3D,length:size,width:size*beam/meters,max:Math.min(16,3+knots*.16),turn,accel:turn*1.05};
+    return {yacht,name,category,color,meters,beam,detailed3D,length:size,width:size*beam/meters,max:calibratedSpeed(type,3+knots*.16),turn,accel:turn*1.05};
   }
-  return {seaModel,markings,catalogDetails,catalogCard,islandPort,portCount:ports.length,localBoats,create,choose,orderedFleet,dataFor,specPanel,showInertia,inertia,api,fleet,firework,boat,hullFor,unlocked,renderShop,inspectTraffic};
+  return {seaModel,calibratedSpeed,markings,catalogDetails,catalogCard,islandPort,portCount:ports.length,localBoats,create,choose,orderedFleet,dataFor,specPanel,showInertia,inertia,api,fleet,firework,boat,hullFor,unlocked,renderShop,inspectTraffic};
 })();

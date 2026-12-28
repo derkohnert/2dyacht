@@ -36,6 +36,11 @@ const Speedboats=(()=>{
     {name:'Sunseeker Predator 65',yacht:'pred65',category:'Sportyacht',length:90,width:22.4,max:8.4,accel:1.26,turn:1.12,color:'#f7f4e9'},
     ...Marinas.fleet.filter(m=>m[6]&&!['pershing','pred65'].includes(m[0])).map(m=>({...Marinas.seaModel(m),purchase:m}))
   ];
+  for(const type of boats){
+    const [meters]=Marinas.dataFor(type);
+    type.meters=meters;
+    type.max=Marinas.calibratedSpeed(type,type.max);
+  }
   const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
   const angleDiff=(a,b)=>Math.atan2(Math.sin(a-b),Math.cos(a-b));
 
