@@ -434,10 +434,11 @@ const Mallorca=(()=>{
         }
       }
     }
-    const piers=[],guestPaths=[];
+    const piers=[],guestPaths=[],fuelStations=[];
     ports.forEach((p,i)=>{
       const point=(d,w)=>p.point(d,i===0?-w:w);
       const end=i===3?39:i===0?70:100;
+      for(const d of [8,20]){const [x,y]=point(d,0);const [sx,sy]=point(d,-28);fuelStations.push({x:x+offsetX,y:y+offsetY,stopX:sx+offsetX,stopY:sy+offsetY,name:p.name,attended:Math.random()>.3});}
       const pier=world([point(26,5),point(34,5),point(34,end),point(26,end)]);
       piers.push(pier);ground.push(pier);
       guestPaths.push(world([point(26,5),point(26,end)]).flat());
@@ -503,7 +504,7 @@ const Mallorca=(()=>{
     let activeType=type;
     const find=s=>ports.find(p=>distance(s,p)<=Math.max(34,activeType[3]*.56));
     return {
-      name:'Mallorca',endless:true,guestPaths,simpleWaterWidth,hills:map.hills,waveAt:(x,y)=>difficulty===2?Math.min(1,.34+waveAt(x,y)*1.25):waveAt(x,y),wavePhase,visited,gates,traffic,shorelines:[...([coast,dragonera].map(points=>points.map(([x,y])=>[x+offsetX,y+offsetY]))),...reefWalls],originalLength:length,light,topSpeed,turboSpeed:topSpeed*4.8/3.3,type,speedboat,width,height,zoom:5,start:{x:948+offsetX,y:1160+offsetY},guests:0,
+      name:'Mallorca',endless:true,guestPaths,fuelStations,simpleWaterWidth,hills:map.hills,waveAt:(x,y)=>difficulty===2?Math.min(1,.34+waveAt(x,y)*1.25):waveAt(x,y),wavePhase,visited,gates,traffic,shorelines:[...([coast,dragonera].map(points=>points.map(([x,y])=>[x+offsetX,y+offsetY]))),...reefWalls],originalLength:length,light,topSpeed,turboSpeed:topSpeed*4.8/3.3,type,speedboat,width,height,zoom:5,start:{x:948+offsetX,y:1160+offsetY},guests:0,
       exterior:{water:'#26727b'},
       ground,zoomGround:[...ports.map(p=>world(p.quay)),...piers],walkingObstacles,
       walkingObstaclesAt:(x,y)=>buildingCells.get(Math.floor(x/cellSize)+','+Math.floor(y/cellSize))??[],

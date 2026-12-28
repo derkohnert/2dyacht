@@ -200,11 +200,14 @@
   let turboHeld=false,fireHeld=false,chargingAt=0,weaponMode='cannon',weaponSpecial=false,weaponAngle=0,score=0,boarding=null,transition=null,sinkingElapsed=0,enemies=[],projectiles=[],effects=[],wakeTrail=[];
   let soundOn = true, musicOn = false, audio = null, musicTimer = null,aimVisibleUntil=0;
   const level = () => levels[levelIndex];
-  let waves, musicBus,engine;
+  let waves, musicBus,engine,soundBus;
+  let soundVolume=1,musicVolume=1;
+  try{const a=localStorage.getItem('harbor.soundVolume'),b=localStorage.getItem('harbor.musicVolume');if(a!==null)soundVolume=Math.max(0,Math.min(1,Number(a)||0));if(b!==null)musicVolume=Math.max(0,Math.min(1,Number(b)||0));}catch{}
   function enableAudio(){
     try{
       audio ||= new (window.AudioContext||window.webkitAudioContext)();
       if(audio.state==='suspended')audio.resume().catch(()=>{});
+      if(!soundBus){soundBus=audio.createGain();soundBus.gain.value=soundVolume;soundBus.connect(audio.destination);}
       if(!waves){
         waves=audio.createBuffer(1,audio.sampleRate*2,audio.sampleRate);
         const samples=waves.getChannelData(0);
@@ -217,7 +220,7 @@
     }catch{return false;}
   }
 
-  function voice(freq,duration,type,volume,end=freq,delay=0,bus=audio.destination){
+  function voice(freq,duration,type,volume,end=freq,delay=0,bus=soundBus){
     const t=audio.currentTime+delay,osc=audio.createOscillator(),gain=audio.createGain();
     osc.type=type;
     osc.frequency.setValueAtTime(freq,t);
@@ -231,7 +234,7 @@
   function tone(freq,duration=.11,type='triangle',volume=.035,end=freq){
     if(soundOn&&enableAudio())voice(freq,duration,type,volume,end);
   }
-  function spray(hz,duration,volume,delay=0,bus=audio.destination){
+  function spray(hz,duration,volume,delay=0,bus=soundBus){
     const t=audio.currentTime+delay,noise=audio.createBufferSource(),filter=audio.createBiquadFilter(),gain=audio.createGain();
     noise.buffer=waves;
     filter.type='bandpass';filter.frequency.setValueAtTime(hz,t);
@@ -275,7 +278,7 @@
     const now=audio.currentTime;
     if(!nightBus){
       nightBus=audio.createGain();
-      nightBus.connect(audio.destination);
+      nightBus.connect(soundBus);
       nextCall=now+2;
     }
     if(now<nextCall)return;
@@ -431,7 +434,7 @@
       if(!voice){
         const gain=audio.createGain(),pan=audio.createStereoPanner?.();
         gain.gain.value=0;
-        if(pan)gain.connect(pan).connect(audio.destination);else gain.connect(audio.destination);
+        if(pan)gain.connect(pan).connect(soundBus);else gain.connect(soundBus);
         voice={gain,pan};
         if(paddle){
           const water=audio.createBufferSource(),filter=audio.createBiquadFilter();
@@ -484,7 +487,7 @@
     return Math.max(-.8,Math.min(.8,(dx*Math.cos(a)-dy*Math.sin(a))/420));
   }
   function createCoastalAudio(){
-    const bus=audio.createGain();bus.gain.value=0;bus.connect(audio.destination);
+    const bus=audio.createGain();bus.gain.value=0;bus.connect(soundBus);
     function noiseLayer(frequency){
       const source=audio.createBufferSource(),filter=audio.createBiquadFilter(),gain=audio.createGain();
       const panner=audio.createStereoPanner?.();
@@ -650,9 +653,9 @@
         previous.effects.gain.setTargetAtTime(0,now,.025);
         setTimeout(()=>{previous.motor.stop();previous.gain.disconnect();previous.effects.disconnect();},200);
       }
-      const gain=audio.createGain();gain.gain.value=0;gain.connect(audio.destination);
+      const gain=audio.createGain();gain.gain.value=0;gain.connect(soundBus);
       const effects=audio.createGain();
-      effects.connect(audio.destination);
+      effects.connect(soundBus);
       engine={owner:ship,gain,effects,motor:createMotor(id,gain),last:now,
         running:false,engaged:false,started:-10,shifted:-10,stopped:-10,idleTime:0};
     }
@@ -677,7 +680,7 @@
   }
   function sonar(bus){
     if(!soundOn||!enableAudio())return;
-    const target=bus||audio.destination;
+    const target=bus||soundBus;
     // A clear ping, a brief upper partial and two softer returns.
     voice(990,.68,'sine',.105,975,0,target);
     voice(1980,.14,'sine',.018,1950,0,target);
@@ -710,7 +713,7 @@
     fadeOpening();
     if(!soundOn||!enableAudio())return;
     const bus=openingBus=audio.createGain();
-    bus.connect(audio.destination);
+    bus.connect(soundBus);
     if(!departure){
       fanfareSource??=audio.createMediaElementSource(fanfare);
       fanfareSource.disconnect();fanfareSource.connect(bus);
@@ -2736,8 +2739,8 @@
   let renderWater=null,gpuActive=false,coastCache=null;
   const renderChoices=[...document.querySelectorAll('[data-render-quality]')];
   let renderQuality='auto',autoResolution=null,lastPhysicalScale=0;
-  let islandView,islandRenderer,islandLoading;
-  try{islandView=localStorage.getItem('harbor.islandView');}catch{}
+  let islandView='3d-top',islandRenderer,islandLoading;
+  try{islandView=localStorage.getItem('harbor.islandView')??'3d-top';}catch{}
   const islandSettings=document.querySelectorAll('[data-island-view]');
   const islandDialog=$('#island-view');
   function chooseIslandView(value,save=true){
@@ -2813,7 +2816,7 @@
     });
   }
   try{
-    graphics.value=localStorage.getItem('harbor.graphics')==='gpu'?'gpu':'classic';
+    graphics.value=localStorage.getItem('harbor.graphics')==='classic'?'classic':'gpu';
     fpsBox.checked=localStorage.getItem('harbor.fps')==='1';
   }catch{}
   function fallback(error){
@@ -3885,10 +3888,96 @@
     const target=active?idle+(full-idle)*Math.pow(demand,1.65)*(.72+.28*Math.min(1,speed))*(ship.turboing?1.38:1):0;
     return {kind,full,target};
   }
+  const tankLevels=new Map();
+  let tankWarning=false,fuelService=null;
+  const fuelAction=$('#fuel-action'),fuelDialog=$('#fuel-dialog');
+  function tankKey(){return motorId(marina?.speedboat??speedRun?.type??marina?.type);}
+  function tankCapacity(){
+    const boat=marina?.speedboat??speedRun?.type??marina?.type;
+    return Math.max(50,Marinas.dataFor(boat)[0]*32);
+  }
+  function tankFraction(){return tankLevels.get(tankKey())??1;}
+  function nearbyFuel(){
+    if(!marina?.fuelStations||pedestrian||transition||Math.hypot(ship.v,ship.sway)>.35)return null;
+    return marina.fuelStations.find(station=>Math.hypot(ship.x-station.stopX,ship.y-station.stopY)<Math.max(58,marina.type[3]*.8));
+  }
+  fuelAction.onclick=()=>{
+    const station=nearbyFuel();if(!station)return;
+    fuelService={station,source:marina,phase:'choice',initial:tankFraction(),elapsed:0,premium:false};
+    $('#fuel-message').textContent=station.attended?'Ein Tankwart erwartet dich.':'Selbstbedienung · Du steigst zum Tanken aus.';
+    $('#fuel-premium').hidden=!station.attended;
+    $('#fuel-choices').hidden=false;$('#fuel-progress').hidden=true;$('#fuel-payment').hidden=true;
+    releaseControls();ship.v=ship.sway=ship.thrust=0;fuelDialog.show();
+  };
+  $('#fuel-cancel').onclick=()=>{fuelService=null;fuelDialog.close();};
+  fuelDialog.addEventListener('close',()=>{if(!fuelDialog.open)fuelService=null;});
+  function beginFuel(premium){
+    if(!fuelService||premium&&!fuelService.station.attended)return;
+    fuelService.phase='fuel';fuelService.premium=premium;fuelService.elapsed=0;
+    $('#fuel-choices').hidden=true;$('#fuel-progress').hidden=false;
+  }
+  $('#fuel-fill-up').onclick=()=>beginFuel(false);
+  $('#fuel-premium').onclick=()=>beginFuel(true);
+  function confirmFuelPayment(method){
+    if(!fuelService||fuelService.phase!=='payment')return;
+    if(method==='cash'&&fuelService.amount>=1000){
+      fuelService.phase='cash';fuelService.elapsed=0;
+      $('#fuel-payment').hidden=true;$('#fuel-progress').hidden=false;
+      $('#fuel-status').textContent='Der Koffer mit Bargeld wird übergeben …';
+    }else{fuelService=null;fuelDialog.close();message('Tankvorgang bestätigt · '+(method==='cash'?'Bargeld':'Kreditkarte'));}
+  }
+  $('#fuel-card').onclick=()=>confirmFuelPayment('card');
+  $('#fuel-cash').onclick=()=>confirmFuelPayment('cash');
+  fuelDialog.addEventListener('cancel',e=>{if(fuelService?.phase!=='choice')e.preventDefault();else fuelService=null;});
+  function tickFuelService(dt){
+    if(!fuelService||fuelService.phase==='choice'||fuelService.phase==='payment')return;
+    const service=fuelService;service.elapsed+=dt/1000;
+    if(service.phase==='cash'){
+      if(service.elapsed>=2.5){fuelService=null;fuelDialog.close();message('Bargeld übergeben · Tankvorgang bestätigt');}
+      return;
+    }
+    const progress=Math.min(1,service.elapsed/(service.premium?9:5));
+    tankLevels.set(tankKey(),service.initial+(1-service.initial)*progress);
+    $('#fuel-progress progress').value=progress*100;
+    $('#fuel-status').textContent=service.premium?'Tanken, Bootwäsche und Verpflegung · '+Math.round(progress*100)+' %':(service.station.attended?'Der Tankwart betankt dein Boot · ':'Du betankst dein Boot · ')+Math.round(progress*100)+' %';
+    if(progress>=1){
+      service.phase='payment';service.amount=Math.round((1-service.initial)*tankCapacity()*1.8+(service.premium?180:0));
+      if(service.premium)ship.cleanUntil=time+300;
+      tankWarning=false;$('#fuel-progress').hidden=true;$('#fuel-payment').hidden=false;
+      $('#fuel-bill').textContent='Spielbetrag · '+service.amount.toLocaleString('de-DE')+' € · Bitte bestätigen';
+    }
+  }
+  function drawFuelStations(){
+    for(const station of marina.fuelStations??[]){
+      if(!Luxury.visible(station.x,station.y,160))continue;
+      ctx.save();ctx.translate(station.x,station.y);
+      ctx.fillStyle='#153d4a';ctx.fillRect(-18,-16,36,13);
+      ctx.fillStyle='#ffdc78';ctx.font='bold 9px system-ui';ctx.textAlign='center';ctx.fillText('TANK',0,-6);
+      for(const x of [-10,2]){ctx.fillStyle='#e7e5d7';ctx.fillRect(x,0,9,13);ctx.fillStyle='#3580a3';ctx.fillRect(x+1,2,7,5);ctx.strokeStyle='#253c43';ctx.beginPath();ctx.moveTo(x+8,4);ctx.quadraticCurveTo(x+15,7,x+12,14);ctx.stroke();}
+      if(station.attended)BoatCrew.guest(ctx,20,10,0,time,12,'look',3);
+      ctx.restore();
+    }
+    const service=fuelService;
+    if(service?.source!==marina||!['fuel','cash'].includes(service.phase))return;
+    const {station,elapsed,premium,phase}=service;
+    const f=Math.min(1,elapsed/1.3);
+    const x=station.x+(ship.x-station.x)*f,y=station.y+(ship.y-station.y)*f;
+    BoatCrew.guest(ctx,x,y,Math.atan2(ship.y-station.y,ship.x-station.x),time,3,'walk',4);
+    if(phase==='fuel'){
+      ctx.save();ctx.strokeStyle='#263c3c';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(station.x,station.y);ctx.quadraticCurveTo(x,y+12,ship.x,ship.y);ctx.stroke();
+      if(premium){ctx.strokeStyle='#eaffff';ctx.globalAlpha=.6;for(let i=0;i<8;i++){const a=elapsed*3+i;ctx.beginPath();ctx.arc(ship.x+Math.cos(a)*marina.type[3]*.35,ship.y+Math.sin(a)*marina.type[3]*.14,2+i%3,0,7);ctx.stroke();}
+        const q=(Math.sin(elapsed*1.1)+1)/2,cx=station.x+(ship.x-station.x)*q,cy=station.y+(ship.y-station.y)*q;
+        ctx.fillStyle='#e7ba6a';ctx.fillRect(cx-6,cy-4,12,8);BoatCrew.guest(ctx,cx-7,cy,0,time,9,'walk',3);}
+      ctx.restore();
+    }else{ctx.fillStyle='#98713b';ctx.fillRect(x-4,y-3,8,6);}
+  }
   function addFuelUsage(dt){
     if(!marina&&!speedRun)return;
     const {kind,target}=fuelConsumption();
-    fuelTotals[kind]+=target*dt/3600000;
+    const used=target*dt/3600000;
+    fuelTotals[kind]+=used;
+    const fraction=Math.max(0,tankFraction()-used/tankCapacity());tankLevels.set(tankKey(),fraction);
+    if(fraction<.1&&!tankWarning){tankWarning=true;message('Tank unter 10 % · Bitte eine Tankstelle anfahren.',5000);}
     fuelSaveElapsed+=dt;
     if(fuelSaveElapsed>=1000){fuelSaveElapsed=0;saveFuelTotals();}
   }
@@ -4097,7 +4186,7 @@
     }
   }
   const anchor3dButton=$('#anchor-3d');
-  function loadGraphicsModule(){return import('./sea.bundle.js?v=16');}
+  function loadGraphicsModule(){return import('./sea.bundle.js?v=17');}
   function loadSea(){
     if(!seaLoading)seaLoading=loadGraphicsModule().then(module=>{
       seaRenderer=module.createSea();
@@ -4312,7 +4401,8 @@
     const length=speedRun?.type.length??marina?.speedboat?.length??marina?.originalLength??marina?.type[3]??(level().n>=7?120:level().n>=3?112:78);
     const swell=marina?.waveAt?.(ship.x,ship.y);
     Luxury.updatePitch(ship,marina?.type[3]??length,normalTopSpeed(),anim*.001,
-      swell??speedRun?.waveAt(ship.x,ship.y)??ship.roll??0,marina?.wavePhase?.(ship.x,ship.y,time));
+      swell??speedRun?.waveAt(ship.x,ship.y)??ship.roll??0,marina?.wavePhase?.(ship.x,ship.y,time),
+      speedRun||marina?Marinas.dataFor(speedRun?.type??marina.speedboat??marina.type)[0]:12);
     if(ship.bowSoundPending){
       if(mode==='playing'&&soundOn&&!document.hidden)bowSlap(ship.bowSoundPending);
       ship.bowSoundPending=0;
@@ -4376,6 +4466,7 @@
         return spatial;
       }:null;
       marina.draw(ctx,ship,time,!pedestrian&&(!zoomMode||islandOverview),drawWake,view,performanceLevel,opacity,drawModels);
+      drawFuelStations();
       for(const mark of ship.scars??[]){
         const age=time-mark.at;
         if(!mark.burning||age<0||age>=5)continue;
@@ -4416,6 +4507,7 @@
       };
       ctx.save();ctx.globalAlpha*=opacity;
       Daylight.boat(ctx,ship,marina.type[3],lightCycle,!!ship.anchor,pedestrian?Math.max(0,Math.min(1,1-(performance.now()-pedestrian.leftAt-3000)/700)):1,0,spatial?undefined:paintShip,marina.hull());
+      if(ship.cleanUntil>time){ctx.save();ctx.translate(ship.x,ship.y);ctx.rotate(ship.a);ctx.strokeStyle='#efffff';ctx.globalAlpha=.6;for(let i=0;i<4;i++){const x=Math.sin(time*1.5+i*2)*marina.type[3]*.35,y=Math.cos(time+i)*marina.type[3]*.12;ctx.beginPath();ctx.moveTo(x-3,y);ctx.lineTo(x+3,y);ctx.moveTo(x,y-3);ctx.lineTo(x,y+3);ctx.stroke();}ctx.restore();}
       BoatCrew.atAnchor(ctx,ship,marina.type[3]);
       ctx.restore();
       drawSocialGuests();
@@ -4672,7 +4764,7 @@
     return 1/(1+Math.hypot(ship.x-p.x,ship.y-p.y)/220);
   }
   function torpedoIgnition(p){
-    const bus=audio.createGain();bus.gain.value=torpedoDistance(p)*.75;bus.connect(audio.destination);
+    const bus=audio.createGain();bus.gain.value=torpedoDistance(p)*.75;bus.connect(soundBus);
     // Metallic tube release, compressed water and accelerating underwater propulsion.
     voice(112,.32,'triangle',.13,42,0,bus);
     spray(1900,.18,.17,.025,bus);
@@ -4685,7 +4777,7 @@
   function createTorpedoVoice(){
     const bus=audio.createGain(),filter=audio.createBiquadFilter(),noise=audio.createBufferSource();
     const rotor=audio.createOscillator(),rotorGain=audio.createGain(),whine=audio.createOscillator(),whineGain=audio.createGain();
-    bus.gain.value=0;bus.connect(audio.destination);
+    bus.gain.value=0;bus.connect(soundBus);
     noise.buffer=waves;noise.loop=true;filter.type='lowpass';filter.frequency.value=650;filter.Q.value=.75;
     noise.connect(filter).connect(bus);
     rotor.type='triangle';rotor.frequency.value=55;rotorGain.gain.value=.38;rotor.connect(rotorGain).connect(bus);
@@ -4720,7 +4812,7 @@
     bus.gain.value=Math.min(1,.75+power*.18)*torpedoDistance({x,y});
     limiter.threshold.value=-12;limiter.knee.value=9;limiter.ratio.value=8;
     limiter.attack.value=.003;limiter.release.value=.24;
-    bus.connect(limiter).connect(audio.destination);
+    bus.connect(limiter).connect(soundBus);
     // A sharp pressure front, low-frequency hull impact, then a long foaming water tail.
     spray(2700,.16,.52,0,bus);spray(850,.46,.58,.008,bus);
     voice(94,.58,'triangle',.38,29,0,bus);
@@ -4733,7 +4825,7 @@
   function playTorpedoBubble(p){
     if(!soundOn||document.hidden||!vehicleSoundVisible(p)||!torpedoBubble.paused)return;
     const distance=Math.hypot(ship.x-p.x,ship.y-p.y);
-    torpedoBubble.volume=.13/(1+distance/150);
+    torpedoBubble.volume=soundVolume*.13/(1+distance/150);
     torpedoBubble.currentTime=0;
     torpedoBubble.play().catch(()=>{});
   }
@@ -4809,7 +4901,7 @@
     if(!soundOn)return;
     for(const clip of Object.values(reactions))clip.pause();
     const clip=reactions[kind];
-    clip.currentTime=0;clip.volume=.38;clip.play().catch(()=>{});
+    clip.currentTime=0;clip.volume=.38*soundVolume;clip.play().catch(()=>{});
   }
   function weaponHit(boat,point,amount,credit){
     if(boat===ship){
@@ -5185,7 +5277,9 @@
     const magnitude=Math.hypot(x,y),direct=kidsMode&&magnitude>.08;
     let throttle=kidsMode?(direct?Math.min(1,(Math.hypot(kx,ky)>0?magnitude:magnitude/1.5)**2):0):Speedboats.clamp(-y,-1,1);
     const rx=rightStick.x,ry=rightStick.y;
-    const braking=ry>.35&&Math.abs(rx)<.30;
+    const reverse=ry>.35&&Math.abs(rx)<.30;
+    const braking=type.tow&&reverse;
+    if(reverse&&!type.tow)throttle=-Math.min(1,ry);
     const turbo=!type.tow&&!braking&&(keys.has(' ')||turboHeld||(ry<-.55&&Math.abs(rx)<.22))&&ship.turbo>0&&!energy.refilling;
     if(braking&&kidsMode)throttle=-Math.min(1,ry);
     if(turbo)throttle=Math.max(.85,throttle);
@@ -5231,7 +5325,8 @@
     const demand=braking&&!kidsMode?0:Math.abs(throttle);
     ship.propellerDrive=demand;
     ship.thrust+=(demand-ship.thrust)*(1-Math.exp(-seconds/(kidsMode?.75:.38)));
-    const acceleration=type.accel*(1+1.15*ship.lift)*(turbo?1.32*energy.power:1);
+    const meters=Marinas.dataFor(type)[0];
+    const acceleration=type.accel*Math.max(.28,Math.min(1,Math.sqrt(9/meters)))*(1+.45*ship.lift)*(turbo?1.22*energy.power:1);
     const max=turbo?turboTopSpeed():normalTopSpeed();
     const target=throttle<0?-2.8:max*Math.max(0,throttle)*(1-.28*rough);
     const difference=target-ship.v;
@@ -5294,7 +5389,7 @@
     ship.energy=Math.min(2,ship.energy+dt/1000*.008);
     if(ship.energy>=2){ship.repairCrew=false;ship.rudderDamage=false;ship.scars=[];message('Reparatur abgeschlossen.');}
   }
-  function update(dt){if($('#speed-dialog').open)return;anim+=dt;if(transition?.sailing){sailThrough(dt);return;}if(transition){transition.elapsed+=dt;if(transition.elapsed>=transition.duration){
+  function update(dt){if(fuelService&&fuelDialog.open){anim+=dt;time+=dt/1000;tickFuelService(dt);return;}if($('#speed-dialog').open)return;anim+=dt;if(transition?.sailing){sailThrough(dt);return;}if(transition){transition.elapsed+=dt;if(transition.elapsed>=transition.duration){
       transition=null;if(!marina&&!speedRun)introduceFeatures();
     }else return;}
     if(mode==='sinking'){sinkingElapsed+=dt;for(const fx of effects)fx.life-=dt;effects=effects.filter(f=>f.life>0);if(sinkingElapsed>=2600){mode='sunk';setOverlay('SCHIFF GESUNKEN','Noch eine Runde?',`Der Hafen ist gefährlich. Du sammelst ${score} Punkte. Repariert und neu gestartet geht es weiter.`,'Level neu starten',()=>{if(speedRun){chooseSpeed(speedChoice.index,Speedboats.boats.indexOf(speedChoice.type),undefined,!!speedChoice.timeTrial);return;}beginTransition();$('#overlay').classList.add('hidden');mode='playing';time=0;resetLevel();message('Boot repariert. Pass auf die Zielmarkierung auf!');},'⚓');if(speedRun){const choice=$('#replay-level');choice.hidden=false;choice.textContent='Zur Startseite';choice.onclick=()=>$('#back-menu').click();}}return;}
@@ -5365,8 +5460,9 @@
     const big=!!marina||level().n>=3,oldAngle=ship.a,oldV=ship.v,oldSway=ship.sway;
     const rx=rightStick.x,ry=rightStick.y,stickPower=Math.hypot(rx,ry);
     const stickTurbo=ry<-.55&&Math.abs(rx)<.22;
-    const braking=ry>.35&&Math.abs(rx)<.30;
-    if(kidsMode&&braking)throttle=-Math.min(1,ry);
+    const reverse=ry>.35&&Math.abs(rx)<.30;
+    const braking=false;
+    if(reverse)throttle=-Math.min(1,ry);
     const turboRequested=(keys.has(' ')||turboHeld||stickTurbo)&&ship.turbo>0&&!energy.refilling;
     const turbo=turboRequested&&throttle>=0&&!braking;
     let side=0,bow=0;
@@ -5410,7 +5506,9 @@
     }else if(marina&&normalTopSpeed()>5&&throttle>0&&!braking){
       // Large performance yachts build up speed progressively over open water.
       const target=topSpeed*throttle;
-      ship.v=Math.min(topSpeed,ship.v+(target-ship.v)*(1-Math.exp(-dt/(2400*inertia))));
+      const meters=Marinas.dataFor(marina.type)[0];
+      const response=7500+Math.max(0,meters-8)*380;
+      ship.v=Math.min(topSpeed,oldV+(target-oldV)*(1-Math.exp(-dt/(response*inertia))));
     }else if(ship.v>topSpeed){
       ship.v=topSpeed+Math.max(0,oldV-topSpeed)*Math.exp(-dt/(850*inertia));
     }else if(ship.v< -1.55){
@@ -5492,6 +5590,9 @@
     if(!guide.open){
       const elapsed=dt*gameSpeed(),steps=Math.ceil(elapsed/40);
       for(let i=0;i<steps;i++)update(elapsed/steps);
+      const station=nearbyFuel();fuelAction.hidden=!station||!!fuelService;
+      const tank=$("#tank-indicator");tank.hidden=!marina;
+      if(marina){const value=tankFraction();$("#tank-value").textContent=Math.round(value*100)+" %";$("#tank-needle").style.transform=`rotate(${-125+250*value}deg)`;tank.classList.toggle("low",value<.1);}
       const action=shoreAction();
       shoreButton.hidden=!action;
       invitedCandidate=action&&!pedestrian&&(ship.socialGuests?.length??0)<3?harborGuests().find(g=>Math.hypot(g.x-action.x,g.y-action.y)<65):null;
@@ -5634,16 +5735,27 @@
     last=performance.now();
   });
   $('#pause-button').addEventListener('click',()=>{if(mode==='playing'){mode='paused';setOverlay('KURZE PAUSE','Einmal durchatmen.','Dein Boot treibt ganz gemütlich im Hafen. Wenn du bereit bist, geht es weiter.','Weiterfahren',()=>{mode='playing';$('#overlay').classList.add('hidden');},'Ⅱ');}else if(mode==='paused'){mode='playing';$('#overlay').classList.add('hidden');}});
-  $('#sound-toggle').addEventListener('click',e=>{soundOn=!soundOn;e.currentTarget.setAttribute("aria-pressed",String(soundOn));e.currentTarget.innerHTML=(soundOn?'♫':'♪')+' <span>'+(soundOn?'TON AN':'TON AUS')+'</span>';if(!soundOn)fadeOpening();else if(firstDeparture&&!introPlayed){enableAudio();tryIntro();}else tone(650,.1);});
+  $('#sound-toggle').addEventListener('click',e=>{$('#sound-volume-wrap').hidden=!$('#sound-volume-wrap').hidden;soundOn=!soundOn;e.currentTarget.setAttribute("aria-pressed",String(soundOn));e.currentTarget.innerHTML=(soundOn?'♫':'♪')+' <span>'+(soundOn?'TON AN':'TON AUS')+'</span>';if(!soundOn)fadeOpening();else if(firstDeparture&&!introPlayed){enableAudio();tryIntro();}else tone(650,.1);});
   $('#music-toggle').addEventListener('click',e=>{
     if(!enableAudio())return;
+    $('#music-volume-wrap').hidden=!$('#music-volume-wrap').hidden;
     musicOn=!musicOn;
     e.currentTarget.setAttribute('aria-pressed',String(musicOn));
     e.currentTarget.innerHTML=(musicOn?'♫':'♪')+' <span>'+(musicOn?'MUSIK AN':'MUSIK AUS')+'</span>';
-    musicBus.gain.setTargetAtTime(musicOn ? .52 : 0,audio.currentTime,.40);
+    musicBus.gain.setTargetAtTime(musicOn ? .52*musicVolume : 0,audio.currentTime,.40);
     if(musicOn){fadeOpening();musicNote();musicTimer=setInterval(musicNote,350);}
     else {clearInterval(musicTimer);stopMusic();}
   });
+  for(const [id,key] of [['sound','soundVolume'],['music','musicVolume']]){
+    const slider=$('#'+id+'-volume');
+    slider.value=Math.round((id==='sound'?soundVolume:musicVolume)*100);
+    slider.addEventListener('input',()=>{
+      const value=Number(slider.value)/100;
+      if(id==='sound'){soundVolume=value;if(soundBus)soundBus.gain.setTargetAtTime(value,audio.currentTime,.05);}
+      else{musicVolume=value;if(musicBus)musicBus.gain.setTargetAtTime(musicOn?.52*value:0,audio.currentTime,.05);}
+      try{localStorage.setItem('harbor.'+key,String(value));}catch{}
+    });
+  }
   document.querySelectorAll('[data-difficulty]').forEach(button=>button.addEventListener('click',()=>{selectedDifficulty=Number(button.dataset.difficulty);document.querySelectorAll('[data-difficulty]').forEach(b=>b.classList.toggle('selected',b===button));$('#level-code-input').value='';$('#code-feedback').textContent='Code nach einem Levelaufstieg notieren und hier eingeben.';$('#code-feedback').classList.remove('error');}));
   // Analog touch joystick: up/down throttle, left/right steering.
   const stopHolds=[];
@@ -5795,7 +5907,7 @@
     $('#screen-button').textContent=mode!=='title'?'☰ Optionen':active?'⤢ Beenden':'⛶ Vollbild';
     fullscreenHudButton.textContent=mode!=='title'?'☰':active?'⤢':'⛶';
     const target=active||compactScreen.matches?$('#screen-audio'):$('.top-actions');
-    target.append($('#sound-toggle'),$('#music-toggle'));
+    target.append($('#sound-toggle'),$('#sound-volume-wrap'),$('#music-toggle'),$('#music-volume-wrap'));
     $('#sound-toggle').setAttribute('aria-pressed',String(soundOn));
     $('#music-toggle').setAttribute('aria-pressed',String(musicOn));
   }

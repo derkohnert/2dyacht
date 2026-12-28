@@ -969,3 +969,17 @@ body.fullscreen-fallback{overflow:hidden}
 
 #game-frame .auto-zoom-control label{touch-action:none;user-select:none}
 #game-frame .auto-zoom-control label.adjusting{background:#234e58;outline:1px solid #d5efcb;border-radius:6px;color:#fff4d8}
+
+.start-settings{display:none}.welcome .start-settings{display:block;margin:10px auto 0;max-width:520px;text-align:left;border:1px solid #587b7a;border-radius:8px;background:#102e3a;color:#fff4d8}.start-settings summary{cursor:pointer;padding:9px 12px;font:700 13px system-ui}.welcome .start-settings .graphics-options{padding:0 12px 10px;margin:0;gap:10px}.start-settings .code-entry{padding:0 12px}.start-settings .code-feedback{padding:0 12px 10px}
+
+.audio-volume:not([hidden]){display:flex;align-items:center;gap:5px;padding:4px 7px;color:#e3f0e2;background:#12343f;border:1px solid #50717a;border-radius:6px;font:600 11px system-ui}.audio-volume input{width:80px;accent-color:#cfe8b7;touch-action:pan-x}
+
+#fuel-dialog{position:absolute;inset:auto 12px 12px auto;margin:0;width:min(310px,88%);padding:14px;border:1px solid #9ed5bd;border-radius:12px;background:#103643ee;color:#fff4dc;box-shadow:0 6px 24px #001c29aa}
+#fuel-dialog h2{margin:0 0 8px;font:700 19px system-ui;color:#ffe0a2}#fuel-dialog p{font:13px/1.35 system-ui}
+#fuel-dialog button{display:block;width:100%;margin:7px 0;padding:9px;border:1px solid #a9d8bd;border-radius:7px;background:#22515a;color:white;font:600 13px system-ui;cursor:pointer}
+#fuel-dialog button[hidden],#fuel-action[hidden],#tank-indicator[hidden]{display:none!important}
+#fuel-dialog progress{width:100%;accent-color:#e4c477}
+#fuel-action{background:#e8c877;color:#16363c;border:1px solid #fbe3a5;border-radius:8px;padding:8px 13px;font-weight:700}
+#tank-indicator{position:relative;text-align:center;min-width:45px;color:#d9ece4;font:700 9px system-ui}
+#tank-indicator strong{display:block;font:700 11px system-ui}.tank-dial{display:block;position:relative;width:35px;height:20px;margin:auto;border:3px solid #a9d8b8;border-bottom:0;border-radius:35px 35px 0 0;overflow:hidden}.tank-dial i{position:absolute;left:15px;bottom:0;width:2px;height:14px;background:#ffe39a;transform-origin:bottom}
+#tank-indicator.low{color:#ffb39e;animation:tank-pulse 1s ease-in-out infinite alternate}#tank-indicator.low .tank-dial{border-color:#ff7462}@keyframes tank-pulse{to{opacity:.42}}

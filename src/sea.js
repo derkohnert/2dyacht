@@ -303,8 +303,8 @@ export function createSea(){
     heave+=((1-.54*plane)*surface-heave)*response;
     pitch+=((fore-aft)/6*(1-.64*plane)-pitch)*response;
 
-    model.rotation.set(.035*Math.sin(t*2)*(1-.7*plane)-bank*.18,-a,pitch+speed*.035+rise*.065*(1-.72*plane),'YZX');
-    model.position.y=heave+lift*.98+rise*.15*(1-.7*plane)+plane*.11+(ship.hop||0)*.25;
+    model.rotation.set(.035*Math.sin(t*2)*(1-.7*plane)-bank*.18,-a,pitch+speed*.035+rise*.14*(1-.42*plane)+(ship.launchRise??0)*.20,'YZX');
+    model.position.y=heave+lift*.98+rise*.20*(1-.5*plane)+plane*.11+(ship.hop||0)*.25;
     model.updateMatrixWorld(true);
     const lightOrigin=front.getWorldPosition(new T.Vector3()),lightDirection=new T.Vector3(1,-.12,0).applyQuaternion(model.quaternion);
     uniforms.lampOrigin.value=new T.Vector2(lightOrigin.x,lightOrigin.z);
@@ -354,7 +354,7 @@ export function createSea(){
     for(let i=0;i<drops.length/3;i++){
       const u=(i*.618034+t*(1.65+(i%17)*.055))%1,b=(i*17%113)/113,jitter=(i*31%107)/107;
       drops[i*3]=drive*(2.65+impact*.61-u*(4+speed*7)-jitter*1.65);
-      drops[i*3+1]=.04+speed*(2.1+b*4.8+impact*4.8)*u*(1-u)-u*.3;
+      drops[i*3+1]=.04+speed*(2.1+b*4.8+impact*7.2)*u*(1-u)-u*.3;
       drops[i*3+2]=(i%2?1:-1)*(1.02+u*(1.5+2*b+jitter+impact*2.7)*speed+.32*jitter+lift*.5);
     }
     spray.attributes.position.needsUpdate=true;

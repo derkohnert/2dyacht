@@ -560,10 +560,10 @@ const Luxury=(()=>{
     c.restore();
   }
   const pitchStates=new WeakMap();
-  function updatePitch(boat,length,normalSpeed,time,rough=0,swellPhase){
+  function updatePitch(boat,length,normalSpeed,time,rough=0,swellPhase,hullLength=length){
     let state=pitchStates.get(boat);
     if(!state||time<state.time){
-      state={time,sample:time,x:boat.x,y:boat.y,a:boat.a,phase:0,speed:0,yaw:0,rise:0,underway:0,nextBreak:time};
+      state={time,sample:time,x:boat.x,y:boat.y,a:boat.a,phase:0,speed:0,yaw:0,rise:0,underway:0,acceleration:0,launch:0,nextBreak:time};
       pitchStates.set(boat,state);
     }
     const dt=Math.max(0,Math.min(.2,time-state.time));
@@ -574,7 +574,10 @@ const Luxury=(()=>{
       const forward=(dx*Math.cos(boat.a)+dy*Math.sin(boat.a))/elapsed/57;
       const angle=Math.atan2(Math.sin(boat.a-state.a),Math.cos(boat.a-state.a));
       state.yaw=Math.abs(angle)/elapsed;
-      state.speed=forward>.025?Math.max(0,boat.v??forward):0;
+      const speed=forward>.025?Math.max(0,boat.v??forward):0;
+      const acceleration=Math.max(0,Math.min(8,(speed-state.speed)/elapsed));
+      state.acceleration+=(acceleration-state.acceleration)*(1-Math.exp(-elapsed*5));
+      state.speed=speed;
       Object.assign(state,{x:boat.x,y:boat.y,a:boat.a,sample:time});
     }
     const ratio=Math.max(0,Math.min(1.45,state.speed/Math.max(.15,normalSpeed)));
@@ -586,6 +589,10 @@ const Luxury=(()=>{
     // A longer hull spans more waves and has a slower, smaller response.
     const mass=Math.max(.22,Math.min(1,Math.pow(82/length,1.65)));
     const speedFactor=Math.min(1.2,Math.max(0,(ratio-.4)/.6));
+    const agility=Math.max(.24,Math.min(1.25,Math.sqrt(12/Math.max(3,hullLength))));
+    const launchTarget=Math.min(1.2,state.acceleration*.54)*agility*Math.max(0,1-ratio*.78);
+    state.launch+=(launchTarget-state.launch)*(1-Math.exp(-dt*(launchTarget>state.launch?7:1.55)));
+    const pace=Math.min(1.5,ratio*(.7+.3*agility));
     const straight=Math.max(0,1-Math.max(Math.abs(boat.turn??0)*1.25,state.yaw*.8));
     const irregular=1+.13*Math.sin(time*.73+length*.11)+.09*Math.sin(time*1.91+length*.031);
     state.phase+=dt*(2+3.3*ratio)*irregular/Math.sqrt(Math.max(.75,length/80));
@@ -595,8 +602,8 @@ const Luxury=(()=>{
     const sea=Math.min(1,Math.abs(rough));
     const swell=.5+.5*Math.cos(swellPhase??state.phase);
     const lift=1-.76*(boat.lift??0);
-    const target=mass*lift*(speedFactor*(.6+.4*straight)*crest*(.74+.13*Math.sin(state.phase*.42))
-      +sea*(.4+.55*ratio)*swell);
+    const target=state.launch+mass*lift*(speedFactor*(.6+.4*straight)*crest*(.74+.13*Math.sin(state.phase*.42))
+      +sea*(.4+.75*pace+state.launch*.42)*swell);
     const previous=state.rise;
     const response=target>previous?6:14;
     state.rise+=(Math.min(1,target)-previous)*(1-Math.exp(-dt*response));
@@ -604,11 +611,11 @@ const Luxury=(()=>{
     boat.bowImpact=Math.max(0,previousImpact-dt*3.1);
     let breaking=false;
     if((ratio>.13||sea>.35)&&time>=state.nextBreak){
-      const pressure=Math.min(1.15,ratio*1.1+.26*sea);
+      const pressure=Math.min(1.5,pace**1.25*1.3+.32*sea+state.launch*.35);
       // Short-lived breaking crests are caused by forward pressure even on flat water.
-      const impact=(.12+pressure*.45)*Math.max(.35,lift)*(.8+.2*mass);
+      const impact=(.09+pressure*.57)*Math.max(.35,lift)*(.8+.2*mass);
       boat.bowImpact=Math.max(boat.bowImpact,Math.min(1,impact));
-      state.nextBreak=time+(.88-.45*Math.min(1,ratio)+.08*Math.sin(state.phase))*Math.sqrt(Math.max(.7,length/90));
+      state.nextBreak=time+Math.max(.18,(1.08-.78*Math.min(1,pace)+.08*Math.sin(state.phase))/agility);
       breaking=true;
     }
     if(dt>0&&previous>state.rise&&buildup>0){
@@ -621,6 +628,7 @@ const Luxury=(()=>{
       boat.lastBowSound=time;
       boat.bowSoundPending=boat.bowImpact;
     }
+    boat.launchRise=state.launch;
     boat.pitchRise=state.rise;
     return state.rise;
   }
