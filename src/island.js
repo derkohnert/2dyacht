@@ -97,7 +97,7 @@ export function createIsland(){
     scene.add(player);
     selection=key;lastOpacity=1;
   }
-  return function render(ctx,map,ship,view,quality,opacity){
+  return function render(ctx,map,ship,view,quality,opacity,viewMode){
     if(gl.getContext().isContextLost())throw Error('WebGL context lost');
     if(map.hills!==terrain)landscape(map);
     if(selection!==map.type)setPlayer(map.speedboat??Marinas.seaModel(map.type),map.type[3],map.type);
@@ -106,7 +106,7 @@ export function createIsland(){
     const w=Math.round(ctx.canvas.width*ratio),h=Math.round(ctx.canvas.height*ratio);
     if(gl.domElement.width!==w||gl.domElement.height!==h)gl.setSize(w,h,false);
     const a=view.angle||0,x=view.x+view.width/2,z=view.y+view.height/2;
-    const tilt=.49,dy=Math.cos(tilt),dz=Math.sin(tilt);
+    const tilt=viewMode==='3d-top'?.0001:.49,dy=Math.cos(tilt),dz=Math.sin(tilt);
     camera.position.set(x+10000*dz*Math.sin(a),10000*dy,z+10000*dz*Math.cos(a));
     camera.lookAt(x,0,z);
     camera.right=view.width/2;camera.left=-camera.right;

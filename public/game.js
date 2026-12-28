@@ -120,7 +120,9 @@
   },()=>selectedDifficulty);
   Mallorca.choose(destination,choice=>{
     speedChoice=null;harborChoice=choice;
-    picker.value='l0';startScenario();
+    picker.value='l0';
+    if(choice.mallorca&&!['2d','3d','3d-top'].includes(islandView)){islandDialog.showModal();return;}
+    startScenario();
   });
   Marinas.choose(destination,()=>selectedDifficulty,choice=>{
     speedChoice=null;harborChoice=choice;selectedDifficulty=choice.difficulty;
@@ -2667,7 +2669,7 @@
     islandView=value;
     for(const select of islandSettings)select.value=value;
     if(save)try{localStorage.setItem('harbor.islandView',value);}catch{}
-    if(value==='3d'&&!islandRenderer&&!islandLoading){
+    if(value!=='2d'&&!islandRenderer&&!islandLoading){
       islandLoading=loadGraphicsModule().then(module=>{
         islandRenderer=module.createIsland();
       }).catch(islandFallback).finally(()=>{islandLoading=null;});
@@ -2683,10 +2685,11 @@
   for(const button of islandDialog.querySelectorAll('button'))button.onclick=()=>{
     islandDialog.close();
     chooseIslandView(button.value);
+    startScenario();
   };
-  islandDialog.oncancel=()=>chooseIslandView('2d');
-  if(['2d','3d'].includes(islandView))chooseIslandView(islandView,false);
-  else islandDialog.showModal();
+  islandDialog.oncancel=()=>{harborChoice=null;};
+  if(['2d','3d','3d-top'].includes(islandView))chooseIslandView(islandView,false);
+
 
   const performanceChoices=[...document.querySelectorAll('[data-adaptive-performance]')];
   const performanceScales=[1,.8,.65,.5,.4];
@@ -3983,7 +3986,7 @@
     }
   }
   const anchor3dButton=$('#anchor-3d');
-  function loadGraphicsModule(){return import('./sea.bundle.js?v=13');}
+  function loadGraphicsModule(){return import('./sea.bundle.js?v=14');}
   function loadSea(){
     if(!seaLoading)seaLoading=loadGraphicsModule().then(module=>{
       seaRenderer=module.createSea();
@@ -4267,12 +4270,12 @@
       else {ctx.save();ctx.scale(W/viewW,H/viewH);ctx.translate(-left,-top);}
       // Mallorca redraws the water with its chart, so paint wakes on top of it.
       if(marina.name!=='Mallorca'&&!marina.practice){if(!performanceLevel)Luxury.waterMotion(ctx,view,anim*.001);drawWake();}
-      const renderIsland=marina.gates&&islandView==='3d'&&islandRenderer;
+      const renderIsland=marina.gates&&islandView!=='2d'&&islandRenderer;
       const opacity=passageOpacity();
       let spatial=false;
       const drawModels=renderIsland?()=>{
         try{
-          renderIsland(ctx,marina,ship,view,performanceLevel,opacity);
+          renderIsland(ctx,marina,ship,view,performanceLevel,opacity,islandView);
           spatial=true;
         }catch(error){islandFallback(error);}
         return spatial;
@@ -5406,7 +5409,7 @@
         frames++;work+=performance.now()-begin;
         const span=now-sampleAt;
         if(span>=750){
-          fps.textContent=((inSeaView()&&seaRenderer)||(marina?.gates&&islandView==='3d'&&islandRenderer)?'3D':gpuActive&&!marina&&!speedRun?'WebGL 2':'2D')+' · '+Math.round(frames*1000/span)+' FPS · '+canvas.width+' × '+canvas.height+' · '+(work/frames).toFixed(1)+' ms JS'+(performanceLevel?' · FPS-Optimierung '+performanceLevel:'');
+          fps.textContent=((inSeaView()&&seaRenderer)||(marina?.gates&&islandView!=='2d'&&islandRenderer)?'3D':gpuActive&&!marina&&!speedRun?'WebGL 2':'2D')+' · '+Math.round(frames*1000/span)+' FPS · '+canvas.width+' × '+canvas.height+' · '+(work/frames).toFixed(1)+' ms JS'+(performanceLevel?' · FPS-Optimierung '+performanceLevel:'');
           sampleAt=now;frames=work=0;
         }
       }

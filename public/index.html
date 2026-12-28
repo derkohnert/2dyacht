@@ -61,6 +61,7 @@
             <p>Wie möchtest du die Insel sehen?</p>
             <button type="button" value="2d">2D · Klassische Karte</button>
             <button type="button" value="3d">3D · Schräg von oben</button>
+            <button type="button" value="3d-top">3D · Von oben</button>
             <small>Wir merken uns deine Wahl. Du kannst sie in den Optionen ändern.</small>
           </dialog>
           <dialog id="restart-dialog" aria-labelledby="restart-title">
@@ -80,7 +81,7 @@
               <small>45 % schneller, 35 % mehr Reichweite · leichte automatische Zielkorrektur · ab Level 8</small>
               <p>Wähle die Spezialmunition im Spiel neben der jeweiligen Waffe aus.</p>
             </fieldset>
-            <label class="render-option">Mallorca <select data-island-view><option value="2d">2D · Karte</option><option value="3d">3D · Von oben</option></select></label>
+            <label class="render-option">Mallorca <select data-island-view><option value="2d">2D · Karte</option><option value="3d">3D · Schräg von oben</option><option value="3d-top">3D · Von oben</option></select></label>
             <label class="render-option">Renderauflösung <select data-render-quality><option value="auto">Automatisch</option><option value="1">Flüssig (960 × 600)</option><option value="1.5">Ausgewogen (1440 × 900)</option><option value="2">Scharf (1920 × 1200)</option></select></label>
             <label class="inertia-option"><input type="checkbox" data-adaptive-performance checked> Automatische FPS-Optimierung (unter 25 FPS)</label>
             <button type="button" id="next-daylight">Nächste Tageszeit · in 15 Sekunden</button>
@@ -165,7 +166,7 @@
                 <div id="difficulty-picker" class="difficulty-picker"><span class="picker-label">SCHWIERIGKEIT WÄHLEN</span><div><button type="button" data-difficulty="0" class="selected">Entspannt</button><button type="button" data-difficulty="1">Geübt</button><button type="button" data-difficulty="2">Profi</button></div><select id="course" aria-label="Kampagne oder Hindernisparcours"><option value="">Hafentour · 20 Level</option></select></div>
                 <div class="graphics-options">
                   <label>Grafik <select id="graphics"><option value="classic">Klassisch · 2D</option><option value="gpu">Wasser · WebGL 2</option></select></label>
-                  <label>Mallorca <select data-island-view><option value="2d">2D · Karte</option><option value="3d">3D · Von oben</option></select></label>
+                  <label>Mallorca <select data-island-view><option value="2d">2D · Karte</option><option value="3d">3D · Schräg von oben</option><option value="3d-top">3D · Von oben</option></select></label>
                   <label>Renderauflösung <select data-render-quality><option value="auto">Automatisch</option><option value="1">Flüssig (960 × 600)</option><option value="1.5">Ausgewogen (1440 × 900)</option><option value="2">Scharf (1920 × 1200)</option></select></label>
                   <label><input type="checkbox" data-adaptive-performance checked> FPS-Optimierung (unter 25 FPS)</label>
                   <label><input id="show-fps" type="checkbox"> FPS</label>
@@ -321,6 +322,6 @@
     <script src="./map-edges.js?v=1"></script>
     <script src="./speedboats.js?v=37"></script>
     <script src="./energy.js?v=2"></script>
-    <script src="./game.js?v=1.3.118"></script>
+    <script src="./game.js?v=1.3.119"></script>
   </body>
 </html>
