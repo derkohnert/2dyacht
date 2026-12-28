@@ -87,6 +87,7 @@ export function createIsland(){
   shape.closePath();
   const hulls=batch(new T.ExtrudeGeometry(shape,{depth:1,bevelEnabled:false}).rotateX(-Math.PI/2),256);
   const cabins=batch(new T.BoxGeometry(),512);
+  const trafficModels=new Map();
   function setPlayer(type,length,key){
     if(player){
       scene.remove(player);
@@ -121,9 +122,21 @@ export function createIsland(){
     });
     lastOpacity=opacity;
     hulls.count=cabins.count=0;
+    for(const model of trafficModels.values())model.visible=false;
     for(const v of map.traffic){
       const l=v.drawType[3],beam=l*.3;
       if(Math.hypot(v.x-x,v.y-z)>view.width*.62+l)continue;
+      if(!far&&quality<2){
+        let model=trafficModels.get(v.drawType[0]);
+        if(!model){model=boat(Marinas.seaModel(v.drawType));trafficModels.set(v.drawType[0],model);scene.add(model);}
+        if(!model.visible){
+          model.visible=true;model.position.set(v.x,0,v.y);model.rotation.y=-v.a;
+          model.scale.setScalar(l/8);
+          const specs=Marinas.seaModel(v.drawType);
+          if(!model.userData.metric)model.scale.z*=specs.width/specs.length*8/2.72;
+          continue;
+        }
+      }
       place(hulls,v.x,0,v.y,v.a,l,l*.1,beam,v.drawType[5]||0xcedade);
       place(cabins,v.x,l*.145,v.y,v.a,l*.48,l*.09,beam*.77,0xfaf2db);
       if(!far)place(cabins,v.x,l*.2,v.y,v.a,l*.31,l*.026,beam*.68,0x366980);

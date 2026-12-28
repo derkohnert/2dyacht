@@ -95,13 +95,14 @@ const Marinas=(()=>{
     return {beam,draft,fuel,water,power,people};
   }
   function catalogDetails(container,type,locked=false){
+    const expanded=container.querySelector('.catalog-info')?.getAttribute('aria-expanded')==='true';
     const name=type.name??type[1],category=type.category??type[2]??'Wassersport';
     const header=document.createElement('div');header.className='catalog-detail-header';
     const heading=document.createElement('strong');heading.textContent=name+(type.detailed3D?' · 3D mit Crew':'');
-    const info=document.createElement('button');info.type='button';info.className='catalog-info';info.textContent='ⓘ';info.setAttribute('aria-label','Katalogdetails zu '+name);info.setAttribute('aria-expanded','false');
+    const info=document.createElement('button');info.type='button';info.className='catalog-info';info.textContent='ⓘ';info.setAttribute('aria-label','Katalogdetails zu '+name);info.setAttribute('aria-expanded',String(expanded));
     header.append(heading,info);
     const price=document.createElement('p');price.className='catalog-price';price.textContent='≈ '+catalogPrice(type)+' · fiktiver Kaufpreis';
-    const more=document.createElement('div');more.className='catalog-more';more.hidden=true;
+    const more=document.createElement('div');more.className='catalog-more';more.hidden=!expanded;
     const [length,drive,knots,mass,real]=dataFor(type),handling=Array.isArray(type)?type[4]:type.turn;
     const facts=detailedFacts(type),fmt=n=>n.toLocaleString('de-DE',{maximumFractionDigits:2});
     const entries=[['Bootsklasse',category],['Gesamtlänge',fmt(length)+' m'],['Breite',fmt(facts.beam)+' m'],['Tiefgang',facts.draft==null?undefined:fmt(facts.draft)+' m'],['Verdrängung',mass==null?'Nicht veröffentlicht':fmt(mass)+' t'],['Antrieb',drive],['Motorleistung',facts.power],['Höchsttempo',knots+' kn · '+Math.round(knots*1.852)+' km/h'],['Reisegeschwindigkeit',facts.cruise],['Reichweite',facts.range],['Kraftstofftank',facts.fuel==null?undefined:fmt(facts.fuel)+' l'],['Frischwassertank',facts.water==null?undefined:fmt(facts.water)+' l'],['Kabinen',facts.cabins],['Kapazität',facts.people],['Baumaterial',facts.material],...(facts.extras??[])];

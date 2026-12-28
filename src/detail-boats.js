@@ -28,6 +28,20 @@ export function buildDetailedBoat(type,group,{add,box,loft,rod}){
   const well=halfBeam*(classic?.72:twin?.8:.76);
   const scale=8/type.meters;
   group.userData={deck:deck*scale,metric:{scale,crewX,floor,seat,halfBeam}};
+  // Recessed foredeck hatch, anchor fitting, cleats and deck drains.
+  const length=type.meters;
+  const hatchX=length*.32,hatchY=deck+stations.at(-2)[2]*.75;
+  box(hatchX,hatchY+.018,0,length*.085,.035,halfBeam*.46,silver);
+  box(hatchX,hatchY+.039,0,length*.072,.022,halfBeam*.38,glass);
+  for(const side of [-1,1]){
+    for(const [x,z,rise] of [[length*.24,halfBeam*.58,hatchY-deck],[stern+length*.1,halfBeam*.62,0]]){
+      const y=deck+rise+.045;
+      box(x,y-.025,side*z,.18,.045,.085,silver);
+      rod([x-.12,y,side*z],[x+.12,y,side*z],.024,silver);
+      for(const d of [-.08,.08])rod([x+d,y-.045,side*z],[x+d,y,side*z],.017,silver);
+    }
+    for(let i=0;i<4;i++)box(stern+length*.13+i*.08,deck+.022,side*halfBeam*.60,.034,.014,.15,black);
+  }
   // Close the transom and cut a recessed cockpit into the deck.
   const bands=[[-.59,0,black],[-.04,.78,trim],[.045,.84,'#e7e6db'],[.085,.86,hull],[.73,.98,hull],[.94,1,trim],[1,1,teak]];
   const frames=[...stations];

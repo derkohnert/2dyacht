@@ -369,12 +369,12 @@ const Luxury=(()=>{
       const front=length*(.46-.1*(b.pitchRise??0));
       for(const side of [-1,1]){
         c.save();c.scale(1,side);
-        const reach=length*(.18+.26*impact);
+        const reach=length*(.23+.34*impact);
         waveCrest(c,front,1,front-length*.52,reach,impact,1+impact*4,2);
-        for(let i=0;i<Math.ceil(24/(1+performanceLevel));i++){
-          const age=(time*2.4+i*.618)%1;
+        for(let i=0;i<Math.ceil(38/(1+performanceLevel));i++){
+          const age=(time*3.2+i*.618)%1;
           c.globalAlpha=impact*(1-age);c.fillStyle='#edffff';
-          c.beginPath();c.arc(front-age*length*.4,age*reach*(.6+i%7*.11),.5+impact*(i%3)*.65,0,7);c.fill();
+          c.beginPath();c.arc(front-age*length*.4,age*reach*(.6+i%7*.11),.5+impact*(i%3)*.9,0,7);c.fill();
         }
         c.restore();
       }

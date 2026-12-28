@@ -191,9 +191,9 @@ export function createSea(){
   const ambient=new T.HemisphereLight(0xfffaff,0x829fbf,1.7),key=new T.DirectionalLight(0xffefcf,2);
   scene.add(key,ambient);
   const land=new T.Group();scene.add(land);
-  const spray=new T.BufferGeometry(),drops=new Float32Array(3*1500);
+  const spray=new T.BufferGeometry(),drops=new Float32Array(3*2400);
   spray.setAttribute('position',new T.BufferAttribute(drops,3));
-  const mist=new T.Points(spray,new T.PointsMaterial({color:0xe9fcff,size:.085,transparent:true,opacity:.68,depthWrite:false}));
+  const mist=new T.Points(spray,new T.PointsMaterial({color:0xe9fcff,size:.105,transparent:true,opacity:.68,depthWrite:false}));
   mist.frustumCulled=false;scene.add(mist);
   const trail=[];
   const lamps=new T.Group();
@@ -346,11 +346,11 @@ export function createSea(){
     for(let i=0;i<drops.length/3;i++){
       const u=(i*.618034+t*(1.65+(i%17)*.055))%1,b=(i*17%113)/113,jitter=(i*31%107)/107;
       drops[i*3]=drive*(2.65+impact*.61-u*(4+speed*7)-jitter*1.65);
-      drops[i*3+1]=.04+speed*(1.1+b*3.4+impact*3.2)*u*(1-u)-u*.3;
+      drops[i*3+1]=.04+speed*(2.1+b*4.8+impact*4.8)*u*(1-u)-u*.3;
       drops[i*3+2]=(i%2?1:-1)*(1.02+u*(1.5+2*b+jitter+impact*2.7)*speed+.32*jitter+lift*.5);
     }
     spray.attributes.position.needsUpdate=true;
-    mist.material.opacity=(.55+.45*impact)*speed;
+    mist.material.opacity=Math.min(.95,(.72+.48*impact)*Math.sqrt(speed));
     if(view===8)orbit+=dt*.32;
     const [angle,elevation,distance]=[[0,0,0],[Math.PI,.205,20],[0,.014,14],
       [-Math.PI/2,.014,14],[Math.PI/2,.014,14],[-.72,.34,15],[2.43,.31,15],

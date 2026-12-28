@@ -1664,6 +1664,41 @@
     v.lastImpact=time;v.damage=Math.min(1,(v.damage??0)+.025+impact*.075);
   }
   function resolveTraffic(v,next,dt){
+    const length=v.drawType?.[3]??v.type[3];
+    v.avoidance??={range:.8+Math.random()*.65,strength:.5+Math.random()*.5};
+    {
+      const dx=next.x-v.x,dy=next.y-v.y;
+    const step=Math.hypot(dx,dy);
+    if(step>.001){
+      const ux=dx/step,uy=dy/step;
+      let turn=0,slow=1;
+      for(const other of [ship,...marina.traffic]){
+        if(other===v)continue;
+        const size=other===ship?marina.type[3]:(other.drawType??other.type)[3];
+        const clearance=(length+size)*.5+10;
+        const speed=other===ship?Math.abs(ship.v)*57:(other.motionSpeed??0);
+        const rx=other.x-v.x,ry=other.y-v.y;
+        const forward=rx*ux+ry*uy,lateral=-rx*uy+ry*ux;
+        const range=(clearance+Math.max(speed,v.motionSpeed??0)*1.6)*v.avoidance.range;
+        if(forward<0||forward>range||Math.abs(lateral)>clearance)continue;
+        const threat=(1-forward/range)*(1-Math.abs(lateral)/clearance);
+        const side=Math.abs(lateral)<clearance*.15?1:-Math.sign(lateral);
+        turn+=side*threat*v.avoidance.strength;
+        slow=Math.min(slow,1-threat*.7);
+      }
+      if(turn||slow<1){
+        const angle=Math.max(-.85,Math.min(.85,turn));
+        const direction=Math.atan2(dy,dx)+angle;
+        const x=v.x+Math.cos(direction)*step*slow,y=v.y+Math.sin(direction)*step*slow;
+        if(!marina.collision(trafficHull(v,x,y),contact,v)){
+          next.x=x;next.y=y;next.reached=false;
+          v.a+=Math.atan2(Math.sin(direction-v.a),Math.cos(direction-v.a))*Math.min(1,dt*2);
+        }else if(!marina.collision(trafficHull(v,v.x+dx*slow,v.y+dy*slow),contact,v)){
+          next.x=v.x+dx*slow;next.y=v.y+dy*slow;next.reached=false;
+        }else return false;
+      }
+    }
+    }
     const hit=contact(boatHull(),trafficHull(v,next.x,next.y));
     if(!hit){
       for(const other of marina.traffic){
@@ -3575,6 +3610,7 @@
     }
   }
   let zoomMode=0,cameraX=W/2,cameraY=H/2;
+  let smoothZoomValue=0,smoothZoomOwner=null,smoothZoomTime=0;
   let autoZoomMin=68,autoZoomMax=136,autoZoomScale=1,autoZoomTime=0,autoZoomNear=false,autoZoomSample=0;
   try{
     const saved=localStorage.getItem('harbor-auto-zoom');
@@ -3626,7 +3662,7 @@
       if(autoZoomNear&&zoomMode!==5)target=max;
       else if(speed>.5)target=1-(1-min)*Math.min(1,(speed-.5)/.5);
     }
-    autoZoomScale+=(target-autoZoomScale)*(1-Math.exp(-dt*2.75));
+    autoZoomScale+=(target-autoZoomScale)*(1-Math.exp(-dt*5.5));
     if(target===1&&Math.abs(autoZoomScale-1)<.001)autoZoomScale=1;
   }
   const walkingZoomWidths=[900,720,600,480,400,320,280,240];
@@ -3691,6 +3727,18 @@
     if(pedestrian)return Math.max(0,walkingZoom-walkingZoomWidths.length+4);
     return [3,9,4].indexOf(zoomMode)+1;
   }
+  function smoothZoom(target,owner){
+    const now=performance.now();
+    if(smoothZoomOwner!==owner||!smoothZoomValue){
+      smoothZoomOwner=owner;smoothZoomValue=target;smoothZoomTime=now;
+      return target;
+    }
+    const dt=Math.max(0,Math.min(.1,(now-smoothZoomTime)/1000));
+    smoothZoomTime=now;
+    smoothZoomValue+=(target-smoothZoomValue)*(1-Math.exp(-dt*10));
+    if(Math.abs(smoothZoomValue-target)<.0001)smoothZoomValue=target;
+    return smoothZoomValue;
+  }
   function baseLocalZoomFactor(){return zoomMode===7?1.3:zoomMode===8?2.5:zoomMode===9?3.5:zoomMode>=3?zoomMode:zoomMode?zoomFactor:1;}
   function localZoomFactor(){return Math.max(1,baseLocalZoomFactor()*(zoomMode?autoZoomScale:1));}
   function speedMapFactor(){
@@ -3698,14 +3746,14 @@
     return Math.max(W/speedRun.route.width,H/speedRun.route.height,base*autoZoomScale);
   }
   function marinaMagnification(){
-    if(pedestrian)return Math.max(1,marina.width/walkingZoomWidths[walkingZoom]);
-    if(marina.name==='Mallorca'&&zoomMode===5)return marina.width/2880;
+    if(pedestrian)return smoothZoom(Math.max(1,marina.width/walkingZoomWidths[walkingZoom]),marina);
+    if(marina.name==='Mallorca'&&zoomMode===5)return smoothZoom(marina.width/2880,marina);
     let base=1;
     if(marina.name==='Mallorca'&&zoomMode===6)base=marina.width/1680;
     else if(zoomMode===7)base=marina.name==='Mallorca'?marina.width/1200:1.3;
     else if(zoomMode>=3)base=(largeMap()?(marina.zoom??zoomFactor):1)*baseLocalZoomFactor();
     else if(zoomMode)base=marina.zoom??zoomFactor;
-    return Math.max(1,base*autoZoomScale);
+    return smoothZoom(Math.max(1,base*autoZoomScale),marina);
   }
   const overviewButton=$('#overview-button'),overviewMap=$('#overview-map');
   const overviewContext=overviewMap.getContext('2d');
@@ -3986,7 +4034,7 @@
     }
   }
   const anchor3dButton=$('#anchor-3d');
-  function loadGraphicsModule(){return import('./sea.bundle.js?v=14');}
+  function loadGraphicsModule(){return import('./sea.bundle.js?v=15');}
   function loadSea(){
     if(!seaLoading)seaLoading=loadGraphicsModule().then(module=>{
       seaRenderer=module.createSea();
@@ -4218,7 +4266,7 @@
     }
     if(anchored3D&&anchorRun&&seaRenderer){
       const light=lightCycle.dark>.45?2:lightCycle.dark>.12?1:0;
-      seaRenderer(ctx,anchorRun,ship,anim*.001,9,light,seaScales[seaZoom],undefined,freeView,bowSlap);
+      seaRenderer(ctx,anchorRun,ship,anim*.001,9,light,smoothZoom(seaScales[seaZoom],anchorRun),undefined,freeView,bowSlap);
       drawOverview({x:ship.x-240,y:ship.y-150,width:480,height:300},marina.width,marina.height);
       return;
     }
@@ -4238,7 +4286,7 @@
           fade={to:seaDaylightTransition.to,amount:p*p*(3-2*p)};
           if(p>=1){seaLight.selectedIndex=fade.to;seaDaylightTransition=null;fade=undefined;}
         }
-        seaRenderer(ctx,speedRun,ship,anim*.001,seaCamera.selectedIndex,seaLight.selectedIndex,seaScales[seaZoom]*autoZoomScale,fade,freeView,bowSlap);
+        seaRenderer(ctx,speedRun,ship,anim*.001,seaCamera.selectedIndex,seaLight.selectedIndex,smoothZoom(seaScales[seaZoom]*autoZoomScale,speedRun),fade,freeView,bowSlap);
       }else speedRun.draw(ctx,ship,view,drawWake,mode==='victory'||mode==='won',drawArmament,mode==='sinking'?Math.min(1,sinkingElapsed/2600):mode==='sunk'?1:0,lightCycle);
       drawOverview(view,speedRun.route.width,speedRun.route.height);
       if(mode==='victory')Marinas.firework(ctx,{x:480,y:235,age:victoryTime/1000});

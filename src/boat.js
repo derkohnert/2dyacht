@@ -3,6 +3,37 @@ import {buildDetailedBoat,buildCrew} from './detail-boats.js';
 import {RoundedBoxGeometry} from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
+// Shared material textures retain the original paint colours.
+const textures=new Map();
+function surfaceTexture(kind){
+  if(textures.has(kind))return textures.get(kind);
+  const size=128,data=new Uint8Array(size*size*4);
+  for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+    const i=(y*size+x)*4, noise=((x*73+y*151+x*y*17)%31)-15;
+    let value=kind==='wood'?208+Math.sin(y*.75+x*.016)*12+noise*.65:
+      kind==='metal'?230+Math.sin(y*2.7)*8+noise*.25:239+noise*.65;
+    if(kind==='wood'&&y%16<2)value=126;
+    if(kind==='fabric')value-=((x%4===0)||(y%4===0))?20:0;
+    data[i]=data[i+1]=data[i+2]=value;data[i+3]=255;
+  }
+  const texture=new T.DataTexture(data,size,size,T.RGBAFormat);
+  texture.wrapS=texture.wrapT=T.RepeatWrapping;
+  texture.magFilter=T.LinearFilter;texture.minFilter=T.LinearMipmapLinearFilter;
+  texture.generateMipmaps=true;texture.needsUpdate=true;
+  textures.set(kind,texture);return texture;
+}
+function textureGeometry(geometry){
+  const pos=geometry.attributes.position,normal=geometry.attributes.normal;
+  const uv=new Float32Array(pos.count*2);
+  for(let i=0;i<pos.count;i++){
+    const x=pos.getX(i),y=pos.getY(i),z=pos.getZ(i);
+    const nx=Math.abs(normal.getX(i)),ny=Math.abs(normal.getY(i)),nz=Math.abs(normal.getZ(i));
+    uv[i*2]=(nx>ny&&nx>nz?z:x)*.85;
+    uv[i*2+1]=(ny>=nx&&ny>=nz?z:y)*.85;
+  }
+  geometry.setAttribute('uv',new T.BufferAttribute(uv,2));
+}
+
 // Hull stations run from transom to stem. Local +X is forward, +Z starboard.
 export function boat(type){
   const group=new T.Group(), batches=new Map();
@@ -128,6 +159,14 @@ export function boat(type){
       if(liner||id==='liner')for(const x of [-2,-1.52])box(x,roof+.23,0,.36,.53,.82,trim,.18);
       else box(-1.6,roof+.075,0,.94,.08,1.17,'#41bace');
     }
+    for(const side of [-1,1]){
+      for(const [x,z,y] of [[-3.35,.93,h],[2.7,.58,h+rise*.66]]){
+        box(x,y+.028,side*z,.24,.055,.12,steel);
+        rod([x-.15,y+.078,side*z],[x+.15,y+.078,side*z],.026);
+      }
+    }
+    box(2.94,h+rise*.68+.055,0,.39,.07,.29,steel);
+    box(2.94,h+rise*.68+.093,0,.29,.02,.2,glass);
     group.userData.deck=h;
     if(liner)group.userData.aftCrew=[-3.63,h+.02];
     group.userData.bow=liner?roof+.09:h+rise*.48+.15;
@@ -276,7 +315,13 @@ export function boat(type){
         const {scale}=group.userData.metric;
         geometry.scale(scale,scale,scale);
       }
+      textureGeometry(geometry);
+      const tint=new T.Color(color);
+      const kind=tint.r>tint.g*1.35&&tint.g>tint.b*1.18?'wood':
+        color===steel?'metal':tint.r>.65&&tint.g>.5?'fabric':'paint';
+      const map=surfaceTexture(kind);
       parent.add(new T.Mesh(geometry,new T.MeshPhongMaterial({
+      map:color===glass?null:map,bumpMap:color===glass?null:map,bumpScale:kind==='wood'?.012:.004,
       color,side:T.DoubleSide,shininess:color===glass?95:32,
       specular:color===glass||color===steel?0xffffff:0x555555
       })));

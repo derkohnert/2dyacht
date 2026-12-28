@@ -964,3 +964,5 @@ body.fullscreen-fallback{overflow:hidden}
 #island-view button{display:block;width:100%;margin:10px 0;padding:14px;border:1px solid #83c8ba;border-radius:10px;background:#1a5861;color:#fff4dc;font:bold 16px system-ui;cursor:pointer}
 #island-view button[value="3d"]{background:#ffcf77;color:#102e3a;border-color:#ffeab3}
 #island-view small{display:block;color:#bae0de;line-height:1.45;margin-top:16px}
+
+:is(#fleet-dialog,#mallorca-dialog,#speed-dialog) :is(#sail,#mallorca-start,#speed-start){position:sticky;bottom:0;z-index:5;width:100%;min-height:44px;box-shadow:0 -6px 16px #041e28bb}

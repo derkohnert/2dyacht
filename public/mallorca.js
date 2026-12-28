@@ -405,7 +405,7 @@ const Mallorca=(()=>{
         const [x,y]=closed[i],[X,Y]=closed[i+1],distance=Math.hypot(X-x,Y-y);
         curving.push([x,y]);
         if(distance>170){
-          const offset=12*Math.sin(speed*.17+i*2.7);
+          const offset=(Math.random()-.5)*36;
           curving.push([(x+X)/2-(Y-y)/distance*offset,(y+Y)/2+(X-x)/distance*offset]);
         }
       }
@@ -413,7 +413,7 @@ const Mallorca=(()=>{
       index=0;
       const [x,y]=route[index],[X,Y]=route[(index+1)%route.length];
       return {type,drawType:[...type.slice(0,3),Math.min(56,type[3])+.65*Math.max(0,type[3]-56),...type.slice(4)],
-        route,index,x:x+(X-x)*fraction,y:y+(Y-y)*fraction,a:Math.atan2(Y-y,X-x),speed};
+        route,index,speedFactor:.8+Math.random()*.4,x:x+(X-x)*fraction,y:y+(Y-y)*fraction,a:Math.atan2(Y-y,X-x),speed};
     }
     const traffic=[
       vessel(Marinas.fleet[5],routes[0],1,.4,58),vessel(Marinas.fleet[10],routes[0],4,.3,44),
@@ -456,9 +456,8 @@ const Mallorca=(()=>{
         v.visit?.tick(dt);
         if(!v.route)continue;
         const [x,y]=v.route[(v.index+1)%v.route.length];
-        const next=Luxury.steerTraffic(v,x,y,dt,v.speed),nx=next.x,ny=next.y;
+        const next=Luxury.steerTraffic(v,x,y,dt,v.speed*v.speedFactor);
         if(resolveTraffic&&!resolveTraffic(v,next,dt))continue;
-        if(traffic.some(b=>b!==v&&Math.hypot(nx-b.x,ny-b.y)<60&&Math.hypot(nx-b.x,ny-b.y)<Math.hypot(v.x-b.x,v.y-b.y)))continue;
         v.x=next.x;v.y=next.y;
         if(next.reached)v.index=(v.index+1)%v.route.length;
       }
