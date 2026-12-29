@@ -139,6 +139,14 @@ const MallorcaWeather=(()=>{
       }
       else change(mode,12);
     };
+    state.randomChange=()=>{
+      const current=state.transition?.to.field.id??state.id;
+      const choices=enabled.filter(id=>id!==current);
+      if(!choices.length)return false;
+      if(state.mode==='off')state.mode='auto';
+      change(choices[Math.floor(random()*choices.length)],6);
+      return true;
+    };
     state.setAllowed=ids=>{
       enabled=types.filter(id=>ids.includes(id));
       if(state.mode==='off')return;

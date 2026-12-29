@@ -582,8 +582,7 @@ const Marinas=(()=>{
         if(recovery.age>=5){recovery.reverse=1.5;return;}
       }
       const gap=Math.hypot(next.x-ship.x,next.y-ship.y);
-      if(recovery.ghost>0){}
-      else if(resolveTraffic){if(!resolveTraffic(v,next,dt))return;}
+      if(resolveTraffic){if(!resolveTraffic(v,next,dt))return;}
       else if(gap<(type[3]+v.type[3])*.5+6&&gap<=Math.hypot(v.x-ship.x,v.y-ship.y))return;
       v.x=next.x;v.y=next.y;
       if(!next.reached)return;
@@ -666,7 +665,7 @@ const Marinas=(()=>{
     }
     const hull=(model=type)=>model===type&&speedboat?Speedboats.hull(speedboat):hullFor(model);
     function collision(player,contact,ignore){
-      const [x,y]=player[0],margin=type[3]+4;
+      const [x,y]=player[0],margin=Math.max(...player.map(p=>Math.hypot(p[0]-x,p[1]-y)))+4;
       for(const poly of walls){
         if(poly.every(p=>p[0]<x-margin)||poly.every(p=>p[0]>x+margin)||
            poly.every(p=>p[1]<y-margin)||poly.every(p=>p[1]>y+margin))continue;

@@ -234,17 +234,19 @@ const Speedboats=(()=>{
     };
     const exitPoint=e=>[e.x,center(e.x)+e.side*(half(e.x)+120)];
     const items=[];
-    for(let x=start+700;x<finish-400;x+=650+Math.random()*260){
-      const side=Math.random()<.5?-1:1;
-      for(let j=0;j<5;j++){
+    const groupSizes=[9,5,3],hazardChance=[.15,.38,.65];
+    for(let x=start+700;x<finish-400;){
+      const side=Math.random()<.5?-1:1,groupSize=groupSizes[difficulty];
+      for(let j=0;j<groupSize;j++){
         const px=x+j*55;
-        if(exits.some(e=>Math.abs(px-e.x)<490))continue;
+        if(px>=finish-400||exits.some(e=>Math.abs(px-e.x)<490))continue;
         items.push({x:px,y:center(px)+side*(half(px)-55),tnt:false});
       }
-      if(Math.random()<.38&&!exits.some(e=>Math.abs(x+350-e.x)<490)){
-        const px=x+350;
-        items.push({x:px,y:center(px)+half(px)*(Math.random()-.5)*1.25,tnt:true});
+      const hazardX=x+groupSize*55+75;
+      if(hazardX<finish-400&&Math.random()<hazardChance[difficulty]&&!exits.some(e=>Math.abs(hazardX-e.x)<490)){
+        items.push({x:hazardX,y:center(hazardX)-side*half(hazardX)*.72,tnt:true});
       }
+      x+=groupSize*55+350+Math.random()*200;
     }
     function firstItemAt(x){
       let low=0,high=items.length;
@@ -301,6 +303,13 @@ const Speedboats=(()=>{
         c.restore();
       }
       if(simple)return;
+      if(difficulty===0){
+        const left=Math.max(start,view.x-50),right=Math.min(finish,view.x+view.width+50);
+        c.save();c.strokeStyle='#e3fff4a8';c.lineWidth=4;c.setLineDash([25,20]);
+        c.beginPath();
+        for(let x=left;x<right;x+=30){if(x===left)c.moveTo(x,center(x));else c.lineTo(x,center(x));}
+        c.lineTo(right,center(right));c.stroke();c.restore();
+      }
       for(let i=firstItemAt(view.x-40);i<items.length&&items[i].x<=view.x+view.width+40;i++){
         const item=items[i];
         if(item.taken||item.y<view.y-40||item.y>view.y+view.height+40)continue;
@@ -650,7 +659,7 @@ const Speedboats=(()=>{
         const timeTrial=chase&&mode.value==='time';
         ranking.hidden=!timeTrial;
         dialog.querySelector('#speed-description').textContent=collection?
-          'Fahre mindestens 45 % der Normalgeschwindigkeit. Pro Kilometer gibt es eine Münze, jede Münze am Ufer zählt fünf. Rote TNT-Kisten kosten 25 % deines Vorrats. Fahre in eine grüne Ausfahrtbucht, um Münzen und Punkte zu sichern. Die Vorschau zeigt ein Beispiel. Bei jedem Start entsteht ein neuer Kanal.':routes[index].sea?
+          'Fahre mindestens 45 % der Normalgeschwindigkeit. Pro Kilometer gibt es eine Münze, jede Münze am Ufer zählt fünf. Rote TNT-Kisten kosten 25 % deines Vorrats. Fahre in eine grüne Ausfahrtbucht, um Münzen und Punkte zu sichern. Einsteiger erhalten längere Münzreihen und eine gestrichelte Orientierungslinie. Im Profi-Modus warten kürzere Reihen und mehr TNT. Die Vorschau zeigt ein Beispiel. Bei jedem Start entsteht ein neuer Kanal.':routes[index].sea?
           'Ziehe zum Drehen der Kamera. Bei „3D · Crew 1:1“ stehen zwei Personen mit 1,80 m und 1,68 m Körpergröße am Steuerstand.':timeTrial?
           'Fahre diese Schlucht ohne Gegner auf Bestzeit. Je schneller, desto mehr Goldmünzen. Zu hohes Tempo in Langsamfahrstellen kostet Strafzeit.':chase?
           'Hole das grüne Computerboot ein. Die Schlucht wird enger. Am Ziel muss der Abstand im grünen Bereich liegen.':

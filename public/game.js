@@ -1410,22 +1410,41 @@
     const x=joystick.x+axis('d','ArrowRight')-axis('a','ArrowLeft');
     const y=joystick.y+axis('s','ArrowDown')-axis('w','ArrowUp');
     const power=Math.min(1,Math.hypot(x,y));
+    if(p.jump){
+      const jump=p.jump;jump.elapsed=Math.min(.55,jump.elapsed+dt/1000);
+      const fraction=jump.elapsed/.55,travel=jump.distance*fraction;
+      const nx=jump.x+Math.cos(jump.angle)*travel,ny=jump.y+Math.sin(jump.angle)*travel;
+      if(nearestGround(nx,ny).distance<.1&&!pedestrianBlocked(nx,ny)){p.x=nx;p.y=ny;}
+      if(fraction>=1)p.jump=null;
+      updateHud();return;
+    }
     if(power>.1){
       p.a=Math.atan2(y,x);
       const step=dt*.085*power,dx=Math.cos(p.a)*step,dy=Math.sin(p.a)*step;
       const pieces=Math.max(1,Math.ceil(step/3));
+      let moved=0;
       for(let i=0;i<pieces;i++){
-        const next=nearestGround(p.x+dx/pieces,p.y+dy/pieces);
-        if(next.distance>step/pieces+.01||pedestrianBlocked(next.x,next.y))break;
+        const sx=dx/pieces,sy=dy/pieces,blocked=pedestrianBlocked(p.x,p.y);
+        const candidates=[[sx,sy],[sx,0],[0,sy]];
+        let next=null,best=-Infinity;
+        for(const [mx,my] of candidates){
+          if(Math.hypot(mx,my)<.0001)continue;
+          const point=nearestGround(p.x+mx,p.y+my);
+          if(point.distance>Math.hypot(mx,my)+.01||(!blocked&&pedestrianBlocked(point.x,point.y)))continue;
+          const progress=(point.x-p.x)*sx+(point.y-p.y)*sy;
+          if(progress>best&&progress>.000001){best=progress;next=point;}
+        }
+        if(!next)break;
+        moved+=Math.hypot(next.x-p.x,next.y-p.y);
         p.x=next.x;p.y=next.y;
       }
-      p.step+=step*.42;
+      p.step+=moved*.42;
     }else p.step=0;
     updateHud();
   }
   function drawWalker(){
     const p=pedestrian;
-    ctx.save();ctx.translate(p.x,p.y);ctx.rotate(p.a);
+    ctx.save();ctx.translate(p.x,p.y-(p.jump?Math.sin(Math.PI*p.jump.elapsed/.55)*15:0));ctx.rotate(p.a);
     ctx.shadowColor='#00253688';ctx.shadowBlur=3;
     ctx.beginPath();ctx.arc(0,0,10,0,Math.PI*2);ctx.strokeStyle='#ffdf62';ctx.lineWidth=1.5;ctx.stroke();
     BoatCrew.guest(ctx,0,0,0,p.step/9,3,'walk',6);ctx.restore();
@@ -1553,6 +1572,7 @@
   }
   function changeChart(gate){
     const source=marina,inbound=!!source.gates;
+    const previousViewWidth=source.width/marinaMagnification();
     const port=inbound?Marinas.islandPort(gate.name):source.index;
     const key=[port,source.type.join('|'),source.originalLength,selectedDifficulty,voyage.parking,harborChoice.size,voyage.size].join(':');
     const prepared=preparedPassage?.source===source&&preparedPassage.key===key?preparedPassage.destination:null;
@@ -1582,7 +1602,7 @@
     ship.weatherRoll=ship.weatherPitch=ship.weatherHeave=ship.weatherRough=ship.weatherHeadSea=0;
     delete ship.weatherPoseAt;delete ship.weatherPhase;delete ship.weatherExposure;
     passengerCount=0;wakeTrail=[];effects=[];projectiles=[];weaponAngle=ship.a;
-    stopNight();zoomMode=zoomStageFor(marina.zoom??1.8);cameraX=ship.x;cameraY=ship.y;
+    stopNight();zoomMode=zoomStageFor(marina.width/previousViewWidth/autoZoomScale);cameraX=ship.x;cameraY=ship.y;
     $('#boat-info').hidden=true;updateZoomButton();lastHud='';updateHud();
     message(inbound?gate.name+' · Zurück nach Mallorca durch die offene Ausfahrt links':'Mallorca · '+gate.name);
   }
@@ -1608,6 +1628,7 @@
     seaRescue=null;nextSeaRescue=90;
     mallorcaJobStatus.hidden=true;
     mallorcaJobAction.hidden=true;
+    weatherDebrisMap=null;weatherDebris=[];weatherChangeAt=null;
     mallorcaWeather=MallorcaWeather.create(weatherSetting,Math.random,allowedWeather);
     weatherQuality.reset();resetQualitySample();
     logStats={peak:0,sum:0,samples:0,fuel:{}};
@@ -1857,6 +1878,16 @@
         }else return false;
       }
     }
+    }
+    const distance=Math.hypot(next.x-v.x,next.y-v.y);
+    const steps=Math.max(1,Math.ceil(distance/5));
+    const initial=marina.collision(trafficHull(v),contact,v);
+    for(let i=1;i<=steps;i++){
+      const x=v.x+(next.x-v.x)*i/steps,y=v.y+(next.y-v.y)*i/steps;
+      const obstruction=marina.collision(trafficHull(v,x,y),contact,v);
+      if(obstruction&&!obstruction.other&&(!initial||initial.other||obstruction.depth>initial.depth+.01)){
+        v.motionSpeed=0;next.reached=false;return false;
+      }
     }
     const hit=contact(boatHull(),trafficHull(v,next.x,next.y));
     if(!hit){
@@ -2214,8 +2245,48 @@
       return;
     }
     for(const p of wakeTrail)p.age+=dt;wakeTrail=wakeTrail.filter(p=>p.age<1700);if(Math.abs(ship.v)<.12&&!ship.turboing&&Math.abs(ship.sideJet)<.06&&Math.abs(ship.bowJet)<.06&&Math.abs(ship.sternJet)<.06)return;const {halfL,halfB}=boatSize(),c=Math.cos(ship.a),s=Math.sin(ship.a),stern=halfL*.88,side=halfB*.53,age=0,common={age,turn:ship.turn??0,speed:Math.abs(ship.v)};if(Math.abs(ship.v)>.12||ship.turboing)wakeTrail.push({x:ship.x-c*stern,y:ship.y-s*stern,kind:'main',...common});if(level().n>=3){for(const sign of [-1,1])if(Math.abs(ship.v)>.12||Math.abs(ship.sideJet)>.06)wakeTrail.push({x:ship.x-c*stern-s*side*sign,y:ship.y-s*stern+c*side*sign,kind:sign<0?'port':'starboard',...common});if(Math.abs(ship.bowJet)>.06)wakeTrail.push({x:ship.x+c*halfL*.74,y:ship.y+s*halfL*.74,kind:'bow',...common});if(Math.abs(ship.sternJet)>.06)wakeTrail.push({x:ship.x-c*halfL*.76,y:ship.y-s*halfL*.76,kind:'stern',...common});}if(wakeTrail.length>300)wakeTrail.splice(0,wakeTrail.length-300);}
+  let weatherDebris=[],weatherDebrisMap=null,weatherDebrisNext=0,weatherChangeAt=null;
+  function updateWeatherDebris(){
+    if(!(marina?.weather||marina?.connected))return;
+    if(weatherDebrisMap!==marina){weatherDebrisMap=marina;weatherDebris=[];weatherDebrisNext=time+8+Math.random()*12;}
+    if(weatherChangeAt!==null&&time>=weatherChangeAt){
+      weatherChangeAt=null;
+      if(mallorcaWeather.randomChange())message('Das Wetter ändert sich!');
+      else message('Wetterkiste gefunden · Weitere Wetterlagen in den Einstellungen aktivieren.');
+    }
+    if(time>=weatherDebrisNext){
+      weatherDebrisNext=time+65+Math.random()*45;
+      if(weatherDebris.length<2){
+        for(let i=0;i<12;i++){
+          const angle=ship.a+(Math.random()-.5)*1.8,distance=300+Math.random()*300;
+          const x=ship.x+Math.cos(angle)*distance,y=ship.y+Math.sin(angle)*distance;
+          if(x<40||y<40||x>marina.width-40||y>marina.height-40)continue;
+          const area=[[x-20,y-20],[x+20,y-20],[x+20,y+20],[x-20,y+20]];
+          if(!marina.collision(area,contact)){weatherDebris.push({x,y});break;}
+        }
+      }
+    }
+    for(let i=weatherDebris.length-1;i>=0;i--){
+      const box=weatherDebris[i];
+      if(Math.hypot(ship.x-box.x,ship.y-box.y)>100)continue;
+      const {x,y}=box;
+      if(!contact(boatHull(),[[x-15,y-15],[x+15,y-15],[x+15,y+15],[x-15,y+15]]))continue;
+      weatherDebris.splice(i,1);weatherChangeAt=time+2+Math.random()*3;
+      tone(880,.2,'triangle',.05,1200);message('☀ Wetterkiste eingesammelt · Wetterwechsel folgt');
+    }
+  }
+  function drawWeatherDebris(){
+    if(weatherDebrisMap!==marina)return;
+    for(const box of weatherDebris){
+      if(!Luxury.visible(box.x,box.y,40))continue;
+      ctx.save();ctx.translate(box.x,box.y);ctx.rotate(.1*Math.sin(time*1.5+box.x));
+      ctx.fillStyle='#63452d';ctx.fillRect(-18,-16,36,34);ctx.fillStyle='#bc8a50';ctx.fillRect(-16,-19,32,32);
+      ctx.strokeStyle='#77512f';ctx.lineWidth=2;ctx.strokeRect(-15,-18,30,30);
+      ctx.fillStyle='#fff0a1';ctx.font='bold 22px system-ui';ctx.textAlign='center';ctx.fillText('☀',0,5);ctx.restore();
+    }
+  }
   function drawWake(simple=false){
-    if(simple===true){energy.draw(ctx,time);return;}
+    if(simple===true){energy.draw(ctx,time);drawWeatherDebris();return;}
     if(!largeMap())Luxury.bowWave(ctx,ship,boatSize().halfL*2,anim*.001);
     if(largeMap()){
       const length=marina?.type[3]??speedRun.type.length;
@@ -2223,7 +2294,7 @@
       Luxury.bowWave(ctx,ship,length,anim*.001);
 
     }
-    if(marina||speedRun){Luxury.water(ctx,wakeTrail);energy.draw(ctx,time);return;}
+    if(marina||speedRun){Luxury.water(ctx,wakeTrail);energy.draw(ctx,time);drawWeatherDebris();return;}
     for(const kind of ['main','port','starboard','bow','stern']){const pts=wakeTrail.filter(p=>p.kind===kind);if(pts.length<2)continue;for(let i=1;i<pts.length;i++){const a=pts[i-1],b=pts[i],fade=Math.max(0,1-b.age/1700),dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy);if(!fade||len<.2)continue;ctx.strokeStyle=kind==='main'?`rgba(205,255,242,${fade*.53})`:`rgba(215,255,247,${fade*.31})`;ctx.lineWidth=(kind==='main'?2.8:1.8)*fade;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.quadraticCurveTo((a.x+b.x)/2-dy*.18,(a.y+b.y)/2+dx*.18,b.x,b.y);ctx.stroke();if(i%4===0){const spin=anim*.006+b.turn*1.6,r=2+Math.min(3,b.speed);ctx.strokeStyle=`rgba(231,255,248,${fade*.54})`;ctx.lineWidth=1.35;ctx.beginPath();ctx.ellipse(b.x,b.y,r*1.55,r*.62,spin,spin*.45,spin*.45+Math.PI*1.48);ctx.stroke();}}}ctx.lineCap='butt';}
   const rescueLimit=30000;
   function losePassenger(point){
@@ -4205,14 +4276,18 @@
     const station=nearbyFuel();if(!station)return;
     fuelService={station,source:marina,phase:'choice',initial:tankFraction(),elapsed:0,premium:false};
     $('#fuel-message').textContent=station.attended?'Ein Tankwart erwartet dich.':'Selbstbedienung · Du steigst zum Tanken aus.';
+    const full=fuelService.initial>=.999;
+    $('#fuel-fill-up').hidden=full;
     $('#fuel-premium').hidden=!station.attended;
+    $('#fuel-premium').textContent=full?'Premium-Paket · Bootwäsche & Verpflegung':'Volltanken & Premium-Paket';
+    if(full&&!station.attended)$('#fuel-message').textContent='Tank voll · Premium-Paket an einer bedienten Tankstelle erhältlich.';
     $('#fuel-choices').hidden=false;$('#fuel-progress').hidden=true;$('#fuel-payment').hidden=true;
     releaseControls();ship.v=ship.sway=ship.thrust=0;fuelDialog.showModal();
   };
   $('#fuel-cancel').onclick=()=>{fuelService=null;fuelDialog.close();};
   fuelDialog.addEventListener('close',()=>{if(!fuelDialog.open)fuelService=null;});
   function beginFuel(premium){
-    if(!fuelService||premium&&!fuelService.station.attended)return;
+    if(!fuelService||premium&&!fuelService.station.attended||!premium&&fuelService.initial>=.999)return;
     fuelService.phase='fuel';fuelService.premium=premium;fuelService.elapsed=0;fuelService.nextSound=0;
     tone(480,.12,'sine',.04,620);
     $('#fuel-choices').hidden=true;$('#fuel-progress').hidden=false;
@@ -4241,7 +4316,7 @@
     if(service.elapsed>=service.nextSound){service.nextSound=service.elapsed+.45;if(soundOn&&enableAudio())spray(850,.20,.035);}
     tankLevels.set(tankKey(),service.initial+(1-service.initial)*progress);
     $('#fuel-progress progress').value=progress*100;
-    $('#fuel-status').textContent=service.premium?'Tanken, Bootwäsche und Verpflegung · '+Math.round(progress*100)+' %':(service.station.attended?'Der Tankwart betankt dein Boot · ':'Du betankst dein Boot · ')+Math.round(progress*100)+' %';
+    $('#fuel-status').textContent=service.premium?(service.initial>=.999?'Bootwäsche und Verpflegung · ':'Tanken, Bootwäsche und Verpflegung · ')+Math.round(progress*100)+' %':(service.station.attended?'Der Tankwart betankt dein Boot · ':'Du betankst dein Boot · ')+Math.round(progress*100)+' %';
     if(progress>=1){
       service.phase='payment';service.amount=Math.round((1-service.initial)*tankCapacity()*1.8+(service.premium?180:0));
       if(service.premium)ship.cleanUntil=time+300;
@@ -4266,10 +4341,24 @@
     const x=station.x+(ship.x-station.x)*f,y=station.y+(ship.y-station.y)*f;
     BoatCrew.guest(ctx,x,y,Math.atan2(ship.y-station.y,ship.x-station.x),time,3,'walk',4);
     if(phase==='fuel'){
-      ctx.save();ctx.strokeStyle='#263c3c';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(station.x,station.y);ctx.quadraticCurveTo(x,y+12,ship.x,ship.y);ctx.stroke();
+      ctx.save();ctx.strokeStyle='#263c3c';ctx.lineWidth=2;if(service.initial<.999){ctx.beginPath();ctx.moveTo(station.x,station.y);ctx.quadraticCurveTo(x,y+12,ship.x,ship.y);ctx.stroke();}
       if(premium){ctx.strokeStyle='#eaffff';ctx.globalAlpha=.6;for(let i=0;i<8;i++){const a=elapsed*3+i;ctx.beginPath();ctx.arc(ship.x+Math.cos(a)*marina.type[3]*.35,ship.y+Math.sin(a)*marina.type[3]*.14,2+i%3,0,7);ctx.stroke();}
         const q=(Math.sin(elapsed*1.1)+1)/2,cx=station.x+(ship.x-station.x)*q,cy=station.y+(ship.y-station.y)*q;
         ctx.fillStyle='#e7ba6a';ctx.fillRect(cx-6,cy-4,12,8);BoatCrew.guest(ctx,cx-7,cy,0,time,9,'walk',3);}
+      if(premium){
+        ctx.save();ctx.translate(ship.x,ship.y);ctx.rotate(ship.a);
+        const length=marina.type[3],beam=marina.speedboat?.width??length*.26;
+        for(let i=0;i<4;i++){
+          const along=Math.sin(elapsed*.55+i*1.7)*length*.33,side=(i%2?1:-1)*beam*.23;
+          BoatCrew.guest(ctx,along,side,Math.sin(elapsed*3+i)*.3,elapsed,i+20,'walk',Math.max(2.5,Math.min(4,length*.045)));
+          ctx.strokeStyle='#d5fff3';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(along+3,side);ctx.lineTo(along+7+3*Math.sin(elapsed*7+i),side+3);ctx.stroke();
+        }
+        const side=elapsed%8<4?1:-1,along=Math.sin(elapsed*.7)*length*.38,edge=side*beam*.58;
+        ctx.strokeStyle='#e2d5b9';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(along-5,edge);ctx.lineTo(along-5,edge+side*15);ctx.moveTo(along+5,edge);ctx.lineTo(along+5,edge+side*15);
+        for(let j=2;j<15;j+=4){ctx.moveTo(along-5,edge+side*j);ctx.lineTo(along+5,edge+side*j);}ctx.stroke();
+        BoatCrew.guest(ctx,along,edge+side*9,0,elapsed,31,'walk',3);
+        ctx.strokeStyle='#d5fff3';ctx.beginPath();ctx.moveTo(along+3,edge+side*9);ctx.lineTo(along+8+Math.sin(elapsed*7)*3,edge+side*13);ctx.stroke();ctx.restore();
+      }
       ctx.restore();
     }else{ctx.fillStyle='#98713b';ctx.fillRect(x-4,y-3,8,6);}
   }
@@ -5833,6 +5922,7 @@
     }
     if(mode!=='playing')return;time+=dt/1000;
     if(marina?.weather||marina?.connected){
+      updateWeatherDebris();
       mallorcaWeather.advance(dt/1000);
       if(mallorcaWeather.thunderPending){
         mallorcaWeather.thunderPending=false;
@@ -6240,7 +6330,7 @@
   let stickLocked=false,resetLeftStick=()=>{};
   function setStickLock(active){stickLocked=active;stickLock.setAttribute('aria-pressed',String(active));stickLock.setAttribute('aria-label',active?'Joystick-Feststellung lösen':'Joystick feststellen');}
   stickLock.addEventListener('pointerdown',e=>e.stopPropagation());
-  stickLock.addEventListener('click',e=>{e.stopPropagation();setStickLock(!stickLocked);if(!stickLocked)resetLeftStick();stickLock.blur();});
+  stickLock.addEventListener('click',e=>{e.stopPropagation();if(pedestrian&&mode==='playing'){if(!pedestrian.jump)pedestrian.jump={x:pedestrian.x,y:pedestrian.y,angle:pedestrian.a,elapsed:0,distance:70};stickLock.blur();return;}setStickLock(!stickLocked);if(!stickLocked)resetLeftStick();stickLock.blur();});
   const kidsButton=$('#kids'),normalStickLabel=stick.getAttribute('aria-label');
   let kidsMode=false;
   function setKidsMode(active){
@@ -6328,6 +6418,9 @@
         }
         const now=performance.now();
         const tap=name==='pointerup'&&press&&!press.moved&&now-press.at<=300;
+        const rect=element.getBoundingClientRect();
+        const centerTap=tap&&state===joystick&&pedestrian&&Math.hypot(press.x-rect.left-rect.width/2,press.y-rect.top-rect.height/2)<rect.width*.2;
+        if(centerTap&&!pedestrian.jump)pedestrian.jump={x:pedestrian.x,y:pedestrian.y,angle:pedestrian.a,elapsed:0,distance:70};
         reset();
         if(tap)lastTap=now;
       });
