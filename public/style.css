@@ -1023,3 +1023,5 @@ body.fullscreen-fallback{overflow:hidden}
 
 #game-frame #joystick-lock{right:-48px;top:0}
 .progress-dialog{width:min(92vw,600px);max-height:85dvh;overflow:auto;border:1px solid #a7dacf;border-radius:18px;padding:24px;background:#123743;color:#f3f6e8}.progress-dialog::backdrop{background:#071d27bb}.progress-level-row{white-space:pre-line;line-height:1.6}
+
+:is(#fleet-dialog,#mallorca-dialog,#speed-dialog) :is(#sail,#mallorca-start,#speed-start).catalog-buy{background:#ffda80;color:#382811;border-color:#e5b55c;font-weight:800}

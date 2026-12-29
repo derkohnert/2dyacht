@@ -703,26 +703,24 @@ const Speedboats=(()=>{
         const beginner=collection&&difficulty.selectedIndex===0;
         if(beginner)selected=0;
         grid.hidden=beginner;
-        start.disabled=locked(boats[selected]);
-        Marinas.catalogDetails(dialog.querySelector('.catalog-selection'),boats[selected],start.disabled);
+        const isLocked=locked(boats[selected]);
+        Marinas.catalogDetails(dialog.querySelector('.catalog-selection'),boats[selected],isLocked,state);
+        Marinas.catalogAction(start,boats[selected],state,isLocked,'Fahrt starten');
         grid.replaceChildren();
         if(!beginner)boats.forEach((type,i)=>{
           if(routes[index].sea?type.armed:type.yacht||collection&&type.armed)return;
           grid.append(Marinas.catalogCard(type,i===selected,locked(type),()=>{selected=i;populate();}));
         });
-        if(routes[index].sea)Marinas.renderShop(dialog,state,(result,model)=>{
-          if(!dialog.open||start.onclick!==session)return;
-          if(result){
-            state=result;
-            const purchased=boats.findIndex(b=>b.yacht===model[0]);
-            if(purchased>=0)selected=purchased;
-          }
-          populate();
-        },boats.filter(b=>b.purchase).map(b=>b.purchase));
+        if(routes[index].sea)Marinas.renderShop(dialog,state,updateShop,boats.filter(b=>b.purchase).map(b=>b.purchase));
+      }
+      function updateShop(result,model){
+        if(!dialog.open||start.onclick!==session)return;
+        if(result){state=result;const purchased=boats.findIndex(b=>b.yacht===model[0]);if(purchased>=0)selected=purchased;}
+        populate();
       }
       populate();
       start.onclick=()=>{
-        if(locked(boats[selected]))return;
+        if(locked(boats[selected])){Marinas.buyCatalogBoat(dialog,boats[selected],state,updateShop);return;}
         dialog.close();if(parent.open)parent.close();callback({index,auto:index===0&&window.confirm('Mit Autopilot starten? OK = Autopilot · Abbrechen = selbst fahren'),type:boats[selected],difficulty:chase||collection?difficulty.selectedIndex:undefined,timeTrial:chase&&mode.value==='time'});
       };
       const session=start.onclick;

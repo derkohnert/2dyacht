@@ -107,7 +107,7 @@ const Marinas=(()=>{
     const [beam,draft,fuel,water,power,people]=fictionalFacts[id]??fictionalFacts.sport;
     return {beam,draft,fuel,water,power,people};
   }
-  function catalogDetails(container,type,locked=false){
+  function catalogDetails(container,type,locked=false,state={}){
     const expanded=container.querySelector('.catalog-info')?.getAttribute('aria-expanded')==='true';
     const name=type.name??type[1],category=type.category??type[2]??'Wassersport';
     const header=document.createElement('div');header.className='catalog-detail-header';
@@ -115,6 +115,8 @@ const Marinas=(()=>{
     const info=document.createElement('button');info.type='button';info.className='catalog-info';info.textContent='ⓘ';info.setAttribute('aria-label','Katalogdetails zu '+name);info.setAttribute('aria-expanded',String(expanded));
     header.append(heading,info);
     const price=document.createElement('p');price.className='catalog-price';price.textContent=type.rental?'Palma · Wassersport vor Ort':'≈ '+catalogPrice(type)+' · fiktiver Kaufpreis';
+    const purchase=Array.isArray(type)?type:type.purchase;
+    if(locked&&purchase){const amount=state.prices?.[purchase[0]];price.textContent=amount?amount.toLocaleString('de-DE')+' Goldmünzen · Kaufpreis im Spiel':'Kaufpreis wird geladen …';}
     const more=document.createElement('div');more.className='catalog-more';more.hidden=!expanded;
     const [length,drive,knots,mass,real]=dataFor(type),handling=Array.isArray(type)?type[4]:type.turn;
     const facts=detailedFacts(type),fmt=n=>n.toLocaleString('de-DE',{maximumFractionDigits:2});
@@ -189,6 +191,34 @@ const Marinas=(()=>{
     if(type[6]==='Premium')return !!state.purchased?.includes(type[0]);
     return !type[6]||state.boats.includes(fleet.find(b=>b[6]===type[6])[0])||state.purchased?.includes(type[0]);
   }
+  function catalogAction(button,type,state,locked,label){
+    const model=Array.isArray(type)?type:type?.purchase;
+    const price=locked&&model?state.prices?.[model[0]]:null;
+    button.classList.toggle('catalog-buy',locked);
+    button.textContent=locked?(price?'Kaufen · '+price.toLocaleString('de-DE')+' Goldmünzen':'Kaufpreis wird geladen …'):label;
+    button.disabled=locked&&(!price||CaptainProfile.balance().coins<price)||button.closest('dialog').querySelector('.premium-shop').dataset.busy==='true';
+    button.title=locked&&price&&CaptainProfile.balance().coins<price?'Zu wenig Goldmünzen': '';
+  }
+  async function buyCatalogBoat(dialog,type,state,onPurchase){
+    const model=Array.isArray(type)?type:type?.purchase,price=model&&state.prices?.[model[0]];
+    const shop=dialog.querySelector('.premium-shop'),status=shop.querySelector('.premium-status');
+    if(!price||unlocked(model,state)||shop.dataset.busy==='true'||CaptainProfile.balance().coins<price)return;
+    const name=CaptainProfile.currentName();
+    shop.dataset.busy='true';onPurchase(null);
+    const button=dialog.querySelector('#sail,#mallorca-start,#speed-start');
+    button.disabled=true;button.textContent='Kauf wird geprüft …';
+    try{
+      const result=await CaptainProfile.buyBoat(model[0]);
+      if(name===CaptainProfile.currentName()&&dialog.open){
+        status.textContent=model[1]+' freigeschaltet!';onPurchase(result,model);
+      }
+    }catch(error){
+      if(name===CaptainProfile.currentName()&&dialog.open){status.textContent=error.message;window.alert(error.message);}
+    }finally{
+      shop.dataset.busy='false';
+      if(name===CaptainProfile.currentName()&&dialog.open)onPurchase(null);
+    }
+  }
   function renderShop(dialog,state,onPurchase,available=orderedFleet()){
     const shop=dialog.querySelector('.premium-shop'),items=shop.querySelector('.premium-items'),status=shop.querySelector('.premium-status');
     items.replaceChildren();
@@ -201,18 +231,7 @@ const Marinas=(()=>{
       const b=document.createElement('button');
       b.type='button';b.textContent=type[1]+' · '+price+' Münzen kaufen';
       b.disabled=shop.dataset.busy==='true'||CaptainProfile.balance().coins<price;
-      b.onclick=async()=>{
-        const name=CaptainProfile.currentName();
-        shop.dataset.busy='true';renderShop(dialog,state,onPurchase,available);
-        status.textContent='Kauf wird geprüft …';
-        try{
-          const result=await CaptainProfile.buyBoat(type[0]);
-          if(name!==CaptainProfile.currentName())return;
-          status.textContent=type[1]+' freigeschaltet!';
-          onPurchase(result,type);
-        }catch(e){status.textContent=e.message;}
-        finally{shop.dataset.busy='false';if(name===CaptainProfile.currentName())onPurchase(null);}
-      };
+      b.onclick=()=>buyCatalogBoat(dialog,type,state,onPurchase);
       items.append(b);
     }
     if(items.children.length===1){const note=document.createElement('p');note.textContent=state.prices?'Alle Premium-Boote freigeschaltet.':'Preise werden geladen …';items.append(note);}
@@ -977,8 +996,8 @@ const Marinas=(()=>{
     let sport=null;
     const sports=WaterSports.choices();
     function updateShop(result,type){
-      if(result){state=result;if(type)selected=fleet.indexOf(type);populate();}
-      renderShop(dialog,state,updateShop);
+      if(result){state=result;if(type){selected=fleet.indexOf(type);sport=null;}}
+      populate();renderShop(dialog,state,updateShop);
     }
     function populate(){
       dialog.querySelector('label').hidden=!!sport?.tow;
@@ -988,8 +1007,8 @@ const Marinas=(()=>{
       showInertia(dialog,fleet[selected][3]);
       grid.replaceChildren();
       const locked=!sport&&!unlocked(fleet[selected],state);
-      catalogDetails(dialog.querySelector('.catalog-selection'),sport??fleet[selected],locked);
-      dialog.querySelector('#sail').disabled=locked;
+      catalogDetails(dialog.querySelector('.catalog-selection'),sport??fleet[selected],locked,state);
+      catalogAction(dialog.querySelector('#sail'),sport??fleet[selected],state,locked,'Ablegen');
       if(ports[port][3]==='palma')for(const entry of sports){
         grid.append(catalogCard(entry,sport===entry,false,()=>{sport=entry;populate();}));
       }
@@ -1008,7 +1027,7 @@ const Marinas=(()=>{
       }catch(e){status.textContent=e instanceof SyntaxError?'Flottenserver offline':e.message;}
     }
     dialog.querySelector('#sail').onclick=()=>{
-      if(!sport&&!unlocked(fleet[selected],state))return;
+      if(!sport&&!unlocked(fleet[selected],state)){buyCatalogBoat(dialog,fleet[selected],state,updateShop);return;}
       dialog.close();parent.close();
       const auto=port===demoPort&&window.confirm('Endlose Hafen-Demo starten? Münzen gibt es ab der Übernahme. OK = Demo · Abbrechen = selbst fahren');
       onStart({port,auto,difficulty:dialog.querySelector('#port-density').selectedIndex,speedboat:sport,type:sport?['speed',sport.name,'Wassersport',sport.length,sport.turn,sport.color]:fleet[selected],parking:dialog.querySelector('select').value==='park'});
@@ -1038,5 +1057,5 @@ const Marinas=(()=>{
     return {yacht,name,category,color,meters,beam,detailed3D,length:size,width:size*beam/meters,crewScale:largeVesselScale(type),max:calibratedSpeed(type,3+knots*.16),turn,accel:turn*1.05};
   }
   function passengerCapacity(type){return Math.max(1,Number((detailedFacts(type).people??'').match(/\d+/)?.[0]??6));}
-  return {passengerCapacity,seaModel,largeVesselScale,calibratedSpeed,markings,catalogDetails,catalogCard,islandPort,portCount:ports.length,localBoats,create,choose,orderedFleet,dataFor,specPanel,showInertia,inertia,api,fleet,firework,boat,hullFor,unlocked,renderShop,inspectTraffic};
+  return {passengerCapacity,seaModel,largeVesselScale,calibratedSpeed,markings,catalogDetails,catalogCard,catalogAction,buyCatalogBoat,islandPort,portCount:ports.length,localBoats,create,choose,orderedFleet,dataFor,specPanel,showInertia,inertia,api,fleet,firework,boat,hullFor,unlocked,renderShop,inspectTraffic};
 })();

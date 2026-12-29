@@ -946,8 +946,8 @@ const Mallorca=(()=>{
       const {model,speedboat}=options[picker.value];
       Marinas.showInertia(dialog,speedboat?0:model[3]);
       const selected=options[picker.value];
-      Marinas.catalogDetails(dialog.querySelector('.catalog-selection'),speedboat??model,selected.option.disabled);
-      dialog.querySelector('#mallorca-start').disabled=selected.option.disabled;
+      Marinas.catalogDetails(dialog.querySelector('.catalog-selection'),speedboat??model,selected.option.disabled,fleetState);
+      Marinas.catalogAction(dialog.querySelector('#mallorca-start'),speedboat??model,fleetState,selected.option.disabled,'Ablegen');
       const grid=dialog.querySelector('.catalog-grid');grid.replaceChildren();
       for(const entry of options){
         grid.append(Marinas.catalogCard(entry.speedboat??entry.model,entry===selected,entry.option.disabled,()=>{picker.value=entry.option.value;boatPreview();}));
@@ -969,9 +969,8 @@ const Mallorca=(()=>{
           option.textContent=model[1]+(option.disabled?' · 🔒 '+(model[6]==='Premium'?model[6]:'Level '+model[6])+(fleetState.prices?.[model[0]]?' / '+fleetState.prices[model[0]]+' Münzen':''):'');
           if(chosen===model)picker.value=option.value;
         }
-        boatPreview();
       }
-      Marinas.renderShop(dialog,fleetState,updateShop);
+      boatPreview();Marinas.renderShop(dialog,fleetState,updateShop);
     }
     window.addEventListener('captain-balance',()=>{if(dialog.open)updateShop(null);});
     select.onchange=preview;
@@ -998,7 +997,7 @@ const Mallorca=(()=>{
       }catch{/* The standard fleet and speedboats also work offline. */}
     }
     dialog.querySelector('#mallorca-start').onclick=()=>{
-      if(options[picker.value].option.disabled)return;
+      if(options[picker.value].option.disabled){Marinas.buyCatalogBoat(dialog,options[picker.value].model,fleetState,updateShop);return;}
       const {model,speedboat}=options[picker.value];
       dialog.close();parent.close();onStart({mallorca:practice===null,practice,size:Number(dialog.querySelector("#mallorca-size").value),light:select.value,model,speedboat});
     };
