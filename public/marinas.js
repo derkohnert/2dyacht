@@ -191,7 +191,87 @@ const Marinas=(()=>{
     if(type[6]==='Premium')return !!state.purchased?.includes(type[0]);
     return !type[6]||state.boats.includes(fleet.find(b=>b[6]===type[6])[0])||state.purchased?.includes(type[0]);
   }
+  const catalogWallets=new WeakMap();
+  function animatePurchase(wallet,before,after){
+    const spent=Math.max(0,before-after);
+    if(!wallet||!spent)return;
+    const count=Math.min(600,spent),duration=Math.min(2600,Math.max(650,spent*9));
+    const trail=wallet.querySelector('.coin-trail'),number=wallet.querySelector('b');
+    trail.replaceChildren();wallet.dataset.animating='true';wallet.hidden=false;
+    const fragment=document.createDocumentFragment();
+    for(let i=0;i<count;i++){
+      const coin=document.createElement('i');coin.textContent='●';
+      coin.style.animationDelay=(i*duration/count)+'ms';coin.style.setProperty('--sway',(i%2?-1:1)*12+'px');
+      fragment.append(coin);
+    }
+    trail.append(fragment);
+    const started=performance.now();
+    function frame(now){
+      const progress=Math.min(1,(now-started)/duration);
+      number.textContent=(before-Math.floor(spent*progress)).toLocaleString('de-DE');
+      if(progress<1)requestAnimationFrame(frame);
+      else setTimeout(()=>{trail.replaceChildren();delete wallet.dataset.animating;number.textContent=CaptainProfile.balance().coins.toLocaleString('de-DE');},550);
+    }
+    requestAnimationFrame(frame);
+  }
+  function purchaseWallet(parent){
+    const wallet=document.createElement('div');wallet.className='catalog-wallet';
+    const label=document.createElement('span');label.textContent='Kontostand';
+    const number=document.createElement('b');number.textContent=CaptainProfile.balance().coins.toLocaleString('de-DE');
+    const unit=document.createElement('span');unit.textContent=' Goldmünzen';
+    const trail=document.createElement('div');trail.className='coin-trail';trail.setAttribute('aria-hidden','true');
+    wallet.append(label,number,unit,trail);parent.append(wallet);return wallet;
+  }
+  function armedType(type){return Array.isArray(type)?(['patrol','assault'].includes(type[0])?type[0]:null):type?.armed;}
+  function showExtras(type){
+    const arm=armedType(type);if(!arm)return;
+    const dialog=document.querySelector('#boat-extras');
+    const items=dialog.querySelector('.extra-items'),status=dialog.querySelector('output');
+    const wallet=dialog.querySelector('.catalog-wallet')??purchaseWallet(dialog.querySelector('.extra-wallet'));
+    const name=CaptainProfile.currentName();let state=null,busy=false;
+    function populate(){
+      if(!wallet.dataset.animating)wallet.querySelector('b').textContent=CaptainProfile.balance().coins.toLocaleString('de-DE');
+      items.replaceChildren();
+      for(const [id,title,description] of [
+        ['doubleCannon','Doppelkanone','Zwei Schüsse kurz hintereinander.'],
+        ['doubleTorpedo','Doppeltorpedorohr','Zwei Torpedos werden kurz hintereinander abgeschossen.']
+      ]){
+        if(id==='doubleTorpedo'&&arm!=='assault')continue;
+        const row=document.createElement('section'),heading=document.createElement('strong'),copy=document.createElement('p'),button=document.createElement('button');
+        heading.textContent=title;copy.textContent=description+' Dauerhaft für geeignete Boote.';
+        const owned=state?.extras?.includes(id)||CaptainProfile.hasExtra(id),price=state?.extraPrices?.[id];
+        button.type='button';button.textContent=owned?'Freigeschaltet':price?'Kaufen · '+price+' Goldmünzen':'Preis wird geladen …';
+        button.disabled=owned||busy||!price||CaptainProfile.balance().coins<price;
+        button.onclick=async()=>{
+          busy=true;populate();status.textContent='Kauf wird geprüft …';
+          const before=CaptainProfile.balance().coins;
+          try{
+            const result=await CaptainProfile.buyExtra(id);
+            if(name!==CaptainProfile.currentName()||!dialog.open)return;
+            state=result;animatePurchase(wallet,before, result.coins);status.textContent=title+' freigeschaltet!';
+          }catch(error){status.textContent=error.message;}
+          finally{busy=false;if(dialog.open)populate();}
+        };
+        row.append(heading,copy,button);items.append(row);
+      }
+    }
+    status.textContent='';populate();dialog.showModal();
+    api(undefined,name).then(result=>{if(dialog.open&&name===CaptainProfile.currentName()){state=result;populate();}}).catch(error=>{status.textContent=error.message;});
+  }
   function catalogAction(button,type,state,locked,label){
+    let actions=button.parentElement;
+    if(!actions.classList.contains('catalog-actions')){
+      const row=document.createElement('div');row.className='catalog-actions';
+      button.before(row);row.append(button);
+      const extras=document.createElement('button');extras.type='button';extras.className='catalog-extras';extras.textContent='Extras kaufen';
+      row.append(extras);actions=row;
+      catalogWallets.set(button,purchaseWallet(row));
+    }
+    const wallet=catalogWallets.get(button),extras=actions.querySelector('.catalog-extras');
+    wallet.hidden=!locked&&!wallet.dataset.animating;
+    if(!wallet.dataset.animating)wallet.querySelector('b').textContent=CaptainProfile.balance().coins.toLocaleString('de-DE');
+    extras.hidden=!armedType(type);extras.onclick=()=>showExtras(type);
+
     const model=Array.isArray(type)?type:type?.purchase;
     const price=locked&&model?state.prices?.[model[0]]:null;
     button.classList.toggle('catalog-buy',locked);
@@ -203,14 +283,15 @@ const Marinas=(()=>{
     const model=Array.isArray(type)?type:type?.purchase,price=model&&state.prices?.[model[0]];
     const shop=dialog.querySelector('.premium-shop'),status=shop.querySelector('.premium-status');
     if(!price||unlocked(model,state)||shop.dataset.busy==='true'||CaptainProfile.balance().coins<price)return;
-    const name=CaptainProfile.currentName();
+    const name=CaptainProfile.currentName(),before=CaptainProfile.balance().coins;
     shop.dataset.busy='true';onPurchase(null);
     const button=dialog.querySelector('#sail,#mallorca-start,#speed-start');
     button.disabled=true;button.textContent='Kauf wird geprüft …';
     try{
       const result=await CaptainProfile.buyBoat(model[0]);
       if(name===CaptainProfile.currentName()&&dialog.open){
-        status.textContent=model[1]+' freigeschaltet!';onPurchase(result,model);
+        status.textContent=model[1]+' freigeschaltet!';
+        animatePurchase(catalogWallets.get(button),before,result.coins);onPurchase(result,model);
       }
     }catch(error){
       if(name===CaptainProfile.currentName()&&dialog.open){status.textContent=error.message;window.alert(error.message);}
@@ -1009,7 +1090,7 @@ const Marinas=(()=>{
       const locked=!sport&&!unlocked(fleet[selected],state);
       catalogDetails(dialog.querySelector('.catalog-selection'),sport??fleet[selected],locked,state);
       catalogAction(dialog.querySelector('#sail'),sport??fleet[selected],state,locked,'Ablegen');
-      if(ports[port][3]==='palma')for(const entry of sports){
+      for(const entry of [Speedboats.boats[0],...(ports[port][3]==='palma'?sports:[])]){
         grid.append(catalogCard(entry,sport===entry,false,()=>{sport=entry;populate();}));
       }
       for(const type of orderedFleet()){

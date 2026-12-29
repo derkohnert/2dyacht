@@ -69,7 +69,7 @@
         if(!res.ok)throw Error('Spielstand offline');
         const b=await res.json();
         if(!Number.isSafeInteger(b.points)||!Number.isSafeInteger(b.coins))throw Error('Ungültiger Spielstand');
-        p.points=b.points;p.coins=b.coins;delete p.seed;
+        p.points=b.points;p.coins=b.coins;if(Array.isArray(b.extras))p.extras=b.extras;delete p.seed;
         if(event)p.pending.shift();
         save();if(n===name)notify();
       }while(p.pending.length);
@@ -83,13 +83,15 @@
       const res=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...data,name:n}),keepalive:true});
       const result=await res.json();
       if(!res.ok)throw Error(result.error||'Vorgang fehlgeschlagen.');
-      p.points=result.points;p.coins=result.coins;save();if(n===name)notify();
+      p.points=result.points;p.coins=result.coins;if(Array.isArray(result.extras))p.extras=result.extras;save();if(n===name)notify();
       return result;
     })();
     busy.set(n,task.catch(()=>{}));
     try{return await task;}finally{busy.delete(n);if(p.pending.length)sync(n);}
   }
   const buyBoat=boat=>walletAction('/api/fleet',{action:'buy',boat});
+  const buyExtra=extra=>walletAction('/api/fleet',{action:'buyExtra',extra});
+  const hasExtra=extra=>(profile(name).extras??[]).includes(extra);
   const finishRace=(data,n)=>walletAction('/api/canyon-race',{action:'finish',...data},n);
   function select(){
     const next=normal(field.value);
@@ -103,7 +105,7 @@
     sync(name);
   }
   window.CaptainProfile={
-    balance,select,currentName:()=>name,buyBoat,finishRace,
+    balance,select,currentName:()=>name,buyBoat,buyExtra,hasExtra,finishRace,
     add(points,coins){
       profile(name).pending.push({id:crypto.randomUUID(),points,coins});
       save();notify();sync(name);

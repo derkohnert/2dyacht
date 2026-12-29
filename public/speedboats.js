@@ -36,7 +36,8 @@ const Speedboats=(()=>{
     {name:'Torpedoboot',category:'Kanone und Torpedos',length:95,width:34,max:8.8,accel:1.38,turn:1.26,color:'#52676f',armed:'assault'},
     {name:'Pershing 8X',yacht:'pershing',category:'Sportfly',length:112,width:25.7,max:10.8,accel:1.04,turn:.89,color:'#afbdc7'},
     {name:'Sunseeker Predator 65',yacht:'pred65',category:'Sportyacht',length:90,width:22.4,max:8.4,accel:1.26,turn:1.12,color:'#f7f4e9'},
-    ...Marinas.fleet.filter(m=>m[6]&&!['pershing','pred65'].includes(m[0])).map(m=>({...Marinas.seaModel(m),purchase:m}))
+    ...Marinas.fleet.filter(m=>m[6]&&!['pershing','pred65'].includes(m[0])).map(m=>({...Marinas.seaModel(m),purchase:m})),
+    Marinas.seaModel(Marinas.fleet[0])
   ];
   for(const type of boats){
     const [meters]=Marinas.dataFor(type);
@@ -660,7 +661,7 @@ const Speedboats=(()=>{
     const dialog=document.querySelector('#speed-dialog'),grid=dialog.querySelector('.fleet-grid');
     let index=0,selected=0;
     function open(routeIndex,typeIndex=0,callback=onStart,trial=false){
-      index=routeIndex;selected=(routes[index].sea?boats[typeIndex].armed:boats[typeIndex].yacht||routes[index].coinRun&&boats[typeIndex].armed)?0:typeIndex;
+      index=routeIndex;selected=(!routes[index].sea&&boats[typeIndex].yacht&&boats[typeIndex].yacht!=='taxi'||routes[index].coinRun&&(boats[typeIndex].armed||boats[typeIndex].yacht))?0:typeIndex;
       dialog.querySelector('h2').textContent=routes[index].name;
       const chase=routes[index].chase,collection=routes[index].coinRun;
       const mode=dialog.querySelector('#chase-mode'),ranking=dialog.querySelector('#race-ranking');
@@ -690,7 +691,7 @@ const Speedboats=(()=>{
         }catch(e){if(dialog.open)status.textContent=e.message;}
       };
       difficulty.onchange=()=>{previewMap();refreshRanking();if(collection)populate();};
-      mode.onchange=refreshRanking;
+      mode.onchange=()=>{refreshRanking();populate();};
       previewMap();
       let state={boats:[]};
       const start=dialog.querySelector('#speed-start');
@@ -701,14 +702,15 @@ const Speedboats=(()=>{
       const locked=type=>!!type.purchase&&!Marinas.unlocked(type.purchase,state);
       function populate(){
         const beginner=collection&&difficulty.selectedIndex===0;
-        if(beginner)selected=0;
+        const timeTrial=chase&&mode.value==='time';
+        if(beginner||timeTrial&&selected>=3)selected=0;
         grid.hidden=beginner;
         const isLocked=locked(boats[selected]);
         Marinas.catalogDetails(dialog.querySelector('.catalog-selection'),boats[selected],isLocked,state);
         Marinas.catalogAction(start,boats[selected],state,isLocked,'Fahrt starten');
         grid.replaceChildren();
         if(!beginner)boats.forEach((type,i)=>{
-          if(routes[index].sea?type.armed:type.yacht||collection&&type.armed)return;
+          if(timeTrial&&i>=3||!routes[index].sea&&type.yacht&&type.yacht!=='taxi'||collection&&(type.armed||type.yacht))return;
           grid.append(Marinas.catalogCard(type,i===selected,locked(type),()=>{selected=i;populate();}));
         });
         if(routes[index].sea)Marinas.renderShop(dialog,state,updateShop,boats.filter(b=>b.purchase).map(b=>b.purchase));

@@ -1025,3 +1025,21 @@ body.fullscreen-fallback{overflow:hidden}
 .progress-dialog{width:min(92vw,600px);max-height:85dvh;overflow:auto;border:1px solid #a7dacf;border-radius:18px;padding:24px;background:#123743;color:#f3f6e8}.progress-dialog::backdrop{background:#071d27bb}.progress-level-row{white-space:pre-line;line-height:1.6}
 
 :is(#fleet-dialog,#mallorca-dialog,#speed-dialog) :is(#sail,#mallorca-start,#speed-start).catalog-buy{background:#ffda80;color:#382811;border-color:#e5b55c;font-weight:800}
+
+.catalog-actions{position:sticky;bottom:0;z-index:6;display:grid;grid-template-columns:1fr auto;gap:8px;background:#103440;border-radius:10px;padding:8px;box-shadow:0 -6px 16px #041e28bb}
+:is(#fleet-dialog,#mallorca-dialog,#speed-dialog) .catalog-actions :is(#sail,#mallorca-start,#speed-start){position:static;margin:0;box-shadow:none}
+.catalog-actions .catalog-extras{background:#27545f;color:#fff4d8;white-space:nowrap;min-height:44px}
+.catalog-actions .catalog-extras[hidden],.catalog-wallet[hidden]{display:none!important}
+.catalog-wallet{grid-column:1/-1;grid-row:1;color:#ffe5a0;background:#092834;border:1px solid #bc9a58;border-radius:8px;padding:9px 12px;position:relative;overflow:hidden;text-align:center}
+.catalog-wallet span:first-child{display:block;color:#b8d5d3;font-size:12px}
+.catalog-wallet b{font:800 24px system-ui;color:#ffd76b}
+.coin-trail{position:absolute;inset:0;pointer-events:none}
+.coin-trail i{position:absolute;left:50%;top:50%;font:900 18px system-ui;color:#ffc84e;text-shadow:0 1px 3px #8d5e0b;opacity:0;animation:wallet-coin .55s linear forwards}
+@keyframes wallet-coin{0%{opacity:1;transform:translate(0,0)}30%{transform:translate(var(--sway),8px)}65%{transform:translate(calc(var(--sway)*-1),20px)}100%{opacity:0;transform:translate(75px,42px) scale(.5)}}
+#boat-extras{width:min(440px,94vw);max-height:90dvh;overflow:auto;background:#103440;color:#fff4dc;border:1px solid #78b7ae;border-radius:14px;padding:16px}
+#boat-extras::backdrop{background:#031a20aa}
+#boat-extras form{display:flex;align-items:center;justify-content:space-between}
+#boat-extras h2{margin:0 0 10px}
+#boat-extras section{border:1px solid #507e80;border-radius:8px;padding:12px;margin:10px 0}
+#boat-extras button{background:#ffda80;color:#382811;border:0;border-radius:8px;padding:10px;font-weight:700;cursor:pointer}
+#boat-extras button:disabled{opacity:.55;cursor:default}
