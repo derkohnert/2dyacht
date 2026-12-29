@@ -65,6 +65,11 @@ const Marinas=(()=>{
     sport:[8.5,'2 Außenborder',32,3.5],offshore:[12,'2 Sportmotoren',48,7],glider:[13,'2 Antriebe · Tragflügel',52,8]
   };
   function dataFor(type){if(type.specs)return type.specs;if(type.jet)return [3.3,'Wasserstrahl',40,.35,false];return specs[Array.isArray(type)?type[0]:type.yacht??type.armed??(type.glider?'glider':type.offshore?'offshore':'sport')]??specs.sport;}
+  const largeVesselScale=type=>dataFor(type)[0]>=20?1.30:1;
+  for(let i=0;i<fleet.length;i++){
+    const model=fleet[i],factor=largeVesselScale(model);
+    if(factor>1){fleet[i]=[...model];fleet[i][3]=Math.round(model[3]*factor);}
+  }
   const catalogPrices={marauder:1300000,shadow:540000,liberty:110000,pzero:495000,l63:3700000,taxi:420000,rib:85000,launch:125000,tug:1800000,sail:580000,ferry:2500000,yacht:3100000,liner:24000000,riva:650000,ocean:8500000,grande:16000000,cruise:1850000000,sun100:11000000,pred65:2800000,hawk55:1550000,pershing:6400000,princess:1300000,wally:1250000,aurora:78000000,patrol:6500000,assault:12000000,mini:16000,skiff:65000,classic:38000,sport:115000,offshore:290000,glider:380000,jet:18000,tow:145000};
   // Match travel speeds to listed knots while retaining the existing pace of
   // dinghies, the starter fleet and racing craft.
@@ -425,9 +430,11 @@ const Marinas=(()=>{
     const sternOnly=style==='crane'||style==='brick';
     const beam=2*Math.max(...hullFor(type).map(point=>point[1]));
     const spacing=Math.max(24,beam)+[14,10,7][difficulty];
-    const count=sternOnly?Math.floor(768*scale/spacing):(large?[16,22,28]:[8,11,14])[difficulty];
-    const pitch=plan?[84,66,54][difficulty]:768*scale/count;
     const clearance=[21,12,5][difficulty];
+    const nominalCount=(large?[16,22,28]:[8,11,14])[difficulty];
+    const enlarged=largeVesselScale(type)>1;
+    const count=sternOnly?Math.floor(768*scale/spacing):enlarged?Math.min(nominalCount,Math.max(4,Math.floor(768*scale/(beam+2*clearance+8)))):nominalCount;
+    const pitch=plan?(enlarged?Math.max([84,66,54][difficulty],beam+2*clearance+8):[84,66,54][difficulty]):768*scale/count;
     const berthWidth=sternOnly?pitch-4:Math.min(pitch-7,Math.max(type[3]*.39+2*clearance,[70,48,31][difficulty]));
     const targets=[],bursts=[];
     const rentals=style==='palma'?WaterSports.choices():[];
@@ -792,7 +799,13 @@ const Marinas=(()=>{
       c.save();c.translate(v.x,v.y);c.rotate(v.a);Luxury.pitchHull(c,v,length/2);
       const side=length*(model[0]==='cruise'?.065:.089);
       walker(c,t,i,-length*.36,side,length*.19,side,.83);
-      if(length>=70)walker(c,t,i+3,-length*.3,-side,length*.21,-side);
+      if(length>=70){
+        walker(c,t,i+3,-length*.3,-side,length*.21,-side);
+        for(let j=0;j<(length>=130?4:2);j++){
+          const x=-length*.32+j*length*.16;
+          BoatCrew.guest(c,x,(j%2?1:-1)*side*1.35,Math.PI/2,t,i+9+j,BoatCrew.activity(t,i+9+j,'deck'),3.6);
+        }
+      }
       c.restore();
     }
     function guide(c,ship){
@@ -868,7 +881,7 @@ const Marinas=(()=>{
         c.fillStyle='#afffea';c.fillText('← Mallorca',70,684);
       }
       c.save();c.globalAlpha*=opacity;
-      if(speedboat)Speedboats.drawBoat(c,ship,speedboat,ship.lift);else {boat(c,ship,type);const visiting=BoatCrew.leisure(c,ship,type[3],type[3]*(type[7]?.beam?2*type[7].beam/100:.26),3.3*Math.sqrt(type[4]/1.15),t,traffic);const bracing=type[3]<90&&BoatCrew.draw(c,ship,type[3],type[3]*.35,3.3*Math.sqrt((type[4]??1)/1.15),t);if(!visiting&&!bracing)crew(c,ship,type,t,2);}
+      if(speedboat)Speedboats.drawBoat(c,ship,speedboat,ship.lift);else {boat(c,ship,type);const visiting=BoatCrew.leisure(c,ship,type[3],type[3]*(type[7]?.beam?2*type[7].beam/100:.26),3.3*Math.sqrt(type[4]/1.15),t,traffic);const bracing=type[3]<90&&BoatCrew.draw(c,ship,type[3],type[3]*.35,3.3*Math.sqrt((type[4]??1)/1.15),t,type[3]/largeVesselScale(type));if(!visiting&&!bracing)crew(c,ship,type,t,2);}
       c.restore();
       for(const burst of bursts)firework(c,burst);
       c.restore();
@@ -1023,8 +1036,8 @@ const Marinas=(()=>{
     const [meters,,knots]=dataFor(type),beam=detailedFacts(type).beam;
     const size=Math.max(42,length*1.3);
     const detailed3D=['liberty','shadow','l63'].includes(yacht);
-    return {yacht,name,category,color,meters,beam,detailed3D,length:size,width:size*beam/meters,max:calibratedSpeed(type,3+knots*.16),turn,accel:turn*1.05};
+    return {yacht,name,category,color,meters,beam,detailed3D,length:size,width:size*beam/meters,crewScale:largeVesselScale(type),max:calibratedSpeed(type,3+knots*.16),turn,accel:turn*1.05};
   }
   function passengerCapacity(type){return Math.max(1,Number((detailedFacts(type).people??'').match(/\d+/)?.[0]??6));}
-  return {passengerCapacity,seaModel,calibratedSpeed,markings,catalogDetails,catalogCard,islandPort,portCount:ports.length,localBoats,create,choose,orderedFleet,dataFor,specPanel,showInertia,inertia,api,fleet,firework,boat,hullFor,unlocked,renderShop,inspectTraffic};
+  return {passengerCapacity,seaModel,largeVesselScale,calibratedSpeed,markings,catalogDetails,catalogCard,islandPort,portCount:ports.length,localBoats,create,choose,orderedFleet,dataFor,specPanel,showInertia,inertia,api,fleet,firework,boat,hullFor,unlocked,renderShop,inspectTraffic};
 })();

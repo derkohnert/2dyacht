@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {boat,animateDeckCrew} from './boat.js';
+import {boat,animateDeckCrew,scaleDeckPeople} from './boat.js';
 
 const palettes=[
   ['#2265ad','#85cff3','#e9f4f3','#74949e','#688594','#466574','#09627b','#fffde8'],
@@ -215,14 +215,19 @@ export function createSea(){
   tackle.add(chain,hook);
   let previous,model,bank=0,lastTime=0,orbit=0,heave=0,pitch=0,lastHeading=null;
   return (ctx,run,ship,t,view,light,zoom,fade,freeView,bowSlap)=>{
-    const {type,route}=run,scale=8/type.length;
+    const {type,route}=run,sceneScale=type.sceneScale??1,scale=8*sceneScale/type.length;
     const meters=type.meters??Marinas.dataFor(type)[0];
     const {x,y,a,lift=0}=ship,cs=Math.cos(a),sn=Math.sin(a);
     const speed=Math.min(1,Math.abs(ship.v)/type.max),drive=ship.v<0?-1:1;
     const dt=Math.max(0,Math.min(.1,t-lastTime));
     if(previous!==run){
       if(model)scene.remove(model);
-      if(!models.has(type))models.set(type,boat(type));
+      if(!models.has(type)){
+        const enlarged=boat(type);
+        enlarged.scale.multiplyScalar(sceneScale);
+        scaleDeckPeople(enlarged,sceneScale);
+        models.set(type,enlarged);
+      }
       model=models.get(type);scene.add(model);model.add(lamps,crew.group,tackle);
       const metric=model.userData.metric;
       front.position.y=metric?model.userData.deck+.21:.65;
@@ -262,7 +267,7 @@ export function createSea(){
     if(t-lastTime>.3)trail.length=0;
     lastTime=t;
     const offset=new T.Vector2(x*scale,y*scale),bow=new T.Vector2(cs,sn);
-    const stern=offset.clone().addScaledVector(bow,-drive*3.7);
+    const stern=offset.clone().addScaledVector(bow,-drive*3.7*sceneScale);
     if(!trail.length||trail[0].distanceTo(stern)>3){
       trail.unshift(stern);trail.length=Math.min(16,trail.length);
     }
@@ -314,10 +319,10 @@ export function createSea(){
     bank+=(targetBank-bank)*(1-Math.exp(-dt*3));
     const rise=ship.pitchRise??0,impact=ship.bowImpact??0;
     const plane=T.MathUtils.smoothstep(speed,.28,.82);
-    const fore=wave(3),aft=wave(-3),response=1-Math.exp(-dt*(9-6*plane));
+    const fore=wave(3*sceneScale),aft=wave(-3*sceneScale),response=1-Math.exp(-dt*(9-6*plane));
     const surface=(fore+2*wave(0)+aft)/4;
     heave+=((1-.54*plane)*surface-heave)*response;
-    pitch+=((fore-aft)/6*(1-.64*plane)-pitch)*response;
+    pitch+=((fore-aft)/(6*sceneScale)*(1-.64*plane)-pitch)*response;
 
     const waveRoll=run.weather?(wave(0,-1.2)-wave(0,1.2))/2.4*Math.min(1,Math.sqrt(9/meters)):.035*Math.sin(t*2);
     model.rotation.set(waveRoll*(1-.7*plane)+bank*.28,-a,pitch+speed*.035+rise*.14*(1-.42*plane)+(ship.launchRise??0)*.20,'YZX');
@@ -337,8 +342,8 @@ export function createSea(){
       person.visible=appear>.025;
       // A seated adult stands approximately 1.25 metres from soles to crown.
       // All hulls use eight scene units from stern to bow.
-      const bodyScale=(8/meters)*1.25/1.13*(i?.94:1);
-      const widthScale=model.scale.z||1;
+      const bodyScale=(8/meters)*1.25/1.13*(i?.94:1)/sceneScale;
+      const widthScale=(model.scale.z||1)/sceneScale;
       person.scale.set(bodyScale,bodyScale,bodyScale/widthScale);
       person.rotation.z=0;
       person.position.set(-.35+(relaxed?-2.45:-.9)*appear,.84, (i?-.49:.49)*appear);
@@ -372,9 +377,9 @@ export function createSea(){
     if(mist.visible){
       for(let i=0;i<sprayCount;i++){
         const u=(i*.618034+t*(1.65+(i%17)*.055))%1,b=(i*17%113)/113,jitter=(i*31%107)/107;
-        drops[i*3]=drive*(2.65+impact*.61-u*(4+speed*7)-jitter*1.65);
+        drops[i*3]=sceneScale*drive*(2.65+impact*.61-u*(4+speed*7)-jitter*1.65);
         drops[i*3+1]=.04+speed*(2.1+b*4.8+impact*7.2)*u*(1-u)-u*.3;
-        drops[i*3+2]=(i%2?1:-1)*(1.02+u*(1.5+2*b+jitter+impact*2.7)*speed+.32*jitter+lift*.5);
+        drops[i*3+2]=sceneScale*(i%2?1:-1)*(1.02+u*(1.5+2*b+jitter+impact*2.7)*speed+.32*jitter+lift*.5);
       }
       spray.setDrawRange(0,sprayCount);
       spray.attributes.position.needsUpdate=true;

@@ -4279,7 +4279,9 @@
     const used=target*dt/3600000;
     fuelTotals[kind]+=used;
     logStats.fuel[kind]=(logStats.fuel[kind]||0)+used;
-    const fraction=Math.max(0,tankFraction()-used/tankCapacity());tankLevels.set(tankKey(),fraction);
+    // The compressed Mallorca chart represents a longer real voyage than its travel time.
+    const distanceScale=marina?.gates?6:1;
+    const fraction=Math.max(0,tankFraction()-used*distanceScale/tankCapacity());tankLevels.set(tankKey(),fraction);
     if(fraction<.1&&!tankWarning){tankWarning=true;message('Tank unter 10 % · Bitte eine Tankstelle anfahren.',5000);}
     fuelSaveElapsed+=dt;
     if(fuelSaveElapsed>=1000){fuelSaveElapsed=0;saveFuelTotals();}
@@ -4504,7 +4506,7 @@
     }
   }
   const anchor3dButton=$('#anchor-3d');
-  function loadGraphicsModule(){return import('./sea.bundle.js?v=24');}
+  function loadGraphicsModule(){return import('./sea.bundle.js?v=25');}
   function loadSea(){
     if(!seaLoading)seaLoading=loadGraphicsModule().then(module=>{
       seaRenderer=module.createSea();
@@ -4522,7 +4524,8 @@
       const length=model?.length??kind[3];
       const beam=model?.width??Math.max(8,Math.max(...Marinas.hullFor(kind).map(p=>Math.abs(p[1])))*2);
       const type=model??(kind[6]?Marinas.seaModel(kind):{name:kind[1],length,width:beam,meters:Marinas.dataFor(kind)[0],max:normalTopSpeed(),color:kind[5]});
-      anchorRun={type,difficulty:selectedDifficulty,anchoredView:true,weather:marina.weather,route:{width:marina.width,height:marina.height,obstacles:[],goal:[ship.x,ship.y]}};
+      const sceneScale=Marinas.largeVesselScale(model??kind);
+      anchorRun={type:{...type,sceneScale},difficulty:selectedDifficulty,anchoredView:true,weather:marina.weather,route:{width:marina.width,height:marina.height,obstacles:[],goal:[ship.x,ship.y]}};
       freeView.angle=Math.PI;freeView.elevation=.18;
       loadSea();
       message('3D-Ansicht · Ziehe über die Karte, um die Kamera zu drehen.',5000);

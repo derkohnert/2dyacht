@@ -511,18 +511,55 @@ export function boat(type){
   }
   finish(group);
   if(!group.userData.metric)group.scale.z=type.width/type.length*8/2.72;
+  if((type.meters??0)>=20){
+    const visitors=new T.Group();visitors.name='deckVisitors';
+    const head=new T.SphereGeometry(.115,10,8),body=new T.CylinderGeometry(.13,.18,.65,8),legs=new T.CylinderGeometry(.08,.09,.75,7);
+    const skin=new T.MeshPhongMaterial({color:0xe9b18b}),pants=new T.MeshPhongMaterial({color:0x344c61});
+    const shirts=[0xf1eddc,0x68b6ba,0xe17465,0xe4c36e].map(color=>new T.MeshPhongMaterial({color}));
+    const meters=type.meters,personScale=8/meters,deck=group.userData.deck??.75;
+    const aft=group.userData.aftCrew?.[0]??-2.85;
+    const beam=group.userData.metric?group.userData.metric.halfBeam*group.userData.metric.scale:.95;
+    const count=meters>=35?6:4;
+    for(let i=0;i<count;i++){
+      const person=new T.Group(),side=i%2?1:-1;
+      const addPart=(geometry,material,x,y,z)=>{const mesh=new T.Mesh(geometry,material);mesh.position.set(x,y,z);person.add(mesh);};
+      addPart(head,skin,0,1.63,0);addPart(body,shirts[i%shirts.length],0,1.12,0);
+      addPart(legs,pants,0,.4,-.085);addPart(legs,pants,0,.4,.085);
+      person.position.set(aft+Math.floor(i/2)*.48,deck+.04,side*beam*.74);
+      person.scale.set(personScale,personScale,personScale/(group.scale.z||1));
+      person.rotation.y=side*Math.PI/2;visitors.add(person);
+    }
+    group.add(visitors);
+  }
   return group;
+}
+
+export function scaleDeckPeople(model,factor){
+  for(const name of ['crew','deckVisitors']){
+    const group=model.getObjectByName(name);
+    if(!group)continue;
+    for(const person of group.children){
+      person.userData.normalScale??=person.scale.clone();
+      person.scale.copy(person.userData.normalScale).multiplyScalar(1/factor);
+    }
+  }
 }
 
 // Feet remain on deck; balance and inertia move the upper body over the stance.
 export function animateDeckCrew(model,time,roll,pitch,turn,speed,dt){
   const crew=model.getObjectByName('crew');
-  if(!crew)return;
   const response=1-Math.exp(-Math.max(0,dt)*5);
-  crew.children.forEach((person,i)=>{
+  crew?.children.forEach((person,i)=>{
     const x=-roll*.72+turn*speed*.105+Math.sin(time*2.7+i)*.012;
     const z=-pitch*.65+Math.sin(time*2.1+i*.7)*.016;
     person.rotation.x+=(x-person.rotation.x)*response;
     person.rotation.z+=(z-person.rotation.z)*response;
+  });
+  const visitors=model.getObjectByName('deckVisitors');
+  visitors?.children.forEach((person,i)=>{
+    const phase=(time+i*4.7)%54;
+    person.visible=speed<.8?phase<45:phase<22&&i<2;
+    person.rotation.x+=(-roll*.65-person.rotation.x)*response;
+    person.rotation.z+=(-pitch*.65-person.rotation.z)*response;
   });
 }

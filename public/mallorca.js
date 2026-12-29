@@ -662,7 +662,7 @@ const Mallorca=(()=>{
         if(this.speedboat){drawFast(c,ship);BoatCrew.leisure(c,ship,this.type[3],this.type[3]*.35,this.speedboat.max,time,traffic,false);}else {
           Marinas.boat(c,ship,this.type);
           BoatCrew.leisure(c,ship,this.type[3],this.type[3]*.26,this.topSpeed,time,traffic,this.originalLength>=70);
-          if(this.type[3]<90)BoatCrew.draw(c,ship,this.type[3],this.type[3]*.35,this.topSpeed,time);
+          if(this.type[3]<90)BoatCrew.draw(c,ship,this.type[3],this.type[3]*.35,this.topSpeed,time,this.type[3]/Marinas.largeVesselScale(this.type));
         }
         c.restore();
         drawGates(c,time,overview,'Mittag',quality);

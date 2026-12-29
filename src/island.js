@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {boat,animateDeckCrew} from './boat.js';
+import {boat,animateDeckCrew,scaleDeckPeople} from './boat.js';
 
 // X/Z are chart coordinates. Project the sea plane exactly onto the existing
 // chart so picking, collisions, labels and wakes all share the same transform.
@@ -95,6 +95,7 @@ export function createIsland(){
     }
     player=boat(type);
     player.scale.multiplyScalar(length/8);
+    scaleDeckPeople(player,type.crewScale??1);
     scene.add(player);
     selection=key;lastOpacity=1;
   }
@@ -138,6 +139,8 @@ export function createIsland(){
           model.scale.setScalar(l/8);
           const specs=Marinas.seaModel(v.drawType);
           if(!model.userData.metric)model.scale.z*=specs.width/specs.length*8/2.72;
+          scaleDeckPeople(model,specs.crewScale??1);
+          animateDeckCrew(model,performance.now()/1000,v.weatherRoll??0,v.weatherPitch??0,0,Math.min(1,(v.speed??0)/68),.016);
           continue;
         }
       }

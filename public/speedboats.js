@@ -42,6 +42,10 @@ const Speedboats=(()=>{
     const [meters]=Marinas.dataFor(type);
     type.meters=meters;
     type.max=Marinas.calibratedSpeed(type,type.max);
+    if(!type.purchase){
+      const factor=Marinas.largeVesselScale(type);
+      type.length*=factor;type.width*=factor;type.crewScale=factor;
+    }
   }
   const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
   const angleDiff=(a,b)=>Math.atan2(Math.sin(a-b),Math.cos(a-b));
@@ -180,7 +184,7 @@ const Speedboats=(()=>{
       c.fillText('08',l*.43,0);
     }
     c.restore();
-    BoatCrew.drawLocal(c,type.length,type.width,Math.abs(ship.v??0)/type.max,ship.waveTime??0,ship.waveRoll??0,ship.crewOwner??ship);
+    BoatCrew.drawLocal(c,type.length,type.width,Math.abs(ship.v??0)/type.max,ship.waveTime??0,ship.waveRoll??0,ship.crewOwner??ship,type.length/((type.crewScale??1)*(type.sceneScale??1)));
     if(type.glider&&lift>.1){
       c.strokeStyle='rgba(219,255,255,.82)';c.lineWidth=2;
       for(const side of [-1,1]){c.beginPath();c.moveTo(-l*.62,side*w*.9);c.lineTo(-l*1.35,side*w*1.25);c.stroke();}
@@ -469,7 +473,9 @@ const Speedboats=(()=>{
     c.restore();
   }
   function create(index,type,difficulty=0,timeTrial=false,previous=null){
-    const route=routes[index],collection=route.coinRun?coinChannel(route,type,difficulty,previous):null;
+    const route=routes[index];
+    if(route.sea){const factor=1.5;type={...type,sceneScale:factor,length:type.length*factor,width:type.width*factor};}
+    const collection=route.coinRun?coinChannel(route,type,difficulty,previous):null;
     const course=route.chase||collection?canyon(route,difficulty,type.glider?52:type.offshore?48:32,collection):null,obstacles=route.obstacles.map(([x,y,r])=>
       Array.from({length:32},(_,i)=>[x+Math.cos(i*Math.PI/16)*r,y+Math.sin(i*Math.PI/16)*r]));
     const start={x:route.start[0],y:route.start[1],a:Math.atan2(route.goal[1]-route.start[1],route.goal[0]-route.start[0])};

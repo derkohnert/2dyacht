@@ -6,36 +6,35 @@ const BoatCrew=(()=>{
     if(phase<8||phase>48)return 'look';
     const choice=((cycle+Math.floor(Math.abs(id)*3))%5+5)%5;
     if(choice===0)return phase<10?'wave':'look';
-    if(choice===1)return setting==='land'&&phase>15&&phase<36?'smoke':'look';
+    if(choice===1)return phase>15&&phase<36?'smoke':'look';
     if(choice===2)return phase>16&&phase<24?'phone':'look';
     if(choice===3)return phase>19&&phase<27?'drink':'look';
     return setting==='deck'&&phase>12&&phase<44?'rest':'look';
   }
   const waveBriefly=(t,id)=>activity(t,id)==='wave';
-  function smoke(c,x,y,t,id=0,figureSize=1){
+  function smoke(c,x,y,t,id=0,figureSize=1,wind={x:0,y:0}){
     const tr=c.getTransform(),zoom=Math.hypot(tr.a,tr.b)/(c.canvas.width/960)/figureSize;
     if(zoom<2.1)return;
     c.save();c.lineCap='round';
-    c.strokeStyle='#f6ead2';c.lineWidth=.85;c.beginPath();c.moveTo(x,y);c.lineTo(x+2,y-.5);c.stroke();
-    c.fillStyle='#ff713b';c.beginPath();c.arc(x+2,y-.5,.55,0,Math.PI*2);c.fill();
-    const puff=(originX,originY,age,alpha)=>{
-      const drift=Math.sin(age*3+id)*1.3;
-      c.globalAlpha=alpha*(1-age);c.fillStyle='#e7e6dc';c.beginPath();
-      c.ellipse(originX+drift+age*3,originY-age*8,1+age*2,.7+age*1.1,0,0,Math.PI*2);c.fill();
-    };
-    for(let i=0;i<4;i++){const age=(t*.38+i*.25+id*.17)%1;puff(x+2,y-.5,age,.55);}
-    const breath=(t+id*1.7)%9;
-    if(breath>3&&breath<5)for(let i=0;i<3;i++){const age=Math.max(0,Math.min(1,(breath-3-i*.2)/1.4));if(age>0)puff(x-1,y-1,age,.42);}
+    c.strokeStyle='#f6ead2';c.lineWidth=.11;c.beginPath();c.moveTo(x,y);c.lineTo(x+.34,y-.09);c.stroke();
+    c.fillStyle='#ff713b';c.beginPath();c.arc(x+.34,y-.09,.06,0,Math.PI*2);c.fill();
+    const flowX=wind.x*.8,flowY=wind.y*.8;
+    for(let i=0;i<3;i++){
+      const age=(t*.27+i/3+id*.17)%1,spread=.14+i*.05;
+      const x0=x+.34+flowX*age,y0=y-.09+(flowY-.7)*age;
+      c.globalAlpha=.18*(1-age);c.strokeStyle='#e7e6dc';c.lineWidth=spread*(.5+age);
+      c.beginPath();c.moveTo(x0,y0);c.bezierCurveTo(x0+flowX*.18+Math.sin(t+id+i)*.12,y0-.15,x0+flowX*.38-.1,y0-.4,x0+flowX*.6,y0-.65);c.stroke();
+    }
     c.restore();
   }
-  function drawLocal(c,length,width,speed,t,waves=0,boat){
+  function drawLocal(c,length,width,speed,t,waves=0,boat,figureLength=length){
     const target=Math.max(0,Math.min(1,(speed-.30)/.24));
     const state=boat?(fastStates.get(boat)??{t,amount:0}):null;
     if(state){const dt=Math.max(0,Math.min(.2,t-state.t));state.amount+=(target-state.amount)*(1-Math.exp(-dt*2));state.t=t;fastStates.set(boat,state);}
     const intensity=state?state.amount:target;
     if(intensity<.01)return false;
     c.save();c.globalAlpha*=intensity;
-    const size=Math.max(3,Math.min(6,length*.055)),sway=Math.sin(t*5.2)*.7+Math.sin(t*8.3)*Math.min(2,Math.abs(waves)*4);
+    const size=Math.max(3,Math.min(6,figureLength*.055)),sway=Math.sin(t*5.2)*.7+Math.sin(t*8.3)*Math.min(2,Math.abs(waves)*4);
     for(let i=0;i<2;i++){
       const x=-length*(.05+.17*intensity)+sway*(i?-.8:1),y=(i?1:-1)*width*.20*intensity;
       const waving=waveBriefly(t,i);
@@ -44,9 +43,9 @@ const BoatCrew=(()=>{
     }
     c.restore();return true;
   }
-  function draw(c,boat,length,width,max,t){
+  function draw(c,boat,length,width,max,t,figureLength=length){
     const speed=Math.hypot(boat.v??boat.speed??0,boat.sway??0)/max;
-    c.save();c.translate(boat.x,boat.y);c.rotate(boat.a);const visible=drawLocal(c,length,width,speed,t,boat.waveRoll??boat.roll??0,boat);c.restore();return visible;
+    c.save();c.translate(boat.x,boat.y);c.rotate(boat.a);const visible=drawLocal(c,length,width,speed,t,boat.waveRoll??boat.roll??0,boat,figureLength);c.restore();return visible;
   }
   const identities=new WeakMap(),leisureStates=new WeakMap();
   let nextIdentity=0;
@@ -55,7 +54,7 @@ const BoatCrew=(()=>{
     ['#f0c4a4','#983e27','#74b1bd',1.10],['#d39b78','#544032','#f1cb73',.88],
     ['#a66c50','#211c22','#e5a5bf',1.04],['#e3ad8b','#73563d','#536c9a',1]
   ];
-  function figure(c,size,look,activity,t){
+  function figure(c,size,look,activity,t,wind){
     const [skin,hair,shirt,shape]=look;
     const reclined=activity==='rest',wave=activity==='wave',kiss=activity==='kiss';
     c.save();c.scale(size,size);
@@ -76,7 +75,7 @@ const BoatCrew=(()=>{
     oval(.56,0,.21,.19,skin);
     oval(.64,-.08,.025,.025,'#3b302b');oval(.64,.08,.025,.025,'#3b302b');
     oval(.39,-.10,.17,.22,hair);
-    if(activity==='smoke')smoke(c,.7,.25,t,look[3],size);
+    if(activity==='smoke')smoke(c,.7,.25,t,look[3],size,wind);
     if(activity==='phone'){oval(.45,.5,.13,.19,'#193d4a');oval(.48,.49,.07,.11,'#8dc6cf');}
     if(activity==='drink'){oval(-.26,.51,.14,.12,'#f2e7d2');oval(-.26,.51,.08,.07,'#7c5035');}
     if(kiss&&Math.sin(t*4)>0){oval(.94,.1,.07,.07,'#e996a0');oval(1.12,.18,.045,.045,'#efaeb5');}
@@ -111,8 +110,8 @@ const BoatCrew=(()=>{
     if(!identities.has(v))identities.set(v,nextIdentity++);
     const id=identities.get(v),cycle=t+id*13.71;
     const period=large?52:67,phase=cycle%period;
-    const end=period*(large?.63:.36);
-    const target=phase>=8&&phase<=end&&speed<=(large?.56:.35)?Math.max(0,Math.min(1,(phase-8)/2.5,(end-phase)/2.5)):0;
+    const start=large?5:8,end=period*(large?.90:.36);
+    const target=phase>=start&&phase<=end&&speed<=(large?.85:.35)?Math.max(0,Math.min(1,(phase-start)/2.5,(end-phase)/2.5)):0;
     const state=leisureStates.get(v)??{t,progress:0};
     state.progress+=(target-state.progress)*(1-Math.exp(-Math.max(0,Math.min(.2,t-state.t))*2));state.t=t;leisureStates.set(v,state);
     const progress=state.progress;if(progress<.01)return;
@@ -124,10 +123,10 @@ const BoatCrew=(()=>{
       const distance=Math.hypot(other.x-v.x,other.y-v.y);
       if(distance<best&&distance>length*.3){nearby=other;best=distance;}
     }
-    const moment=phase-8;
+    const moment=phase-start;
     const scheduled=activity(t,id,'deck');
     const action=progress<.98?'look':scheduled==='wave'&&!nearby?'look':scheduled;
-    const size=Math.max(2.2,Math.min(4.5,length*.052)),aft=-length*.32;
+    const size=large?3.6:Math.max(2.2,Math.min(4.5,length*.052)),aft=-length*.32;
     const rail=width*.37,seat=width*.15,position=action==='rest'?seat:side*rail;
     c.save();c.translate(v.x,v.y);c.rotate(v.a);
     c.globalAlpha*=Math.min(1,progress*3);
@@ -135,13 +134,19 @@ const BoatCrew=(()=>{
       c.fillStyle='#efe6d2';c.beginPath();c.roundRect(aft-size*1.6,position-size*.56,size*3,size*1.12,size*.18);c.fill();
     }
     const facing=nearby&&action!=='rest'?Math.atan2(nearby.y-v.y,nearby.x-v.x)-v.a:side*Math.PI/2;
-    c.save();c.translate(aft*progress,position*progress);c.rotate(progress<.98?(phase-8<2.5?Math.PI:0):action==='rest'?0:facing);
-    figure(c,size,looks[index%looks.length],action,t);c.restore();
+    c.save();c.translate(aft*progress,position*progress);c.rotate(progress<.98?(moment<2.5?Math.PI:0):action==='rest'?0:facing);
+    const angle=progress<.98?(moment<2.5?Math.PI:0):action==='rest'?0:facing;
+    const speedWind=Math.max(-4,Math.min(4,(v.v??v.speed??0)*.6));
+    const wind={x:-speedWind*Math.cos(angle),y:speedWind*Math.sin(angle)};
+    figure(c,size,looks[index%looks.length],action,t,wind);c.restore();
     // A companion sometimes joins halfway through the visit.
-    if(large&&index%3===1&&phase>17){
-      const join=Math.max(0,Math.min(1,(phase-17)/2.5,progress));
-      c.save();c.translate((aft+size*2.7)*join,-position*.65*join);c.globalAlpha*=Math.min(1,join*3);c.rotate(-side*Math.PI/2);
-      figure(c,size,looks[(index+3)%looks.length],activity(t+.7,id+19,'deck'),t+.7);c.restore();
+    if(large)for(let j=0;j<(length>=120?5:3);j++){
+      const join=Math.max(0,Math.min(1,(phase-8-j*2)/2.5,progress));
+      if(!join)continue;
+      const x=-length*.33+(j+1)*length*.095,y=(j%2?1:-1)*width*.36;
+      c.save();c.translate(x,y);c.globalAlpha*=Math.min(1,join*3);c.rotate((j%2?1:-1)*Math.PI/2);
+      const guestAngle=(j%2?1:-1)*Math.PI/2;
+      figure(c,size,looks[(index+j+3)%looks.length],activity(t+.7,id+19+j,'deck'),t+.7,{x:-speedWind*Math.cos(guestAngle),y:speedWind*Math.sin(guestAngle)});c.restore();
     }
     c.restore();
     return true;
@@ -206,7 +211,8 @@ const BoatCrew=(()=>{
           const stride=Math.sin(t*9)*1.8;c.strokeStyle='#52657a';c.lineWidth=1.5;
           c.beginPath();c.moveTo(-2,-1);c.lineTo(-4+stride,-1);c.moveTo(-2,1);c.lineTo(-4-stride,1);c.stroke();
         }
-        figure(c,3.8,looks[id],onBoard?activity(t,id,'deck'):'walk',t);
+        const flow=onBoard?Math.max(-4,Math.min(4,(v.v??v.speed??0)*.6)):0;
+        figure(c,3.8,looks[id],onBoard?activity(t,id,'deck'):'walk',t,{x:-flow*Math.cos(v.a-a),y:-flow*Math.sin(v.a-a)});
         if(v.skier&&stage!=='sailing'){
           c.translate(-9,2);figure(c,3.5,looks[(id+2)%looks.length],'look',t+.7);
         }
@@ -229,12 +235,12 @@ const BoatCrew=(()=>{
         const f=transfer.loading?phase:1-phase;
         const sx=transfer.x+i*5,sy=transfer.y;
         guest(c,sx+(x-sx)*f,sy+(y-sy)*f,Math.atan2(y-sy,x-sx)+(transfer.loading?0:Math.PI),t,i,'walk',3.6);
-      }else if(length>=45)guest(c,x,y,b.a+(party?Math.sin(t*5+i)*.45:0),t,i,party?'wave':activity(t,i,'deck'),3.6);
+      }else if(length>=45)guest(c,x,y,b.a+(party?Math.sin(t*5+i)*.45:0),t,i,party?'wave':activity(t,i,'deck'),3.6,{x:-Math.max(-4,Math.min(4,(b.v??b.speed??0)*.6)),y:0});
     }
   }
-  function guest(c,x,y,a,t,id,activity='look',size=4){
+  function guest(c,x,y,a,t,id,activity='look',size=4,wind){
     c.save();c.translate(x,y);c.rotate(a);
-    figure(c,size,looks[Math.abs(Math.trunc(id)||0)%looks.length],activity,t);c.restore();
+    figure(c,size,looks[Math.abs(Math.trunc(id)||0)%looks.length],activity,t,wind);c.restore();
   }
   return {passengers,activity,smoke,atAnchor,draw,drawLocal,leisure,visit,guest,waveBriefly};
 })();
