@@ -4472,8 +4472,8 @@
     speedGauge.classList.toggle('collecting',!!collection&&collection.eligible(ship));
     speedGauge.classList.toggle('too-slow',!!collection&&!collection.eligible(ship));
     if(collection){
-      minimum.style.left=collection.minSpeed/max*100+'%';
-      const minKnots=(collection.minSpeed/normal*normalSpeedKnots()).toLocaleString('de-DE',{maximumFractionDigits:1});
+      minimum.style.left=collection.minSpeed(ship)/max*100+'%';
+      const minKnots=(collection.minSpeed(ship)/normal*normalSpeedKnots()).toLocaleString('de-DE',{maximumFractionDigits:1});
       speedCaption.textContent=collection.eligible(ship)?'SAMMELTEMPO':'ZU LANGSAM';
       speedMeter.setAttribute('aria-valuetext',speedValue.textContent+' · Mindesttempo '+minKnots+' kn');
       minimum.title='Mindesttempo '+minKnots+' kn';
@@ -4861,7 +4861,7 @@
         const run=speedRun.collection,ready=run.eligible(ship);
         const max=turboTopSpeed(),speed=Math.max(0,ship.v);
         const x=320,y=508,width=320,height=70,barX=x+16,barY=y+38,barW=width-32;
-        const marker=barX+barW*Math.min(1,run.minSpeed/max);
+        const marker=barX+barW*Math.min(1,run.minSpeed(ship)/max);
         const pulse=.5+.5*Math.sin(anim*.008);
         ctx.save();ctx.fillStyle='#082c39e8';ctx.strokeStyle=ready?'#8affb7':'#ffc0a3';ctx.lineWidth=2;
         ctx.beginPath();ctx.roundRect(x,y,width,height,12);ctx.fill();ctx.stroke();
@@ -5762,14 +5762,28 @@
     const kx=axis(['ArrowRight','d'],['ArrowLeft','a']),ky=axis(['ArrowDown','s'],['ArrowUp','w']);
     const x=kx+joystick.x,y=ky+joystick.y;
     if(beginner){
-      const course=speedRun.collection,center=course.center(ship.x);
-      const slope=(course.center(ship.x+5)-course.center(ship.x-5))/10;
+      const course=speedRun.collection;
       const target=type.max*course.beginnerSpeed(ship.x);
       ship.v+=Speedboats.clamp(target-ship.v,-type.accel*seconds,type.accel*seconds);
-      ship.sway=0;ship.thrust=1;ship.propellerDrive=1;ship.engineDir=1;ship.turboing=false;
-      ship.turn=Speedboats.clamp(x,-1,1);ship.waveTime=(ship.waveTime??0)+seconds;
+      ship.thrust=1;ship.propellerDrive=1;ship.engineDir=1;ship.turboing=false;
+      ship.waveTime=(ship.waveTime??0)+seconds;
+      const input=Speedboats.clamp(x,-1,1);
+      const oldAngle=ship.a;
+      const slope=(course.center(ship.x+10)-course.center(ship.x-10))/20;
       const direction=Math.atan2(slope,1);
-      ship.a=direction+ship.turn*.18;
+      const heading=Speedboats.angleDiff(ship.a,0);
+      const offset=ship.y-course.center(ship.x);
+      const halfWidth=Math.abs(course.bank(ship.x,Math.sign(offset)||1)-course.center(ship.x));
+      // Brief assistance in pronounced bends, close to the bank.
+      const assist=Math.abs(slope)>.55&&Math.abs(offset)>halfWidth*.58&&Math.abs(input)<.12
+        ?Speedboats.clamp(Speedboats.angleDiff(direction,ship.a)*.65,-.32,.32):0;
+      const desired=input+assist;
+      ship.turn=(ship.turn??0)+(desired-(ship.turn??0))*(1-Math.exp(-seconds*7));
+      const delta=Speedboats.clamp(heading+ship.turn*type.turn*.66*seconds,-1.15,1.15)-heading;
+      turnHull(delta);
+      const angle=oldAngle-ship.a,oldV=ship.v,oldSway=ship.sway;
+      ship.v=oldV*Math.cos(angle)-oldSway*Math.sin(angle);
+      ship.sway=(oldV*Math.sin(angle)+oldSway*Math.cos(angle))*Math.exp(-seconds*3);
     }else{
     const magnitude=Math.hypot(x,y),direct=kidsMode&&magnitude>.08;
     let throttle=kidsMode?(direct?Math.min(1,(Math.hypot(kx,ky)>0?magnitude:magnitude/1.5)**2):0):Speedboats.clamp(-y,-1,1);
@@ -5853,11 +5867,7 @@
     const steps=Math.max(1,Math.ceil(Math.hypot(ship.v,ship.sway)*step/18));
     for(let i=0;i<steps&&mode==='playing';i++){
       const from={x:ship.x,y:ship.y};
-      if(beginner){
-        const center=speedRun.collection.center(ship.x),nextX=ship.x+c*ship.v*step/steps;
-        const dy=speedRun.collection.center(nextX)-center+ship.turn*type.max*.65*step/steps;
-        moveHull(nextX-ship.x,dy,step/steps);
-      }else moveHull((c*ship.v-s*ship.sway)*step/steps,(s*ship.v+c*ship.sway)*step/steps,step/steps);
+      moveHull((c*ship.v-s*ship.sway)*step/steps,(s*ship.v+c*ship.sway)*step/steps,step/steps);
       if(speedRun?.collection&&mode==='playing'){
         for(const event of speedRun.collection.advance(ship,from,ship.waveTime,contact,boatHull())){
           if(event.kind==='exit'){

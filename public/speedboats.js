@@ -225,16 +225,20 @@ const Speedboats=(()=>{
     const phases=Array.from({length:3},()=>Math.random()*Math.PI*2);
     const center=x=>route.height/2+420*Math.sin(x/1350+phases[0])
       +210*Math.sin(x/620+phases[1])+65*Math.sin(x/260+phases[2]);
+    const beginner=difficulty===0;
+    const coinValue=beginner?2:5,kmPerCoin=beginner?2:1;
     const initial=previous?260:440;
     const half=x=>initial-(initial-[130,112,98][difficulty])*clamp((x-start)/(finish-start),0,1);
-    const exits=Array.from({length:7},(_,i)=>({x:i===6?finish:start+3300*(i+1),side:Math.random()<.5?-1:1}));
+    const exits=Array.from({length:7},(_,i)=>({x:i===6?finish-(beginner?650:0):start+3300*(i+1),side:Math.random()<.5?-1:1}));
     const bank=(x,side)=>{
       const bay=exits.find(e=>e.side===side&&Math.abs(x-e.x)<440);
       return center(x)+side*(half(x)+(bay?220*Math.cos((x-bay.x)*Math.PI/880)**2:0));
     };
-    const exitPoint=e=>[e.x,center(e.x)+e.side*(half(e.x)+120)];
+    const exitPoint=e=>[e.x,center(e.x)+e.side*(half(e.x)+(beginner?35:120))];
+    const gateAngle=e=>beginner?-e.side*.65:0;
+    const gateHalfWidth=beginner?155:110;
     const items=[];
-    const groupSizes=[9,9,3],hazardChance=[.15,.15,.65];
+    const groupSizes=[4,9,3],hazardChance=[.15,.15,.65];
     for(let x=start+700;x<finish-400;){
       const side=Math.random()<.5?-1:1,groupSize=groupSizes[difficulty];
       for(let j=0;j<groupSize;j++){
@@ -246,7 +250,7 @@ const Speedboats=(()=>{
       if(hazardX<finish-400&&Math.random()<hazardChance[difficulty]&&!exits.some(e=>Math.abs(hazardX-e.x)<490)){
         items.push({x:hazardX,y:center(hazardX)-side*half(hazardX)*.72,tnt:true});
       }
-      x+=groupSize*55+350+Math.random()*200;
+      x+=groupSize*55+(beginner?650:350)+Math.random()*200;
     }
     function firstItemAt(x){
       let low=0,high=items.length;
@@ -257,9 +261,10 @@ const Speedboats=(()=>{
       }
       return low;
     }
-    const minSpeed=type.max*.45,particles=[];
+    const particles=[];
+    const minSpeed=ship=>type.max*(beginner && (previous || (ship.waveTime??0)>=6) ? .65 : .45);
     let coins=previous?.coins??0,distance=previous?.distance??0,furthest=start,paid=false;
-    const eligible=ship=>ship.v>=minSpeed;
+    const eligible=ship=>ship.v>=minSpeed(ship);
     function nextExit(ship){
       return exitPoint(exits.find(e=>e.x+200>=ship.x)??exits[exits.length-1]);
     }
@@ -268,9 +273,9 @@ const Speedboats=(()=>{
       const progress=Math.max(0,ship.x-Math.max(furthest,from.x));
       furthest=Math.max(furthest,ship.x);
       if(eligible(ship)&&progress>0){
-        const previous=Math.floor(distance/1000);
+        const previous=Math.floor(distance/(1000*kmPerCoin));
         distance+=progress*Math.hypot(ship.x-from.x,ship.y-from.y)/Math.max(progress,ship.x-from.x);
-        const earned=Math.floor(distance/1000)-previous;
+        const earned=Math.floor(distance/(1000*kmPerCoin))-previous;
         if(earned){coins+=earned;events.push({kind:'km',amount:earned});}
       }
       const reach=type.length+30;
@@ -281,12 +286,21 @@ const Speedboats=(()=>{
         const r=item.tnt?18:13;
         if(!contact(poly,[[item.x-r,item.y-r],[item.x+r,item.y-r],[item.x+r,item.y+r],[item.x-r,item.y+r]]))continue;
         item.taken=true;
-        const amount=item.tnt?Math.ceil(coins*.25):5;
+        const amount=item.tnt?Math.ceil(coins*.25):coinValue;
         coins+=item.tnt?-amount:amount;
         particles.push({...item,time,amount});
         events.push({kind:item.tnt?'tnt':'coin',amount});
       }
-      const exit=exits.some(e=>{const [x,y]=exitPoint(e);return Math.abs(ship.x-x)<110&&e.side*(from.y-y)<0&&e.side*(ship.y-y)>=0;});
+      const exit=exits.some(e=>{
+        const [x,y]=exitPoint(e),angle=gateAngle(e);
+        const cos=Math.cos(angle),sin=Math.sin(angle);
+        const before=e.side*(-sin*(from.x-x)+cos*(from.y-y));
+        const after=e.side*(-sin*(ship.x-x)+cos*(ship.y-y));
+        if(before>=0||after<0)return false;
+        const t=-before/(after-before);
+        const crossX=from.x+(ship.x-from.x)*t-x,crossY=from.y+(ship.y-from.y)*t-y;
+        return Math.abs(cos*crossX+sin*crossY)<gateHalfWidth;
+      });
       if(exit&&!paid){paid=true;events.push({kind:'exit',amount:coins});}
       return events;
     }
@@ -294,11 +308,11 @@ const Speedboats=(()=>{
       for(const exit of exits){
         const [x,y]=exitPoint(exit);
         if(x<view.x-450||x>view.x+view.width+450)continue;
-        c.save();c.translate(x,y);
+        c.save();c.translate(x,y);c.rotate(gateAngle(exit));
         c.strokeStyle='#205849';c.lineWidth=simple?32:17;c.lineCap='round';
-        c.beginPath();c.moveTo(-110,0);c.lineTo(110,0);c.stroke();
+        c.beginPath();c.moveTo(-gateHalfWidth,0);c.lineTo(gateHalfWidth,0);c.stroke();
         c.strokeStyle='#a1ffbd';c.lineWidth=simple?15:7;c.setLineDash([25,14]);c.stroke();c.setLineDash([]);
-        for(const side of [-1,1]){c.fillStyle='#e7d5a5';c.beginPath();c.arc(side*110,0,13,0,Math.PI*2);c.fill();c.strokeStyle='#286d50';c.lineWidth=4;c.stroke();}
+        for(const side of [-1,1]){c.fillStyle='#e7d5a5';c.beginPath();c.arc(side*gateHalfWidth,0,13,0,Math.PI*2);c.fill();c.strokeStyle='#286d50';c.lineWidth=4;c.stroke();}
         if(!simple){c.fillStyle='#e2ffe9';c.font='bold 20px system-ui';c.textAlign='center';c.fillText('AUSFAHRT',0,7);}
         c.restore();
       }
@@ -323,7 +337,7 @@ const Speedboats=(()=>{
           c.shadowColor='#ffdf62';c.shadowBlur=10;c.fillStyle='#f9b72b';
           c.beginPath();c.arc(0,0,13,0,Math.PI*2);c.fill();c.shadowBlur=0;
           c.strokeStyle='#ffed9a';c.lineWidth=2.5;c.stroke();
-          c.font='900 17px system-ui';c.textAlign='center';c.fillStyle='#99610c';c.fillText('5',0,6);c.fillStyle='#fff4ae';c.fillText('5',-1,5);
+          c.font='900 17px system-ui';c.textAlign='center';c.fillStyle='#99610c';c.fillText(String(coinValue),0,6);c.fillStyle='#fff4ae';c.fillText(String(coinValue),-1,5);
         }
         c.restore();
       }
@@ -353,7 +367,7 @@ const Speedboats=(()=>{
       }
     }
     return {center,bank,paint,effects,advance,nextExit,minSpeed,eligible,
-      beginnerSpeed:x=>previous?1:x<start+(finish-start)/3?.6:x<start+2*(finish-start)/3?.8:1,
+      beginnerSpeed:x=>previous?1:x<start+(finish-start)/3?.72:x<start+2*(finish-start)/3?.82:1,
       nextCoin:ship=>items.find(item=>!item.tnt&&!item.taken&&item.x>=ship.x-30),
       get coins(){return coins;},get distance(){return distance;},get points(){return coins*10;}};
   }
@@ -660,7 +674,7 @@ const Speedboats=(()=>{
         const timeTrial=chase&&mode.value==='time';
         ranking.hidden=!timeTrial;
         dialog.querySelector('#speed-description').textContent=collection?
-          (difficulty.selectedIndex===0?'Einsteiger: Das Sportboot fährt automatisch und wird nach jedem Drittel schneller. Lenke nur nach links oder rechts.':'Geübt: Lange Münzreihen und eine gestrichelte Orientierungslinie. Profi: kurze Reihen und mehr TNT. Halte mindestens 45 % Tempo.')+' Jede Münze zählt fünf. TNT kostet 25 % deines Vorrats. Fahre durch ein grünes Ausfahrtstor, um Münzen zu sichern. Jeder Kanal ist neu.':routes[index].sea?
+          (difficulty.selectedIndex===0?'Einsteiger: Automatisches Gas, selbst lenken. Vier Münzen pro Reihe, je zwei Goldmünzen wert. Eine Goldmünze pro 2 km. Nach den ersten sechs Sekunden gilt 65 % Mindesttempo. Ab dem letzten Drittel Vollgas.':'Geübt: Lange Münzreihen und eine gestrichelte Orientierungslinie. Profi: kurze Reihen und mehr TNT. Halte mindestens 45 % Tempo. Jede Münze zählt fünf.')+' TNT kostet 25 % deines Vorrats. Fahre durch ein grünes Ausfahrtstor, um Münzen zu sichern. Jeder Kanal ist neu.':routes[index].sea?
           'Ziehe zum Drehen der Kamera. Bei „3D · Crew 1:1“ stehen zwei Personen mit 1,80 m und 1,68 m Körpergröße am Steuerstand.':timeTrial?
           'Fahre diese Schlucht ohne Gegner auf Bestzeit. Je schneller, desto mehr Goldmünzen. Zu hohes Tempo in Langsamfahrstellen kostet Strafzeit.':chase?
           'Hole das grüne Computerboot ein. Die Schlucht wird enger. Am Ziel muss der Abstand im grünen Bereich liegen.':
