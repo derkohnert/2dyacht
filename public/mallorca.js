@@ -641,7 +641,7 @@ const Mallorca=(()=>{
             const [x,y]=p.point(d,0);
             if(!Luxury.visible(x+offsetX,y+offsetY,88))continue;
             if(quality>=3)Daylight.lamp(c,x+offsetX,y+offsetY,9,strength*.76);
-            else Daylight.streetLamp(c,x+offsetX,y+offsetY,p.gate.a+(d===5?Math.PI:0),strength*.76,.75);
+            else Daylight.streetLamp(c,x+offsetX,y+offsetY,p.gate.a,strength*.76,.75);
           }
           const g=p.gate;
           for(const side of [-1,1]){
@@ -649,7 +649,7 @@ const Mallorca=(()=>{
             const y=g.y+23*Math.sin(g.a)+side*60*Math.cos(g.a);
             if(!Luxury.visible(x,y,140))continue;
             if(quality>=3)Daylight.lamp(c,x,y,12,strength*.7);
-            else Daylight.streetLamp(c,x,y,g.a+side*Math.PI/2,strength*.7,1.15);
+            else Daylight.streetLamp(c,x,y,g.a+Math.PI/2,strength*.7,1.15);
           }
         }
         // Coastal lights at the capes and headlands of the stylized island.

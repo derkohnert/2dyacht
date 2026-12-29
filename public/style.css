@@ -1096,3 +1096,5 @@ body.fullscreen-fallback{overflow:hidden}
 
 /* Keep the centered mission notice in the free strip between the mini-map positions. */
 #game-frame .canvas-wrap:has(#overview-map:not([hidden])):has(#mallorca-job-status:not([hidden])) .map-notices{width:min(440px,calc(100% - min(46%,380px) - 28px))}
+
+.weather-crate-options{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:8px}.weather-crate-options button{min-height:44px;padding:10px;border:1px solid #85bbb1;border-radius:9px;background:#20525b;color:#fff4d8;font-weight:700;cursor:pointer}

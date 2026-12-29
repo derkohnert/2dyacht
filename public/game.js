@@ -545,9 +545,10 @@
       }
     }
     if(now>=ambient.nextBird){
-      ambient.nextBird=now+8+Math.random()*13;
-      if(!isNightWater()&&coast>.12){
-        ambientEvent(ambient.bus,shore.x,shore.y,bus=>coastalBirdCall(bus,.006*Math.min(1,coast+.2)),2);
+      const sunshine=weather?.sunshine??0;
+      ambient.nextBird=now+(sunshine>.45?4:8)+Math.random()*(sunshine>.45?7:13);
+      if(!isNightWater()&&(coast>.12||sunshine>.45)){
+        ambientEvent(ambient.bus,shore.x,shore.y,bus=>coastalBirdCall(bus,.006*Math.min(1,coast+.2+sunshine*.5)),2);
       }
     }
     const boats=marina?marina.traffic:speedRun?(speedRun.leader?[speedRun.leader]:[]):traffic;
@@ -1433,8 +1434,13 @@
         let next=null,best=-Infinity;
         for(const [mx,my] of candidates){
           if(Math.hypot(mx,my)<.0001)continue;
-          const point=nearestGround(p.x+mx,p.y+my);
-          if(point.distance>Math.hypot(mx,my)+.01||(!blocked&&pedestrianBlocked(point.x,point.y)))continue;
+          const targetX=p.x+mx,targetY=p.y+my;
+          const point=nearestGround(targetX,targetY);
+          // Bridge small visual seams between a pontoon and the promenade.
+          if(point.distance<=10){point.x=targetX;point.y=targetY;}
+          else if(point.distance>=nearestGround(p.x,p.y).distance-.001)continue;
+          else {point.x=targetX;point.y=targetY;}
+          if(!blocked&&pedestrianBlocked(point.x,point.y))continue;
           const progress=(point.x-p.x)*sx+(point.y-p.y)*sy;
           if(progress>best&&progress>.000001){best=progress;next=point;}
         }
@@ -1460,7 +1466,7 @@
     const saved=localStorage.getItem('harbor.mallorcaWeather');
     if(saved==='auto'||Object.hasOwn(MallorcaWeather.profiles,saved))weatherSetting=saved;
     const allowed=JSON.parse(localStorage.getItem('harbor.mallorcaWeatherTypes')??'null');
-    if(Array.isArray(allowed))allowedWeather=MallorcaWeather.types.filter(id=>allowed.includes(id));
+    if(Array.isArray(allowed))allowedWeather=MallorcaWeather.types.filter(id=>allowed.includes(id)||(id==='golden'&&allowed.includes('sunny')&&!allowed.includes('__golden_configured')));
   }catch{}
   if(weatherSetting!=='auto'&&weatherSetting!=='off'&&!allowedWeather.includes(weatherSetting))weatherSetting='auto';
   let mallorcaWeather=MallorcaWeather.create(weatherSetting,Math.random,allowedWeather);
@@ -1480,7 +1486,7 @@
       allowedWeather=input.checked?[...allowedWeather,id]:allowedWeather.filter(type=>type!==id);
       mallorcaWeather.setAllowed(allowedWeather);
       weatherSetting=mallorcaWeather.mode;syncWeatherSettings();
-      try{localStorage.setItem('harbor.mallorcaWeatherTypes',JSON.stringify(allowedWeather));localStorage.setItem('harbor.mallorcaWeather',weatherSetting);}catch{}
+      try{localStorage.setItem('harbor.mallorcaWeatherTypes',JSON.stringify([...allowedWeather,'__golden_configured']));localStorage.setItem('harbor.mallorcaWeather',weatherSetting);}catch{}
       lastHud='';
     });
   }
@@ -2268,6 +2274,27 @@
     }
     for(const p of wakeTrail)p.age+=dt;wakeTrail=wakeTrail.filter(p=>p.age<1700);if(Math.abs(ship.v)<.12&&!ship.turboing&&Math.abs(ship.sideJet)<.06&&Math.abs(ship.bowJet)<.06&&Math.abs(ship.sternJet)<.06)return;const {halfL,halfB}=boatSize(),c=Math.cos(ship.a),s=Math.sin(ship.a),stern=halfL*.88,side=halfB*.53,age=0,common={age,turn:ship.turn??0,speed:Math.abs(ship.v)};if(Math.abs(ship.v)>.12||ship.turboing)wakeTrail.push({x:ship.x-c*stern,y:ship.y-s*stern,kind:'main',...common});if(level().n>=3){for(const sign of [-1,1])if(Math.abs(ship.v)>.12||Math.abs(ship.sideJet)>.06)wakeTrail.push({x:ship.x-c*stern-s*side*sign,y:ship.y-s*stern+c*side*sign,kind:sign<0?'port':'starboard',...common});if(Math.abs(ship.bowJet)>.06)wakeTrail.push({x:ship.x+c*halfL*.74,y:ship.y+s*halfL*.74,kind:'bow',...common});if(Math.abs(ship.sternJet)>.06)wakeTrail.push({x:ship.x-c*halfL*.76,y:ship.y-s*halfL*.76,kind:'stern',...common});}if(wakeTrail.length>300)wakeTrail.splice(0,wakeTrail.length-300);}
   let weatherDebris=[],weatherDebrisMap=null,weatherDebrisNext=0,weatherChangeAt=null;
+  const weatherCrateDialog=$('#weather-crate-dialog');
+  function openWeatherCrate(){
+    const options=$('#weather-crate-options');options.replaceChildren();
+    for(const id of allowedWeather){
+      const button=document.createElement('button');button.type='button';
+      button.textContent=MallorcaWeather.profiles[id].name;
+      button.onclick=()=>{
+        mallorcaWeather.chooseCrateWeather(id);
+        weatherCrateDialog.close();message(MallorcaWeather.profiles[id].name+' · Wetter für 3 Minuten');
+      };
+      options.append(button);
+    }
+    $('#weather-crate-random').hidden=allowedWeather.length<2;
+    releaseControls();mode='paused';weatherCrateDialog.showModal();
+  }
+  $('#weather-crate-random').onclick=()=>{
+    mallorcaWeather.randomChange();weatherCrateDialog.close();message('Zufälliges Wetter für 3 Minuten');
+  };
+  weatherCrateDialog.addEventListener('cancel',e=>e.preventDefault());
+  weatherCrateDialog.addEventListener('close',()=>{if(mode==='paused'){mode='playing';last=performance.now();lastHud='';updateHud();}});
+
   function updateWeatherDebris(){
     if(!(marina?.weather||marina?.connected))return;
     if(weatherDebrisMap!==marina){weatherDebrisMap=marina;weatherDebris=[];weatherDebrisNext=time+4+Math.random()*8;}
@@ -2293,8 +2320,11 @@
       if(Math.hypot(ship.x-box.x,ship.y-box.y)>100)continue;
       const {x,y}=box;
       if(!contact(boatHull(),[[x-15,y-15],[x+15,y-15],[x+15,y+15],[x-15,y+15]]))continue;
-      weatherDebris.splice(i,1);weatherChangeAt=time+2+Math.random()*3;
-      tone(880,.2,'triangle',.05,1200);message('☀ Wetterkiste eingesammelt · Wetterwechsel folgt');
+      weatherDebris.splice(i,1);
+      tone(880,.2,'triangle',.05,1200);
+      if(ship.v<-.05&&allowedWeather.length){weatherChangeAt=null;openWeatherCrate();return;}
+      weatherChangeAt=time+2+Math.random()*3;
+      message('☀ Wetterkiste eingesammelt · Wetterwechsel folgt');
     }
   }
   function drawWeatherDebris(){
@@ -4919,7 +4949,7 @@
       seaRenderer(ctx,anchorRun,ship,anim*.001,9,light,smoothZoom(seaScales[seaZoom]*autoZoomScale,anchorRun),undefined,freeView,bowSlap);
       if(cloud){ctx.save();ctx.globalAlpha=cloud*.6;ctx.fillStyle='#314152';ctx.fillRect(0,0,W,H);ctx.restore();}
       const weatherBegin=performance.now();
-      MallorcaWeather.drawAtmosphere(ctx,marina.weather,W,H,weatherDetail,ship.a);
+      MallorcaWeather.drawAtmosphere(ctx,marina.weather,W,H,weatherDetail,ship.a,1-activeDaylight().dark);
       weatherFrameMs+=performance.now()-weatherBegin;
       activeBoatHit=anchorRun.hitBoat;
       drawOverview({x:ship.x-240,y:ship.y-150,width:480,height:300},marina.width,marina.height);
@@ -5058,7 +5088,7 @@
       ctx.restore();
       if(marina.weather){
         const weatherBegin=performance.now();
-        MallorcaWeather.drawAtmosphere(ctx,marina.weather,W,H,weatherDetail,view.angle??0);
+        MallorcaWeather.drawAtmosphere(ctx,marina.weather,W,H,weatherDetail,view.angle??0,1-lightCycle.dark);
         weatherFrameMs+=performance.now()-weatherBegin;
       }
       drawOverview(view,marina.width,marina.height);
@@ -6432,7 +6462,7 @@
       }
       return;
     }
-    if(repairDialog.open||guide.open||mallorcaJobDialog.open||$('#cargo-dialog').open||$('#restart-dialog').open||$('#own-boat-dialog').open||$('#progress-dialog').open)return;
+    if(weatherCrateDialog.open||repairDialog.open||guide.open||mallorcaJobDialog.open||$('#cargo-dialog').open||$('#restart-dialog').open||$('#own-boat-dialog').open||$('#progress-dialog').open)return;
     if(e.key.toLowerCase()==='p'&&!e.repeat&&e.target.tagName!=='INPUT'&&(mode==='playing'||mode==='paused')){e.preventDefault();$('#pause-button').click();return;}
     if(e.target.matches?.('button:focus-visible')&&e.key==='Enter')return;
     if(e.code==='KeyF'&&!e.repeat&&e.target.tagName!=='INPUT'&&shoreAction()){e.preventDefault();changeTransport();return;}
@@ -6813,7 +6843,7 @@
     document.addEventListener(name,e=>{
       if(!full())return;
       if(name==='touchmove'&&e.target.closest?.('.settings-popup,#sea-zoom-control')&&e.touches.length===1)return;
-      if(e.target.closest?.('.overlay,#destinations,#mallorca-dialog,#fleet-dialog,#speed-dialog,#boat-extras,#own-boat-dialog,#progress-dialog,#keys-dialog,#cargo-dialog,#restart-dialog,#helm-dialog,#repair-dialog:not(:has(#repair-stick.active))')&&!e.ctrlKey&&!name.startsWith('gesture')&&!(e.touches?.length>1))return;
+      if(e.target.closest?.('.overlay,#destinations,#mallorca-dialog,#fleet-dialog,#speed-dialog,#boat-extras,#weather-crate-dialog,#own-boat-dialog,#progress-dialog,#keys-dialog,#cargo-dialog,#restart-dialog,#helm-dialog,#repair-dialog:not(:has(#repair-stick.active))')&&!e.ctrlKey&&!name.startsWith('gesture')&&!(e.touches?.length>1))return;
       e.preventDefault();
     },{passive:false});
   }

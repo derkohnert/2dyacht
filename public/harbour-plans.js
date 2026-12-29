@@ -268,7 +268,7 @@ const HarbourPlans=(()=>{
         for(let d=20;d<length;d+=100){
           const px=x+Math.cos(angle)*d,py=y+Math.sin(angle)*d;
           if(!Luxury.visible(px,py,80))continue;
-          for(const side of [-1,1])Daylight.streetLamp(c,px+side*7*Math.cos(angle),py+side*7*Math.sin(angle),angle+(side<0?Math.PI:0),strength,.78);
+          for(const side of [-1,1])Daylight.streetLamp(c,px+side*7*Math.cos(angle),py+side*7*Math.sin(angle),angle,strength,.78);
         }
       }
     }

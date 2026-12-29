@@ -999,7 +999,7 @@ const Marinas=(()=>{
         if(!Luxury.visible(slot.x,y,pitch+70))continue;
         const brightness=.42+.42*Math.pow(Math.sin(slot.i*.81+slot.row*1.7),2);
         if(slot.i%4===0){
-          for(const direction of [-1,1])Daylight.streetLamp(c,slot.x+direction*9,y,direction>0?0:Math.PI,light.lamps*brightness,.9);
+          for(const direction of [-1,1])Daylight.streetLamp(c,slot.x+direction*9,y,0,light.lamps*brightness,.9);
         }else if(slot.i%4===2){
           Daylight.streetLamp(c,slot.x-8,y,slot.row?-Math.PI/2:Math.PI/2,light.lamps*brightness,.8);
         }

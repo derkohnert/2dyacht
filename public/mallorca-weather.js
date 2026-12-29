@@ -4,6 +4,7 @@ const MallorcaWeather=(()=>{
   const smooth=n=>(n=clamp(n),n*n*(3-2*n));
   const profiles={
     sunny:{name:'Sonnig',wind:5,sea:.15,cloud:.02,wavelength:56,period:2.9},
+    golden:{name:'Goldener Sonnenschein',wind:2,sea:.06,cloud:0,sunshine:1,wavelength:52,period:3.4},
     cloudy:{name:'Bewölkt',wind:11,sea:.32,cloud:.15,wavelength:74,period:3.5},
     windy:{name:'Windig',wind:22,sea:.65,cloud:.20,wavelength:102,period:4.2},
     strong:{name:'Starkwind',wind:34,sea:.98,cloud:.32,wavelength:138,period:5.1},
@@ -22,7 +23,7 @@ const MallorcaWeather=(()=>{
     {spacing:4,lines:7,segments:6,secondary:false},
     {spacing:5,lines:5,segments:5,secondary:false}
   ];
-  const successors={sunny:['cloudy','cloudy','windy','fog'],cloudy:['sunny','sunny','windy','rain','fog'],
+  const successors={sunny:['golden','cloudy','cloudy','windy','fog'],golden:['sunny','sunny','cloudy'],cloudy:['golden','sunny','sunny','windy','rain','fog'],
     windy:['cloudy','rain','strong','storm'],strong:['windy','cloudy','storm'],rain:['cloudy','rain','storm'],fog:['sunny','cloudy'],storm:['rain','windy','strong']};
 
   // Sample the coastline once, then interpolate four grid cells at the boat or a crest.
@@ -101,17 +102,17 @@ const MallorcaWeather=(()=>{
   function create(mode='auto',random=Math.random,allowed=types){
     let enabled=types.filter(id=>allowed.includes(id));
     const initial=mode==='off'?'off':enabled.includes(mode)?mode:enabled.includes('sunny')?'sunny':enabled[0]??'off';
-    const state={mode:mode==='off'||enabled.includes(mode)?mode:'auto',time:0,id:initial,cloud:0,sea:0,windX:0,windY:0,rain:0,fog:0,thunder:0,flash:0,thunderPending:false,
+    const state={mode:mode==='off'||enabled.includes(mode)?mode:'auto',time:0,id:initial,cloud:0,sea:0,windX:0,windY:0,rain:0,fog:0,thunder:0,sunshine:0,flash:0,thunderPending:false,
       layers:[{field:makeField(initial,random()*tau),weight:1}],transition:null,nextAt:100+random()*70};
     let nextLightning=0,thunderAt=Infinity,crateUntil=null;
 
     function summarize(){
       let best=-1;
-      state.cloud=state.sea=state.windX=state.windY=state.rain=state.fog=state.thunder=0;
+      state.cloud=state.sea=state.windX=state.windY=state.rain=state.fog=state.thunder=state.sunshine=0;
       for(const {field,weight} of state.layers){
         state.cloud+=weight*field.cloud;state.sea+=weight*field.sea;
         state.windX+=weight*field.windX;state.windY+=weight*field.windY;
-        state.rain+=weight*(field.rain??0);state.fog+=weight*(field.fog??0);state.thunder+=weight*(field.thunder??0);
+        state.sunshine+=weight*(field.sunshine??0);state.rain+=weight*(field.rain??0);state.fog+=weight*(field.fog??0);state.thunder+=weight*(field.thunder??0);
         if(weight>best){best=weight;state.id=field.id;}
       }
     }
@@ -140,13 +141,16 @@ const MallorcaWeather=(()=>{
       }
       else change(mode,12);
     };
+    state.chooseCrateWeather=id=>{
+      if(!enabled.includes(id))return false;
+      change(id,6);crateUntil=state.time+186;
+      return true;
+    };
     state.randomChange=()=>{
       const current=state.transition?.to.field.id??state.id;
       const choices=enabled.filter(id=>id!==current);
       if(!choices.length)return false;
-      change(choices[Math.floor(random()*choices.length)],6);
-      crateUntil=state.time+186;
-      return true;
+      return state.chooseCrateWeather(choices[Math.floor(random()*choices.length)]);
     };
     state.setAllowed=ids=>{
       enabled=types.filter(id=>ids.includes(id));
@@ -236,9 +240,14 @@ const MallorcaWeather=(()=>{
     return state;
   }
   const fogGradients=new WeakMap();
-  function drawAtmosphere(c,weather,width,height,quality=0,heading=0){
-    if(!weather||!weather.rain&&!weather.fog&&!weather.flash)return;
+  function drawAtmosphere(c,weather,width,height,quality=0,heading=0,daylight=1){
+    if(!weather||!weather.rain&&!weather.fog&&!weather.flash&&!weather.sunshine)return;
     c.save();
+    if(weather.sunshine>.005&&daylight>.05){
+      const glow=c.createRadialGradient(width*.78,height*.05,0,width*.78,height*.05,width*.8);
+      glow.addColorStop(0,'rgba(255,221,103,.32)');glow.addColorStop(.4,'rgba(255,206,94,.12)');glow.addColorStop(1,'rgba(255,202,81,0)');
+      c.globalAlpha=weather.sunshine*daylight;c.fillStyle=glow;c.fillRect(0,0,width,height);
+    }
     if(weather.fog>.005){
       let cached=fogGradients.get(c);
       if(!cached||cached.width!==width||cached.height!==height||cached.pixelWidth!==c.canvas.width||cached.pixelHeight!==c.canvas.height){
