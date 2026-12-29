@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {boat,animateDeckCrew,scaleDeckPeople} from './boat.js';
+import {boat,animateDeckCrew,scaleDeckPeople,hitsBoat} from './boat.js';
 
 // X/Z are chart coordinates. Project the sea plane exactly onto the existing
 // chart so picking, collisions, labels and wakes all share the same transform.
@@ -150,6 +150,7 @@ export function createIsland(){
     }
     upload(hulls);upload(cabins);
     gl.render(scene,camera);
+    map.hitBoat=(x,y)=>hitsBoat(player,camera,x,y);
     ctx.save();ctx.resetTransform();ctx.drawImage(gl.domElement,0,0,ctx.canvas.width,ctx.canvas.height);ctx.restore();
   };
 }

@@ -1030,12 +1030,12 @@ body.fullscreen-fallback{overflow:hidden}
 :is(#fleet-dialog,#mallorca-dialog,#speed-dialog) .catalog-actions :is(#sail,#mallorca-start,#speed-start){position:static;margin:0;box-shadow:none}
 .catalog-actions .catalog-extras{background:#27545f;color:#fff4d8;white-space:nowrap;min-height:44px}
 .catalog-actions .catalog-extras[hidden],.catalog-wallet[hidden]{display:none!important}
-.catalog-wallet{grid-column:1/-1;grid-row:1;color:#ffe5a0;background:#092834;border:1px solid #bc9a58;border-radius:8px;padding:9px 12px;position:relative;overflow:hidden;text-align:center}
+.catalog-wallet{grid-column:1/-1;grid-row:1;color:#ffe5a0;background:#092834;border:1px solid #bc9a58;border-radius:8px;padding:9px 12px;position:relative;overflow:visible;text-align:center}
 .catalog-wallet span:first-child{display:block;color:#b8d5d3;font-size:12px}
 .catalog-wallet b{font:800 24px system-ui;color:#ffd76b}
-.coin-trail{position:absolute;inset:0;pointer-events:none}
-.coin-trail i{position:absolute;left:50%;top:50%;font:900 18px system-ui;color:#ffc84e;text-shadow:0 1px 3px #8d5e0b;opacity:0;animation:wallet-coin .55s linear forwards}
-@keyframes wallet-coin{0%{opacity:1;transform:translate(0,0)}30%{transform:translate(var(--sway),8px)}65%{transform:translate(calc(var(--sway)*-1),20px)}100%{opacity:0;transform:translate(75px,42px) scale(.5)}}
+.coin-trail{position:absolute;inset:0;pointer-events:none;z-index:10;overflow:visible}
+.coin-trail i{position:absolute;left:50%;top:50%;width:18px;height:18px;border:2px solid #fff0a0;border-radius:50%;background:radial-gradient(circle at 35% 28%,#fff5ad,#eeb22c 62%,#bd801c);font:900 11px/14px system-ui;color:#99610c;text-align:center;box-shadow:0 2px 5px #48310a88;opacity:0;animation:wallet-coin .95s linear forwards}
+@keyframes wallet-coin{0%{opacity:1;transform:translate(-50%,-50%) scale(.8)}40%{opacity:1;transform:translate(var(--fan-x),var(--fan-height)) rotate(var(--spin)) scale(1.05);animation-timing-function:ease-in}85%{opacity:1;transform:translate(var(--fall-x),var(--fall-y)) rotate(calc(var(--spin)*2)) scale(.9)}100%{opacity:0;transform:translate(var(--fall-x),calc(var(--fall-y) + 35px)) rotate(calc(var(--spin)*2.5)) scale(.65)}}
 #boat-extras{width:min(440px,94vw);max-height:90dvh;overflow:auto;background:#103440;color:#fff4dc;border:1px solid #78b7ae;border-radius:14px;padding:16px}
 #boat-extras::backdrop{background:#031a20aa}
 #boat-extras form{display:flex;align-items:center;justify-content:space-between}
@@ -1043,3 +1043,56 @@ body.fullscreen-fallback{overflow:hidden}
 #boat-extras section{border:1px solid #507e80;border-radius:8px;padding:12px;margin:10px 0}
 #boat-extras button{background:#ffda80;color:#382811;border:0;border-radius:8px;padding:10px;font-weight:700;cursor:pointer}
 #boat-extras button:disabled{opacity:.55;cursor:default}
+
+:is(.ship-details-dialog,.progress-dialog){
+  width:min(680px,95vw);max-height:91dvh;overflow:auto;box-sizing:border-box;
+  position:fixed;border:1px solid #6e9f9e;border-radius:20px;padding:clamp(16px,3vw,28px);
+  background:linear-gradient(155deg,#204b56 0%,#123642 40%,#0b2936 100%);
+  color:#f1f8f2;box-shadow:0 28px 80px #061923b3;font:14px/1.5 system-ui;
+}
+:is(.ship-details-dialog,.progress-dialog)::backdrop{background:#071d27c9;backdrop-filter:blur(4px)}
+:is(.ship-details-dialog,.progress-dialog) h2{margin:2px 0 4px;font-size:clamp(24px,5vw,34px);line-height:1.16;color:#fff4d8}
+:is(.ship-details-dialog,.progress-dialog) h3{margin:22px 0 10px;color:#e3f2ef;font-size:17px}
+:is(.ship-details-dialog,.progress-dialog) .detail-close{position:sticky;top:0;z-index:3;display:flex;justify-content:flex-end;height:0;margin:0}
+.detail-close button{width:37px;height:37px;border:1px solid #6e9f9e;border-radius:50%;background:#102e3be8;color:#ecfaf0;font:700 23px/1 system-ui;cursor:pointer}
+.detail-hero{display:grid;grid-template-columns:1fr minmax(100px,40%);align-items:center;gap:12px;padding:4px 0 16px}
+.detail-hero canvas{width:100%;height:auto;border-radius:12px;background:radial-gradient(ellipse,#497d85,#153e4c 70%);border:1px solid #739a9b50}
+.detail-hero p,.progress-header p{margin:5px 0 10px;color:#b3d4d2}
+.detail-kicker{display:block;color:#89c9be;font-size:11px;font-weight:800;letter-spacing:.14em}
+.detail-status{display:inline-flex;padding:4px 9px;border-radius:999px;background:#1a6754;color:#c1ffe4;font-size:12px;font-weight:700}
+.detail-status[data-health=warn]{background:#684e2e;color:#ffe0a2}.detail-status[data-health=bad]{background:#733d3d;color:#ffd2c9}
+.detail-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.detail-card{min-width:0;display:grid;align-content:start;gap:5px;padding:13px;border:1px solid #67908e68;border-radius:11px;background:#0d2b37d6}
+.detail-card>span{font-size:11px;color:#a6c8c7;font-weight:700;text-transform:uppercase;letter-spacing:.055em}
+.detail-card>b{font:800 clamp(16px,3.8vw,23px)/1.2 system-ui;color:#f8e9ba;overflow-wrap:anywhere}
+.detail-card>small{font-size:11px;color:#adc9c6}
+.detail-card meter,.progress-level-row meter{width:100%;height:10px;border:0;background:#163e49;border-radius:5px}
+.detail-card meter::-webkit-meter-bar,.progress-level-row meter::-webkit-meter-bar{background:#204754;border:0;border-radius:5px}
+.detail-card meter::-webkit-meter-optimum-value,.progress-level-row meter::-webkit-meter-optimum-value{background:#6ad9a9;border-radius:5px}
+.detail-card meter::-webkit-meter-suboptimum-value{background:#f1ca79;border-radius:5px}
+.detail-card meter::-webkit-meter-even-less-good-value{background:#f47d6d;border-radius:5px}
+.detail-card meter::-moz-meter-bar,.progress-level-row meter::-moz-meter-bar{background:#6ad9a9;border-radius:5px}
+.detail-specs{display:grid;grid-template-columns:1fr 1.4fr;margin:0;border:1px solid #67908e68;border-radius:11px;overflow:hidden}
+.detail-specs dt,.detail-specs dd{margin:0;padding:10px 12px;border-bottom:1px solid #67908e35;background:#153947}
+.detail-specs dt{color:#b1cecc;font-size:12px}.detail-specs dd{color:#f5f5e8;font-weight:600;overflow-wrap:anywhere}
+.detail-resume{width:100%;min-height:44px;margin-top:18px;border:1px solid #b5d7be;background:#cfedca;color:#173c39;border-radius:10px;font:800 15px system-ui;cursor:pointer}
+.progress-header{padding-right:44px;margin-bottom:14px}
+.progress-header p{text-transform:capitalize}
+.progress-level-row{white-space:normal;margin:9px 0;padding:12px;border:1px solid #67908e68;border-radius:12px;background:#10313e}
+.progress-level-header{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:5px}
+.progress-level-header span{color:#aed5cc;font-size:12px}
+.progress-level-grid{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:5px;margin-top:9px}
+.progress-level-grid span{display:grid;place-items:center;aspect-ratio:1;border:1px solid #527b7e;border-radius:6px;color:#a1bbbf;background:#163b49;font-size:12px}
+.progress-level-grid span.complete{background:#4b9c7d;border-color:#86d3af;color:#f0fff2;font-weight:800}
+#progress-log-count{margin:-6px 0 12px;color:#b0d1cc;font-size:12px}
+#progress-log{list-style:none;padding:0;margin:0;display:grid;gap:10px}
+.progress-entry,.progress-empty{padding:14px;border:1px solid #67908e68;border-radius:12px;background:#113340}
+.progress-entry time{display:block;color:#99bdbd;font-size:11px;margin-bottom:3px}
+.progress-entry>strong{display:block;color:#f6e5bb;font-size:16px}
+.progress-entry p{margin:3px 0;color:#afceca;font-size:12px}
+.log-metrics{grid-template-columns:repeat(auto-fit,minmax(105px,1fr));margin-top:10px;gap:6px}
+.log-metrics .detail-card{padding:8px}.log-metrics .detail-card>b{font-size:15px}
+@media(max-width:480px){.detail-grid{gap:7px}.detail-card{padding:10px}.detail-hero{grid-template-columns:1fr minmax(82px,36%);gap:8px;padding-right:25px}.progress-level-grid{grid-template-columns:repeat(10,minmax(0,1fr));gap:3px}.progress-level-grid span{font-size:10px}}
+
+/* Keep the centered mission notice in the free strip between the mini-map positions. */
+#game-frame .canvas-wrap:has(#overview-map:not([hidden])):has(#mallorca-job-status:not([hidden])) .map-notices{width:min(440px,calc(100% - min(46%,380px) - 28px))}

@@ -680,7 +680,7 @@ const Luxury=(()=>{
     out.push(points.at(-1));return out;
   }
   function steerTraffic(v,x,y,dt,maxSpeed,heading){
-    const dx=x-v.x,dy=y-v.y,distance=Math.hypot(dx,dy);
+    const previousAngle=v.a,dx=x-v.x,dy=y-v.y,distance=Math.hypot(dx,dy);
     const bearing=Math.atan2(dy,dx);
     const desired=heading??bearing;
     const error=Math.atan2(Math.sin(desired-v.a),Math.cos(desired-v.a));
@@ -699,7 +699,7 @@ const Luxury=(()=>{
     // a broader arc on the way to each waypoint.
     const pathAngle=!v.route||heading!==undefined||distance<Math.max(5,step*2)?bearing:
       bearing-Math.atan2(Math.sin(bearing-v.a),Math.cos(bearing-v.a))*(1-handling)*.8;
-    return {x:v.x+Math.cos(pathAngle)*step,y:v.y+Math.sin(pathAngle)*step,reached:distance<=step+.001};
+    return {x:v.x+Math.cos(pathAngle)*step,y:v.y+Math.sin(pathAngle)*step,reached:distance<=step+.001,previousAngle,goalX:x,goalY:y};
   }
   function waterMotion(c,view,t){
     const spacing=view.period?50:Math.max(46,Math.round(view.width/28));

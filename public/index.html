@@ -11,7 +11,7 @@
     <link rel="manifest" href="./manifest.webmanifest" />
     <meta name="description" content="Fahre durch 60 Hafenlevel, zünde Turbo, ziele mit Kanone und Torpedo und weiche gegnerischem Feuer aus." />
     <title>Hafen-Taxi — Kleine Fahrten, großer Hafen</title>
-    <link rel="stylesheet" href="./style.css?v=1.3.58" />
+    <link rel="stylesheet" href="./style.css?v=1.3.61" />
   </head>
   <body>
     <main class="shell">
@@ -146,6 +146,14 @@
             <div class="catalog-selection"></div><div class="fleet-grid catalog-grid"></div>
             <details class="premium-shop" hidden><summary>Boote mit Goldmünzen kaufen</summary><div class="premium-items"></div><output class="premium-status" aria-live="polite"></output></details>
             <button id="speed-start" type="button">Fahrt starten</button>
+          </dialog>
+          <dialog id="own-boat-dialog" class="ship-details-dialog" aria-labelledby="own-boat-title">
+            <form method="dialog" class="detail-close"><button type="submit" aria-label="Schließen">×</button></form>
+            <div class="detail-hero"><div><span class="detail-kicker">DEIN BOOT</span><h2 id="own-boat-title"></h2><p id="own-boat-category"></p><span id="own-boat-status" class="detail-status"></span></div><canvas id="own-boat-preview" width="320" height="160" aria-label="Bootsvorschau"></canvas></div>
+            <section><h3>Zustand</h3><div id="own-boat-condition" class="detail-grid"></div></section>
+            <section><h3>Technische Daten</h3><dl id="own-boat-specs" class="detail-specs"></dl></section>
+            <section id="own-boat-armament" hidden><h3>Bewaffnung</h3><div id="own-boat-weapons" class="detail-grid"></div></section>
+            <button type="button" class="detail-resume" id="own-boat-resume">Weiterfahren</button>
           </dialog>
           <dialog id="boat-extras" aria-label="Bootsextras">
             <form method="dialog"><h2>Extras kaufen</h2><button aria-label="Schließen">×</button></form>
@@ -348,23 +356,23 @@
       </section>
       <footer class="site-footer"><span>HAFEN-TAXI <span>·</span> EIN KLEINES SPIEL FÜR ZWISCHENDURCH</span><span>GUTE FAHRT! <span>↗</span></span></footer>
     </main>
-    <dialog id="progress-dialog" class="progress-dialog"><form method="dialog"><button aria-label="Schließen">×</button></form><h2>Dein Spielstand</h2><div id="progress-summary"></div><h3>Hafentour</h3><div id="progress-levels"></div><h3>Persönliches Logbuch</h3><ol id="progress-log"></ol></dialog>
+    <dialog id="progress-dialog" class="progress-dialog" aria-labelledby="progress-title"><form method="dialog" class="detail-close"><button aria-label="Schließen">×</button></form><header class="progress-header"><span class="detail-kicker">KAPITÄNSKONTO</span><h2 id="progress-title">Dein Spielstand</h2><p id="progress-captain"></p></header><div id="progress-summary" class="detail-grid"></div><section><h3>Hafentour</h3><div id="progress-levels"></div></section><section><h3>Persönliches Logbuch</h3><p id="progress-log-count"></p><ol id="progress-log"></ol></section><form method="dialog"><button class="detail-resume">Schließen</button></form></dialog>
     <script src="./courses.js?v=1.3.5"></script>
     <script src="./water.js?v=1.3.9"></script>
     <script src="./village.js?v=1.3.14"></script>
     <script src="./coastlife.js?v=1.3.9"></script>
     <script src="./daylight.js?v=8"></script>
     <script src="./harbour-plans.js?v=4"></script>
-    <script src="./luxury.js?v=26"></script>
+    <script src="./luxury.js?v=27"></script>
     <script src="./crew.js?v=25"></script>
     <script src="./watersports.js?v=4"></script>
-    <script src="./marinas.js?v=30"></script>
+    <script src="./marinas.js?v=33"></script>
     <script src="./mallorca-weather.js?v=5"></script>
-    <script src="./mallorca.js?v=59"></script>
+    <script src="./mallorca.js?v=60"></script>
     <script src="./mallorca-jobs.js?v=1"></script>
     <script src="./map-edges.js?v=1"></script>
     <script src="./speedboats.js?v=49"></script>
     <script src="./energy.js?v=2"></script>
-    <script src="./game.js?v=1.3.151"></script>
+    <script src="./game.js?v=1.3.156"></script>
   </body>
 </html>

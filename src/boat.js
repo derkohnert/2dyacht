@@ -563,3 +563,15 @@ export function animateDeckCrew(model,time,roll,pitch,turn,speed,dt){
     person.rotation.z+=(-pitch*.65-person.rotation.z)*response;
   });
 }
+
+// Evaluate the projected boat bounds only when the player taps the screen.
+export function hitsBoat(model,camera,x,y){
+  const box=new T.Box3().setFromObject(model);
+  let left=Infinity,right=-Infinity,top=Infinity,bottom=-Infinity;
+  for(const X of [box.min.x,box.max.x])for(const Y of [box.min.y,box.max.y])for(const Z of [box.min.z,box.max.z]){
+    const point=new T.Vector3(X,Y,Z).project(camera);
+    const px=(point.x+1)*480,py=(1-point.y)*300;
+    left=Math.min(left,px);right=Math.max(right,px);top=Math.min(top,py);bottom=Math.max(bottom,py);
+  }
+  return x>=left-10&&x<=right+10&&y>=top-10&&y<=bottom+10;
+}

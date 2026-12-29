@@ -200,8 +200,14 @@ const Marinas=(()=>{
     trail.replaceChildren();wallet.dataset.animating='true';wallet.hidden=false;
     const fragment=document.createDocumentFragment();
     for(let i=0;i<count;i++){
-      const coin=document.createElement('i');coin.textContent='●';
-      coin.style.animationDelay=(i*duration/count)+'ms';coin.style.setProperty('--sway',(i%2?-1:1)*12+'px');
+      const coin=document.createElement('i');coin.textContent='✦';
+      const spread=(i%19-9)/9;
+      coin.style.animationDelay=(i*duration/count)+'ms';
+      coin.style.setProperty('--fan-x',(spread*115)+'px');
+      coin.style.setProperty('--fan-height',(-65-Math.random()*35)+'px');
+      coin.style.setProperty('--fall-x',(spread*170)+'px');
+      coin.style.setProperty('--fall-y',(95+Math.random()*40)+'px');
+      coin.style.setProperty('--spin',(spread*260)+'deg');
       fragment.append(coin);
     }
     trail.append(fragment);
@@ -210,7 +216,7 @@ const Marinas=(()=>{
       const progress=Math.min(1,(now-started)/duration);
       number.textContent=(before-Math.floor(spent*progress)).toLocaleString('de-DE');
       if(progress<1)requestAnimationFrame(frame);
-      else setTimeout(()=>{trail.replaceChildren();delete wallet.dataset.animating;number.textContent=CaptainProfile.balance().coins.toLocaleString('de-DE');},550);
+      else setTimeout(()=>{trail.replaceChildren();delete wallet.dataset.animating;number.textContent=CaptainProfile.balance().coins.toLocaleString('de-DE');},950);
     }
     requestAnimationFrame(frame);
   }
@@ -233,8 +239,8 @@ const Marinas=(()=>{
       if(!wallet.dataset.animating)wallet.querySelector('b').textContent=CaptainProfile.balance().coins.toLocaleString('de-DE');
       items.replaceChildren();
       for(const [id,title,description] of [
-        ['doubleCannon','Doppelkanone','Zwei Schüsse kurz hintereinander.'],
-        ['doubleTorpedo','Doppeltorpedorohr','Zwei Torpedos werden kurz hintereinander abgeschossen.']
+        ['doubleCannon','Doppelkanone','Zwei Schüsse. Zweiter Schuss nach einer Sekunde manuell auslösbar.'],
+        ['doubleTorpedo','Doppeltorpedorohr','Zwei Torpedos. Zweiter Torpedo nach einer Sekunde manuell auslösbar.']
       ]){
         if(id==='doubleTorpedo'&&arm!=='assault')continue;
         const row=document.createElement('section'),heading=document.createElement('strong'),copy=document.createElement('p'),button=document.createElement('button');
@@ -633,8 +639,12 @@ const Marinas=(()=>{
         v.visit=BoatCrew.visit(v,v.visitPath,i*4+Math.random()*12,eligible);
       }
     }
-    function course(lane,slot){
-      return plan?plan.route(lane.row,slot.x):[[slot.x,lane.y],[-110,lane.y]];
+    function course(lane,slot,v){
+      const bias=v.laneBias??0;
+      if(plan)return plan.route(lane.row,slot.x).map(([x,y])=>[x,y+bias]);
+      const margin=v.type[3]*.5+12;
+      const y=Math.max(north+margin,Math.min(south-margin,lane.y+bias));
+      return [[slot.x,y],[-110,y]];
     }
     function advance(lane,dt,ship,pedestrian,resolveTraffic){
       lane.cooldown-=dt;
@@ -652,7 +662,8 @@ const Marinas=(()=>{
         }
         if(!vessel)return;
         vessel.visit?.depart();
-        lane.moving={vessel,steps:Luxury.roundedRoute([[vessel.x,vessel.y],...course(lane,vessel.slot)],28).slice(1)};
+        vessel.laneBias=(Math.random()-.5)*(plan?24:Math.min(70,Math.max(16,(south-north)*.2)));
+        lane.moving={vessel,steps:Luxury.roundedRoute([[vessel.x,vessel.y],...course(lane,vessel.slot,vessel)],28).slice(1)};
       }
       if(!lane.moving)return;
       const moving=lane.moving,v=moving.vessel,[x,y]=moving.steps[0],dx=x-v.x,dy=y-v.y;
@@ -661,28 +672,8 @@ const Marinas=(()=>{
       const docking=moving.inbound&&moving.steps.length===1;
       const speed=docking?Math.min(14,Math.max(3,distance*.75)):[26,39,54][difficulty];
       const next=Luxury.steerTraffic(v,x,y,dt,speed,docking?v.slot.a:undefined);
-      moving.recovery??={x:v.x,y:v.y,age:0,reverse:0,ghost:0};
-      const recovery=moving.recovery;
-      if(recovery.ghost>0){
-        recovery.ghost-=dt;
-        if(recovery.ghost<=0)Object.assign(recovery,{x:v.x,y:v.y,age:0});
-      }else if(recovery.reverse>0){
-        recovery.reverse-=dt;
-        const back={x:v.x-Math.cos(v.a)*speed*.5*dt,y:v.y-Math.sin(v.a)*speed*.5*dt,reached:false};
-        if(!resolveTraffic||resolveTraffic(v,back,dt)){v.x=back.x;v.y=back.y;}
-        if(recovery.reverse<=0){
-          if(Math.hypot(v.x-recovery.x,v.y-recovery.y)>12)Object.assign(recovery,{x:v.x,y:v.y,age:0});
-          else recovery.ghost=3;
-        }
-        return;
-      }else if(Math.hypot(v.x-recovery.x,v.y-recovery.y)>12){
-        Object.assign(recovery,{x:v.x,y:v.y,age:0});
-      }else{
-        recovery.age+=dt;
-        if(recovery.age>=5){recovery.reverse=1.5;return;}
-      }
       const gap=Math.hypot(next.x-ship.x,next.y-ship.y);
-      if(resolveTraffic){if(!resolveTraffic(v,next,dt))return;}
+      if(resolveTraffic){if(!resolveTraffic(v,next,dt)){if(moving.fuelStop&&(v.blockedFor??0)>6){moving.steps.shift();moving.fuelStop=false;}return;}}
       else if(gap<(type[3]+v.type[3])*.5+6&&gap<=Math.hypot(v.x-ship.x,v.y-ship.y))return;
       v.x=next.x;v.y=next.y;
       if(!next.reached)return;
@@ -699,7 +690,8 @@ const Marinas=(()=>{
       v.slot.occupant=null;
       if(free)v.slot=free;
       v.slot.occupant=v;
-      const steps=course(lane,v.slot).reverse();
+      v.laneBias=(Math.random()-.5)*(plan?24:Math.min(70,Math.max(16,(south-north)*.2)));
+      const steps=course(lane,v.slot,v).reverse();
       steps.shift();
       // Some captains stop slightly short and adjust before the final approach.
       if(Math.random()<.42){
@@ -764,13 +756,14 @@ const Marinas=(()=>{
       return (parking?'Eingeparkt · +5 Münzen':carrying?'Gäste an Bord':'Gäste ausgestiegen')+' · Weiter zu '+goal.label;
     }
     const hull=(model=type)=>model===type&&speedboat?Speedboats.hull(speedboat):hullFor(model);
-    function collision(player,contact,ignore){
+    function collision(player,contact,ignore,terrainOnly=false){
       const [x,y]=player[0],margin=Math.max(...player.map(p=>Math.hypot(p[0]-x,p[1]-y)))+4;
       for(const poly of walls){
         if(poly.every(p=>p[0]<x-margin)||poly.every(p=>p[0]>x+margin)||
            poly.every(p=>p[1]<y-margin)||poly.every(p=>p[1]>y+margin))continue;
         const hit=contact(player,poly);if(hit)return hit;
       }
+      if(terrainOnly)return null;
       for(const v of traffic){
         if(v===ignore)continue;
         if(Math.hypot(x-v.x,y-v.y)>margin+v.type[3]*.55)continue;

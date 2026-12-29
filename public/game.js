@@ -978,21 +978,21 @@
     const right=$('#right-stick'),big=!!marina||!!speedRun||l.n>=3;
     right.classList.toggle('kids-right',kidsMode);
     right.querySelector('.axis-down').hidden=false;
-    right.querySelector('.axis-down').textContent='STOP';
+    right.querySelector('.axis-down').textContent=marina?.speedboat?.tow?'STOP':'RÜCK';
     for(const side of ['left','right'])right.querySelector('.axis-'+side).hidden=big||kidsMode;
     for(const pos of ['nw','ne','sw','se'])right.querySelector('.'+pos).hidden=!big&&!kidsMode;
     right.querySelector('.nw').textContent='↶';
     right.querySelector('.ne').textContent='↷';
     right.querySelector('.sw').textContent='←';
     right.querySelector('.se').textContent='→';
-    right.setAttribute('aria-label',big?'Oben Turbo, unten Stop, obere diagonale Pfeile zum Drehen, untere zum seitlichen Versetzen':'Oben Turbo, unten Stop, links und rechts seitlich versetzen');
+    right.setAttribute('aria-label',big?'Oben Turbo, unten Rückwärts, obere diagonale Pfeile zum Drehen, untere zum seitlichen Versetzen':'Oben Turbo, unten Rückwärts, links und rechts seitlich versetzen');
     for(const [selector,unlock] of [['#bow-button',3],['#stern-button',3],['#aim-stick',4],['#weapon-button',7],['#fire-button',4]]){
       const button=$(selector);
       button.disabled=!((marina||speedRun)&&unlock===3)&&(unlock===4?!weaponAvailable('cannon'):unlock===7?!weaponAvailable('torpedo'):l.n<unlock)&&!(selector==='#weapon-button'&&l.n>=4&&(specialAmmo.cannon||weaponSpecial));
       button.title=button.disabled?'Ab Level '+(unlock+1):button.getAttribute('aria-label');
     }
     weaponHud();
-    $('#level-name').textContent=l.name.replace(/ · (Entspannt|Geübt|Profi)$/,'')+' · '+difficultyNames[selectedDifficulty];$('#level-count').textContent=l.mission!==undefined?'Sonderfahrt '+(l.mission+1):l.course!==undefined?'Parcours '+(l.course+1)+' / '+courses.length:`${l.n+1} / 20`;$('#level-code').textContent=l.mission===undefined&&l.n>0?`CODE FÜR LEVEL ${l.n}: ${levelCode(levels[levelIndex-1])}`:'';updateLoad(l);$('#objective').textContent=lostPassengers.length?(l.freight?'Verlorene Ladung langsam anfahren!':'Rettungsring langsam anfahren!'):l.freight?freightObjective():l.training?l.text:routeStage===0?l.text:l.via&&routeStage===1?'Alle an Bord – weiter zum Zwischenstopp B!':l.via&&routeStage===2?'Zwischenstopp erledigt – weiter zum Ziel C!':'Alle an Bord – zum Zielsteg!';$('#timer').textContent=`${String(Math.floor(time/60)).padStart(2,'0')}:${String(Math.floor(time%60)).padStart(2,'0')}`;$('#score').textContent=String(totalPoints).padStart(4,'0');$('#damage-label').textContent=ship.rudderDamage?'RUDER DEFEKT':'SCHADEN';$('#energy-value').textContent=Math.round(100-ship.energy*50)+'%';$('#energy-fill').style.width=`${100-ship.energy*50}%`;$('#turbo-value').textContent=`${Math.ceil(ship.turbo)}%`;$('#turbo-fill').style.width=`${ship.turbo}%`;const cannonUnlocked=weaponAvailable("cannon"),torpedoUnlocked=weaponAvailable("torpedo");$('#weapon-status').textContent=!cannonUnlocked?'KANONE · AB LEVEL 5':weaponLabel(weaponMode,weaponSpecial).toUpperCase()+' · '+ammoCount(weaponMode);$('#charge-value').textContent=`${Math.round((fireHeld?Math.min(1,(time*1000-chargingAt)/1800):0)*100)}%`;$('#charge-fill').style.width=$('#charge-value').textContent;$('#weapon-button').querySelector('span').textContent=weaponLabel(weaponMode,weaponSpecial).toUpperCase();$('#fire-button').querySelector('span').textContent='SCHIESSEN';updateUpgradePanel();
+    $('#level-name').textContent=l.name.replace(/ · (Entspannt|Geübt|Profi)$/,'')+' · '+difficultyNames[selectedDifficulty];$('#level-count').textContent=l.mission!==undefined?'Sonderfahrt '+(l.mission+1):l.course!==undefined?'Parcours '+(l.course+1)+' / '+courses.length:`${l.n+1} / 20`;$('#level-code').textContent=l.mission===undefined&&l.n>0?`CODE FÜR LEVEL ${l.n}: ${levelCode(levels[levelIndex-1])}`:'';updateLoad(l);$('#objective').textContent=lostPassengers.length?(l.freight?'Verlorene Ladung langsam anfahren!':'Rettungsring langsam anfahren!'):l.freight?freightObjective():l.training?l.text:routeStage===0?l.text:l.via&&routeStage===1?'Alle an Bord – weiter zum Zwischenstopp B!':l.via&&routeStage===2?'Zwischenstopp erledigt – weiter zum Ziel C!':'Alle an Bord – zum Zielsteg!';$('#timer').textContent=`${String(Math.floor(time/60)).padStart(2,'0')}:${String(Math.floor(time%60)).padStart(2,'0')}`;$('#score').textContent=String(totalPoints).padStart(4,'0');$('#damage-label').textContent=ship.rudderDamage?'RUDER DEFEKT':'SCHADEN';$('#energy-value').textContent=Math.round(100-ship.energy*50)+'%';$('#energy-fill').style.width=`${100-ship.energy*50}%`;$('#turbo-value').textContent=`${Math.ceil(ship.turbo)}%`;$('#turbo-fill').style.width=`${ship.turbo}%`;const cannonUnlocked=weaponAvailable("cannon"),torpedoUnlocked=weaponAvailable("torpedo");$('#weapon-status').textContent=!cannonUnlocked?'KANONE · AB LEVEL 5':weaponLabel(weaponMode,weaponSpecial).toUpperCase()+' · '+ammoCount(weaponMode);$('#charge-value').textContent=`${Math.round((fireHeld?Math.min(1,(time*1000-chargingAt)/1800):0)*100)}%`;$('#charge-fill').style.width=$('#charge-value').textContent;$('#weapon-button').querySelector('span').textContent=weaponLabel(weaponMode,weaponSpecial).toUpperCase();const fireButton=$('#fire-button');if(!fireHeld&&(time<readyAt||pendingWeapon))fireButton.disabled=true;fireButton.querySelector('span').textContent=pendingSalvo?'2. SCHUSS':'SCHIESSEN';updateUpgradePanel();
     if(speedRun){
       $('#level-name').textContent=speedRun.route.name;
       $('#level-count').textContent='Speedboot';
@@ -1847,90 +1847,101 @@
     v.lastImpact=time;v.damage=Math.min(1,(v.damage??0)+.025+impact*.075);
   }
   function resolveTraffic(v,next,dt){
-    const length=v.drawType?.[3]??v.type[3];
-    const actualLength=Marinas.dataFor(v.type)[0];
-    const maneuverability=Math.max(.12,Math.min(1,Math.sqrt(16/actualLength)));
-    v.avoidance??={range:.8+Math.random()*.65,strength:.5+Math.random()*.5};
-    {
-      const dx=next.x-v.x,dy=next.y-v.y;
-    const step=Math.hypot(dx,dy);
-    if(step>.001){
-      const ux=dx/step,uy=dy/step;
-      let turn=0,slow=1;
-      for(const other of [ship,...marina.traffic]){
-        if(other===v)continue;
-        const size=other===ship?marina.type[3]:(other.drawType??other.type)[3];
-        const clearance=(length+size)*.5+10;
-        const speed=other===ship?Math.abs(ship.v)*57:(other.motionSpeed??0);
-        const rx=other.x-v.x,ry=other.y-v.y;
-        const forward=rx*ux+ry*uy,lateral=-rx*uy+ry*ux;
-        const range=(clearance+Math.max(speed,v.motionSpeed??0)*(1.6+2*(1-maneuverability)))*v.avoidance.range;
-        if(forward<0||forward>range||Math.abs(lateral)>clearance)continue;
-        const threat=(1-forward/range)*(1-Math.abs(lateral)/clearance);
-        const side=Math.abs(lateral)<clearance*.15?1:-Math.sign(lateral);
-        turn+=side*threat*v.avoidance.strength;
-        slow=Math.min(slow,1-threat*.7);
-      }
-      if(turn||slow<1){
-        const angle=Math.max(-.85,Math.min(.85,turn))*maneuverability;
-        const direction=Math.atan2(dy,dx)+angle;
-        const x=v.x+Math.cos(direction)*step*slow,y=v.y+Math.sin(direction)*step*slow;
-        if(!marina.collision(trafficHull(v,x,y),contact,v)){
-          next.x=x;next.y=y;next.reached=false;
-          v.a+=Math.atan2(Math.sin(direction-v.a),Math.cos(direction-v.a))*Math.min(1,dt*2*maneuverability);
-        }else if(!marina.collision(trafficHull(v,v.x+dx*slow,v.y+dy*slow),contact,v)){
-          next.x=v.x+dx*slow;next.y=v.y+dy*slow;next.reached=false;
-        }else return false;
-      }
+    const length=(v.drawType??v.type)[3],handling=Math.max(.22,Math.min(1,Math.sqrt(16/Marinas.dataFor(v.type)[0])));
+    const previousAngle=next.previousAngle??v.a,requestedAngle=v.a;
+    const dx=next.x-v.x,dy=next.y-v.y,distance=Math.hypot(dx,dy);
+    const bearing=distance>.001?Math.atan2(dy,dx):requestedAngle;
+    const speed=v.motionSpeed??0,maxStep=Math.max(distance,Math.min(32,Math.max(14,speed))*dt);
+    const clearance=length*.5+Math.max(120,speed*3);
+    const nearby=[ship,...marina.traffic].filter(other=>other!==v&&Math.hypot(other.x-v.x,other.y-v.y)<clearance+(other===ship?marina.type[3]:(other.drawType??other.type)[3])*.5)
+      .map(other=>({other,length:other===ship?marina.type[3]:(other.drawType??other.type)[3],hull:other===ship?boatHull():trafficHull(other)}));
+    v.a=previousAngle;
+    const originalHull=trafficHull(v);
+    const overlaps=nearby.map(entry=>contact(originalHull,entry.hull));
+    const shore=marina.collision(originalHull,contact,v,true);
+    const escape={x:0,y:0};
+    for(const hit of [...overlaps,shore])if(hit){
+      escape.x+=hit.nx*(hit.depth+2);escape.y+=hit.ny*(hit.depth+2);
     }
+    const trapped=Math.hypot(escape.x,escape.y)>.01;
+    const goalDistance=Math.hypot((next.goalX??next.x)-v.x,(next.goalY??next.y)-v.y);
+    const nav=v.navigation??={goalX:next.goalX,goalY:next.goalY,best:goalDistance,age:0,escape:0};
+    if(nav.goalX!==next.goalX||nav.goalY!==next.goalY||goalDistance<nav.best-10){
+      Object.assign(nav,{goalX:next.goalX,goalY:next.goalY,best:goalDistance,age:0});
+    }else nav.age+=dt;
+    const forwardX=Math.cos(bearing),forwardY=Math.sin(bearing);
+    let steering=0,slow=1;
+    for(const {other,length:otherLength} of nearby){
+      const rx=other.x-v.x,ry=other.y-v.y;
+      const ahead=rx*forwardX+ry*forwardY,lateral=-rx*forwardY+ry*forwardX;
+      const opposing=Math.cos(other.a-bearing)<-.35;
+      const beam=(length+otherLength)*.18+13+otherLength*.25*Math.abs(Math.sin(other.a-bearing));
+      const range=(length+otherLength)*.5+Math.max(speed,other.motionSpeed??0)*(opposing?2.8:1.9)+24;
+      if(ahead<0||ahead>range||Math.abs(lateral)>beam*1.6)continue;
+      const threat=(1-ahead/range)*(1-Math.min(1,Math.abs(lateral)/(beam*1.6)));
+      // In an encounter, both captains turn to starboard.
+      steering+=(opposing||Math.abs(lateral)<beam*.3?1:-Math.sign(lateral))*threat;
+      slow=Math.min(slow,Math.max(.32,1-threat*.8));
     }
-    const distance=Math.hypot(next.x-v.x,next.y-v.y);
-    const steps=Math.max(1,Math.ceil(distance/5));
-    const initial=marina.collision(trafficHull(v),contact,v);
-    for(let i=1;i<=steps;i++){
-      const x=v.x+(next.x-v.x)*i/steps,y=v.y+(next.y-v.y)*i/steps;
-      const obstruction=marina.collision(trafficHull(v,x,y),contact,v);
-      if(obstruction&&!obstruction.other&&(!initial||initial.other||obstruction.depth>initial.depth+.01)){
-        v.motionSpeed=0;next.reached=false;return false;
-      }
-    }
-    const hit=contact(boatHull(),trafficHull(v,next.x,next.y));
-    if(!hit){
-      for(const other of marina.traffic){
-        if(other===v||Math.hypot(next.x-other.x,next.y-other.y)>((v.type[3]+other.type[3])*.6+6))continue;
-        const contactHit=contact(trafficHull(v,next.x,next.y),trafficHull(other));
-        if(!contactHit)continue;
-        const before=contact(trafficHull(v),trafficHull(other));
-        if(before&&before.depth>=contactHit.depth)continue;
-        const {nx,ny,depth}=contactHit;
-        const normal=(next.x-v.x)*nx+(next.y-v.y)*ny;
-        const impact=Math.max(0,-normal/Math.max(.001,dt)/57);
-        if(impact>.05){damageTraffic(v,impact);damageTraffic(other,impact);}
-        if(shoveTraffic(other,-nx*(depth+.08),-ny*(depth+.08)))continue;
-        next.x+=nx*(depth+.08);next.y+=ny*(depth+.08);next.reached=false;
-        v.motionSpeed*=.7;
-        if(contact(trafficHull(v,next.x,next.y),trafficHull(other)))return false;
+    const turn=Math.max(-.92,Math.min(.92,steering*1.45));
+    function safe(x,y,angle){
+      // Check the whole short motion, including the swept bow while turning.
+      for(const fraction of [.5,1]){
+        v.a=previousAngle+Speedboats.angleDiff(angle,previousAngle)*fraction;
+        const hull=trafficHull(v,v.x+(x-v.x)*fraction,v.y+(y-v.y)*fraction);
+        const wall=marina.collision(hull,contact,v,true);
+        if(wall&&(!shore||wall.depth>=shore.depth-.001||wall.nx*shore.nx+wall.ny*shore.ny<.85))return false;
+        for(let i=0;i<nearby.length;i++){
+          const hit=contact(hull,nearby[i].hull),before=overlaps[i];
+          if(hit&&(!before||hit.depth>before.depth+.001))return false;
+        }
       }
       return true;
     }
-    if(ship.anchor)return false;
-    const {nx,ny,depth}=hit,dx=next.x-v.x,dy=next.y-v.y;
-    const vx=(dx/Math.max(.001,dt))/57,vy=(dy/Math.max(.001,dt))/57;
-    const playerX=Math.cos(ship.a)*ship.v-Math.sin(ship.a)*ship.sway;
-    const playerY=Math.sin(ship.a)*ship.v+Math.cos(ship.a)*ship.sway;
-    const impact=Math.max(0,(vx-playerX)*nx+(vy-playerY)*ny);
-    const oldX=ship.x,oldY=ship.y;
-    ship.x+=nx*(depth+.08);ship.y+=ny*(depth+.08);
-    if(collisionInfo()){ship.x=oldX;ship.y=oldY;}
-    if(impact>.05){
-      ship.v+=impact*.45*(nx*Math.cos(ship.a)+ny*Math.sin(ship.a));
-      ship.sway+=impact*.45*(ny*Math.cos(ship.a)-nx*Math.sin(ship.a));
-      bump(ship,v,impact);damageTraffic(v,impact);
+    function attempt(direction,step,angle,reached=false){
+      const x=v.x+Math.cos(direction)*step,y=v.y+Math.sin(direction)*step;
+      if(!safe(x,y,angle)){v.a=previousAngle;return false;}
+      v.a=angle;next.x=x;next.y=y;next.reached=reached;
+      const progress=(x-v.x)*forwardX+(y-v.y)*forwardY;
+      if(progress>distance*.35)v.blockedFor=Math.max(0,(v.blockedFor??0)-dt*2);
+      return true;
     }
-    const normal=dx*nx+dy*ny;
-    next.x=v.x+dx-nx*Math.max(0,normal);next.y=v.y+dy-ny*Math.max(0,normal);
-    next.reached=false;v.motionSpeed*=.75;
-    return !contact(boatHull(),trafficHull(v,next.x,next.y));
+    const angleFor=direction=>previousAngle+Math.max(-1.25*handling*dt,Math.min(1.25*handling*dt,Speedboats.angleDiff(direction,previousAngle)));
+    if(trapped){
+      const direction=Math.atan2(escape.y,escape.x);
+      for(const offset of [0,.45,-.45,.9,-.9]){
+        if(attempt(direction+offset,maxStep*.7,angleFor(direction+offset)))return true;
+      }
+    }
+    if(!trapped&&nav.age>2.4&&nav.escape<=0){
+      nav.escape=1.5;nav.age=0;nav.best=goalDistance;
+      // Give oncoming traffic room by backing away on a clear diagonal.
+      const preference=turn<-.15?-1:1;
+      nav.escapeBearing=bearing+preference*2.15;
+    }
+    if(!trapped&&nav.escape>0){
+      nav.escape-=dt;
+      for(const offset of [0,.45,-.45,Math.PI]){
+        const direction=nav.escapeBearing+offset;
+        if(attempt(direction,maxStep*.7,angleFor(direction+Math.PI)))return true;
+      }
+    }
+    if(!trapped&&attempt(bearing+turn,distance*slow,turn?angleFor(bearing+turn):requestedAngle,next.reached&&(!turn&&slow===1||distance<.001)))return true;
+    v.blockedFor=(v.blockedFor??0)+dt;
+    // A stopped boat gives space first, then tries a wider detour or reverses.
+    const side=turn<-.15?-1:1;
+    const angles=v.blockedFor>1.3?[side*.7,side*1.2,-side*.7,-side*1.2,side*1.65,-side*1.65,Math.PI]:
+      [side*.5,side*.95,-side*.5,-side*.95];
+    for(const offset of angles){
+      const direction=bearing+offset,angle=Math.abs(offset)>2.5?previousAngle:angleFor(direction);
+      if(attempt(direction,maxStep*(Math.abs(offset)>2.5?.6:.75),angle))return true;
+    }
+    // A stationary hull can still safely rotate to prepare its next manoeuvre.
+    if(!safe(v.x,v.y,requestedAngle))v.a=previousAngle;
+    else v.a=requestedAngle;
+    v.motionSpeed=Math.max(0,speed*(1-dt*3));
+    next.reached=false;
+    return false;
   }
   function moveHull(dx,dy,frameStep){
     const c=Math.cos(ship.a),s=Math.sin(ship.a);
@@ -1938,9 +1949,15 @@
     let impact=0,other,impactPoint;
     for(let pass=0;pass<4;pass++){
       const x=ship.x,y=ship.y;
+      // A berthed boat may already touch a pier. Permit movement out of that contact.
       ship.x+=dx;ship.y+=dy;
       let hit=collisionInfo();
       if(!hit)break;
+      if(marina){
+        ship.x=x;ship.y=y;const initial=collisionInfo();ship.x=x+dx;ship.y=y+dy;
+        if(initial&&initial.other===hit.other&&initial.nx*hit.nx+initial.ny*hit.ny>.9&&
+          dx*initial.nx+dy*initial.ny>0&&hit.depth<initial.depth-.001)break;
+      }
       let lo=0,hi=1;
       for(let i=0;i<12;i++){
         const t=(lo+hi)/2;
@@ -2514,9 +2531,39 @@
     blast(position.x,position.y,'splash',.9);
     return true;
   }
-  let lastTrafficTap=null;
+  let lastTrafficTap=null,ownBoatTap=null,activeBoatHit=null;
+  function ownBoatHit(e){
+    if(pedestrian||transition||transportAnimation)return false;
+    if(activeBoatHit){
+      const rect=canvas.getBoundingClientRect(),scale=Math.min(rect.width/W,rect.height/H);
+      const x=(e.clientX-rect.left-(rect.width-W*scale)/2)/scale;
+      const y=(e.clientY-rect.top-(rect.height-H*scale)/2)/scale;
+      return activeBoatHit(x,y);
+    }
+    const {x,y}=mapPointer(e),dx=x-ship.x,dy=y-ship.y;
+    const cos=Math.cos(ship.a),sin=Math.sin(ship.a);
+    const u=dx*cos+dy*sin,v=-dx*sin+dy*cos;
+    const hull=localHull(),padding=Math.min(60,Math.max(5,12*(headingView?.width??W)/W));
+    let inside=false;
+    for(let i=0,j=hull.length-1;i<hull.length;j=i++){
+      const [ax,ay]=hull[j],[bx,by]=hull[i],sx=bx-ax,sy=by-ay;
+      if((ay>v)!==(by>v)&&u<ax+(v-ay)*sx/sy)inside=!inside;
+      const t=Math.max(0,Math.min(1,((u-ax)*sx+(v-ay)*sy)/(sx*sx+sy*sy||1)));
+      if(Math.hypot(u-(ax+t*sx),v-(ay+t*sy))<=padding)return true;
+    }
+    return inside;
+  }
+  canvas.addEventListener('pointerup',e=>{
+    if(ownBoatTap?.id!==e.pointerId)return;
+    const tap=ownBoatTap;ownBoatTap=null;
+    if(mode==='playing'&&!tap.moved&&Math.hypot(e.clientX-tap.x,e.clientY-tap.y)<14&&performance.now()-tap.at<700)openOwnBoat();
+  });
+  canvas.addEventListener('pointermove',e=>{if(ownBoatTap?.id===e.pointerId&&Math.hypot(e.clientX-ownBoatTap.x,e.clientY-ownBoatTap.y)>=14)ownBoatTap.moved=true;});
+  canvas.addEventListener('pointercancel',e=>{if(ownBoatTap?.id===e.pointerId)ownBoatTap=null;});
   canvas.addEventListener('pointerdown',e=>{
-    if(mode!=='playing'||anchored3D)return;
+    if(mode!=='playing')return;
+    if(ownBoatHit(e)){ownBoatTap={id:e.pointerId,x:e.clientX,y:e.clientY,at:performance.now()};return;}
+    if(anchored3D)return;
     const {x,y}=mapPointer(e);
     if(marina?.inspectBoat){
       const padding=Math.min(60,Math.max(8,12*(headingView?.width??W)/W));
@@ -3010,10 +3057,29 @@
     if(distance>12){const step=Math.min(distance,dt*.085);guard.x+=Math.cos(guard.a)*step;guard.y+=Math.sin(guard.a)*step;}
     else if((guard.arrived+=dt)>=2500){seaRescue=null;overviewPaint=null;nextSeaRescue=time+180;message('Die Küstenwache hat den Schiffbrüchigen gerettet.',5000);}
   }
+  function sparklingJobRing(c,x,y,radius,color='#fff6a0'){
+    const pulse=.5+.5*Math.sin(anim*.006);
+    c.save();c.translate(x,y);
+    c.strokeStyle=color;c.lineWidth=2.5;
+    c.shadowColor=color;c.shadowBlur=5+7*pulse;
+    c.beginPath();c.arc(0,0,radius,0,Math.PI*2);c.stroke();
+    c.shadowBlur=0;
+    for(let i=0;i<6;i++){
+      const angle=i*Math.PI/3+anim*.00045;
+      const brightness=.35+.65*Math.sin(anim*.005+i*1.6)**2;
+      const px=Math.cos(angle)*radius,py=Math.sin(angle)*radius,size=3+3*brightness;
+      c.globalAlpha=brightness;c.lineWidth=1.5;
+      c.beginPath();c.moveTo(px-size,py);c.lineTo(px+size,py);
+      c.moveTo(px,py-size);c.lineTo(px,py+size);c.stroke();
+    }
+    c.restore();
+  }
   function drawSeaRescue(c,overview){
     if(!seaRescue||!marina?.gates)return;
     const {target,guard}=seaRescue;
-    c.save();c.strokeStyle='#ff776b';c.lineWidth=overview?26:5;c.setLineDash(overview?[45,20]:[12,8]);c.beginPath();c.arc(target.x,target.y,110,0,Math.PI*2);c.stroke();c.setLineDash([]);
+    c.save();
+    if(overview){c.strokeStyle='#ff776b';c.lineWidth=26;c.setLineDash([45,20]);c.beginPath();c.arc(target.x,target.y,110,0,Math.PI*2);c.stroke();c.setLineDash([]);}
+    else sparklingJobRing(c,target.x,target.y,24,'#ffb298');
     if(!overview){c.fillStyle='#ff9a38';c.beginPath();c.arc(target.x,target.y,9,0,Math.PI*2);c.fill();c.fillStyle='#ffe0b5';c.beginPath();c.arc(target.x,target.y-4,4,0,Math.PI*2);c.fill();}
     if(guard){
       if(!overview)Marinas.boat(c,guard,['patrol','Küstenwache','Rettung',54,1.12,'#e5e9e9']);
@@ -3025,15 +3091,21 @@
     drawSeaRescue(c,overview);
     const job=mallorcaJob;
     if(!job||!marina?.gates)return;
-    const circle=job.phase==='search'?job.circle:{...job.destination,radius:100};
-    c.save();c.beginPath();c.arc(circle.x,circle.y,circle.radius,0,Math.PI*2);
-    c.fillStyle='#ffdc6955';c.fill();c.strokeStyle='#ffe374';c.lineWidth=overview?26:5;c.setLineDash(overview?[50,24]:[14,10]);c.stroke();c.setLineDash([]);
+    c.save();
+    if(overview){
+      const circle=job.phase==='search'?job.circle:{...job.destination,radius:100};
+      c.beginPath();c.arc(circle.x,circle.y,circle.radius,0,Math.PI*2);
+      c.fillStyle='#ffdc6955';c.fill();c.strokeStyle='#ffe374';c.lineWidth=26;c.setLineDash([50,24]);c.stroke();
+      c.setLineDash([]);
+    }else if(job.phase==='delivery'&&job.destination){
+      sparklingJobRing(c,job.destination.x,job.destination.y,30);
+    }
     if(!overview&&job.phase==='search'&&Math.hypot(ship.x-job.target.x,ship.y-job.target.y)<230){
       const {x,y}=job.target;
       c.translate(x,y+Math.sin(anim*.004)*2);
       c.fillStyle='#f8b85b';c.strokeStyle='#49382d';c.lineWidth=2;c.fillRect(-8,-6,16,12);c.strokeRect(-8,-6,16,12);
       c.strokeStyle='#fff0c1';c.lineWidth=3;c.beginPath();c.moveTo(-2,-6);c.lineTo(-2,6);c.stroke();
-      c.beginPath();c.arc(0,0,24,0,Math.PI*2);c.strokeStyle='#fff6a0';c.stroke();
+      sparklingJobRing(c,0,0,24);
     }
     c.restore();
   }
@@ -4610,7 +4682,7 @@
     }
   }
   const anchor3dButton=$('#anchor-3d');
-  function loadGraphicsModule(){return import('./sea.bundle.js?v=25');}
+  function loadGraphicsModule(){return import('./sea.bundle.js?v=26');}
   function loadSea(){
     if(!seaLoading)seaLoading=loadGraphicsModule().then(module=>{
       seaRenderer=module.createSea();
@@ -4807,6 +4879,7 @@
   }
 
   function draw(){
+    activeBoatHit=null;
     weatherFrameMs=0;
     const weatherDetail=effectiveWeatherQuality();
     Luxury.setPerformance(performanceLevel);
@@ -4848,6 +4921,7 @@
       const weatherBegin=performance.now();
       MallorcaWeather.drawAtmosphere(ctx,marina.weather,W,H,weatherDetail,ship.a);
       weatherFrameMs+=performance.now()-weatherBegin;
+      activeBoatHit=anchorRun.hitBoat;
       drawOverview({x:ship.x-240,y:ship.y-150,width:480,height:300},marina.width,marina.height);
       return;
     }
@@ -4868,6 +4942,7 @@
           if(p>=1){seaLight.selectedIndex=fade.to;seaDaylightTransition=null;fade=undefined;}
         }
         seaRenderer(ctx,speedRun,ship,anim*.001,seaCamera.selectedIndex,seaLight.selectedIndex,smoothZoom(seaScales[seaZoom]*autoZoomScale,seaCamera),fade,freeView,bowSlap);
+        activeBoatHit=speedRun.hitBoat;
       }else speedRun.draw(ctx,ship,view,drawWake,mode==='victory'||mode==='won',drawArmament,mode==='sinking'?Math.min(1,sinkingElapsed/2600):mode==='sunk'?1:0,lightCycle);
       if(speedRun.collection&&mode==='playing'){
         const run=speedRun.collection,ready=run.eligible(ship);
@@ -4918,7 +4993,7 @@
       const drawModels=renderIsland?()=>{
         try{
           renderIsland(ctx,marina,ship,view,performanceLevel,opacity,islandView);
-          spatial=true;
+          activeBoatHit=marina.hitBoat;spatial=true;
         }catch(error){islandFallback(error);}
         return spatial;
       }:null;
@@ -5049,6 +5124,7 @@
     if(name===weaponMode&&special===weaponSpecial)return;
     if(special&&!specialAmmo[name])return;
     const duration=name===weaponMode?1:3;
+    pendingSalvo=null;
     pendingWeapon={name,special,duration};
     readyAt=time+duration;
     updateHud();
@@ -5085,8 +5161,9 @@
       button.querySelector('b').textContent=locked?'Lv. '+unlock:!special&&name==='cannon'&&ship.refillAt?Math.ceil(ship.refillAt-time)+' s':count;
     }
     const wait=Math.max(0,readyAt-time);
-    $('#weapon-clock').textContent=wait?(pendingWeapon?'Wechsel ':'Laden ')+(Math.ceil(wait*10)/10).toFixed(1).replace('.',',')+' s':
-      !weaponAvailable('cannon')?'Ab Level 5':fireHeld?'Schusskraft':ammoCount(weaponMode)?(!weaponSpecial&&doubleWeapon(weaponMode)&&ammoCount(weaponMode)>=2?'2 geladen':'Bereit'):'Leer';
+    const second=!!pendingSalvo&&pendingSalvo.ship===ship&&pendingSalvo.world===(marina??speedRun??level())&&pendingSalvo.name===weaponMode&&!weaponSpecial;
+    $('#weapon-clock').textContent=wait?(pendingWeapon?'Wechsel ':second?'2. Schuss in ':'Laden ')+(Math.ceil(wait*10)/10).toFixed(1).replace('.',',')+' s':
+      !weaponAvailable('cannon')?'Ab Level 5':fireHeld?'Schusskraft':ammoCount(weaponMode)?(second?'2. Schuss bereit':!weaponSpecial&&doubleWeapon(weaponMode)&&ammoCount(weaponMode)>=2?'2 geladen':'Bereit'):'Leer';
   }
 
   function coast(dt,drag){
@@ -5127,28 +5204,28 @@
     if(!weaponAvailable(name)||boarding||pendingWeapon||time<readyAt)return;
     const available=ammoCount(name);
     if(available<1){message(weaponSpecial?'Spezialmunition leer.':'Magazin leer.');return;}
-    const special=weaponSpecial,shots=!special&&doubleWeapon(name)&&available>=2?2:1;
+    const special=weaponSpecial,world=marina??speedRun??level();
+    const second=!special&&pendingSalvo?.ship===ship&&pendingSalvo.world===world&&pendingSalvo.name===name;
+    const first=!special&&!second&&doubleWeapon(name)&&available>=2;
+    const tube=second?5:first?-5:0;
     if(special)takeSpecial(name);
     else{
-      ship[name]-=shots;
+      ship[name]--;
       if(name==='cannon'&&!ship.cannon)ship.refillAt=time+10;
     }
     const angle=weaponAngle;
-    const fire=tube=>{
-      if(name==='cannon'){
-        fireCannonRecoil(ship,angle);
-        launchCannon(trajectory(power,angle,tube),power,false,special);
-      }else launchTorpedo(ship,angle,special,tube);
-    };
-    fire(shots===2?-5:0);
-    if(shots===2){
-      const delay=name==='cannon'?.45:.85;
-      pendingSalvo={ship,world:marina??speedRun??level(),at:time+delay,fire};
-      readyAt=time+3+delay;
-      message(name==='cannon'?'Doppelkanone · Zwei Schüsse':'Doppeltorpedorohr · Zwei Torpedos');
+    if(name==='cannon'){
+      fireCannonRecoil(ship,angle);
+      launchCannon(trajectory(power,angle,tube),power,false,special);
+    }else launchTorpedo(ship,angle,special,tube);
+    if(first){
+      pendingSalvo={ship,world,name};
+      readyAt=time+1;
+      message(name==='cannon'?'Erster Kanonenschuss · Zweiter Schuss in 1 s':'Erster Torpedo · Zweiter Torpedo in 1 s');
     }else{
+      pendingSalvo=null;
       readyAt=time+3;
-      message(name==='cannon'?'Kanone abgefeuert · Kraft '+Math.round(power*100)+'%':'Torpedo läuft!');
+      message(second?(name==='cannon'?'Zweiter Kanonenschuss abgefeuert!':'Zweiter Torpedo läuft!'):name==='cannon'?'Kanone abgefeuert · Kraft '+Math.round(power*100)+'%':'Torpedo läuft!');
     }
     updateHud();
   }
@@ -5469,13 +5546,7 @@
     p.vx=Math.cos(heading+turn)*speed;p.vy=Math.sin(heading+turn)*speed;
   }
   function updateProjectiles(dt){
-    if(pendingSalvo){
-      const salvo=pendingSalvo;
-      if(salvo.ship!==ship||salvo.world!==(marina??speedRun??level()))pendingSalvo=null;
-      else if(time>=salvo.at&&mode==='playing'){
-        pendingSalvo=null;salvo.fire(5);
-      }
-    }
+    if(pendingSalvo&&(pendingSalvo.ship!==ship||pendingSalvo.world!==(marina??speedRun??level())))pendingSalvo=null;
     for(const p of projectiles){
       if(mode==='repair-offer')break;
       const torpedo=p.kind==='torpedo';
@@ -5730,30 +5801,117 @@
     }
   }
 
+  const ownBoatDialog=$('#own-boat-dialog');
+  const displayNumber=(v,digits=0)=>Number(v).toLocaleString('de-DE',{maximumFractionDigits:digits});
+  function detailCard(label,value,note='',percent=null){
+    const card=document.createElement('div');card.className='detail-card';
+    const title=document.createElement('span');title.textContent=label;
+    const amount=document.createElement('b');amount.textContent=value;
+    card.append(title,amount);
+    if(percent!==null){
+      const meter=document.createElement('meter');meter.min=0;meter.max=100;meter.low=30;meter.high=65;meter.optimum=100;meter.value=Math.max(0,Math.min(100,percent));meter.setAttribute('aria-label',label);
+      card.append(meter);
+    }
+    if(note){const small=document.createElement('small');small.textContent=note;card.append(small);}
+    return card;
+  }
+  function ownBoatModel(){
+    if(speedRun)return speedRun.type;
+    if(marina)return marina.speedboat??marina.type;
+    if(ship.sport)return Speedboats.boats[0];
+    const id=level().n>=7?'assault':level().n>=3?'patrol':'taxi';
+    return Marinas.fleet.find(type=>type[0]===id);
+  }
+  function openOwnBoat(){
+    if(mode!=='playing'||pedestrian||ownBoatDialog.open)return;
+    const type=ownBoatModel(),name=type.name??type[1],category=type.category??type[2];
+    const [length,drive,knots,mass,real]=Marinas.dataFor(type);
+    const health=Math.max(0,Math.min(100,ship.energy*50));
+    const speed=Math.hypot(ship.v,ship.sway)/normalTopSpeed()*normalSpeedKnots();
+    $('#own-boat-title').textContent=name;
+    $('#own-boat-category').textContent=category+' · '+(marina?.name??speedRun?.route.name??level().name);
+    const status=$('#own-boat-status');status.textContent=health>=85&&!ship.rudderDamage?'Fahrbereit':health>=40?'Beschädigt':'Kritischer Zustand';
+    status.dataset.health=health>=85&&!ship.rudderDamage?'good':health>=40?'warn':'bad';
+    const preview=$('#own-boat-preview'),paint=preview.getContext('2d'),size=Array.isArray(type)?type[3]:type.length;
+    paint.clearRect(0,0,320,160);paint.save();paint.translate(160,80);paint.scale(Math.min(2.4,260/size),Math.min(2.4,260/size));
+    if(Array.isArray(type))Marinas.boat(paint,{x:0,y:0,a:0},type);
+    else Speedboats.drawBoat(paint,{x:0,y:0,a:0},type);
+    paint.restore();
+    const condition=$('#own-boat-condition');
+    condition.replaceChildren(detailCard('Rumpf',Math.round(health)+' %','Integrität',health),
+      detailCard('Ruder',ship.rudderDamage?'Defekt':'Intakt','Manövrierfähigkeit',ship.rudderDamage?0:100),
+      detailCard('Tempo',displayNumber(speed,1)+' kn','Aktuelle Geschwindigkeit'),
+      detailCard('Turbo',Math.round(ship.turbo)+' %','Verfügbarer Schub',ship.turbo));
+    if(marina||speedRun){
+      const fuel=fuelConsumption(),tank=tankFraction()*100;
+      condition.append(detailCard(fuel.kind==='electric'?'Akku':'Tank',Math.round(tank)+' %','Füllstand',tank),
+        detailCard('Verbrauch','≈ '+displayNumber(fuel.target,1)+(fuel.kind==='electric'?' kW':' l/h'),'Momentan'));
+    }
+    const specs=$('#own-boat-specs');specs.replaceChildren();
+    for(const [label,value] of [['Länge',displayNumber(length,2)+' m'],['Antrieb',drive],['Höchsttempo',displayNumber(normalSpeedKnots(),1)+' kn'],['Verdrängung',mass==null?'—':displayNumber(mass,2)+' t'],['Typdaten',real?'Herstellerdaten':'Spielwerte']]){
+      const term=document.createElement('dt'),description=document.createElement('dd');term.textContent=label;description.textContent=value;specs.append(term,description);
+    }
+    const armed=$('#own-boat-armament'),weapons=$('#own-boat-weapons');
+    armed.hidden=!weaponAvailable('cannon');weapons.replaceChildren();
+    if(weaponAvailable('cannon'))weapons.append(detailCard('Kanone',String(ammoCount('cannon',false)),doubleWeapon('cannon')?'Doppelkanone · freigeschaltet':'Munition'));
+    if(weaponAvailable('torpedo'))weapons.append(detailCard('Torpedos',String(ammoCount('torpedo',false)),doubleWeapon('torpedo')?'Doppeltorpedorohr · freigeschaltet':'Munition'));
+    releaseControls();mode='paused';ownBoatDialog.showModal();
+  }
+  $('#own-boat-resume').onclick=()=>ownBoatDialog.close();
+  ownBoatDialog.addEventListener('close',()=>{if(mode==='paused'){mode='playing';last=performance.now();lastHud='';updateHud();}});
+
   const progressKey='harbor.progress.v1';
   function readProgress(){try{return JSON.parse(localStorage.getItem(progressKey)||'{}')||{};}catch{return {};}}
   function recordProgress(){
     const data=readProgress(),name=CaptainProfile.currentName();
     const entry=data[name]||(data[name]={levels:{},log:[]}),current=level();
-    if(!speedRun && current.mission===undefined && current.course===undefined && current.n>=0 && current.n<20)entry.levels[selectedDifficulty+':'+current.n]=true;
-    entry.log.unshift({date:new Date().toISOString(),name:speedRun?'Speedboot-Fahrt':current.name,seconds:Math.round(time),peak:logStats.peak,average:logStats.samples?logStats.sum/logStats.samples:0,fuel:{...logStats.fuel}});
+    if(!marina&&!speedRun && current.mission===undefined && current.course===undefined && current.n>=0 && current.n<20)entry.levels[selectedDifficulty+':'+current.n]=true;
+    entry.log.unshift({date:new Date().toISOString(),name:marina?.name??speedRun?.route.name??current.name,boat:ownBoatModel().name??ownBoatModel()[1],difficulty:difficultyNames[selectedDifficulty],seconds:Math.round(time),peak:logStats.peak,average:logStats.samples?logStats.sum/logStats.samples:0,fuel:{...logStats.fuel}});
     entry.log=entry.log.slice(0,100);
     try{localStorage.setItem(progressKey,JSON.stringify(data));}catch{}
   }
   $('#progress-open').addEventListener('click',()=>{
     CaptainProfile.select();
     const entry=readProgress()[CaptainProfile.currentName()]||{levels:{},log:[]},balance=CaptainProfile.balance();
-    $('#progress-summary').textContent=CaptainProfile.currentName()+' · '+balance.points.toLocaleString('de-DE')+' Punkte · '+balance.coins.toLocaleString('de-DE')+' Münzen';
+    const levels=entry.levels??{},events=Array.isArray(entry.log)?entry.log:[];
+    const completed=Object.keys(levels).filter(key=>levels[key]&&/^[0-2]:(?:[0-9]|1[0-9])$/.test(key)).length;
+    $('#progress-captain').textContent=CaptainProfile.currentName();
+    $('#progress-summary').replaceChildren(
+      detailCard('Goldmünzen',displayNumber(balance.coins),'Kontostand'),
+      detailCard('Punkte',displayNumber(balance.points),'Gesamtwertung'),
+      detailCard('Hafentour',completed+' / 60','Abgeschlossene Level',completed/60*100),
+      detailCard('Logbuch',String(events.length),'Gespeicherte Fahrten'));
     const container=$('#progress-levels');container.replaceChildren();
     ['Entspannt','Geübt','Profi'].forEach((label,difficulty)=>{
-      const completed=[],remaining=[];
-      for(let i=0;i<20;i++)(entry.levels[difficulty+':'+i]?completed:remaining).push(i+1);
-      const row=document.createElement('p');row.className='progress-level-row';
-      row.textContent=label+' · '+completed.length+'/20 geschafft\nGeschafft: '+(completed.join(', ')||'–')+'\nOffen: '+(remaining.join(', ')||'–');container.append(row);
+      const section=document.createElement('section');section.className='progress-level-row';
+      const count=Array.from({length:20},(_,i)=>!!levels[difficulty+':'+i]).filter(Boolean).length;
+      const header=document.createElement('div');header.className='progress-level-header';
+      const title=document.createElement('strong');title.textContent=label;
+      const detail=document.createElement('span');detail.textContent=count+' von 20';header.append(title,detail);
+      const meter=document.createElement('meter');meter.min=0;meter.max=20;meter.value=count;meter.setAttribute('aria-label',label+' abgeschlossene Level');
+      const grid=document.createElement('div');grid.className='progress-level-grid';
+      for(let i=0;i<20;i++){
+        const cell=document.createElement('span'),done=!!levels[difficulty+':'+i];
+        cell.className=done?'complete':'';cell.textContent=String(i+1);cell.title=done?'Geschafft':'Offen';cell.setAttribute('aria-label',label+' Level '+(i+1)+', '+cell.title);
+        grid.append(cell);
+      }
+      section.append(header,meter,grid);container.append(section);
     });
     const log=$('#progress-log');log.replaceChildren();
-    if(!entry.log.length){const item=document.createElement('li');item.textContent='Noch keine abgeschlossenen Fahrten aufgezeichnet.';log.append(item);}
-    for(const event of entry.log){const item=document.createElement('li');item.textContent=new Date(event.date).toLocaleString('de-DE')+' · '+event.name+' · '+Math.floor(event.seconds/60)+':'+String(event.seconds%60).padStart(2,'0')+' Min.'+(event.peak===undefined?'':' · Ø '+event.average.toFixed(1).replace('.',',')+' kn · Max '+event.peak.toFixed(1).replace('.',',')+' kn · Verbrauch '+(Object.entries(event.fuel||{}).map(([kind,value])=>kind+' '+value.toFixed(2).replace('.',',')+(kind==='electric'?' kWh':' l')).join(', ')||'nicht erfasst'));log.append(item);}
+    $('#progress-log-count').textContent=events.length===1?'1 aufgezeichnete Fahrt':events.length+' aufgezeichnete Fahrten';
+    if(!events.length){const item=document.createElement('li');item.className='progress-empty';item.textContent='Noch keine abgeschlossenen Fahrten aufgezeichnet.';log.append(item);}
+    for(const event of events){
+      const item=document.createElement('li');item.className='progress-entry';
+      const date=document.createElement('time');date.dateTime=event.date;date.textContent=new Date(event.date).toLocaleString('de-DE',{dateStyle:'medium',timeStyle:'short'});
+      const title=document.createElement('strong');title.textContent=event.name??'Fahrt';
+      const subtitle=document.createElement('p');subtitle.textContent=[event.boat,event.difficulty].filter(Boolean).join(' · ');
+      const duration=Math.max(0,Number(event.seconds)||0),metrics=document.createElement('div');metrics.className='detail-grid log-metrics';
+      metrics.append(detailCard('Fahrzeit',Math.floor(duration/60)+':'+String(Math.floor(duration%60)).padStart(2,'0')+' min'));
+      if(Number.isFinite(event.average))metrics.append(detailCard('Ø Tempo',displayNumber(event.average,1)+' kn'));
+      if(Number.isFinite(event.peak))metrics.append(detailCard('Spitze',displayNumber(event.peak,1)+' kn'));
+      for(const [kind,value] of Object.entries(event.fuel??{}))if(Number.isFinite(value))metrics.append(detailCard(kind==='electric'?'Strom':kind==='diesel'?'Diesel':'Benzin',displayNumber(value,2)+(kind==='electric'?' kWh':' l')));
+      item.append(date,title);if(subtitle.textContent)item.append(subtitle);item.append(metrics);log.append(item);
+    }
     $('#progress-dialog').showModal();
   });
 
@@ -5799,6 +5957,14 @@
   function damageDrift(){
     return ship.energy<=1 ? .12*Math.min(1,Math.abs(ship.v)/1.5)*(ship.v<0?-1:1) : 0;
   }
+  function reverseStick(x,y){
+    return y>.23&&Math.abs(x)<Math.max(.28,y*.68);
+  }
+  function reverseThrust(current,throttle,seconds,maxReverse,meters,inertia=1){
+    const target=-maxReverse*Math.min(1,Math.abs(throttle));
+    const response=(current>0?.52+meters*.025:.65+meters*.018)*Math.sqrt(inertia);
+    return target+(current-target)*Math.exp(-seconds/response);
+  }
   function updateSpeed(dt){
     const type=speedRun?.type??marina.speedboat,seconds=dt/1000;
     if(speedRun?.route.chase)speedRun.tick(seconds,ship);
@@ -5831,12 +5997,14 @@
       ship.sway=(oldV*Math.sin(angle)+oldSway*Math.cos(angle))*Math.exp(-seconds*3);
     }else{
     const magnitude=Math.hypot(x,y),direct=kidsMode&&magnitude>.08;
+    const directReverse=direct&&!type.tow&&Math.abs(Speedboats.angleDiff(inputBearing(y,x),ship.a))>Math.PI*.78;
     let throttle=kidsMode?(direct?Math.min(1,(Math.hypot(kx,ky)>0?magnitude:magnitude/1.5)**2):0):Speedboats.clamp(-y,-1,1);
+    if(directReverse)throttle=-throttle;
     const rx=rightStick.x,ry=rightStick.y;
-    const reverse=ry>.35&&Math.abs(rx)<.30;
+    const reverse=reverseStick(rx,ry);
     const braking=type.tow&&reverse;
     if(reverse&&!type.tow)throttle=-Math.min(1,ry);
-    const turbo=!type.tow&&!braking&&(keys.has(' ')||turboHeld||(ry<-.55&&Math.abs(rx)<.22))&&ship.turbo>0&&!energy.refilling;
+    const turbo=!type.tow&&!braking&&throttle>=0&&(keys.has(' ')||turboHeld||(ry<-.55&&Math.abs(rx)<.22))&&ship.turbo>0&&!energy.refilling;
     if(braking&&kidsMode)throttle=-Math.min(1,ry);
     if(turbo)throttle=Math.max(.85,throttle);
     let turn=kidsMode?0:Speedboats.clamp(x,-1,1);
@@ -5849,7 +6017,7 @@
       turn=command.turn;
     }
     const bow=ry<-.12&&!turbo&&!braking?rx:0;
-    const side=ry>=-.12&&!braking?rx:0;
+    const side=ry>=-.12&&!reverse&&!braking?rx:0;
     const bowInput=type.tow?0:Speedboats.clamp(bow+axis(['x'],['y']),-1,1);
     const sideInput=type.tow?0:Speedboats.clamp(side+axis(['e'],['q']),-1,1);
     ship.turn=turn;ship.turboing=turbo;
@@ -5871,8 +6039,8 @@
     const excess=slow?Math.max(0,fraction-slow):0;
     const grip=(1+.22*ship.lift)*(1-.48*rough)*(1-Math.min(.48,excess*.85));
     const oldAngle=ship.a;
-    const steering=!type.tow&&direct&&!braking
-      ?Speedboats.clamp(Speedboats.angleDiff(inputBearing(y,x),ship.a)*1.7,-1,1)
+    const steering=!type.tow&&direct&&!reverse&&!braking
+      ?Speedboats.clamp(Speedboats.angleDiff(inputBearing(y,x)+(directReverse?Math.PI:0),ship.a)*1.7,-1,1)
       :turn;
     turnHull((steering*type.turn*grip*(.32+.68*Math.min(1,Math.abs(ship.v)/2.5))+bowInput*.66+ship.waveRoll*.48+damageDrift())*seconds);
     const angle=oldAngle-ship.a,oldV=ship.v,oldSway=ship.sway;
@@ -5887,17 +6055,14 @@
     const max=turbo?turboTopSpeed():normalTopSpeed();
     const roughPenalty=.28*(1-Speedboats.clamp((meters-8)/7,0,1)*.86);
     const seaDrag=marina?.weather?rough*.55+(ship.weatherHeadSea??0)*.45:rough;
-    const target=throttle<0?-2.8:max*Math.max(0,throttle)*(1-roughPenalty*seaDrag);
-    // Reverse thrust first arrests forward motion, then drives astern.
-    if(throttle<-.05&&ship.v>0){
-      const size=Marinas.dataFor(type)[0];
-      const stopTime=Math.max(.65,Math.min(1.7,.65+size*.025));
-      ship.v*=Math.exp(-seconds*Math.abs(throttle)/stopTime);
-      if(ship.v<.06)ship.v=0;
+    const target=throttle<0?-2.8*Math.abs(throttle):max*Math.max(0,throttle)*(1-roughPenalty*seaDrag);
+    if(throttle<0&&!braking){
+      ship.v=reverseThrust(ship.v,throttle,seconds,2.8,meters);
+    }else{
+      const difference=target-ship.v;
+      const maxChange=(difference<0?acceleration*1.35:acceleration)*seconds;
+      ship.v+=Speedboats.clamp(difference,-maxChange,maxChange)*Math.max(.15,ship.thrust);
     }
-    const difference=target-ship.v;
-    const maxChange=(difference<0?acceleration*1.35:acceleration)*seconds;
-    ship.v+=Speedboats.clamp(difference,-maxChange,maxChange)*Math.max(.15,ship.thrust);
     if(!throttle&&!turbo)ship.v*=Math.exp(-seconds*(.31-.16*ship.lift));
     const lateralResponse=type.special==='hovercraft'?.65:1.6-.7*ship.lift;
     ship.sway+=(sideInput*1.25+ship.waveRoll*1.6-ship.sway)*(1-Math.exp(-seconds*lateralResponse));
@@ -6065,18 +6230,20 @@
     const y=axis(['ArrowDown','s'],['ArrowUp','w'])+joystick.y;
     const magnitude=Math.hypot(x,y),direct=kidsMode&&magnitude>.08;
     const turn=kidsMode?0:Math.max(-1,Math.min(1,x));
+    const directReverse=!!marina&&direct&&Math.abs(Speedboats.angleDiff(inputBearing(y,x),ship.a))>Math.PI*.78;
     let throttle=kidsMode?(direct?Math.min(1,Math.pow(magnitude/1.5,2)):0):Math.max(-1,Math.min(1,-y));
+    if(directReverse)throttle=-throttle;
     if(aimInput)aimBy(Math.sign(aimInput)*Math.pow(Math.abs(aimInput),2)*dt*.0025);
     const big=!!marina||level().n>=3,oldAngle=ship.a,oldV=ship.v,oldSway=ship.sway;
     const rx=rightStick.x,ry=rightStick.y,stickPower=Math.hypot(rx,ry);
     const stickTurbo=ry<-.55&&Math.abs(rx)<.22;
-    const reverse=ry>.35&&Math.abs(rx)<.30;
+    const reverse=reverseStick(rx,ry);
     const braking=false;
     if(reverse)throttle=-Math.min(1,ry);
     const turboRequested=(keys.has(' ')||turboHeld||stickTurbo)&&ship.turbo>0&&!energy.refilling;
     const turbo=turboRequested&&throttle>=0&&!braking;
     let side=0,bow=0;
-    if(stickPower>.16&&!stickTurbo&&!braking){
+    if(stickPower>.16&&!stickTurbo&&!reverse&&!braking){
       if((big||kidsMode)&&ry<-.12){bow=rx;}
       else{side=rx;}
     }
@@ -6088,9 +6255,9 @@
     const steer=turn*agility*(1+ship.steerPower);
     const rudder=(big ? .00145 : .0025)+Math.sign(ship.v)*(big ? .00031 : .00038)*Math.min(Math.abs(ship.v),2);
     const worldBearing=inputBearing(y,x);
-    const bearing=worldBearing-ship.a;
+    const bearing=worldBearing-ship.a+(directReverse?Math.PI:0);
     const error=Math.atan2(Math.sin(bearing),Math.cos(bearing));
-    const delta=direct?dt*.00115*agility*Math.tanh(error*2):steer*rudder*dt*.06;
+    const delta=direct&&!reverse?dt*.00115*agility*Math.tanh(error*2):steer*rudder*dt*.06;
     const swell=marina?0:level().depth.at(ship.x,ship.y)*swellStrength();
     const wave=(ship.y-swellLine(ship.x,anim*.001))*Math.PI*2/swellSpacing;
     ship.roll=swell*Math.cos(wave);
@@ -6102,11 +6269,13 @@
 
     const driveTarget=braking&&!kidsMode?0:throttle!==0?Math.abs(throttle):(turbo?.68:0),ramp=kidsMode?1400:ship.sport?220:big?680:290;ship.engineDir=throttle<0?-1:1;ship.thrust+=(driveTarget-ship.thrust)*Math.min(1,dt/(ramp*inertia));
     ship.propellerDrive=driveTarget;
-    if(ship.thrust>.005){ship.v+=ship.engineDir*(ship.sport?.00116:big?.00053:.00094)*dt*ship.thrust/inertia*(turbo?2.45*energy.power:ship.engineDir<0?.65:1);}
+    if(ship.thrust>.005&&!(marina&&throttle<0)){ship.v+=ship.engineDir*(ship.sport?.00116:big?.00053:.00094)*dt*ship.thrust/inertia*(turbo?2.45*energy.power:ship.engineDir<0?.65:1);}
     if(!turbo||ship.thrust>.005)energy.update(ship,turbo,dt,30);
     ship.sway+=(ship.rudderDamage?.32:1)*(ship.sideJet*agility*(big?.00072:.00062)*jetBoost+(ship.bowJet+ship.sternJet)*.00031)*dt;ship.sway*=Math.pow(.9968,dt/(16*inertia));ship.v*=Math.pow(big?.9987:.9974,dt/(16*inertia));
     const topSpeed=turbo?turboTopSpeed():normalTopSpeed();
-    if(direct&&!braking){
+    if(marina&&throttle<0){
+      ship.v=reverseThrust(oldV,throttle,dt/1000,1.9,Marinas.dataFor(marina.type)[0],inertia);
+    }else if(direct&&!reverse&&!braking){
       // Preserve world momentum while the hull turns.
       const response=1-Math.exp(-dt/((kidsMode?1800:ship.rudderDamage?1100:ship.sport?370:530)*(1+.55*swell)*inertia));
       const heading=worldBearing-ship.a,angle=oldAngle-ship.a;
@@ -6126,7 +6295,7 @@
     }else if(ship.v< -1.55){
       ship.v=-1.55+Math.min(0,oldV+1.55)*Math.exp(-dt/350);
     }
-    if(throttle<-.05&&oldV>0){
+    if(!marina&&throttle<-.05&&oldV>0){
       const size=marina?Marinas.dataFor(marina.type)[0]:12;
       const stopTime=Math.max(650,Math.min(1700,650+size*25));
       ship.v=Math.min(ship.v,oldV*Math.exp(-dt*Math.abs(throttle)/stopTime));
@@ -6263,7 +6432,7 @@
       }
       return;
     }
-    if(repairDialog.open||guide.open||mallorcaJobDialog.open||$('#cargo-dialog').open||$('#restart-dialog').open)return;
+    if(repairDialog.open||guide.open||mallorcaJobDialog.open||$('#cargo-dialog').open||$('#restart-dialog').open||$('#own-boat-dialog').open||$('#progress-dialog').open)return;
     if(e.key.toLowerCase()==='p'&&!e.repeat&&e.target.tagName!=='INPUT'&&(mode==='playing'||mode==='paused')){e.preventDefault();$('#pause-button').click();return;}
     if(e.target.matches?.('button:focus-visible')&&e.key==='Enter')return;
     if(e.code==='KeyF'&&!e.repeat&&e.target.tagName!=='INPUT'&&shoreAction()){e.preventDefault();changeTransport();return;}
@@ -6412,7 +6581,7 @@
     kidsButton.setAttribute('aria-pressed',String(active));
     stick.setAttribute('aria-label',active?'Direkt fahren: oben Norden, rechts Osten, unten Süden, links Westen':normalStickLabel);
     stick.classList.toggle('compass',active);
-    stick.querySelectorAll('.joystick-axis').forEach((el,i)=>el.textContent=(active?['N','S','W','O']:['▲','BREMSE','◀','▶'])[i]);
+    stick.querySelectorAll('.joystick-axis').forEach((el,i)=>el.textContent=(active?['N','S','W','O']:['▲','RÜCK','◀','▶'])[i]);
   }
   try{setKidsMode(localStorage.getItem('harbor.kids')==='1');}catch{}
   kidsButton.addEventListener('click',()=>{
@@ -6543,7 +6712,7 @@
   stopHolds.push(resetAim);
   let mapAimPointer=null;
   function aimAtMap(e){if(!kidsMode||mode!=='playing'||!weaponAvailable('cannon'))return;const {x,y}=mapPointer(e),pose=cannonPose(ship),offset=playerCannonMount()*shipScale;if(x<0||x>(speedRun?.route.width??marina?.width??W)||y<0||y>(speedRun?.route.height??marina?.height??H))return;weaponAngle=Math.atan2(y-pose.y-Math.sin(pose.a)*offset,x-pose.x-Math.cos(pose.a)*offset);aimVisibleUntil=time*1000+1450;}
-  canvas.addEventListener('pointerdown',e=>{if(e.pointerType!=='touch'||!kidsMode||mode!=='playing'||!weaponAvailable('cannon')||mapAimPointer!==null)return;mapAimPointer=e.pointerId;canvas.setPointerCapture(e.pointerId);aimAtMap(e);});
+  canvas.addEventListener('pointerdown',e=>{if(ownBoatTap?.id===e.pointerId||e.pointerType!=='touch'||!kidsMode||mode!=='playing'||!weaponAvailable('cannon')||mapAimPointer!==null)return;mapAimPointer=e.pointerId;canvas.setPointerCapture(e.pointerId);aimAtMap(e);});
   canvas.addEventListener('pointermove',e=>{if(e.pointerId===mapAimPointer)aimAtMap(e);});
   for(const name of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(name,e=>{if(e.pointerId===mapAimPointer)mapAimPointer=null;});
   stopHolds.push(()=>{const id=mapAimPointer;mapAimPointer=null;if(id!==null&&canvas.hasPointerCapture(id))canvas.releasePointerCapture(id);});
@@ -6644,7 +6813,7 @@
     document.addEventListener(name,e=>{
       if(!full())return;
       if(name==='touchmove'&&e.target.closest?.('.settings-popup,#sea-zoom-control')&&e.touches.length===1)return;
-      if(e.target.closest?.('.overlay,#destinations,#mallorca-dialog,#fleet-dialog,#speed-dialog,#boat-extras,#keys-dialog,#cargo-dialog,#restart-dialog,#helm-dialog,#repair-dialog:not(:has(#repair-stick.active))')&&!e.ctrlKey&&!name.startsWith('gesture')&&!(e.touches?.length>1))return;
+      if(e.target.closest?.('.overlay,#destinations,#mallorca-dialog,#fleet-dialog,#speed-dialog,#boat-extras,#own-boat-dialog,#progress-dialog,#keys-dialog,#cargo-dialog,#restart-dialog,#helm-dialog,#repair-dialog:not(:has(#repair-stick.active))')&&!e.ctrlKey&&!name.startsWith('gesture')&&!(e.touches?.length>1))return;
       e.preventDefault();
     },{passive:false});
   }

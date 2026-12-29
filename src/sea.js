@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {boat,animateDeckCrew,scaleDeckPeople} from './boat.js';
+import {boat,animateDeckCrew,scaleDeckPeople,hitsBoat} from './boat.js';
 
 const palettes=[
   ['#2265ad','#85cff3','#e9f4f3','#74949e','#688594','#466574','#09627b','#fffde8'],
@@ -397,6 +397,7 @@ export function createSea(){
     const width=Math.min(1440,ctx.canvas.width);
     if(renderer.domElement.width!==width)renderer.setSize(width,width/1.6,false);
     renderer.render(scene,camera);
+    run.hitBoat=(x,y)=>hitsBoat(model,camera,x,y);
     ctx.drawImage(renderer.domElement,0,0,960,600);
     if(run.anchoredView)return;
     const bearing=Math.atan2(route.goal[1]-y,route.goal[0]-x)-a;

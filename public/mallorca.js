@@ -380,29 +380,7 @@ const Mallorca=(()=>{
       [[260,550],[760,340],[1250,220],[1850,15],[2360,310],[2600,650],[2520,1100],[2150,1530],[1740,1780],[1150,1720],[640,1470],[250,1240],[160,850]],
       [[350,1400],[760,1370],[950,1260],[1000,1390],[910,1510],[610,1540]]
     ].map(route=>route.map(([x,y])=>[x+offsetX,y+offsetY]));
-    function vessel(type,route,index,fraction,speed){
-      route=[...route.slice(index),...route.slice(0,index)];
-      const closed=[...route,route[0]],curving=[];
-      for(let i=0;i<closed.length-1;i++){
-        const [x,y]=closed[i],[X,Y]=closed[i+1],distance=Math.hypot(X-x,Y-y);
-        curving.push([x,y]);
-        if(distance>170){
-          const offset=(Math.random()-.5)*36;
-          curving.push([(x+X)/2-(Y-y)/distance*offset,(y+Y)/2+(X-x)/distance*offset]);
-        }
-      }
-      route=Luxury.roundedRoute([...curving,closed.at(-1)],90).slice(0,-1);
-      index=0;
-      const [x,y]=route[index],[X,Y]=route[(index+1)%route.length];
-      return {type,drawType:[...type.slice(0,3),Math.min(56,type[3])+.65*Math.max(0,type[3]-56),...type.slice(4)],
-        route,index,speedFactor:.8+Math.random()*.4,x:x+(X-x)*fraction,y:y+(Y-y)*fraction,a:Math.atan2(Y-y,X-x),speed};
-    }
-    const traffic=[
-      vessel(Marinas.fleet[5],routes[0],1,.4,58),vessel(Marinas.fleet[10],routes[0],4,.3,44),
-      vessel(Marinas.fleet[4],routes[0],6,.6,36),vessel(Marinas.fleet[7],routes[0],9,.4,48),
-      vessel(Marinas.fleet[6],routes[0],11,.5,52),vessel(Marinas.fleet[8],routes[1],1,.7,68),
-      vessel(Marinas.fleet[2],routes[1],4,.4,37)
-    ];
+    const traffic=[];
     const world=poly=>poly.map(([x,y])=>[x+offsetX,y+offsetY]);
     const ground=[world(coast),world(dragonera),...ports.map(p=>world(p.quay))];
     weatherExposure??=MallorcaWeather.createExposure(width,height,ground.slice(0,2),ports.map(p=>({x:p.x+offsetX,y:p.y+offsetY})));
@@ -436,6 +414,75 @@ const Mallorca=(()=>{
         traffic.push(v);
       }
     });
+    const routeObstacles=[...ground,...gatePiers,...reefWalls].map(poly=>({
+      poly,left:Math.min(...poly.map(p=>p[0])),right:Math.max(...poly.map(p=>p[0])),
+      top:Math.min(...poly.map(p=>p[1])),bottom:Math.max(...poly.map(p=>p[1]))
+    }));
+    function routeClear(route,radius){
+      for(let i=0;i<route.length;i++){
+        const [x,y]=route[i],[X,Y]=route[(i+1)%route.length];
+        const steps=Math.max(1,Math.ceil(Math.hypot(X-x,Y-y)/23));
+        for(let j=0;j<=steps;j++){
+          const px=x+(X-x)*j/steps,py=y+(Y-y)*j/steps;
+          if(px<radius||px>width-radius||py<radius||py>height-radius)return false;
+          for(const {poly,left,right,top,bottom} of routeObstacles){
+            if(px<left-radius||px>right+radius||py<top-radius||py>bottom+radius)continue;
+            let inside=false;
+            for(let k=0,l=poly.length-1;k<poly.length;l=k++){
+              const [ax,ay]=poly[l],[bx,by]=poly[k],dx=bx-ax,dy=by-ay;
+              if((ay>py)!==(by>py)&&px<ax+(py-ay)*dx/dy)inside=!inside;
+              const t=Math.max(0,Math.min(1,((px-ax)*dx+(py-ay)*dy)/(dx*dx+dy*dy||1)));
+              if(Math.hypot(px-ax-t*dx,py-ay-t*dy)<radius)return false;
+            }
+            if(inside)return false;
+          }
+        }
+      }
+      return true;
+    }
+    function laneRoute(route,bias){
+      const shifted=route.map(([x,y],i)=>{
+        const [ax,ay]=route[(i+route.length-1)%route.length],[bx,by]=route[(i+1)%route.length];
+        const dx=bx-ax,dy=by-ay,length=Math.hypot(dx,dy)||1;
+        return [x-dy/length*bias,y+dx/length*bias];
+      });
+      return Luxury.roundedRoute([...shifted,shifted[0]],90).slice(0,-1);
+    }
+    function vessel(model,route,index,fraction,speed,reverse){
+      const drawType=[...model.slice(0,3),Math.min(56,model[3])+.65*Math.max(0,model[3]-56),...model.slice(4)];
+      const radius=drawType[3]*.27+12;
+      const outerRoute=route===routes[0];
+      // Offset the traffic corridor away from the coastal obstacles first.
+      // Opposite directions have separate, randomly staggered tracks within it.
+      const center=outerRoute?(reverse?-245:-145):(reverse?65:135);
+      const prefer=center+(Math.random()-.5)*68;
+      const offsets=[prefer,center,center-30,center+30,outerRoute?-200:100,outerRoute?-280:165,outerRoute?-110:45];
+      let points;
+      const ordered=[...route.slice(index),...route.slice(0,index)];
+      for(const bias of offsets){
+        const lane=laneRoute(ordered,bias);
+        if(routeClear(lane,radius)){points=lane;break;}
+      }
+      if(!points){
+        // Keep a safe wide route available even when a chart's bay is congested.
+        const outer=[[250,250],[width-250,250],[width-250,height-250],[250,height-250]];
+        points=laneRoute(outer,(index%3-1)*32);
+      }
+      if(reverse)points=[points[0],...points.slice(1).reverse()];
+      const [x,y]=points[0],[X,Y]=points[1];
+      return {type:model,drawType,route:points,index:0,speedFactor:.8+Math.random()*.4,
+        x:x+(X-x)*fraction,y:y+(Y-y)*fraction,a:Math.atan2(Y-y,X-x),speed};
+    }
+    const direction=Math.random()<.5;
+    traffic.unshift(
+      vessel(Marinas.fleet[5],routes[0],1,.4,58,direction),
+      vessel(Marinas.fleet[10],routes[0],4,.3,44,!direction),
+      vessel(Marinas.fleet[4],routes[0],6,.6,36,direction),
+      vessel(Marinas.fleet[7],routes[0],9,.4,48,!direction),
+      vessel(Marinas.fleet[6],routes[0],11,.5,52,direction),
+      vessel(Marinas.fleet[8],routes[1],1,.7,68,direction),
+      vessel(Marinas.fleet[2],routes[1],4,.4,37,!direction)
+    );
     function moveTraffic(dt,ship,resolveTraffic){
       for(const v of traffic){
         v.visit?.tick(dt);
@@ -444,7 +491,9 @@ const Mallorca=(()=>{
         const next=Luxury.steerTraffic(v,x,y,dt,v.speed*v.speedFactor);
         if(resolveTraffic&&!resolveTraffic(v,next,dt))continue;
         v.x=next.x;v.y=next.y;
-        if(next.reached)v.index=(v.index+1)%v.route.length;
+        const [previousX,previousY]=v.route[v.index];
+        const passed=(v.x-x)*(x-previousX)+(v.y-y)*(y-previousY)>0;
+        if(next.reached||passed&&Math.hypot(v.x-x,v.y-y)<Math.max(28,v.drawType[3]*.8))v.index=(v.index+1)%v.route.length;
       }
     }
     let docked=null,burst=null,near=null;
@@ -506,7 +555,7 @@ const Mallorca=(()=>{
         docked=null;near=find(v);
       },
       hull(){return this.type===type?outline:Marinas.hullFor(this.type);},
-      collision(player,contact,ignore){
+      collision(player,contact,ignore,terrainOnly=false){
         const [x,y]=player[0];
         for(const pier of [...piers,...gatePiers]){const hit=contact(player,pier);if(hit)return hit;}
         for(const reef of reefWalls){
@@ -518,6 +567,7 @@ const Mallorca=(()=>{
           if(Math.abs(x-offsetX-wall[0][0])>200||Math.abs(y-offsetY-wall[0][1])>200)continue;
           const hit=contact(local,wall);if(hit)return hit;
         }
+        if(terrainOnly)return null;
         for(const v of traffic){
           if(v===ignore)continue;
           if(Math.hypot(x-v.x,y-v.y)>100)continue;
