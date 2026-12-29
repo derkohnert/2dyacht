@@ -103,7 +103,7 @@ const MallorcaWeather=(()=>{
     const initial=mode==='off'?'off':enabled.includes(mode)?mode:enabled.includes('sunny')?'sunny':enabled[0]??'off';
     const state={mode:mode==='off'||enabled.includes(mode)?mode:'auto',time:0,id:initial,cloud:0,sea:0,windX:0,windY:0,rain:0,fog:0,thunder:0,flash:0,thunderPending:false,
       layers:[{field:makeField(initial,random()*tau),weight:1}],transition:null,nextAt:100+random()*70};
-    let nextLightning=0,thunderAt=Infinity;
+    let nextLightning=0,thunderAt=Infinity,crateUntil=null;
 
     function summarize(){
       let best=-1;
@@ -130,6 +130,7 @@ const MallorcaWeather=(()=>{
     state.setMode=mode=>{
       if(mode!=='auto'&&!profiles[mode])return;
       if(mode!=='off'&&mode!=='auto'&&!enabled.includes(mode))mode='auto';
+      crateUntil=null;
       state.mode=mode;
       if(mode==='off'){
         state.layers=[{field:makeField('off',0),weight:1}];state.transition=null;state.flash=0;thunderAt=Infinity;state.thunderPending=false;summarize();
@@ -143,8 +144,8 @@ const MallorcaWeather=(()=>{
       const current=state.transition?.to.field.id??state.id;
       const choices=enabled.filter(id=>id!==current);
       if(!choices.length)return false;
-      if(state.mode==='off')state.mode='auto';
       change(choices[Math.floor(random()*choices.length)],6);
+      crateUntil=state.time+186;
       return true;
     };
     state.setAllowed=ids=>{
@@ -155,13 +156,18 @@ const MallorcaWeather=(()=>{
     };
     state.advance=seconds=>{
       state.time+=seconds;
+      if(crateUntil!==null&&state.time>=crateUntil){
+        crateUntil=null;
+        if(state.mode==='auto')state.nextAt=state.time;
+        else state.setMode(state.mode);
+      }
       if(state.transition){
         const t=state.transition;t.elapsed+=seconds;
         const p=smooth(t.elapsed/t.duration);
         for(const layer of state.layers)layer.weight=layer===t.to?p:layer.initial*(1-p);
-        if(p>=1){state.layers=[t.to];state.transition=null;state.nextAt=state.time+100+random()*80;}
+        if(p>=1){state.layers=[t.to];state.transition=null;state.nextAt=crateUntil??state.time+100+random()*80;}
         summarize();
-      }else if(state.mode==='auto'&&state.time>=state.nextAt){
+      }else if(crateUntil===null&&state.mode==='auto'&&state.time>=state.nextAt){
         let choices=(successors[state.id]??enabled).filter(id=>enabled.includes(id)&&id!==state.id);
         if(!choices.length)choices=enabled.filter(id=>id!==state.id);
         const next=choices.length?choices[Math.floor(random()*choices.length)]:enabled[0]??'off';

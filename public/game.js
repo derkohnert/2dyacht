@@ -672,7 +672,7 @@
   }
 
   const musicTracks=new Map();
-  let musicMood=null,musicTrack=null,musicRequest=0,musicWorld=null,dangerUntil=0;
+  let musicMood=null,musicTrack=null,musicRequest=0,musicWorld=null,dangerUntil=0,stormMusic=false;
   const pitch=n=>440*2**((n-69)/12);
   let openingBus=null,firstDeparture=true,introPlayed=false,introPending=true,introDelay=null;
   function startBackgroundAfterIntro(){
@@ -772,7 +772,10 @@
     if(mode==='title'){dangerUntil=0;musicWorld=null;return 'harbor';}
     if(mode==='paused')return musicMood??(speedRun?'speed':marina?.name==='Mallorca'?'mallorca':'harbor');
     const world=marina??speedRun??level();
-    if(world!==musicWorld){musicWorld=world;dangerUntil=0;}
+    if(world!==musicWorld){musicWorld=world;dangerUntil=0;stormMusic=false;}
+    const thunder=marina?.weather?.thunder??(marina?.connected?mallorcaWeather.thunder:0);
+    stormMusic=thunder>(stormMusic?.20:.35);
+    if(stormMusic)return 'combat';
     if(mode==='repair-play'||mode==='sinking')return 'combat';
     const now=audio.currentTime;
     if(mode==='playing'){
@@ -1004,7 +1007,7 @@
     if(speedRun?.collection){
       const run=speedRun.collection;
       $('#objective').textContent=mode==='victory'||mode==='won'?'Münzen gesichert!':
-        run.eligible(ship)?'Münzen sammeln · Grüne Ausfahrt zum Sichern anfahren':'Zu langsam · Gas geben zum Sammeln';
+        run.eligible(ship)?(selectedDifficulty===0?'Automatische Fahrt · Links / rechts lenken · Ausfahrt ansteuern':'Münzen sammeln · Grüne Ausfahrt zum Sichern anfahren'):(selectedDifficulty===0?'Boot beschleunigt automatisch':'Zu langsam · Gas geben zum Sammeln');
       $('#level-count').textContent=run.coins+' Münzen an Bord';
       $('#upgrade-title').textContent=run.coins+' Goldmünzen';
       $('#upgrade-emblem').textContent='✦';
@@ -2248,15 +2251,15 @@
   let weatherDebris=[],weatherDebrisMap=null,weatherDebrisNext=0,weatherChangeAt=null;
   function updateWeatherDebris(){
     if(!(marina?.weather||marina?.connected))return;
-    if(weatherDebrisMap!==marina){weatherDebrisMap=marina;weatherDebris=[];weatherDebrisNext=time+8+Math.random()*12;}
+    if(weatherDebrisMap!==marina){weatherDebrisMap=marina;weatherDebris=[];weatherDebrisNext=time+4+Math.random()*8;}
     if(weatherChangeAt!==null&&time>=weatherChangeAt){
       weatherChangeAt=null;
-      if(mallorcaWeather.randomChange())message('Das Wetter ändert sich!');
+      if(mallorcaWeather.randomChange())message('Das Wetter ändert sich für 3 Minuten!');
       else message('Wetterkiste gefunden · Weitere Wetterlagen in den Einstellungen aktivieren.');
     }
     if(time>=weatherDebrisNext){
-      weatherDebrisNext=time+65+Math.random()*45;
-      if(weatherDebris.length<2){
+      weatherDebrisNext=time+30+Math.random()*20;
+      if(weatherDebris.length<4){
         for(let i=0;i<12;i++){
           const angle=ship.a+(Math.random()-.5)*1.8,distance=300+Math.random()*300;
           const x=ship.x+Math.cos(angle)*distance,y=ship.y+Math.sin(angle)*distance;
@@ -5755,8 +5758,19 @@
     const type=speedRun?.type??marina.speedboat,seconds=dt/1000;
     if(speedRun?.route.chase)speedRun.tick(seconds,ship);
     const axis=(positive,negative)=>Number(positive.some(k=>keys.has(k)))-Number(negative.some(k=>keys.has(k)));
+    const beginner=!!speedRun?.collection&&selectedDifficulty===0;
     const kx=axis(['ArrowRight','d'],['ArrowLeft','a']),ky=axis(['ArrowDown','s'],['ArrowUp','w']);
     const x=kx+joystick.x,y=ky+joystick.y;
+    if(beginner){
+      const course=speedRun.collection,center=course.center(ship.x);
+      const slope=(course.center(ship.x+5)-course.center(ship.x-5))/10;
+      const target=type.max*course.beginnerSpeed(ship.x);
+      ship.v+=Speedboats.clamp(target-ship.v,-type.accel*seconds,type.accel*seconds);
+      ship.sway=0;ship.thrust=1;ship.propellerDrive=1;ship.engineDir=1;ship.turboing=false;
+      ship.turn=Speedboats.clamp(x,-1,1);ship.waveTime=(ship.waveTime??0)+seconds;
+      const direction=Math.atan2(slope,1);
+      ship.a=direction+ship.turn*.18;
+    }else{
     const magnitude=Math.hypot(x,y),direct=kidsMode&&magnitude>.08;
     let throttle=kidsMode?(direct?Math.min(1,(Math.hypot(kx,ky)>0?magnitude:magnitude/1.5)**2):0):Speedboats.clamp(-y,-1,1);
     const rx=rightStick.x,ry=rightStick.y;
@@ -5833,12 +5847,17 @@
     }
     if(marina?.weather&&!marina.isDocked())marina.weather.windForce(ship,meters,ship.weatherExposure??1,seconds);
     energy.update(ship,turbo,dt,28);
+    }
     const c=Math.cos(ship.a),s=Math.sin(ship.a),step=dt*.057;
     // Keep individual collision steps short even at maximum speed.
     const steps=Math.max(1,Math.ceil(Math.hypot(ship.v,ship.sway)*step/18));
     for(let i=0;i<steps&&mode==='playing';i++){
       const from={x:ship.x,y:ship.y};
-      moveHull((c*ship.v-s*ship.sway)*step/steps,(s*ship.v+c*ship.sway)*step/steps,step/steps);
+      if(beginner){
+        const center=speedRun.collection.center(ship.x),nextX=ship.x+c*ship.v*step/steps;
+        const dy=speedRun.collection.center(nextX)-center+ship.turn*type.max*.65*step/steps;
+        moveHull(nextX-ship.x,dy,step/steps);
+      }else moveHull((c*ship.v-s*ship.sway)*step/steps,(s*ship.v+c*ship.sway)*step/steps,step/steps);
       if(speedRun?.collection&&mode==='playing'){
         for(const event of speedRun.collection.advance(ship,from,ship.waveTime,contact,boatHull())){
           if(event.kind==='exit'){

@@ -234,7 +234,7 @@ const Speedboats=(()=>{
     };
     const exitPoint=e=>[e.x,center(e.x)+e.side*(half(e.x)+120)];
     const items=[];
-    const groupSizes=[9,5,3],hazardChance=[.15,.38,.65];
+    const groupSizes=[9,9,3],hazardChance=[.15,.15,.65];
     for(let x=start+700;x<finish-400;){
       const side=Math.random()<.5?-1:1,groupSize=groupSizes[difficulty];
       for(let j=0;j<groupSize;j++){
@@ -303,7 +303,7 @@ const Speedboats=(()=>{
         c.restore();
       }
       if(simple)return;
-      if(difficulty===0){
+      if(difficulty===1){
         const left=Math.max(start,view.x-50),right=Math.min(finish,view.x+view.width+50);
         c.save();c.strokeStyle='#e3fff4a8';c.lineWidth=4;c.setLineDash([25,20]);
         c.beginPath();
@@ -353,6 +353,7 @@ const Speedboats=(()=>{
       }
     }
     return {center,bank,paint,effects,advance,nextExit,minSpeed,eligible,
+      beginnerSpeed:x=>previous?1:x<start+(finish-start)/3?.6:x<start+2*(finish-start)/3?.8:1,
       nextCoin:ship=>items.find(item=>!item.tnt&&!item.taken&&item.x>=ship.x-30),
       get coins(){return coins;},get distance(){return distance;},get points(){return coins*10;}};
   }
@@ -659,7 +660,7 @@ const Speedboats=(()=>{
         const timeTrial=chase&&mode.value==='time';
         ranking.hidden=!timeTrial;
         dialog.querySelector('#speed-description').textContent=collection?
-          'Fahre mindestens 45 % der Normalgeschwindigkeit. Pro Kilometer gibt es eine Münze, jede Münze am Ufer zählt fünf. Rote TNT-Kisten kosten 25 % deines Vorrats. Fahre in eine grüne Ausfahrtbucht, um Münzen und Punkte zu sichern. Einsteiger erhalten längere Münzreihen und eine gestrichelte Orientierungslinie. Im Profi-Modus warten kürzere Reihen und mehr TNT. Die Vorschau zeigt ein Beispiel. Bei jedem Start entsteht ein neuer Kanal.':routes[index].sea?
+          (difficulty.selectedIndex===0?'Einsteiger: Das Sportboot fährt automatisch und wird nach jedem Drittel schneller. Lenke nur nach links oder rechts.':'Geübt: Lange Münzreihen und eine gestrichelte Orientierungslinie. Profi: kurze Reihen und mehr TNT. Halte mindestens 45 % Tempo.')+' Jede Münze zählt fünf. TNT kostet 25 % deines Vorrats. Fahre durch ein grünes Ausfahrtstor, um Münzen zu sichern. Jeder Kanal ist neu.':routes[index].sea?
           'Ziehe zum Drehen der Kamera. Bei „3D · Crew 1:1“ stehen zwei Personen mit 1,80 m und 1,68 m Körpergröße am Steuerstand.':timeTrial?
           'Fahre diese Schlucht ohne Gegner auf Bestzeit. Je schneller, desto mehr Goldmünzen. Zu hohes Tempo in Langsamfahrstellen kostet Strafzeit.':chase?
           'Hole das grüne Computerboot ein. Die Schlucht wird enger. Am Ziel muss der Abstand im grünen Bereich liegen.':
@@ -674,7 +675,7 @@ const Speedboats=(()=>{
           showTimes(list,result.times);status.textContent='';
         }catch(e){if(dialog.open)status.textContent=e.message;}
       };
-      difficulty.onchange=()=>{previewMap();refreshRanking();};
+      difficulty.onchange=()=>{previewMap();refreshRanking();if(collection)populate();};
       mode.onchange=refreshRanking;
       previewMap();
       let state={boats:[]};
@@ -685,10 +686,13 @@ const Speedboats=(()=>{
       shop.querySelector('.premium-status').textContent='';
       const locked=type=>!!type.purchase&&!Marinas.unlocked(type.purchase,state);
       function populate(){
+        const beginner=collection&&difficulty.selectedIndex===0;
+        if(beginner)selected=0;
+        grid.hidden=beginner;
         start.disabled=locked(boats[selected]);
         Marinas.catalogDetails(dialog.querySelector('.catalog-selection'),boats[selected],start.disabled);
         grid.replaceChildren();
-        boats.forEach((type,i)=>{
+        if(!beginner)boats.forEach((type,i)=>{
           if(routes[index].sea?type.armed:type.yacht||collection&&type.armed)return;
           grid.append(Marinas.catalogCard(type,i===selected,locked(type),()=>{selected=i;populate();}));
         });
