@@ -61,8 +61,8 @@ function panorama(light){
 const common=`
   uniform sampler2D sky,sky2;
   uniform float skyMix;
-  uniform float t, sunHeight, seaState;
-  uniform vec2 offset, bow;
+  uniform float t, sunHeight, seaState, seaDetail;
+  uniform vec2 offset, bow, seaDirection;
   varying vec3 pos;
   vec3 horizon(vec3 d){
     vec2 uv=vec2(.5+atan(d.z,d.x)/6.283185,.12+asin(clamp(d.y,-1.,1.))*.88);
@@ -71,11 +71,12 @@ const common=`
 `;
 const waves=`
   float wave(vec2 p){
+    p=vec2(dot(p,seaDirection),dot(p,vec2(-seaDirection.y,seaDirection.x)));
     float swell=smoothstep(.22,.91,sin(dot(p,vec2(.019,.011))-t*.21));
-    return seaState*(swell*.28*sin(dot(p,vec2(.23,.14))-t*1.28)+.106*sin(dot(p,vec2(.51,.28))-t*1.65)
-      +.064*sin(dot(p,vec2(-.34,.83))-t*1.91)
-      +.035*sin(dot(p,vec2(1.68,-.46))+t*2.35)
-      +.016*sin(dot(p,vec2(.91,2.4))-t*3.1));
+    float height=swell*.28*sin(dot(p,vec2(.23,.14))-t*1.28)+.106*sin(dot(p,vec2(.51,.28))-t*1.65)
+      +.064*sin(dot(p,vec2(-.34,.83))-t*1.91);
+    if(seaDetail>.5)height+=.035*sin(dot(p,vec2(1.68,-.46))+t*2.35)+.016*sin(dot(p,vec2(.91,2.4))-t*3.1);
+    return seaState*height;
   }
 `;
 const surface=`
@@ -170,7 +171,7 @@ export function createSea(){
   const skies=[],models=new WeakMap();
   const path=Array.from({length:16},()=>new T.Vector2());
   const uniforms={};
-  for(const name of ['t','seaState','offset','bow','sky','sunHeight','deep','speed','beam','drive','path','sky2','skyMix','boatLight','lightRange','lampOrigin','lampDir'])uniforms[name]={value:null};
+  for(const name of ['t','seaState','seaDetail','seaDirection','offset','bow','sky','sunHeight','deep','speed','beam','drive','path','sky2','skyMix','boatLight','lightRange','lampOrigin','lampDir'])uniforms[name]={value:null};
   uniforms.path.value=path;
   const dome=new T.Mesh(new T.SphereGeometry(800,48,32),new T.ShaderMaterial({
     uniforms,side:T.BackSide,depthWrite:false,vertexShader:common+`
@@ -188,6 +189,7 @@ export function createSea(){
       }`,fragmentShader:common+waves+surface
   }));
   ocean.frustumCulled=false;scene.add(ocean);
+  const oceanMeshes=new Map([[180,ocean.geometry]]),seaDirection=new T.Vector2(1,0);
   const ambient=new T.HemisphereLight(0xfffaff,0x829fbf,1.7),key=new T.DirectionalLight(0xffefcf,2);
   scene.add(key,ambient);
   const land=new T.Group();scene.add(land);
@@ -278,8 +280,15 @@ export function createSea(){
         mesh.material.emissiveIntensity=cabin.intensity*.16;
       }
     }
-    const seaState=run.difficulty===2?1.8:1;
-    const settings={t,seaState,offset,bow,sky:(skies[light]??=panorama(light)),sky2:(skies[next]??=panorama(next)),skyMix:mix,deep,speed,drive,boatLight,lightRange:25*type.length/70,beam:type.width*scale*.5,sunHeight:T.MathUtils.lerp([.39,.097,.22][light],[.39,.097,.22][next],mix)};
+    const weatherQuality=run.weather?(run.weatherQuality??0):0;
+    const subdivisions=[180,150,120,96,72][weatherQuality]??180;
+    if(!oceanMeshes.has(subdivisions))oceanMeshes.set(subdivisions,new T.PlaneGeometry(2,2,subdivisions,subdivisions));
+    ocean.geometry=oceanMeshes.get(subdivisions);
+    const seaState=run.weather ? .35+2.25*(ship.weatherRough??run.weather.sea) : run.difficulty===2?1.8:1;
+    const seaDetail=weatherQuality<2?1:0;
+    const rotation=run.weather?Math.atan2(run.weather.windY,run.weather.windX)-Math.atan2(.14,.23):0;
+    seaDirection.set(Math.cos(rotation),Math.sin(rotation));
+    const settings={t,seaState,seaDetail,seaDirection,offset,bow,sky:(skies[light]??=panorama(light)),sky2:(skies[next]??=panorama(next)),skyMix:mix,deep,speed,drive,boatLight,lightRange:25*type.length/70,beam:type.width*scale*.5,sunHeight:T.MathUtils.lerp([.39,.097,.22][light],[.39,.097,.22][next],mix)};
     for(const name in settings)uniforms[name].value=settings[name];
     ambient.intensity=T.MathUtils.lerp([1.94,1.42,.84][light],[1.94,1.42,.84][next],mix);key.intensity=T.MathUtils.lerp([2.1,1.85,.76][light],[2.1,1.85,.76][next],mix);
     key.color.set([0xfffaf3,0xffc284,0x9dbcff][light]).lerp(new T.Color([0xfffaf3,0xffc284,0x9dbcff][next]),mix);key.position.set(6,5,-3);
@@ -290,10 +299,13 @@ export function createSea(){
       chain.position.set(4.02,1-drop/2,0);
       hook.position.set(4.02,.92-drop,0);
     }
-    const wave=(d)=>{
-      const u=offset.x+d*cs,v=offset.y+d*sn;
+    const wave=(d,lateral=0)=>{
+      const x=offset.x+d*cs-lateral*sn,z=offset.y+d*sn+lateral*cs;
+      const u=x*seaDirection.x+z*seaDirection.y,v=-x*seaDirection.y+z*seaDirection.x;
       const swell=T.MathUtils.smoothstep(Math.sin(.019*u+.011*v-t*.21),.22,.91);
-      return seaState*(swell*.28*Math.sin(.23*u+.14*v-t*1.28)+.016*Math.sin(.91*u+2.4*v-t*3.1)+.106*Math.sin(.51*u+.28*v-t*1.65)+.064*Math.sin(-.34*u+.83*v-t*1.91)+.035*Math.sin(1.68*u-.46*v+t*2.35));
+      const height=swell*.28*Math.sin(.23*u+.14*v-t*1.28)+.106*Math.sin(.51*u+.28*v-t*1.65)+.064*Math.sin(-.34*u+.83*v-t*1.91);
+      const ripples=seaDetail ? .016*Math.sin(.91*u+2.4*v-t*3.1)+.035*Math.sin(1.68*u-.46*v+t*2.35) : 0;
+      return seaState*(height+ripples);
     };
     const yawRate=lastHeading===null||dt<=0?0:Math.atan2(Math.sin(a-lastHeading),Math.cos(a-lastHeading))/dt;
     lastHeading=a;
@@ -307,7 +319,8 @@ export function createSea(){
     heave+=((1-.54*plane)*surface-heave)*response;
     pitch+=((fore-aft)/6*(1-.64*plane)-pitch)*response;
 
-    model.rotation.set(.035*Math.sin(t*2)*(1-.7*plane)+bank*.28,-a,pitch+speed*.035+rise*.14*(1-.42*plane)+(ship.launchRise??0)*.20,'YZX');
+    const waveRoll=run.weather?(wave(0,-1.2)-wave(0,1.2))/2.4*Math.min(1,Math.sqrt(9/meters)):.035*Math.sin(t*2);
+    model.rotation.set(waveRoll*(1-.7*plane)+bank*.28,-a,pitch+speed*.035+rise*.14*(1-.42*plane)+(ship.launchRise??0)*.20,'YZX');
     model.position.y=heave+lift*.98+rise*.20*(1-.5*plane)+plane*.11+(ship.hop||0)*.25;
     model.updateMatrixWorld(true);
     const lightOrigin=front.getWorldPosition(new T.Vector3()),lightDirection=new T.Vector3(1,-.12,0).applyQuaternion(model.quaternion);
@@ -354,15 +367,19 @@ export function createSea(){
       arms[1].rotation.x=waveHand?.22*Math.sin(t*8):.48;
     }
     animateDeckCrew(model,t,model.rotation.x,pitch,bank,speed,dt);
-    mist.rotation.y=-a;mist.visible=speed>.035;
-    for(let i=0;i<drops.length/3;i++){
-      const u=(i*.618034+t*(1.65+(i%17)*.055))%1,b=(i*17%113)/113,jitter=(i*31%107)/107;
-      drops[i*3]=drive*(2.65+impact*.61-u*(4+speed*7)-jitter*1.65);
-      drops[i*3+1]=.04+speed*(2.1+b*4.8+impact*7.2)*u*(1-u)-u*.3;
-      drops[i*3+2]=(i%2?1:-1)*(1.02+u*(1.5+2*b+jitter+impact*2.7)*speed+.32*jitter+lift*.5);
+    const sprayCount=[2400,1600,800,400,0][weatherQuality]??2400;
+    mist.rotation.y=-a;mist.visible=speed>.035&&sprayCount>0;
+    if(mist.visible){
+      for(let i=0;i<sprayCount;i++){
+        const u=(i*.618034+t*(1.65+(i%17)*.055))%1,b=(i*17%113)/113,jitter=(i*31%107)/107;
+        drops[i*3]=drive*(2.65+impact*.61-u*(4+speed*7)-jitter*1.65);
+        drops[i*3+1]=.04+speed*(2.1+b*4.8+impact*7.2)*u*(1-u)-u*.3;
+        drops[i*3+2]=(i%2?1:-1)*(1.02+u*(1.5+2*b+jitter+impact*2.7)*speed+.32*jitter+lift*.5);
+      }
+      spray.setDrawRange(0,sprayCount);
+      spray.attributes.position.needsUpdate=true;
+      mist.material.opacity=Math.min(.95,(.72+.48*impact)*Math.sqrt(speed));
     }
-    spray.attributes.position.needsUpdate=true;
-    mist.material.opacity=Math.min(.95,(.72+.48*impact)*Math.sqrt(speed));
     if(view===8)orbit+=dt*.32;
     const [angle,elevation,distance]=[[0,0,0],[Math.PI,.205,20],[0,.014,14],
       [-Math.PI/2,.014,14],[Math.PI/2,.014,14],[-.72,.34,15],[2.43,.31,15],

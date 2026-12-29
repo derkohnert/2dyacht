@@ -198,10 +198,10 @@
     $('#score').textContent=String(totalPoints).padStart(4,'0');
   });
   let turboHeld=false,fireHeld=false,chargingAt=0,weaponMode='cannon',weaponSpecial=false,weaponAngle=0,score=0,boarding=null,transition=null,sinkingElapsed=0,enemies=[],projectiles=[],effects=[],wakeTrail=[];
-  let soundOn = true, musicOn = false, audio = null, musicTimer = null,aimVisibleUntil=0;
+  let soundOn = true, musicOn = true, audio = null, musicTimer = null,aimVisibleUntil=0;
   const level = () => levels[levelIndex];
   let waves, musicBus,engine,soundBus;
-  let soundVolume=1,musicVolume=1;
+  let soundVolume=1,musicVolume=.22;
   try{const a=localStorage.getItem('harbor.soundVolume'),b=localStorage.getItem('harbor.musicVolume');if(a!==null)soundVolume=Math.max(0,Math.min(1,Number(a)||0));if(b!==null)musicVolume=Math.max(0,Math.min(1,Number(b)||0));}catch{}
   function enableAudio(){
     try{
@@ -499,7 +499,7 @@
       source.start(0,Math.random()*1.8);
       return {gain,filter,panner};
     }
-    return {bus,surf:noiseLayer(850),wind:noiseLayer(340),next:0,nextBird:0,nextHorn:0,nextSwash:0,
+    return {bus,surf:noiseLayer(850),wind:noiseLayer(340),rain:noiseLayer(4200),next:0,nextBird:0,nextHorn:0,nextSwash:0,
       encounters:new WeakMap(),scene:null,active:false};
   }
   function ambientEvent(bus,x,y,play,duration){
@@ -529,11 +529,15 @@
     const shore=closestShore(),coast=1/(1+Math.pow(shore.distance/170,2));
     const sheltered=marina&&!marina.practice&&marina.name!=='Mallorca'?.56:1;
     const swell=.65+.23*Math.sin(now*1.32)+.12*Math.sin(now*.81+1.8);
-    ambient.surf.gain.gain.setTargetAtTime((.011+.14*coast)*swell*sheltered,now,.28);
+    const weather=marina?.weather,rough=ship.weatherRough??0;
+    ambient.surf.gain.gain.setTargetAtTime((.011+.14*coast)*swell*sheltered+(weather?rough*.055:0),now,.28);
     ambient.surf.filter.frequency.setTargetAtTime(610+460*coast+180*swell,now,.24);
     ambient.surf.panner?.pan.setTargetAtTime(coastalPan(shore.x,shore.y)*coast,now,.22);
     const speed=Math.min(1,Math.hypot(ship.v,ship.sway)/normalTopSpeed());
-    ambient.wind.gain.gain.setTargetAtTime((.018+.022*speed+.008*Math.sin(now*.37))*(1-.5*coast),now,.4);
+    const wind=weather?Math.hypot(weather.windX,weather.windY)/38:0;
+    ambient.wind.gain.gain.setTargetAtTime((.018+.022*speed+.008*Math.sin(now*.37))*(1-.5*coast)+wind*.075,now,.4);
+    ambient.rain.gain.gain.setTargetAtTime((weather?.rain??0)*.10,now,.3);
+    ambient.rain.filter.frequency.setTargetAtTime(3700+Math.sin(now*1.7)*480,now,.4);
     if(now>=ambient.nextSwash){
       ambient.nextSwash=now+3+Math.random()*4;
       if(coast>.16){
@@ -670,7 +674,11 @@
   const musicTracks=new Map();
   let musicMood=null,musicTrack=null,musicRequest=0,musicWorld=null,dangerUntil=0;
   const pitch=n=>440*2**((n-69)/12);
-  let openingBus=null,firstDeparture=true,introPlayed=false;
+  let openingBus=null,firstDeparture=true,introPlayed=false,introPending=true,introDelay=null;
+  function startBackgroundAfterIntro(){
+    clearTimeout(introDelay);
+    introDelay=setTimeout(()=>{introPending=false;if(musicOn&&enableAudio()){musicBus.gain.setTargetAtTime(.52*musicVolume,audio.currentTime,.4);musicNote();clearInterval(musicTimer);musicTimer=setInterval(musicNote,350);}},2000);
+  }
   function fadeOpening(){
     if(!openingBus)return;
     const bus=openingBus;
@@ -704,6 +712,7 @@
     gain.setValueAtTime(level,now+Math.max(0,remaining-fade));
     gain.linearRampToValueAtTime(0,now+remaining);
   }
+  fanfare.addEventListener('ended',()=>{if(introPending)startBackgroundAfterIntro();});
   fanfare.addEventListener('playing',scheduleFanfareOutro);
   fanfare.addEventListener('seeked',scheduleFanfareOutro);
   fanfare.addEventListener('durationchange',scheduleFanfareOutro);
@@ -740,7 +749,7 @@
     }
   }
   function tryIntro(){
-    if(introPlayed||!firstDeparture||mode!=='title'||!soundOn||musicOn||document.hidden)return;
+    if(introPlayed||!firstDeparture||mode!=='title'||!soundOn||document.hidden)return;
     if(audio?.state!=='running')return;
     introPlayed=true;
     openingSound(false);
@@ -795,12 +804,23 @@
     clearTimeout(track.pauseTimer);fadeTrack(track,0);
     track.pauseTimer=setTimeout(()=>{if(musicTrack!==track)track.player.pause();},1500);
   }
+  function resetMusic(){
+    musicRequest++;musicMood=null;musicTrack=null;
+    for(const track of musicTracks.values()){
+      clearTimeout(track.pauseTimer);
+      track.player.pause();
+      track.player.removeAttribute('src');
+      track.player.load();
+      track.source.disconnect();track.gain.disconnect();
+    }
+    musicTracks.clear();
+  }
   function stopMusic(){
     musicRequest++;musicMood=null;musicTrack=null;
     for(const track of musicTracks.values())retireMusicTrack(track);
   }
   async function musicNote(){
-    if(!musicOn||audio.state!=='running')return;
+    if(!musicOn||introPending||audio.state!=='running')return;
     const mood=desiredMusic();
     if(mood===musicMood&&(!musicTrack||!musicTrack.player.paused))return;
     const request=++musicRequest;musicMood=mood;
@@ -995,6 +1015,11 @@
     if(marina){
       $('#level-name').textContent=marina.name;
       $('#level-count').textContent=activeDaylight().name;
+      if(marina.weather){
+        const info=marina.weather.info(marina.weatherExposure(ship.x,ship.y),marina.weatherBoost);
+        $('#level-count').textContent=activeDaylight().name+' · '+info.name;
+        $('#level-code').textContent='Wind '+info.direction+' '+info.wind+' kn · See ≈ '+info.height.toLocaleString('de-DE',{maximumFractionDigits:1})+' m';
+      }
       $('#objective').textContent=pedestrian?'Zu Fuß · Geh zum gewünschten Boot':marina.task;
       $('#port-task').textContent=marina.task;
       $('#upgrade-title').textContent=marina.type[1];
@@ -1010,7 +1035,7 @@
     else levelIndex=selectedDifficulty*20;
     if(firstDeparture){
       firstDeparture=false;
-      if(!introPlayed&&!musicOn){
+      if(!introPlayed){
         introPlayed=true;
         openingSound(false);
       }else if(fanfare.paused||fanfare.ended)openingSound(true);
@@ -1406,6 +1431,46 @@
     BoatCrew.guest(ctx,0,0,0,p.step/9,3,'walk',6);ctx.restore();
   }
   let voyage,energy=Energy.create(),daylightElapsed=0,daylightStart='Mittag';
+  let weatherSetting='auto';
+  let allowedWeather=[...MallorcaWeather.types];
+  try{
+    const saved=localStorage.getItem('harbor.mallorcaWeather');
+    if(saved==='auto'||Object.hasOwn(MallorcaWeather.profiles,saved))weatherSetting=saved;
+    const allowed=JSON.parse(localStorage.getItem('harbor.mallorcaWeatherTypes')??'null');
+    if(Array.isArray(allowed))allowedWeather=MallorcaWeather.types.filter(id=>allowed.includes(id));
+  }catch{}
+  if(weatherSetting!=='auto'&&weatherSetting!=='off'&&!allowedWeather.includes(weatherSetting))weatherSetting='auto';
+  let mallorcaWeather=MallorcaWeather.create(weatherSetting,Math.random,allowedWeather);
+  const weatherSettings=document.querySelectorAll('[data-mallorca-weather]');
+  function syncWeatherSettings(){
+    for(const select of weatherSettings){
+      select.replaceChildren(new Option('Automatisch wechselnd','auto'),new Option('Aus','off'));
+      for(const id of MallorcaWeather.types){const option=new Option(MallorcaWeather.profiles[id].name,id);option.disabled=!allowedWeather.includes(id);select.append(option);}
+      select.value=weatherSetting;
+    }
+  }
+  syncWeatherSettings();
+  for(const id of MallorcaWeather.types){
+    const label=document.createElement('label'),input=document.createElement('input');
+    input.type='checkbox';input.checked=allowedWeather.includes(id);label.append(input,' '+MallorcaWeather.profiles[id].name);$('#weather-types').append(label);
+    input.addEventListener('change',()=>{
+      allowedWeather=input.checked?[...allowedWeather,id]:allowedWeather.filter(type=>type!==id);
+      mallorcaWeather.setAllowed(allowedWeather);
+      weatherSetting=mallorcaWeather.mode;syncWeatherSettings();
+      try{localStorage.setItem('harbor.mallorcaWeatherTypes',JSON.stringify(allowedWeather));localStorage.setItem('harbor.mallorcaWeather',weatherSetting);}catch{}
+      lastHud='';
+    });
+  }
+  for(const select of weatherSettings){
+    select.value=weatherSetting;
+    select.addEventListener('change',()=>{
+      weatherSetting=select.value;
+      for(const other of weatherSettings)other.value=weatherSetting;
+      try{localStorage.setItem('harbor.mallorcaWeather',weatherSetting);}catch{}
+      mallorcaWeather.setMode(weatherSetting);
+      lastHud='';
+    });
+  }
   let daylightTransition=null,seaDaylightTransition=null;
   function activeDaylight(){
     if(!daylightTransition)return Daylight.state(daylightStart,daylightElapsed);
@@ -1443,7 +1508,7 @@
       const fast=source.speedboat;
       const destination=source.gates?
         Marinas.create(port,model,voyage.parking,selectedDifficulty,fast):
-        Mallorca.create({mallorca:true,model,speedboat:fast,light:voyage.light,size:voyage.size,visited:voyage.visited,difficulty:selectedDifficulty});
+        Mallorca.create({mallorca:true,model,speedboat:fast,light:voyage.light,size:voyage.size,visited:voyage.visited,difficulty:selectedDifficulty,weather:mallorcaWeather});
       preparedPassage={source,key,port,destination};
       passagePreparation=null;
       if(destination.prepareQuays){
@@ -1503,7 +1568,7 @@
       Object.assign(ship,marina.start,{a:0});
     }else{
       harborChoice={mallorca:true,model,speedboat:fast,light:voyage.light,size:voyage.size,visited:voyage.visited};
-      marina=prepared??Mallorca.create({...harborChoice,difficulty:selectedDifficulty});
+      marina=prepared??Mallorca.create({...harborChoice,difficulty:selectedDifficulty,weather:mallorcaWeather});
       gate=marina.gates.find(g=>Marinas.islandPort(g.name)===port);
       ship.a=gate.a;
       for(const d of [52,80,110,145,185,230]){
@@ -1514,6 +1579,8 @@
     energy.place(marina,null,contact);
     ship.v=Math.min(normalTopSpeed(),Math.max(.5,transition.speed));ship.sway=ship.turn=0;
     ship.turboing=false;ship.lift=0;ship.waveRoll=0;
+    ship.weatherRoll=ship.weatherPitch=ship.weatherHeave=ship.weatherRough=ship.weatherHeadSea=0;
+    delete ship.weatherPoseAt;delete ship.weatherPhase;delete ship.weatherExposure;
     passengerCount=0;wakeTrail=[];effects=[];projectiles=[];weaponAngle=ship.a;
     stopNight();zoomMode=zoomStageFor(marina.zoom??1.8);cameraX=ship.x;cameraY=ship.y;
     $('#boat-info').hidden=true;updateZoomButton();lastHud='';updateHud();
@@ -1535,7 +1602,15 @@
       if(gate)beginPassage(gate);
     }else if(marina.connected&&ship.x<from.x&&Math.min(...boatHull().map(p=>p[0]))<=24)beginPassage();
   }
+  var logStats={peak:0,sum:0,samples:0,fuel:{}};
   function resetLevel(continueDaylight=false){
+    mallorcaJob=null;
+    seaRescue=null;nextSeaRescue=90;
+    mallorcaJobStatus.hidden=true;
+    mallorcaJobAction.hidden=true;
+    mallorcaWeather=MallorcaWeather.create(weatherSetting,Math.random,allowedWeather);
+    weatherQuality.reset();resetQualitySample();
+    logStats={peak:0,sum:0,samples:0,fuel:{}};
     if(!continueDaylight){
       daylightElapsed=0;daylightTransition=null;seaDaylightTransition=null;
       const initial=baseHarborLight(level());
@@ -1562,7 +1637,7 @@
         .then(result=>({...result,name,track,difficulty})).catch(()=>null);
     }
     $('#game-frame').classList.toggle('in-speed',!!speedRun);
-    marina=harborChoice?.mallorca?Mallorca.create({...harborChoice,difficulty:selectedDifficulty}):harborChoice?.practice!=null?Mallorca.createPractice(harborChoice):harborChoice?Marinas.create(harborChoice.port,harborChoice.type,harborChoice.parking,selectedDifficulty,harborChoice.speedboat):null;
+    marina=harborChoice?.mallorca?Mallorca.create({...harborChoice,difficulty:selectedDifficulty,weather:mallorcaWeather}):harborChoice?.practice!=null?Mallorca.createPractice(harborChoice):harborChoice?Marinas.create(harborChoice.port,harborChoice.type,harborChoice.parking,selectedDifficulty,harborChoice.speedboat):null;
     energy=Energy.create();if(!speedRun?.collection)energy.place(marina,speedRun,contact);
     $('#game-frame').classList.toggle('in-port',!!marina);
     $('#game-frame').classList.toggle('armed-port',armedPort());
@@ -2083,7 +2158,7 @@
     const difficulty=boat===ship?[.8,1,1.3][selectedDifficulty]:1;
     const multiplier=boat===ship&&speedRun?1.8:1;
     const damage=Math.min(speedRun&&boat===ship?1:.65,(.025+.075*impact+.025*impact*impact)*difficulty*multiplier);
-    if(!(boat===ship&&speedRun?.collection))hurt(boat,damage,point,impact>=2.5);
+    hurt(boat,damage,point,impact>=2.5);
     if(boat===ship&&mode==='playing'&&(passengerCount||freightUsed())&&impact>.85&&
       (impact>=1.8||Math.random()<.45))losePassenger(point);
     if(boat===ship||Math.hypot(ship.x-boat.x,ship.y-boat.y)<160)jingle('bump');
@@ -2742,6 +2817,150 @@
     jingle(kind==='drop'?'unload':'load');
     message('Eine Sekunde ruhig am Steg bleiben.');
   }
+  let mallorcaJob=null;
+  let seaRescue=null,nextSeaRescue=90;
+  const mallorcaJobDialog=$('#mallorca-job-dialog'),mallorcaJobAction=$('#mallorca-job-action');
+  const mallorcaJobStatus=$('#mallorca-job-status');
+  function jobPort(){
+    if(mode!=='playing'||transition||pedestrian||fuelService||ship.passengerTransfer||Math.hypot(ship.v,ship.sway)>.5)return null;
+    return marina?.portAt?.(ship);
+  }
+  function jobClock(seconds){
+    const remaining=Math.max(0,Math.ceil(seconds));
+    return Math.floor(remaining/60)+':'+String(remaining%60).padStart(2,'0');
+  }
+  function jobInstructions(job){
+    return job.phase==='search'?'Suche '+job.item+' im markierten Seegebiet. Langsam an den Fund heranfahren.':'Bringe '+job.item+' nach '+job.destinationName+' und halte im Hafenring an.';
+  }
+  function refreshJobStatus(){
+    mallorcaJobAction.hidden=!jobPort()||!!seaRescue;
+    mallorcaJobStatus.hidden=(!mallorcaJob&&!seaRescue)||mode!=='playing';
+    if(!mallorcaJobStatus.hidden){
+      const text=seaRescue?(seaRescue.guard?'Küstenwache übernimmt die Seenotrettung':'SOS · '+jobClock(seaRescue.deadline-time)+' · Schiffbrüchigen langsam aufnehmen · 100 Münzen'):jobClock(mallorcaJob.deadline-time)+' · '+jobInstructions(mallorcaJob);
+      if(mallorcaJobStatus.textContent!==text)mallorcaJobStatus.textContent=text;
+    }
+  }
+  function finishMallorcaJob(success,reason){
+    const job=mallorcaJob;
+    if(!job)return;
+    mallorcaJob=null;
+    overviewPaint=null;
+    if(success){
+      changeCoins(job.reward);
+      jingle('arrival');
+      message('Auftrag erfüllt · +'+job.reward+' Goldmünzen',5000);
+    }else if(reason)message(reason,5000);
+    refreshJobStatus();
+  }
+  mallorcaJobAction.addEventListener('click',()=>{
+    const port=jobPort();
+    if(!port)return;
+    const offer=MallorcaJobs.offerAt(port);
+    if(!offer)return;
+    takeWheel();releaseControls();
+    $('#mallorca-job-title').textContent='Hafenbüro · '+port;
+    $('#mallorca-job-name').textContent=mallorcaJob?.title??offer.title;
+    $('#mallorca-job-description').textContent=mallorcaJob?jobInstructions(mallorcaJob)+' Restzeit '+jobClock(mallorcaJob.deadline-time):offer.kind==='delivery'?'Transportiere '+offer.item+' nach '+offer.destination+'.': 'Finde '+offer.item+' auf dem Wasser'+(offer.destination?' und bringe den Fund nach '+offer.destination:'')+'.';
+    $('#mallorca-job-reward').textContent=(mallorcaJob?.reward??offer.reward)+' Goldmünzen bei Erfolg';
+    $('#mallorca-job-start').hidden=!!mallorcaJob;
+    $('#mallorca-job-cancel').hidden=!mallorcaJob;
+    mallorcaJobDialog.showModal();
+  });
+  mallorcaJobDialog.addEventListener('close',()=>{last=performance.now();mallorcaJobAction.blur();});
+  $('#mallorca-job-start').addEventListener('click',()=>{
+    const port=jobPort(),offer=MallorcaJobs.offerAt(port);
+    if(!offer||mallorcaJob)return;
+    const origin=marina.portPosition(port),destination=offer.destination?marina.portPosition(offer.destination):null;
+    const target=offer.kind==='delivery'?null:MallorcaJobs.findTarget(origin,marina.width,marina.height,(x,y)=>
+      nearestGround(x,y,marina.shorelines).distance>=220&&marina.gates.every(gate=>Math.hypot(x-gate.x,y-gate.y)>180));
+    if(offer.kind!=='delivery'&&!target){message('Kein freies Suchgebiet gefunden. Versuche es erneut.');mallorcaJobDialog.close();return;}
+    mallorcaJob=MallorcaJobs.start(offer,origin,destination,target,normalTopSpeed()*57*.65,time);
+    mallorcaJob.destinationName=offer.destination;
+    overviewEnabled=true;overviewPaint=null;updateOverviewButton();
+    mallorcaJobDialog.close();refreshJobStatus();
+    message('Auftrag angenommen · '+jobClock(mallorcaJob.seconds)+' Minuten Zeit',4000);
+  });
+  $('#mallorca-job-cancel').addEventListener('click',()=>{
+    finishMallorcaJob(false,'Auftrag abgebrochen.');mallorcaJobDialog.close();
+  });
+  function tickMallorcaJob(){
+    const job=mallorcaJob;
+    if(!job)return;
+    if(time>=job.deadline){finishMallorcaJob(false,'Zeit abgelaufen · Auftrag gescheitert.');return;}
+    if(!marina?.gates||pedestrian||ship.passengerTransfer)return;
+    const stopped=Math.hypot(ship.v,ship.sway)<=.65;
+    if(job.phase==='search'){
+      const range=Math.max(28,marina.type[3]*.55);
+      if(!stopped||Math.hypot(ship.x-job.target.x,ship.y-job.target.y)>range)return;
+      if(!job.destination){finishMallorcaJob(true);return;}
+      job.phase='delivery';overviewPaint=null;
+      message('Fund geborgen · Jetzt nach '+job.destinationName+' bringen!',5000);
+    }else if(stopped&&marina.portAt(ship)===job.destinationName)finishMallorcaJob(true);
+  }
+  function rescueWater(x,y){
+    return nearestGround(x,y,marina.shorelines).distance>=220&&marina.gates.every(g=>Math.hypot(x-g.x,y-g.y)>180);
+  }
+  function tickSeaRescue(dt){
+    if(!marina?.gates)return;
+    if(!seaRescue){
+      if(time<nextSeaRescue||mallorcaJob||pedestrian||pilotPath||marina.portDistance(ship)<300)return;
+      nextSeaRescue=time+45+Math.random()*45;
+      if(Math.random()>.15)return;
+      const target=MallorcaJobs.findTarget(ship,marina.width,marina.height,rescueWater);
+      if(!target)return;
+      const seconds=Math.max(90,Math.ceil(Math.hypot(ship.x-target.x,ship.y-target.y)/Math.max(12,normalTopSpeed()*57*.65)*2+60));
+      seaRescue={target,deadline:time+seconds,guard:null};
+      overviewEnabled=true;overviewPaint=null;updateOverviewButton();
+      if(soundOn&&enableAudio()){
+        for(let i=0;i<3;i++){voice(740,.19,'triangle',.13,1100,i*.47);voice(1100,.19,'triangle',.13,740,i*.47+.2);}
+      }
+      message('SOS · Seenotrettung! Schiffbrüchiger im markierten Seegebiet.',6000);
+      return;
+    }
+    const rescue=seaRescue,target=rescue.target;
+    if(!rescue.guard&&time<rescue.deadline){
+      if(!pedestrian&&Math.hypot(ship.v,ship.sway)<.65&&Math.hypot(ship.x-target.x,ship.y-target.y)<Math.max(32,marina.type[3]*.55)){
+        seaRescue=null;overviewPaint=null;nextSeaRescue=time+180;changeCoins(100);jingle('arrival');message('Schiffbrüchiger gerettet · +100 Goldmünzen',5000);
+      }
+      return;
+    }
+    if(!rescue.guard){
+      const clear=(x,y)=>rescueWater(x,y)&&Array.from({length:12},(_,i)=>rescueWater(target.x+(x-target.x)*i/12,target.y+(y-target.y)*i/12)).every(Boolean);
+      const start=MallorcaJobs.findTarget(target,marina.width,marina.height,clear)??{x:target.x+140,y:target.y};
+      rescue.guard={...start,a:Math.atan2(target.y-start.y,target.x-start.x),arrived:0};
+      message('Zeit abgelaufen · Die Küstenwache ist unterwegs.',5000);
+    }
+    const guard=rescue.guard,distance=Math.hypot(target.x-guard.x,target.y-guard.y);
+    if(distance>12){const step=Math.min(distance,dt*.085);guard.x+=Math.cos(guard.a)*step;guard.y+=Math.sin(guard.a)*step;}
+    else if((guard.arrived+=dt)>=2500){seaRescue=null;overviewPaint=null;nextSeaRescue=time+180;message('Die Küstenwache hat den Schiffbrüchigen gerettet.',5000);}
+  }
+  function drawSeaRescue(c,overview){
+    if(!seaRescue||!marina?.gates)return;
+    const {target,guard}=seaRescue;
+    c.save();c.strokeStyle='#ff776b';c.lineWidth=overview?26:5;c.setLineDash(overview?[45,20]:[12,8]);c.beginPath();c.arc(target.x,target.y,110,0,Math.PI*2);c.stroke();c.setLineDash([]);
+    if(!overview){c.fillStyle='#ff9a38';c.beginPath();c.arc(target.x,target.y,9,0,Math.PI*2);c.fill();c.fillStyle='#ffe0b5';c.beginPath();c.arc(target.x,target.y-4,4,0,Math.PI*2);c.fill();}
+    if(guard){
+      if(!overview)Marinas.boat(c,guard,['patrol','Küstenwache','Rettung',54,1.12,'#e5e9e9']);
+      c.fillStyle=Math.sin(anim*.018)>0?'#62d8ff':'#2454cf';c.beginPath();c.arc(guard.x,guard.y,overview?30:8,0,Math.PI*2);c.fill();
+    }
+    c.restore();
+  }
+  function drawMallorcaJob(c,overview=false){
+    drawSeaRescue(c,overview);
+    const job=mallorcaJob;
+    if(!job||!marina?.gates)return;
+    const circle=job.phase==='search'?job.circle:{...job.destination,radius:100};
+    c.save();c.beginPath();c.arc(circle.x,circle.y,circle.radius,0,Math.PI*2);
+    c.fillStyle='#ffdc6955';c.fill();c.strokeStyle='#ffe374';c.lineWidth=overview?26:5;c.setLineDash(overview?[50,24]:[14,10]);c.stroke();c.setLineDash([]);
+    if(!overview&&job.phase==='search'&&Math.hypot(ship.x-job.target.x,ship.y-job.target.y)<230){
+      const {x,y}=job.target;
+      c.translate(x,y+Math.sin(anim*.004)*2);
+      c.fillStyle='#f8b85b';c.strokeStyle='#49382d';c.lineWidth=2;c.fillRect(-8,-6,16,12);c.strokeRect(-8,-6,16,12);
+      c.strokeStyle='#fff0c1';c.lineWidth=3;c.beginPath();c.moveTo(-2,-6);c.lineTo(-2,6);c.stroke();
+      c.beginPath();c.arc(0,0,24,0,Math.PI*2);c.strokeStyle='#fff6a0';c.stroke();
+    }
+    c.restore();
+  }
   function updateBoarding(dt){
     if(!boarding||mode!=='playing')return;
     const b=boarding;
@@ -2813,20 +3032,46 @@
   const performanceChoices=[...document.querySelectorAll('[data-adaptive-performance]')];
   const performanceScales=[1,.8,.65,.5,.4];
   let adaptivePerformance=true,performanceLevel=0;
+  let weatherQualitySetting='auto';
+  try{weatherQualitySetting=localStorage.getItem('harbor.mallorcaWeatherQuality')??'auto';}catch{}
+  const weatherQuality=MallorcaWeather.createQuality(weatherQualitySetting);
+  const weatherQualityChoices=document.querySelectorAll('[data-weather-quality]');
+  for(const choice of weatherQualityChoices){
+    choice.value=weatherQuality.mode;
+    choice.addEventListener('change',()=>{
+      weatherQuality.setMode(choice.value);
+      for(const other of weatherQualityChoices)other.value=weatherQuality.mode;
+      try{localStorage.setItem('harbor.mallorcaWeatherQuality',weatherQuality.mode);}catch{}
+      resetQualitySample();
+    });
+  }
+  function hasWeatherEffects(){
+    const weather=marina?.weather;
+    return !!weather&&weather.mode!=='off'&&(weather.sea>.01||weather.rain>.01||weather.fog>.01||weather.flash>.01);
+  }
+  function effectiveWeatherQuality(){return weatherQuality.effective(performanceLevel);}
+  let weatherFrameMs=0;
   let qualitySampleAt=null,qualityFrames=0,qualityRecovery=0;
   function resetQualitySample(){
     qualitySampleAt=null;qualityFrames=qualityRecovery=0;
+    weatherQuality.resetMeasurements();
   }
   function updateAdaptivePerformance(now,active){
-    if(!adaptivePerformance||!active){resetQualitySample();return;}
+    const weatherActive=active&&hasWeatherEffects()&&weatherQuality.mode==='auto';
+    if(!active||(!adaptivePerformance&&!weatherActive)){resetQualitySample();return;}
     if(qualitySampleAt===null){qualitySampleAt=now;return;}
     qualityFrames++;
     if(now-qualitySampleAt<1000)return;
     const rate=qualityFrames*1000/(now-qualitySampleAt);
     qualitySampleAt=now;qualityFrames=0;
+    const previousWeather=effectiveWeatherQuality();
+    weatherQuality.sample(rate,weatherActive);
+    const weatherReduced=effectiveWeatherQuality()>previousWeather;
+    if(!adaptivePerformance)return;
     const previous=performanceLevel;
     if(rate<25){
-      performanceLevel=Math.min(performanceScales.length-1,performanceLevel+(rate<17?2:1));
+      // Give a newly reduced weather tier one measurement interval before lowering resolution.
+      if(!weatherReduced||rate<17)performanceLevel=Math.min(performanceScales.length-1,performanceLevel+(rate<17?2:1));
       qualityRecovery=0;
     }else if(rate>=35&&performanceLevel>0){
       if(++qualityRecovery>=6){performanceLevel--;qualityRecovery=0;}
@@ -3886,7 +4131,7 @@
     updateOverviewButton();
   });
   function updateOverviewButton(){
-    const available=!!(pedestrian||zoomMode||autoZoomScale>1.001||headingUp)&&mode!=='title';
+    const available=!!(pedestrian||zoomMode||autoZoomScale>1.001||headingUp||((mallorcaJob||seaRescue)&&marina?.gates))&&mode!=='title';
     if(overviewButton.hidden===available)overviewButton.hidden=!available;
     const hide=!available||!overviewEnabled;
     if(overviewMap.hidden!==hide){overviewMap.hidden=hide;overviewPaint=null;}
@@ -4033,6 +4278,7 @@
     const {kind,target}=fuelConsumption();
     const used=target*dt/3600000;
     fuelTotals[kind]+=used;
+    logStats.fuel[kind]=(logStats.fuel[kind]||0)+used;
     const fraction=Math.max(0,tankFraction()-used/tankCapacity());tankLevels.set(tankKey(),fraction);
     if(fraction<.1&&!tankWarning){tankWarning=true;message('Tank unter 10 % · Bitte eine Tankstelle anfahren.',5000);}
     fuelSaveElapsed+=dt;
@@ -4113,6 +4359,7 @@
     const speed=Math.hypot(ship.v,ship.sway);
     const pct=Math.round(speed/normal*100);
     const knots=speed/normal*normalSpeedKnots();
+    if(mode==='playing'){logStats.peak=Math.max(logStats.peak,knots);logStats.sum+=knots;logStats.samples++;}
     const maxKnots=max/normal*normalSpeedKnots();
     speedValue.textContent=knots.toLocaleString('de-DE',{minimumFractionDigits:1,maximumFractionDigits:1})+' kn';
     speedMeter.setAttribute('aria-valuetext',speedValue.textContent);
@@ -4167,6 +4414,7 @@
     if(speedRun)speedRun.overview(c);
     else if(marina)marina.overview(c);
     else drawLocalOverview(c);
+    drawMallorcaJob(c,true);
     c.restore();
     c.strokeStyle='#e7fff0';c.lineWidth=1.5;
     c.save();c.translate((view.x+view.width/2)*scale,(view.y+view.height/2)*scale);
@@ -4256,7 +4504,7 @@
     }
   }
   const anchor3dButton=$('#anchor-3d');
-  function loadGraphicsModule(){return import('./sea.bundle.js?v=22');}
+  function loadGraphicsModule(){return import('./sea.bundle.js?v=24');}
   function loadSea(){
     if(!seaLoading)seaLoading=loadGraphicsModule().then(module=>{
       seaRenderer=module.createSea();
@@ -4274,7 +4522,7 @@
       const length=model?.length??kind[3];
       const beam=model?.width??Math.max(8,Math.max(...Marinas.hullFor(kind).map(p=>Math.abs(p[1])))*2);
       const type=model??(kind[6]?Marinas.seaModel(kind):{name:kind[1],length,width:beam,meters:Marinas.dataFor(kind)[0],max:normalTopSpeed(),color:kind[5]});
-      anchorRun={type,difficulty:selectedDifficulty,anchoredView:true,route:{width:marina.width,height:marina.height,obstacles:[],goal:[ship.x,ship.y]}};
+      anchorRun={type,difficulty:selectedDifficulty,anchoredView:true,weather:marina.weather,route:{width:marina.width,height:marina.height,obstacles:[],goal:[ship.x,ship.y]}};
       freeView.angle=Math.PI;freeView.elevation=.18;
       loadSea();
       message('3D-Ansicht · Ziehe über die Karte, um die Kamera zu drehen.',5000);
@@ -4452,6 +4700,8 @@
   }
 
   function draw(){
+    weatherFrameMs=0;
+    const weatherDetail=effectiveWeatherQuality();
     Luxury.setPerformance(performanceLevel);
     updateAutoZoom();
     updateCamera();
@@ -4472,11 +4722,12 @@
     seaLight.hidden=!inSeaView();
     seaZoomControl.hidden=!inSeaView();
     perspectiveButton.hidden=!!speedRun?.route.sea;
-    const lightCycle=activeDaylight();
+    const daylight=activeDaylight(),cloud=marina?.weather?.cloud??0;
+    const lightCycle=cloud?{...daylight,warm:daylight.warm*(1-cloud),dark:daylight.dark+(1-daylight.dark)*cloud*.65}:daylight;
     const length=speedRun?.type.length??marina?.speedboat?.length??marina?.originalLength??marina?.type[3]??(level().n>=7?120:level().n>=3?112:78);
-    const swell=marina?.waveAt?.(ship.x,ship.y);
+    const swell=marina?.weather?ship.weatherRough??marina.waveAt(ship.x,ship.y):marina?.waveAt?.(ship.x,ship.y);
     Luxury.updatePitch(ship,marina?.type[3]??length,normalTopSpeed(),anim*.001,
-      swell??speedRun?.waveAt(ship.x,ship.y)??ship.roll??0,marina?.wavePhase?.(ship.x,ship.y,time),
+      swell??speedRun?.waveAt(ship.x,ship.y)??ship.roll??0,marina?.weather?ship.weatherPhase:marina?.wavePhase?.(ship.x,ship.y,time),
       speedRun||marina?Marinas.dataFor(speedRun?.type??marina.speedboat??marina.type)[0]:12);
     if(ship.bowSoundPending){
       if(mode==='playing'&&soundOn&&!document.hidden)bowSlap(ship.bowSoundPending);
@@ -4484,7 +4735,12 @@
     }
     if(anchored3D&&anchorRun&&seaRenderer){
       const light=lightCycle.dark>.45?2:lightCycle.dark>.12?1:0;
+      anchorRun.weatherQuality=weatherDetail;
       seaRenderer(ctx,anchorRun,ship,anim*.001,9,light,smoothZoom(seaScales[seaZoom]*autoZoomScale,anchorRun),undefined,freeView,bowSlap);
+      if(cloud){ctx.save();ctx.globalAlpha=cloud*.6;ctx.fillStyle='#314152';ctx.fillRect(0,0,W,H);ctx.restore();}
+      const weatherBegin=performance.now();
+      MallorcaWeather.drawAtmosphere(ctx,marina.weather,W,H,weatherDetail,ship.a);
+      weatherFrameMs+=performance.now()-weatherBegin;
       drawOverview({x:ship.x-240,y:ship.y-150,width:480,height:300},marina.width,marina.height);
       return;
     }
@@ -4506,6 +4762,25 @@
         }
         seaRenderer(ctx,speedRun,ship,anim*.001,seaCamera.selectedIndex,seaLight.selectedIndex,smoothZoom(seaScales[seaZoom]*autoZoomScale,seaCamera),fade,freeView,bowSlap);
       }else speedRun.draw(ctx,ship,view,drawWake,mode==='victory'||mode==='won',drawArmament,mode==='sinking'?Math.min(1,sinkingElapsed/2600):mode==='sunk'?1:0,lightCycle);
+      if(speedRun.collection&&mode==='playing'){
+        const run=speedRun.collection,ready=run.eligible(ship);
+        const max=turboTopSpeed(),speed=Math.max(0,ship.v);
+        const x=320,y=508,width=320,height=70,barX=x+16,barY=y+38,barW=width-32;
+        const marker=barX+barW*Math.min(1,run.minSpeed/max);
+        const pulse=.5+.5*Math.sin(anim*.008);
+        ctx.save();ctx.fillStyle='#082c39e8';ctx.strokeStyle=ready?'#8affb7':'#ffc0a3';ctx.lineWidth=2;
+        ctx.beginPath();ctx.roundRect(x,y,width,height,12);ctx.fill();ctx.stroke();
+        ctx.font='bold 17px system-ui';ctx.textAlign='left';ctx.fillStyle=ready?'#b8ffd0':'#ffd1bd';
+        ctx.fillText(ready?'✦ MÜNZEN SAMMELN':'ZU LANGSAM',x+16,y+25);
+        ctx.textAlign='right';ctx.fillStyle='#fff';
+        ctx.fillText((speed/normalTopSpeed()*normalSpeedKnots()).toLocaleString('de-DE',{maximumFractionDigits:1})+' kn',x+width-16,y+25);
+        ctx.fillStyle='#163e47';ctx.beginPath();ctx.roundRect(barX,barY,barW,16,8);ctx.fill();
+        ctx.fillStyle=ready?'#55e89b':'#ed7660';ctx.beginPath();ctx.roundRect(barX,barY,Math.max(0,Math.min(barW,barW*speed/max)),16,8);ctx.fill();
+        if(ready){ctx.shadowColor='#8effac';ctx.shadowBlur=8+pulse*10;ctx.strokeStyle='#c2ffdb';ctx.lineWidth=2;ctx.stroke();ctx.shadowBlur=0;}
+        ctx.strokeStyle='#fff4a8';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(marker,barY-5);ctx.lineTo(marker,barY+21);ctx.stroke();
+        ctx.font='bold 10px system-ui';ctx.textAlign='center';ctx.fillStyle='#fff4a8';ctx.fillText('MIN',marker,barY+30);
+        ctx.restore();
+      }
       drawOverview(view,speedRun.route.width,speedRun.route.height);
       if(mode==='victory')Marinas.firework(ctx,{x:480,y:235,age:victoryTime/1000});
       return;
@@ -4540,7 +4815,8 @@
         }catch(error){islandFallback(error);}
         return spatial;
       }:null;
-      marina.draw(ctx,ship,time,!pedestrian&&(!zoomMode||islandOverview),drawWake,view,performanceLevel,opacity,drawModels);
+      marina.draw(ctx,ship,time,!pedestrian&&(!zoomMode||islandOverview),drawWake,view,performanceLevel,opacity,drawModels,weatherDetail);
+      weatherFrameMs+=marina.weatherPaintMs??0;
       drawFuelStations();
       for(const mark of ship.scars??[]){
         const age=time-mark.at;
@@ -4591,7 +4867,18 @@
         BoatCrew.guest(ctx,from.x+(to.x-from.x)*f,from.y+(to.y-from.y)*f,Math.atan2(to.y-from.y,to.x-from.x),time,3,'walk',4.4);
       }else if(pedestrian)drawWalker();
       BoatCrew.passengers(ctx,ship,marina.type[3],time);
+      if(marina.weather&&!ship.anchor&&!pedestrian&&!islandOverview){
+        const weatherBegin=performance.now();
+        MallorcaWeather.drawSpray(ctx,marina.weather,ship,marina.type[3],Math.abs(ship.v)/normalTopSpeed(),weatherDetail);
+        weatherFrameMs+=performance.now()-weatherBegin;
+      }
+      drawMallorcaJob(ctx);
       ctx.restore();
+      if(marina.weather){
+        const weatherBegin=performance.now();
+        MallorcaWeather.drawAtmosphere(ctx,marina.weather,W,H,weatherDetail,view.angle??0);
+        weatherFrameMs+=performance.now()-weatherBegin;
+      }
       drawOverview(view,marina.width,marina.height);
       drawTransition();return;
     }
@@ -5303,8 +5590,36 @@
     }
   }
 
+  const progressKey='harbor.progress.v1';
+  function readProgress(){try{return JSON.parse(localStorage.getItem(progressKey)||'{}')||{};}catch{return {};}}
+  function recordProgress(){
+    const data=readProgress(),name=CaptainProfile.currentName();
+    const entry=data[name]||(data[name]={levels:{},log:[]}),current=level();
+    if(!speedRun && current.mission===undefined && current.course===undefined && current.n>=0 && current.n<20)entry.levels[selectedDifficulty+':'+current.n]=true;
+    entry.log.unshift({date:new Date().toISOString(),name:speedRun?'Speedboot-Fahrt':current.name,seconds:Math.round(time),peak:logStats.peak,average:logStats.samples?logStats.sum/logStats.samples:0,fuel:{...logStats.fuel}});
+    entry.log=entry.log.slice(0,100);
+    try{localStorage.setItem(progressKey,JSON.stringify(data));}catch{}
+  }
+  $('#progress-open').addEventListener('click',()=>{
+    CaptainProfile.select();
+    const entry=readProgress()[CaptainProfile.currentName()]||{levels:{},log:[]},balance=CaptainProfile.balance();
+    $('#progress-summary').textContent=CaptainProfile.currentName()+' · '+balance.points.toLocaleString('de-DE')+' Punkte · '+balance.coins.toLocaleString('de-DE')+' Münzen';
+    const container=$('#progress-levels');container.replaceChildren();
+    ['Entspannt','Geübt','Profi'].forEach((label,difficulty)=>{
+      const completed=[],remaining=[];
+      for(let i=0;i<20;i++)(entry.levels[difficulty+':'+i]?completed:remaining).push(i+1);
+      const row=document.createElement('p');row.className='progress-level-row';
+      row.textContent=label+' · '+completed.length+'/20 geschafft\nGeschafft: '+(completed.join(', ')||'–')+'\nOffen: '+(remaining.join(', ')||'–');container.append(row);
+    });
+    const log=$('#progress-log');log.replaceChildren();
+    if(!entry.log.length){const item=document.createElement('li');item.textContent='Noch keine abgeschlossenen Fahrten aufgezeichnet.';log.append(item);}
+    for(const event of entry.log){const item=document.createElement('li');item.textContent=new Date(event.date).toLocaleString('de-DE')+' · '+event.name+' · '+Math.floor(event.seconds/60)+':'+String(event.seconds%60).padStart(2,'0')+' Min.'+(event.peak===undefined?'':' · Ø '+event.average.toFixed(1).replace('.',',')+' kn · Max '+event.peak.toFixed(1).replace('.',',')+' kn · Verbrauch '+(Object.entries(event.fuel||{}).map(([kind,value])=>kind+' '+value.toFixed(2).replace('.',',')+(kind==='electric'?' kWh':' l')).join(', ')||'nicht erfasst'));log.append(item);}
+    $('#progress-dialog').showModal();
+  });
+
   function completeLevel(){
     if(mode!=='playing')return;
+    recordProgress();
     takeWheel();
     if(runTicket)awardFleet(runTicket,level().n+1);
     passengerCount=0;mode='victory';victoryTime=0;releaseControls();
@@ -5380,10 +5695,11 @@
     if(liftTarget===1&&ship.lift>.98)ship.lift=1;
     ship.waveTime=(ship.waveTime??0)+seconds;
     const rough=(speedRun?.waveAt(ship.x,ship.y)??marina?.waveAt?.(ship.x,ship.y)??0)*(1-.94*ship.lift);
-    ship.waveRoll=Math.sin(ship.waveTime*5)*rough;
+    ship.waveRoll=marina?.weather?Speedboats.clamp((ship.weatherRoll??0)/.32,-1,1):Math.sin(ship.waveTime*5)*rough;
     if(type.offshore){
       const speedFactor=Speedboats.clamp((fraction-.4)/.6,0,1);
-      const targetHop=speedFactor*(.08+.55*rough)*Math.max(0,Math.sin(ship.waveTime*3.2+ship.x*.004))**4;
+      const crest=marina?.weather?Math.max(0,Math.cos(ship.weatherPhase??0))*(ship.weatherHeadSea??0):Math.max(0,Math.sin(ship.waveTime*3.2+ship.x*.004));
+      const targetHop=speedFactor*(.08+.55*rough)*crest**(marina?.weather?2:4);
       ship.hop=(ship.hop??0)+(targetHop-(ship.hop??0))*(1-Math.exp(-seconds*5));
     }
     const slow=speedRun?.slowLimit(ship.x);
@@ -5405,7 +5721,8 @@
     const acceleration=type.accel*Math.max(.28,Math.min(1,Math.sqrt(9/meters)))*(1+.45*ship.lift)*(turbo?1.22*energy.power:1);
     const max=turbo?turboTopSpeed():normalTopSpeed();
     const roughPenalty=.28*(1-Speedboats.clamp((meters-8)/7,0,1)*.86);
-    const target=throttle<0?-2.8:max*Math.max(0,throttle)*(1-roughPenalty*rough);
+    const seaDrag=marina?.weather?rough*.55+(ship.weatherHeadSea??0)*.45:rough;
+    const target=throttle<0?-2.8:max*Math.max(0,throttle)*(1-roughPenalty*seaDrag);
     // Reverse thrust first arrests forward motion, then drives astern.
     if(throttle<-.05&&ship.v>0){
       const size=Marinas.dataFor(type)[0];
@@ -5422,6 +5739,7 @@
     if(braking&&!kidsMode){
       const decay=Math.exp(-seconds*2.6);ship.v*=decay;ship.sway*=decay;
     }
+    if(marina?.weather&&!marina.isDocked())marina.weather.windForce(ship,meters,ship.weatherExposure??1,seconds);
     energy.update(ship,turbo,dt,28);
     const c=Math.cos(ship.a),s=Math.sin(ship.a),step=dt*.057;
     // Keep individual collision steps short even at maximum speed.
@@ -5444,6 +5762,14 @@
           }
         }
       }
+      if(speedRun?.collection&&mode==='playing'&&ship.x>=speedRun.route.goal[0]-200){
+        const previous=speedRun.collection,oldCenter=previous.center(ship.x);
+        const offset=ship.y-oldCenter,angle=ship.a-Math.atan2(previous.center(ship.x+1)-previous.center(ship.x-1),2);
+        speedRun=Speedboats.create(speedChoice.index,speedChoice.type,selectedDifficulty,false,previous);
+        ship.x=speedRun.start.x;ship.y=speedRun.start.y+Speedboats.clamp(offset,-65,65);ship.a=speedRun.start.a+angle;
+        cameraX=ship.x;cameraY=ship.y;lastHud='';message('Nächster Kanal · Weiter sammeln!');
+        break;
+      }
       if(speedRun&&!speedRun.collection&&mode==='playing'&&speedRun.distance(ship)<=(speedRun.route.chase?0:100)){
         if(speedRun.chase&&speedRun.gap(ship)>speedRun.limit){
           const gap=Math.round(speedRun.gap(ship));
@@ -5465,7 +5791,8 @@
     if(!pedestrian)updateSocialGuests();
     if(marina.waveAt&&!marina.speedboat){
       const meters=Marinas.dataFor(marina.type)[0];
-      const drag=marina.waveAt(ship.x,ship.y)*(1-.88*Speedboats.clamp((meters-8)/7,0,1));
+      const rough=marina.weather?(ship.weatherRough??0)*.55+(ship.weatherHeadSea??0)*.45:marina.waveAt(ship.x,ship.y);
+      const drag=rough*(1-.88*Speedboats.clamp((meters-8)/7,0,1));
       ship.v*=Math.exp(-dt*.00036*drag);
     }
     marina.tick(dt/1000,ship,()=>{
@@ -5491,7 +5818,7 @@
     ship.energy=Math.min(2,ship.energy+dt/1000*.008);
     if(ship.energy>=2){ship.repairCrew=false;ship.rudderDamage=false;ship.scars=[];message('Reparatur abgeschlossen.');}
   }
-  function update(dt){if(fuelService&&fuelDialog.open){anim+=dt;time+=dt/1000;tickFuelService(dt);return;}if($('#speed-dialog').open)return;anim+=dt;if(transition?.sailing){sailThrough(dt);return;}if(transition){transition.elapsed+=dt;if(transition.elapsed>=transition.duration){
+  function update(dt){if(mallorcaJobDialog.open)return;if(fuelService&&fuelDialog.open){anim+=dt;time+=dt/1000;tickFuelService(dt);return;}if($('#speed-dialog').open)return;anim+=dt;if(transition?.sailing){sailThrough(dt);return;}if(transition){transition.elapsed+=dt;if(transition.elapsed>=transition.duration){
       transition=null;if(!marina&&!speedRun)introduceFeatures();
     }else return;}
     if(mode==='sinking'){sinkingElapsed+=dt;for(const fx of effects)fx.life-=dt;effects=effects.filter(f=>f.life>0);if(sinkingElapsed>=2600){mode='sunk';setOverlay('SCHIFF GESUNKEN','Noch eine Runde?',`Der Hafen ist gefährlich. Du sammelst ${score} Punkte. Repariert und neu gestartet geht es weiter.`,'Level neu starten',()=>{if(speedRun){chooseSpeed(speedChoice.index,Speedboats.boats.indexOf(speedChoice.type),undefined,!!speedChoice.timeTrial);return;}beginTransition();$('#overlay').classList.add('hidden');mode='playing';time=0;resetLevel();message('Boot repariert. Pass auf die Zielmarkierung auf!');},'⚓');if(speedRun){const choice=$('#replay-level');choice.hidden=false;choice.textContent='Zur Startseite';choice.onclick=()=>$('#back-menu').click();}}return;}
@@ -5502,6 +5829,20 @@
       return;
     }
     if(mode!=='playing')return;time+=dt/1000;
+    if(marina?.weather||marina?.connected){
+      mallorcaWeather.advance(dt/1000);
+      if(mallorcaWeather.thunderPending){
+        mallorcaWeather.thunderPending=false;
+        if(marina.weather&&soundOn&&audio?.state==='running'){
+          spray(170,1.8,.22);spray(420,1.25,.13,.15);voice(55,1.6,'sine',.055,29,.12);
+        }
+      }
+      if(marina.weather){
+        marina.weather.pose(ship,Marinas.dataFor(marina.speedboat??marina.type)[0],marina.type[3],marina.weatherExposure(ship.x,ship.y),marina.weatherBoost);
+      }
+    }
+    tickMallorcaJob();
+    tickSeaRescue(dt);
     addFuelUsage(dt);
     updateRepairCrew(dt);
     if(transportAnimation){
@@ -5587,8 +5928,9 @@
     const wave=(ship.y-swellLine(ship.x,anim*.001))*Math.PI*2/swellSpacing;
     ship.roll=swell*Math.cos(wave);
     const jetBoost=marina?1+.7*(1-Math.min(1,Math.abs(ship.v)/2)):1;
+    const weatherYaw=marina?.weather&&!marina.isDocked()?(ship.weatherRoll??0)*dt*.00017:0;
     const rotation=(delta+(ship.bowJet-ship.sternJet)*.00016*dt*agility*jetBoost)*(1-.24*swell)
-      -dt*.000067*swell*Math.sin(wave);
+      -dt*.000067*swell*Math.sin(wave)+weatherYaw;
     if(rotation||damageDrift())turnHull(rotation*(ship.rudderDamage?.28:1)+damageDrift()*dt/1000);
 
     const driveTarget=braking&&!kidsMode?0:throttle!==0?Math.abs(throttle):(turbo?.68:0),ramp=kidsMode?1400:ship.sport?220:big?680:290;ship.engineDir=throttle<0?-1:1;ship.thrust+=(driveTarget-ship.thrust)*Math.min(1,dt/(ramp*inertia));
@@ -5624,6 +5966,7 @@
       if(ship.v<.06)ship.v=0;
     }
     if(braking&&!kidsMode){const braking=Math.exp(-dt/(450*inertia));ship.v*=braking;ship.sway*=braking;ship.thrust*=braking;}
+    if(marina?.weather&&!marina.isDocked())marina.weather.windForce(ship,Marinas.dataFor(marina.type)[0],ship.weatherExposure??1,dt/1000);
     let moveX=(Math.cos(ship.a)*ship.v-Math.sin(ship.a)*ship.sway)*dt*.057,moveY=(Math.sin(ship.a)*ship.v+Math.cos(ship.a)*ship.sway)*dt*.057;
     const drift=currentAt(ship.x,ship.y);
     moveX+=drift.x*dt/1000;moveY+=drift.y*dt/1000;
@@ -5675,7 +6018,7 @@
   $('#tempo-down').addEventListener('click',()=>{changeTempo(-.25);$('#tempo-down').blur();});
   $('#tempo-up').addEventListener('click',()=>{changeTempo(.25);$('#tempo-up').blur();});
   showTempo();
-  let sampleAt=0,frames=0,work=0,lastPaint=-Infinity;
+  let sampleAt=0,frames=0,work=0,weatherWork=0,lastPaint=-Infinity;
   function loop(now){
     const realDelta=Math.max(0,now-last);
     const dt=Math.min(100,realDelta);last=now;
@@ -5714,22 +6057,24 @@
       shoreButton.hidden=!action;
       invitedCandidate=action&&!pedestrian&&(ship.socialGuests?.length??0)+(ship.deckPassengers??0)<Math.max(0,Marinas.passengerCapacity(marina.speedboat??marina.type)-1)?harborGuests().find(g=>Math.hypot(g.x-action.x,g.y-action.y)<65):null;
       inviteButton.hidden=!invitedCandidate;
+      refreshJobStatus();
       if(action){
         const label=pedestrian?'Einsteigen · '+(action===ship?marina.type:action.type)[1]:'Aussteigen';
         if(shoreButton.textContent!==label)shoreButton.textContent=label;
       }
       draw();lastPaint=now;
     }
-    const showFps=mode!=='title'&&(fpsBox.checked||performanceLevel>0);
-    if(fps.hidden===showFps){fps.hidden=!showFps;sampleAt=now;frames=work=0;}
+    const showFps=mode!=='title'&&(fpsBox.checked||performanceLevel>0||hasWeatherEffects()&&weatherQuality.mode==='auto'&&weatherQuality.level>0);
+    if(fps.hidden===showFps){fps.hidden=!showFps;sampleAt=now;frames=work=weatherWork=0;}
     if(!fps.hidden){
-      if(!active||guide.open){sampleAt=now;frames=work=0;}
+      if(!active||guide.open){sampleAt=now;frames=work=weatherWork=0;}
       else{
-        frames++;work+=performance.now()-begin;
+        frames++;work+=performance.now()-begin;weatherWork+=weatherFrameMs;
         const span=now-sampleAt;
         if(span>=750){
-          fps.textContent=((inSeaView()&&seaRenderer)||(marina?.gates&&islandView!=='2d'&&islandRenderer)?'3D':gpuActive&&!marina&&!speedRun?'WebGL 2':'2D')+' · '+Math.round(frames*1000/span)+' FPS · '+canvas.width+' × '+canvas.height+' · '+(work/frames).toFixed(1)+' ms JS'+(performanceLevel?' · FPS-Optimierung '+performanceLevel:'');
-          sampleAt=now;frames=work=0;
+          const weatherLabel=marina?.weather?' · Wetter '+(hasWeatherEffects()?MallorcaWeather.qualityNames[effectiveWeatherQuality()]+' ('+(weatherWork/frames).toFixed(2)+' ms JS)':'aus'):'';
+          fps.textContent=((inSeaView()&&seaRenderer)||(marina?.gates&&islandView!=='2d'&&islandRenderer)?'3D':gpuActive&&!marina&&!speedRun?'WebGL 2':'2D')+' · '+Math.round(frames*1000/span)+' FPS · '+canvas.width+' × '+canvas.height+' · '+(work/frames).toFixed(1)+' ms JS'+(performanceLevel?' · FPS-Optimierung '+performanceLevel:'')+weatherLabel;
+          sampleAt=now;frames=work=weatherWork=0;
         }
       }
     }
@@ -5751,7 +6096,7 @@
       }
       return;
     }
-    if(repairDialog.open||guide.open||$('#cargo-dialog').open||$('#restart-dialog').open)return;
+    if(repairDialog.open||guide.open||mallorcaJobDialog.open||$('#cargo-dialog').open||$('#restart-dialog').open)return;
     if(e.key.toLowerCase()==='p'&&!e.repeat&&e.target.tagName!=='INPUT'&&(mode==='playing'||mode==='paused')){e.preventDefault();$('#pause-button').click();return;}
     if(e.target.matches?.('button:focus-visible')&&e.key==='Enter')return;
     if(e.code==='KeyF'&&!e.repeat&&e.target.tagName!=='INPUT'&&shoreAction()){e.preventDefault();changeTransport();return;}
@@ -5778,6 +6123,8 @@
     repairButton.disabled=restartPreviousMode!=='playing'||ship.energy>=2||coins<repairPrice();
     repairButton.textContent='Reparaturspiel · '+repairPrice()+' Münzen';
     Marinas.showInertia(restartDialog,marina&&!marina.speedboat?(marina.originalLength??marina.type[3]):0);
+    $('#weather-menu-setting').hidden=!marina?.weather;
+    $('#weather-quality-menu-setting').hidden=!marina?.weather;
     restartDialog.showModal();
   }
   $('#next-daylight').addEventListener('click',()=>{
@@ -5852,14 +6199,15 @@
     last=performance.now();
   });
   $('#pause-button').addEventListener('click',()=>{if(mode==='playing'){mode='paused';setOverlay('KURZE PAUSE','Einmal durchatmen.','Dein Boot treibt ganz gemütlich im Hafen. Wenn du bereit bist, geht es weiter.','Weiterfahren',()=>{mode='playing';$('#overlay').classList.add('hidden');},'Ⅱ');}else if(mode==='paused'){mode='playing';$('#overlay').classList.add('hidden');}});
-  $('#sound-toggle').addEventListener('click',e=>{soundOn=!soundOn;e.currentTarget.setAttribute("aria-pressed",String(soundOn));e.currentTarget.innerHTML=(soundOn?'♫':'♪')+' <span>'+(soundOn?'TON AN':'TON AUS')+'</span>';if(!soundOn)fadeOpening();else if(firstDeparture&&!introPlayed){enableAudio();tryIntro();}else tone(650,.1);});
+  $('#sound-toggle').addEventListener('click',e=>{soundOn=!soundOn;e.currentTarget.setAttribute("aria-pressed",String(soundOn));e.currentTarget.innerHTML=(soundOn?'♫':'♪')+' <span>'+(soundOn?'TON AN':'TON AUS')+'</span>';if(!soundOn){fadeOpening();fanfare.pause();if(introPending)startBackgroundAfterIntro();}else {audioPlaybackFailed=false;enableAudio();if(firstDeparture&&!introPlayed)tryIntro();else tone(650,.1);if(musicOn){resetMusic();musicNote();}}});
   $('#music-toggle').addEventListener('click',e=>{
     if(!enableAudio())return;
     musicOn=!musicOn;
+    if(musicOn){introPending=false;clearTimeout(introDelay);}
     e.currentTarget.setAttribute('aria-pressed',String(musicOn));
     e.currentTarget.innerHTML=(musicOn?'♫':'♪')+' <span>'+(musicOn?'MUSIK AN':'MUSIK AUS')+'</span>';
     musicBus.gain.setTargetAtTime(musicOn ? .52*musicVolume : 0,audio.currentTime,.40);
-    if(musicOn){fadeOpening();musicNote();musicTimer=setInterval(musicNote,350);}
+    if(musicOn){fadeOpening();resetMusic();clearInterval(musicTimer);musicNote();musicTimer=setInterval(musicNote,350);}
     else {clearInterval(musicTimer);stopMusic();}
   });
   for(const [id,key] of [['sound','soundVolume'],['music','musicVolume']]){

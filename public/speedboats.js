@@ -216,12 +216,13 @@ const Speedboats=(()=>{
   function waveAt(route,x,y){
     return Math.max(0,...waveZones(route).map(([cx,cy,r])=>clamp((1-Math.hypot(x-cx,y-cy)/r)*3,0,1)));
   }
-  function coinChannel(route,type,difficulty){
+  function coinChannel(route,type,difficulty,previous=null){
     const start=route.start[0],finish=route.goal[0];
     const phases=Array.from({length:3},()=>Math.random()*Math.PI*2);
     const center=x=>route.height/2+420*Math.sin(x/1350+phases[0])
       +210*Math.sin(x/620+phases[1])+65*Math.sin(x/260+phases[2]);
-    const half=x=>440-(440-[130,112,98][difficulty])*clamp((x-start)/(finish-start),0,1);
+    const initial=previous?260:440;
+    const half=x=>initial-(initial-[130,112,98][difficulty])*clamp((x-start)/(finish-start),0,1);
     const exits=Array.from({length:7},(_,i)=>({x:i===6?finish:start+3300*(i+1),side:Math.random()<.5?-1:1}));
     const bank=(x,side)=>{
       const bay=exits.find(e=>e.side===side&&Math.abs(x-e.x)<440);
@@ -241,8 +242,17 @@ const Speedboats=(()=>{
         items.push({x:px,y:center(px)+half(px)*(Math.random()-.5)*1.25,tnt:true});
       }
     }
+    function firstItemAt(x){
+      let low=0,high=items.length;
+      while(low<high){
+        const middle=Math.floor((low+high)/2);
+        if(items[middle].x<x)low=middle+1;
+        else high=middle;
+      }
+      return low;
+    }
     const minSpeed=type.max*.45,particles=[];
-    let coins=0,distance=0,furthest=start,paid=false;
+    let coins=previous?.coins??0,distance=previous?.distance??0,furthest=start,paid=false;
     const eligible=ship=>ship.v>=minSpeed;
     function nextExit(ship){
       return exitPoint(exits.find(e=>e.x+200>=ship.x)??exits[exits.length-1]);
@@ -257,18 +267,20 @@ const Speedboats=(()=>{
         const earned=Math.floor(distance/1000)-previous;
         if(earned){coins+=earned;events.push({kind:'km',amount:earned});}
       }
-      for(const item of items){
-        if(item.taken||Math.abs(item.x-ship.x)>type.length+30||Math.abs(item.y-ship.y)>type.length+30)continue;
+      const reach=type.length+30;
+      for(let i=firstItemAt(ship.x-reach);i<items.length&&items[i].x<=ship.x+reach;i++){
+        const item=items[i];
+        if(item.taken||Math.abs(item.y-ship.y)>reach)continue;
         if(!item.tnt&&!eligible(ship))continue;
         const r=item.tnt?18:13;
         if(!contact(poly,[[item.x-r,item.y-r],[item.x+r,item.y-r],[item.x+r,item.y+r],[item.x-r,item.y+r]]))continue;
         item.taken=true;
-        const amount=item.tnt?Math.ceil(coins*.25):1;
+        const amount=item.tnt?Math.ceil(coins*.25):5;
         coins+=item.tnt?-amount:amount;
         particles.push({...item,time,amount});
         events.push({kind:item.tnt?'tnt':'coin',amount});
       }
-      const exit=exits.some(e=>Math.abs(ship.x-e.x)<135&&e.side*(ship.y-center(ship.x))>half(ship.x)+75);
+      const exit=exits.some(e=>{const [x,y]=exitPoint(e);return Math.abs(ship.x-x)<110&&e.side*(from.y-y)<0&&e.side*(ship.y-y)>=0;});
       if(exit&&!paid){paid=true;events.push({kind:'exit',amount:coins});}
       return events;
     }
@@ -277,14 +289,17 @@ const Speedboats=(()=>{
         const [x,y]=exitPoint(exit);
         if(x<view.x-450||x>view.x+view.width+450)continue;
         c.save();c.translate(x,y);
-        c.fillStyle='#56e5a84d';c.strokeStyle='#75ffb5';c.lineWidth=simple?35:4;
-        c.beginPath();c.roundRect(-155,-52,310,104,24);c.fill();c.stroke();
+        c.strokeStyle='#205849';c.lineWidth=simple?32:17;c.lineCap='round';
+        c.beginPath();c.moveTo(-110,0);c.lineTo(110,0);c.stroke();
+        c.strokeStyle='#a1ffbd';c.lineWidth=simple?15:7;c.setLineDash([25,14]);c.stroke();c.setLineDash([]);
+        for(const side of [-1,1]){c.fillStyle='#e7d5a5';c.beginPath();c.arc(side*110,0,13,0,Math.PI*2);c.fill();c.strokeStyle='#286d50';c.lineWidth=4;c.stroke();}
         if(!simple){c.fillStyle='#e2ffe9';c.font='bold 20px system-ui';c.textAlign='center';c.fillText('AUSFAHRT',0,7);}
         c.restore();
       }
       if(simple)return;
-      for(const item of items){
-        if(item.taken||item.x<view.x-40||item.x>view.x+view.width+40||item.y<view.y-40||item.y>view.y+view.height+40)continue;
+      for(let i=firstItemAt(view.x-40);i<items.length&&items[i].x<=view.x+view.width+40;i++){
+        const item=items[i];
+        if(item.taken||item.y<view.y-40||item.y>view.y+view.height+40)continue;
         c.save();c.translate(item.x,item.y);
         if(item.tnt){
           c.fillStyle='#501e23';c.fillRect(-18,-16,38,38);
@@ -295,7 +310,7 @@ const Speedboats=(()=>{
           c.shadowColor='#ffdf62';c.shadowBlur=10;c.fillStyle='#f9b72b';
           c.beginPath();c.arc(0,0,13,0,Math.PI*2);c.fill();c.shadowBlur=0;
           c.strokeStyle='#ffed9a';c.lineWidth=2.5;c.stroke();
-          c.fillStyle='#fff2a1';c.font='bold 16px system-ui';c.textAlign='center';c.fillText('✦',0,6);
+          c.font='900 17px system-ui';c.textAlign='center';c.fillStyle='#99610c';c.fillText('5',0,6);c.fillStyle='#fff4ae';c.fillText('5',-1,5);
         }
         c.restore();
       }
@@ -325,6 +340,7 @@ const Speedboats=(()=>{
       }
     }
     return {center,bank,paint,effects,advance,nextExit,minSpeed,eligible,
+      nextCoin:ship=>items.find(item=>!item.tnt&&!item.taken&&item.x>=ship.x-30),
       get coins(){return coins;},get distance(){return distance;},get points(){return coins*10;}};
   }
   function canyon(route,difficulty,normalKnots=0,collection=null){
@@ -452,8 +468,8 @@ const Speedboats=(()=>{
     if(route.chase||route.coinRun)canyon(route,difficulty,0,route.coinRun?coinChannel(route,boats[0],difficulty):null).paint(c,view,true);
     c.restore();
   }
-  function create(index,type,difficulty=0,timeTrial=false){
-    const route=routes[index],collection=route.coinRun?coinChannel(route,type,difficulty):null;
+  function create(index,type,difficulty=0,timeTrial=false,previous=null){
+    const route=routes[index],collection=route.coinRun?coinChannel(route,type,difficulty,previous):null;
     const course=route.chase||collection?canyon(route,difficulty,type.glider?52:type.offshore?48:32,collection):null,obstacles=route.obstacles.map(([x,y,r])=>
       Array.from({length:32},(_,i)=>[x+Math.cos(i*Math.PI/16)*r,y+Math.sin(i*Math.PI/16)*r]));
     const start={x:route.start[0],y:route.start[1],a:Math.atan2(route.goal[1]-route.start[1],route.goal[0]-route.start[0])};
@@ -573,6 +589,19 @@ const Speedboats=(()=>{
           const text=collection?'AUSFAHRT':leader&&leader.x<route.goal[0]?'BOOT':'ZIEL';
           c.strokeStyle='#173e4c';c.lineWidth=4;c.strokeText(text,px,py-18);c.fillText(text,px,py-18);
         }
+        if(collection&&!victory){
+          const coin=collection.nextCoin(ship);
+          if(coin){
+            const [px,py]=project(coin.x,coin.y);
+            if(px<45||px>915||py<55||py>545){
+              const dx=px-480,dy=py-300,k=Math.min(430/Math.max(1,Math.abs(dx)),240/Math.max(1,Math.abs(dy)));
+              c.save();c.translate(480+dx*k,300+dy*k);c.fillStyle='#ffd451';c.strokeStyle='#594013';c.lineWidth=3;
+              c.beginPath();c.arc(0,0,12,0,Math.PI*2);c.fill();c.stroke();c.fillStyle='#fff7bd';c.font='bold 14px system-ui';c.textAlign='center';c.fillText('✦',0,5);c.restore();
+            }
+          }
+          const [px,py]=project(route.goal[0]-200,course.center(route.goal[0]-200));
+          if(px>0&&px<960&&py>0&&py<600){c.fillStyle='#d9ffe9';c.font='bold 32px system-ui';c.fillText('➜',px,py);}
+        }
         if(victory){
           c.fillStyle='#103947e8';c.fillRect(315,258,330,84);
           c.font='bold 30px system-ui';c.textAlign='center';c.fillStyle='#ffe899';c.fillText(collection?'Münzen gesichert!':'Ziel erreicht!',480,308);
@@ -615,7 +644,7 @@ const Speedboats=(()=>{
         const timeTrial=chase&&mode.value==='time';
         ranking.hidden=!timeTrial;
         dialog.querySelector('#speed-description').textContent=collection?
-          'Fahre mindestens 45 % der Normalgeschwindigkeit. Pro Kilometer gibt es eine Münze, dazu Münzgruppen am Ufer. Rote TNT-Kisten kosten 25 % deines Vorrats. Fahre in eine grüne Ausfahrtbucht, um Münzen und Punkte zu sichern. Die Vorschau zeigt ein Beispiel. Bei jedem Start entsteht ein neuer Kanal.':routes[index].sea?
+          'Fahre mindestens 45 % der Normalgeschwindigkeit. Pro Kilometer gibt es eine Münze, jede Münze am Ufer zählt fünf. Rote TNT-Kisten kosten 25 % deines Vorrats. Fahre in eine grüne Ausfahrtbucht, um Münzen und Punkte zu sichern. Die Vorschau zeigt ein Beispiel. Bei jedem Start entsteht ein neuer Kanal.':routes[index].sea?
           'Ziehe zum Drehen der Kamera. Bei „3D · Crew 1:1“ stehen zwei Personen mit 1,80 m und 1,68 m Körpergröße am Steuerstand.':timeTrial?
           'Fahre diese Schlucht ohne Gegner auf Bestzeit. Je schneller, desto mehr Goldmünzen. Zu hohes Tempo in Langsamfahrstellen kostet Strafzeit.':chase?
           'Hole das grüne Computerboot ein. Die Schlucht wird enger. Am Ziel muss der Abstand im grünen Bereich liegen.':

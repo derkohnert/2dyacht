@@ -7,7 +7,9 @@
     "dev": "wrangler dev",
     "deploy": "wrangler deploy",
     "check": "wrangler deploy --dry-run",
-    "build:sea": "esbuild src/sea.js --bundle --format=esm --minify --outfile=public/sea.bundle.js"
+    "build:sea": "esbuild src/sea.js --bundle --format=esm --minify --outfile=public/sea.bundle.js",
+    "test:weather": "node --test tests/mallorca-weather.test.mjs",
+    "benchmark:weather": "node tests/mallorca-weather-benchmark.mjs"
   },
   "devDependencies": {
     "three": "^0.180.0",

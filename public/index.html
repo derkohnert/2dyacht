@@ -11,7 +11,7 @@
     <link rel="manifest" href="./manifest.webmanifest" />
     <meta name="description" content="Fahre durch 60 Hafenlevel, zünde Turbo, ziele mit Kanone und Torpedo und weiche gegnerischem Feuer aus." />
     <title>Hafen-Taxi — Kleine Fahrten, großer Hafen</title>
-    <link rel="stylesheet" href="./style.css?v=1.3.54" />
+    <link rel="stylesheet" href="./style.css?v=1.3.57" />
   </head>
   <body>
     <main class="shell">
@@ -22,8 +22,8 @@
           <button id="fullscreen-button" class="sound-toggle fullscreen-toggle" type="button" aria-label="Spiel im Vollbild öffnen">⛶ <span>VOLLBILD</span></button>
           <button id="sound-toggle" class="sound-toggle" type="button" aria-label="Ton ein oder aus">♫ <span>TON AN</span></button>
           <button id="sound-volume-button" class="sound-toggle" type="button" aria-expanded="false">Ton ⚙</button><div id="sound-volume-wrap" class="settings-popup" hidden><label>Ton <output>100 %</output><input id="sound-volume" aria-label="Tonlautstärke" type="range" min="0" max="100" value="100"></label></div>
-          <button id="music-toggle" class="sound-toggle" type="button" aria-label="Hintergrundmusik ein oder aus">♪ <span>MUSIK AUS</span></button>
-          <button id="music-volume-button" class="sound-toggle" type="button" aria-expanded="false">Musik ⚙</button><div id="music-volume-wrap" class="settings-popup" hidden><label>Musik <output>100 %</output><input id="music-volume" aria-label="Musiklautstärke" type="range" min="0" max="100" value="100"></label></div>
+          <button id="music-toggle" class="sound-toggle" type="button" aria-label="Hintergrundmusik ein oder aus">♫ <span>MUSIK AN</span></button>
+          <button id="music-volume-button" class="sound-toggle" type="button" aria-expanded="false">Musik ⚙</button><div id="music-volume-wrap" class="settings-popup" hidden><label>Musik <output>22 %</output><input id="music-volume" aria-label="Musiklautstärke" type="range" min="0" max="100" value="22"></label></div>
         </div>
       </header>
 
@@ -72,6 +72,15 @@
             <div id="fuel-progress" hidden><progress max="100" value="0"></progress><p id="fuel-status"></p></div>
             <div id="fuel-payment" hidden><p id="fuel-bill"></p><button id="fuel-card" type="button">Kreditkarte bestätigen</button><button id="fuel-cash" type="button">Bargeld bestätigen</button></div>
           </dialog>
+          <dialog id="mallorca-job-dialog" aria-labelledby="mallorca-job-title">
+            <form method="dialog"><button class="job-close" aria-label="Schließen">×</button></form>
+            <h2 id="mallorca-job-title">Hafenbüro</h2>
+            <h3 id="mallorca-job-name"></h3>
+            <p id="mallorca-job-description"></p>
+            <p id="mallorca-job-reward"></p>
+            <button type="button" id="mallorca-job-start">Auftrag annehmen</button>
+            <button type="button" id="mallorca-job-cancel" hidden>Auftrag abbrechen</button>
+          </dialog>
           <dialog id="restart-dialog" aria-labelledby="restart-title">
             <h2 id="restart-title">Spielmenü</h2>
             <fieldset id="game-difficulty-options">
@@ -90,6 +99,8 @@
               <p>Wähle die Spezialmunition im Spiel neben der jeweiligen Waffe aus.</p>
             </fieldset>
             <label class="render-option">Mallorca <select data-island-view><option value="2d">2D · Karte</option><option value="3d">3D · Schräg von oben</option><option value="3d-top">3D · Von oben</option></select></label>
+            <label class="render-option mallorca-weather-setting" id="weather-menu-setting" hidden>Wetter auf Mallorca <select data-mallorca-weather><option value="auto">Automatisch wechselnd</option><option value="sunny">Sonnig</option><option value="cloudy">Bewölkt</option><option value="windy">Windig</option><option value="strong">Starkwind</option></select></label>
+            <label class="render-option mallorca-weather-setting" id="weather-quality-menu-setting" hidden>Wetterdetails <select data-weather-quality><option value="auto">Automatisch · FPS</option><option value="high">Hoch</option><option value="balanced">Ausgewogen</option><option value="low">Niedrig</option><option value="minimal">Minimal</option></select></label>
             <label class="render-option">Renderauflösung <select data-render-quality><option value="auto">Automatisch</option><option value="1">Flüssig (960 × 600)</option><option value="1.5">Ausgewogen (1440 × 900)</option><option value="2">Scharf (1920 × 1200)</option></select></label>
             <label class="inertia-option"><input type="checkbox" data-adaptive-performance checked> Automatische FPS-Optimierung (unter 25 FPS)</label>
             <button type="button" id="next-daylight">Nächste Tageszeit · in 15 Sekunden</button>
@@ -103,6 +114,8 @@
           <dialog id="mallorca-dialog" aria-label="Mallorca">
             <form method="dialog"><h2>Mallorca</h2><button aria-label="Zurück">×</button></form>
             <label>Tageszeit <select><option>Morgen</option><option selected>Mittag</option><option>Abend</option><option>Nacht</option></select></label>
+            <label class="mallorca-weather-setting">Wetter <select data-mallorca-weather><option value="auto">Automatisch wechselnd</option><option value="sunny">Sonnig</option><option value="cloudy">Bewölkt</option><option value="windy">Windig</option><option value="strong">Starkwind</option></select></label>
+            <label class="mallorca-weather-setting">Wetterdetails <select data-weather-quality><option value="auto">Automatisch · FPS</option><option value="high">Hoch</option><option value="balanced">Ausgewogen</option><option value="low">Niedrig</option><option value="minimal">Minimal</option></select></label>
             <label hidden>Boot <select id="mallorca-boat"></select></label><div class="catalog-selection"></div><div class="fleet-grid catalog-grid"></div>
             <label>Bootsgröße <select id="mallorca-size"><option value="0.85">85 %</option><option value="1" selected>100 %</option><option value="1.15">115 %</option></select></label>
             <label class="inertia-option" hidden><input type="checkbox" data-inertia> Realistischere Trägheit</label>
@@ -156,11 +169,13 @@
               <button id="shore-action" type="button" hidden>Aussteigen</button>
               <button id="invite-action" type="button" hidden>Einladen</button>
               <button id="fuel-action" type="button" hidden>⛽ Tanken</button>
+              <button id="mallorca-job-action" type="button" hidden>⚓ Hafenbüro</button>
             </div>
             <canvas id="game" width="960" height="600" aria-label="Hafen-Spielbereich"></canvas>
             <canvas id="overview-map" width="256" height="160" aria-label="Übersicht mit eigener Position und aktuellem Kartenausschnitt" hidden></canvas>
             <output id="fps" hidden></output>
             <div class="map-notices">
+              <output id="mallorca-job-status" hidden></output>
               <output id="fleet-news" hidden aria-live="polite"></output>
               <div id="toast" class="toast" aria-live="polite"></div>
               <div id="curve-warning" hidden></div>
@@ -184,13 +199,19 @@
                   <label><input type="checkbox" data-adaptive-performance checked> FPS-Optimierung (unter 25 FPS)</label>
                   <label><input id="show-fps" type="checkbox"> FPS</label>
                 </div>
+                <fieldset class="weather-options"><legend>Wetter auf Mallorca</legend>
+                  <label>Wettermodus <select data-mallorca-weather></select></label>
+                  <label>Wetterdetails <select data-weather-quality><option value="auto">Automatisch · FPS</option><option value="high">Hoch</option><option value="balanced">Ausgewogen</option><option value="low">Niedrig</option><option value="minimal">Minimal</option></select></label>
+                  <div id="weather-types" role="group" aria-label="Erlaubte Wetterlagen"></div>
+                </fieldset>
                 <label class="code-entry">LEVELCODE EINGEBEN <input id="level-code-input" type="text" inputmode="text" autocomplete="off" placeholder="HT-E-04" maxlength="9" aria-describedby="code-feedback" /></label>
                 <p id="code-feedback" class="code-feedback" aria-live="polite">Code nach einem Levelaufstieg notieren und hier eingeben.</p>
                 </details>
                 <div class="overlay-controls"><span>↑ / W <small>Vorwärts</small></span><span>← → / A D <small>Lenken</small></span><span>Q / E <small>Seitenstrahl</small></span><span>Y / X <small>Bug / Heckstrahl großer Boote</small></span><span>LEERTASTE <small>Turbo mit kurzer Ladepause</small></span><span>, / . <small>Am Steg 1 s stillhalten</small></span><span>Ö / Ä <small>Waffe ausrichten</small></span><span>ENTER halten <small>Kanone laden & feuern</small></span><span>1 / 2 <small>Kanone / Torpedo</small></span></div>
                 <p class="touch-instructions">Joystick fährt und lenkt. Zum Zielen den Zielregler ziehen; im Kindermodus auch direkt auf die Karte tippen oder ziehen.</p>
-                <button type="button" class="primary-button random-start" id="random-start">Zufallsspiel</button>
+                <button type="button" class="primary-button" id="progress-open">Dein Spielstand</button>
                 <button type="button" class="primary-button" id="go-to" aria-haspopup="dialog">Szenario wählen</button>
+                <button type="button" class="primary-button random-start" id="random-start">Zufallsspiel</button>
                 <button type="button" class="primary-button" id="start-full">⛶ Im Vollbild starten <span>→</span></button>
                 <button id="primary-button" class="primary-button" type="button">Leinen los <span>→</span></button>
                 <button id="replay-level" type="button" hidden>↻ Level erneut spielen</button>
@@ -323,20 +344,23 @@
       </section>
       <footer class="site-footer"><span>HAFEN-TAXI <span>·</span> EIN KLEINES SPIEL FÜR ZWISCHENDURCH</span><span>GUTE FAHRT! <span>↗</span></span></footer>
     </main>
+    <dialog id="progress-dialog" class="progress-dialog"><form method="dialog"><button aria-label="Schließen">×</button></form><h2>Dein Spielstand</h2><div id="progress-summary"></div><h3>Hafentour</h3><div id="progress-levels"></div><h3>Persönliches Logbuch</h3><ol id="progress-log"></ol></dialog>
     <script src="./courses.js?v=1.3.5"></script>
     <script src="./water.js?v=1.3.9"></script>
     <script src="./village.js?v=1.3.14"></script>
     <script src="./coastlife.js?v=1.3.9"></script>
     <script src="./daylight.js?v=8"></script>
     <script src="./harbour-plans.js?v=4"></script>
-    <script src="./luxury.js?v=25"></script>
+    <script src="./luxury.js?v=26"></script>
     <script src="./crew.js?v=10"></script>
     <script src="./watersports.js?v=4"></script>
-    <script src="./marinas.js?v=58"></script>
-    <script src="./mallorca.js?v=52"></script>
+    <script src="./marinas.js?v=27"></script>
+    <script src="./mallorca-weather.js?v=3"></script>
+    <script src="./mallorca.js?v=56"></script>
+    <script src="./mallorca-jobs.js?v=1"></script>
     <script src="./map-edges.js?v=1"></script>
-    <script src="./speedboats.js?v=41"></script>
+    <script src="./speedboats.js?v=44"></script>
     <script src="./energy.js?v=2"></script>
-    <script src="./game.js?v=1.3.138"></script>
+    <script src="./game.js?v=1.3.147"></script>
   </body>
 </html>

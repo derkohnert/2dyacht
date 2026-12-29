@@ -123,7 +123,7 @@ const Marinas=(()=>{
     if(facts.source){const source=document.createElement('a');source.href=facts.source;source.target='_blank';source.rel='noopener noreferrer';source.textContent='Original-Datenblatt ansehen ↗';source.className='catalog-source';more.append(source);}
     const game=document.createElement('h4');game.textContent='Im Spiel';more.append(game);
     appendList([['Fahrverhalten',handling>=1.3?'Wendig und direkt':handling>=1?'Ausgewogen':'Ruhig, größerer Wendekreis'],['Einsatz',length<12?'Tagesausflüge und Hafenmanöver':length<30?'Küstenfahrten und längere Ausflüge':'Große Fahrten und vorausschauende Hafenmanöver'],['Preisgrundlage',type.rental?undefined:'Geschätzter, fiktiver Kaufpreis.'],['Verfügbarkeit',type.rental?'Vor Ort in Palma':locked?'Im Spiel freischaltbar':'Fahrbereit']]);
-    info.onclick=()=>{more.hidden=!more.hidden;info.setAttribute('aria-expanded',String(!more.hidden));};
+    info.onclick=()=>{more.hidden=!more.hidden;info.setAttribute('aria-expanded',String(!more.hidden));if(!more.hidden&&matchMedia('(max-width: 700px)').matches)requestAnimationFrame(()=>more.scrollIntoView({behavior:'smooth',block:'start'}));};
     container.replaceChildren(header,specPanel(type),price,more);
   }
   function catalogCard(type,selected,locked,action){
@@ -838,6 +838,7 @@ const Marinas=(()=>{
       plan?.animate(c,t);
       paths.forEach((p,i)=>{if(Luxury.visibleSegment(p[0],p[1],p[2],p[3],28))walker(c,t,i,...p);});
       traffic.forEach((v,i)=>{
+        if(!Luxury.visible(v.x,v.y,v.type[3]+350))return;
         Luxury.updatePitch(v,v.type[3],[26,39,54][difficulty]/57,t);
         if(width>960){
           Luxury.foam(c,v,v.type[3],t);

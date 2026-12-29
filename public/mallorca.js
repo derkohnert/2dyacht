@@ -321,66 +321,48 @@ const Mallorca=(()=>{
     const [X,Y]=island[(i+1)%island.length],k=4/Math.hypot(X-x,Y-y),u=(y-Y)*k,v=(X-x)*k;
     walls.push([[x+u,y+v],[X+u,Y+v],[X-u,Y-v],[x-u,y-v]]);
   });
-  // Open-water swells move in parallel bands within soft-edged offshore patches.
-  const swells=[[710,1220,470,510],[1950,353,730,270],[4040,1450,525,650],[2600,2600,850,300],[1130,2180,530,350]];
-  function exposure(x,y,cx,cy,w,h){
-    const radius=((x-cx)/w)**2+((y-cy)/h)**2;
-    return Math.max(0,1-radius);
-  }
-  function waveAt(x,y){
-    let power=0;
-    for(const zone of swells)power=Math.max(power,exposure(x,y,...zone));
-    return power;
-  }
-  function wavePhase(x,y,t){
-    return (y+.24*x+7*Math.sin(x*.027+t*.8)-t*33)*Math.PI/36;
-  }
-  let swellShade;
-  function drawSwells(c,t,ship,pro=false,quality=0){
-    // World-anchored highlights make the passing water visible during camera follow.
-    c.save();c.lineCap='round';
-    const spacing=pro?76:100,originX=Math.floor(ship.x/spacing)*spacing,originY=Math.floor(ship.y/spacing)*spacing;
-    c.strokeStyle="#d3ffff";c.lineWidth=pro?2.3:1.6;c.globalAlpha=pro?.28:.16;c.beginPath();
-    const spacingStep=quality?2:1;
-    if(quality<2)for(let row=-9;row<=9;row+=spacingStep)for(let col=-12;col<=12;col+=spacingStep){
-      const x=originX+col*spacing,y=originY+row*spacing;
-      if(!Luxury.visible(x,y,45))continue;
-      const offset=12*Math.sin(x*.019+y*.027+t*1.6);
-      c.moveTo(x-15,y+offset);c.quadraticCurveTo(x,y+offset-5,x+15,y+offset);
-    }
-    c.stroke();c.restore();
-    if(!swellShade){
-      swellShade=document.createElement('canvas');swellShade.width=swellShade.height=128;
-      const paint=swellShade.getContext('2d'),shade=paint.createRadialGradient(64,64,0,64,64,64);
-      shade.addColorStop(0,'#042348ca');shade.addColorStop(.65,'#07325188');shade.addColorStop(1,'#07325100');
-      paint.fillStyle=shade;paint.fillRect(0,0,128,128);
-    }
-    for(const [cx,cy,w,h] of swells){
-      if(!Luxury.visible(cx,cy,Math.max(w,h)))continue;
-      c.drawImage(swellShade,cx-w,cy-h,w*2,h*2);
-      if(quality>=4)continue;
-      c.save();c.lineCap='round';
-      const middle=Math.round((cy+.24*cx-t*33)/72);
-      const step=1+Math.min(3,quality);
-      for(let i=middle-10;i<=middle+10;i+=step)for(let j=-5;j<=5;j+=step){
-        const x=cx+j*w*.19+27*Math.sin(i*17+j*31);
-        const crest=i*72-wavePhase(x,0,t)*36/Math.PI;
-        const power=exposure(x,crest,cx,cy,w,h);
-        if(power<.04||!Luxury.visible(x,crest,95))continue;
-        const span=(pro?46:32)+20*Math.sin(i*2.7+j*11+t*1.3);
-        c.beginPath();
-        for(let k=-4;k<=4;k+=quality>=2?4:1){
-          const dx=k*span/4;
-          const py=crest-(wavePhase(x+dx,crest,t)-wavePhase(x,crest,t))*36/Math.PI;
-          c.lineTo(x+dx,py);
+  let weatherExposure;
+  function drawSwells(c,weather,view,boost,quality){
+    if(weather.sea<.01)return;
+    const detail=MallorcaWeather.waveDetail(quality);
+    const centerX=view.x+view.width/2,centerY=view.y+view.height/2;
+    const extent=Math.hypot(view.width,view.height)/2+70;
+    c.save();c.lineCap='round';c.strokeStyle='#d9fbff';
+    for(const {field,weight} of weather.layers){
+      if(weight<.025)continue;
+      for(const wave of field.waves){
+        if(!detail.secondary&&wave.amplitude<.5)continue;
+        const strength=Math.min(1,field.sea*boost)*weight*wave.amplitude;
+        if(strength<.025)continue;
+        const spacing=wave.wavelength*Math.max(detail.spacing,Math.ceil(2*extent/(detail.lines*wave.wavelength)));
+        const projection=centerX*wave.x+centerY*wave.y;
+        const travel=weather.time*wave.wavelength/wave.period;
+        const first=Math.round((projection-travel)/spacing)*spacing+travel-projection;
+        const tangentX=-wave.y,tangentY=wave.x;
+        const segment=Math.max(90+quality*45,2*extent/detail.segments),along=centerX*tangentX+centerY*tangentY;
+        const startAlong=Math.floor((along-extent)/segment)*segment-along;
+        const weak=new Path2D(),strong=new Path2D();
+        for(let d=first-Math.ceil(extent/spacing)*spacing;d<=extent;d+=spacing){
+          for(let offset=startAlong;offset<=extent;offset+=segment){
+            const x=centerX+wave.x*d+tangentX*offset,y=centerY+wave.y*d+tangentY*offset;
+            if(!Luxury.visible(x,y,55))continue;
+            const exposure=weatherExposure(x,y);
+            if(exposure<.12)continue;
+            const span=segment*(.22+.16*(.5+.5*Math.sin((x+y)*.017)));
+            const path=exposure<.48?weak:strong;
+            path.moveTo(x-tangentX*span,y-tangentY*span);
+            if(quality<3)path.quadraticCurveTo(x+wave.x*span*.10,y+wave.y*span*.10,x+tangentX*span,y+tangentY*span);
+            else path.lineTo(x+tangentX*span,y+tangentY*span);
+          }
         }
-        if(quality<2){c.globalAlpha=power*(pro?.5:.36);c.strokeStyle='#72c7d7';c.lineWidth=7;c.stroke();}
-        c.globalAlpha=power*(.52+.32*Math.sin(i+j*3+t*2));c.strokeStyle='#e7ffff';c.lineWidth=2;c.stroke();
+        c.lineWidth=1.5+strength*2;
+        c.globalAlpha=strength*.24;c.stroke(weak);
+        c.globalAlpha=strength*.70;c.stroke(strong);
       }
-      c.restore();
     }
+    c.restore();
   }
-  function create({light,model=Marinas.fleet[0],size=1,speedboat,visited=new Set(),difficulty=0}){
+  function create({light,model=Marinas.fleet[0],size=1,speedboat,visited=new Set(),difficulty=0,weather=MallorcaWeather.create()}){
     const map=terrain('Mittag');
     const waterPath=new Path2D();waterPath.rect(-width,-height,width*3,height*3);
     for(const island of [coast,dragonera]){
@@ -423,6 +405,8 @@ const Mallorca=(()=>{
     ];
     const world=poly=>poly.map(([x,y])=>[x+offsetX,y+offsetY]);
     const ground=[world(coast),world(dragonera),...ports.map(p=>world(p.quay))];
+    weatherExposure??=MallorcaWeather.createExposure(width,height,ground.slice(0,2),ports.map(p=>({x:p.x+offsetX,y:p.y+offsetY})));
+    const weatherBoost=difficulty===2?1.22:1;
     const walkingObstacles=map.buildings.map(world),buildingCells=new Map(),cellSize=64;
     for(const poly of walkingObstacles){
       const xs=poly.map(p=>p[0]),ys=poly.map(p=>p[1]);
@@ -504,11 +488,17 @@ const Mallorca=(()=>{
     let activeType=type;
     const find=s=>ports.find(p=>distance(s,p)<=Math.max(34,activeType[3]*.56));
     return {
-      name:'Mallorca',endless:true,guestPaths,fuelStations,simpleWaterWidth,hills:map.hills,waveAt:(x,y)=>difficulty===2?Math.min(1,.34+waveAt(x,y)*1.25):waveAt(x,y),wavePhase,visited,gates,traffic,shorelines:[...([coast,dragonera].map(points=>points.map(([x,y])=>[x+offsetX,y+offsetY]))),...reefWalls],originalLength:length,light,topSpeed,turboSpeed:topSpeed*4.8/3.3,type,speedboat,width,height,zoom:5,start:{x:948+offsetX,y:1160+offsetY},guests:0,
+      name:'Mallorca',endless:true,guestPaths,fuelStations,simpleWaterWidth,hills:map.hills,
+      weather,weatherBoost,weatherExposure,waveAt:(x,y)=>Math.min(1,weather.sea*weatherExposure(x,y)*weatherBoost),
+      visited,gates,traffic,shorelines:[...([coast,dragonera].map(points=>points.map(([x,y])=>[x+offsetX,y+offsetY]))),...reefWalls],originalLength:length,light,topSpeed,turboSpeed:topSpeed*4.8/3.3,type,speedboat,width,height,zoom:5,start:{x:948+offsetX,y:1160+offsetY},guests:0,
       exterior:{water:'#26727b'},
       ground,zoomGround:[...ports.map(p=>world(p.quay)),...piers],walkingObstacles,
       walkingObstaclesAt:(x,y)=>buildingCells.get(Math.floor(x/cellSize)+','+Math.floor(y/cellSize))??[],
-      paintTrafficBoat,atPort:s=>!!find(s),available:v=>!v.route,
+      paintTrafficBoat,atPort:s=>!!find(s),portAt:s=>find(s)?.name,
+      portDistance:s=>Math.min(...ports.map(p=>distance(s,p))),
+      isDocked:()=>!!docked,
+      portPosition:name=>{const p=ports.find(port=>port.name===name);return p?{x:p.x+offsetX,y:p.y+offsetY}:null;},
+      available:v=>!v.route,
       board(v){
         this.type=activeType=v.type;this.speedboat=v.speedboat;
         this.originalLength=v.originalLength??v.type[3];
@@ -619,17 +609,24 @@ const Mallorca=(()=>{
           if(Luxury.visible(X,Y,200))Daylight.lighthouse(c,X,Y,.8,time,light,i*1.7,quality);
         }
       },
-      draw(c,ship,time,overview,drawWake,view,quality=0,opacity=1,drawModels){
+      draw(c,ship,time,overview,drawWake,view,quality=0,opacity=1,drawModels,weatherQuality=quality){
         const distant=view.width>=simpleWaterWidth;
         paintChart(c,overview,view,quality,!!drawModels);
         c.save();
         c.clip(waterPath,'evenodd');
         if(!distant&&!quality)Luxury.waterMotion(c,{x:ship.x-600,y:ship.y-450,width:1200,height:900},time);
-        if(!distant)drawSwells(c,time,ship,difficulty===2,quality);
+        this.weatherPaintMs=0;
+        if(!distant&&weather.sea>=.01){
+          const begin=performance.now();
+          drawSwells(c,weather,view,weatherBoost,weatherQuality);
+          this.weatherPaintMs=performance.now()-begin;
+        }
         drawWake?.(distant);
         if(!distant)for(const boat of traffic){
-          if(!boat.route||!Luxury.visible(boat.x,boat.y,boat.drawType[3]+120))continue;
-          Luxury.updatePitch(boat,boat.type[3],boat.speed/57,time,waveAt(boat.x,boat.y),wavePhase(boat.x,boat.y,time));
+          if(!Luxury.visible(boat.x,boat.y,boat.drawType[3]+120))continue;
+          const sample=weather.pose(boat,Marinas.dataFor(boat.type)[0],boat.drawType[3],weatherExposure(boat.x,boat.y),weatherBoost);
+          Luxury.updatePitch(boat,boat.type[3],boat.speed/57,time,sample.rough,sample.phase);
+          if(!boat.route)continue;
           if(quality<3)Luxury.foam(c,boat,boat.drawType[3],time,true);
           if(quality<2)Luxury.bowWave(c,boat,boat.drawType[3],time);
         }
@@ -986,6 +983,7 @@ const Mallorca=(()=>{
       dialog.setAttribute('aria-label',title);
       dialog.querySelector(':scope > canvas').setAttribute('aria-label',title);
       dialog.querySelector(':scope > p').textContent=index===null?'Folge den türkisen Pfeilen zwischen den Lichtern in den Detailhafen. Links geht es wieder aufs Meer. Zum Anlegen im gelben Ring abbremsen und „Anlegen“ drücken.':'Freie Fahrt auf einer großen, einfachen Karte. Übe das Steuern und Manövrieren oder probiere ein neues Boot aus.';
+      for(const row of dialog.querySelectorAll('.mallorca-weather-setting'))row.hidden=index!==null;
 
       dialog.showModal();dialog.scrollTop=0;boatPreview();preview();
       fleetState={boats:[]};dialog.querySelector('.premium-status').textContent='';updateShop(null);

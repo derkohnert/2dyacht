@@ -657,11 +657,12 @@ const Luxury=(()=>{
   }
   function pitchHull(c,boat,halfL){
     const rise=boat.pitchRise??0;
-    c.translate(0,(boat.turnLean??0)*halfL*.09);
-    if(rise<.002)return;
+    const roll=boat.weatherRoll??0,pitch=boat.weatherPitch??0;
+    c.translate(-pitch*halfL*.08,((boat.turnLean??0)*.09+roll*.20)*halfL);
+    if(rise<.002&&Math.abs(roll)<.002&&Math.abs(pitch)<.002)return;
     // Foreshorten around the stern: the bow rises towards the viewer as the stern stays in the water.
     const anchor=-halfL*.82;
-    c.translate(anchor,0);c.scale(1-.17*rise,1);c.translate(-anchor,0);
+    c.translate(anchor,0);c.scale(1-.17*rise-.16*Math.abs(pitch),1-.24*Math.abs(roll));c.translate(-anchor,0);
   }
   // Smooth rudder response, acceleration and rounded waypoints shared by AI vessels.
   function roundedRoute(points,radius){

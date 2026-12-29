@@ -113,9 +113,9 @@ export function createIsland(){
     camera.right=view.width/2;camera.left=-camera.right;
     camera.top=view.height*dy/2;camera.bottom=-camera.top;
     camera.updateProjectionMatrix();
-    player.position.set(ship.x,0,ship.y);
-    const roll=(ship.waveRoll||0)*.10+(ship.turnLean||0)*.28;
-    const pitch=(ship.pitchRise||0)*.05;
+    player.position.set(ship.x,ship.weatherHeave??0,ship.y);
+    const roll=(ship.weatherRoll??(ship.waveRoll||0)*.10)+(ship.turnLean||0)*.28;
+    const pitch=(ship.pitchRise||0)*.05+(ship.weatherPitch??0);
     player.rotation.set(roll,-ship.a,pitch,'YXZ');
     animateDeckCrew(player,performance.now()/1000,roll,pitch,ship.turn||0,Math.min(1,Math.abs(ship.v)/5),.016);
     if(opacity!==lastOpacity)player.traverse(m=>{
@@ -133,7 +133,8 @@ export function createIsland(){
         let model=trafficModels.get(v.drawType[0]);
         if(!model){model=boat(Marinas.seaModel(v.drawType));trafficModels.set(v.drawType[0],model);scene.add(model);}
         if(!model.visible){
-          model.visible=true;model.position.set(v.x,0,v.y);model.rotation.y=-v.a;
+          model.visible=true;model.position.set(v.x,v.weatherHeave??0,v.y);
+          model.rotation.set(v.weatherRoll??0,-v.a,(v.pitchRise??0)*.05+(v.weatherPitch??0),'YXZ');
           model.scale.setScalar(l/8);
           const specs=Marinas.seaModel(v.drawType);
           if(!model.userData.metric)model.scale.z*=specs.width/specs.length*8/2.72;

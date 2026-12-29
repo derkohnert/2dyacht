@@ -994,6 +994,21 @@ body.fullscreen-fallback{overflow:hidden}
 #game-frame .harbor-actions{position:absolute;z-index:24;bottom:8px;left:8px;right:8px;display:flex;justify-content:center;align-items:center;gap:6px;flex-wrap:wrap;pointer-events:none}
 #game-frame .harbor-actions :is(#shore-action,#invite-action,#fuel-action):not([hidden]){position:static;transform:none;max-width:100%;margin:0;padding:8px 12px;border-radius:20px;box-shadow:0 3px 12px #00253666;font:700 clamp(11px,1.8vw,15px)/1.2 system-ui;cursor:pointer;touch-action:manipulation;pointer-events:auto}
 #game-frame .harbor-actions #fuel-action:not([hidden]){background:#36a9aa;color:#092e39;border:2px solid #b5ffff}
+#game-frame .harbor-actions #mallorca-job-action:not([hidden]){position:static;margin:0;padding:8px 12px;border-radius:20px;box-shadow:0 3px 12px #00253666;font:700 clamp(11px,1.8vw,15px)/1.2 system-ui;cursor:pointer;touch-action:manipulation;pointer-events:auto;background:#ffe0a2;color:#16363c;border:2px solid #fff3cb}
+#mallorca-job-dialog{width:min(440px,92vw);max-height:85dvh;overflow:auto;padding:20px;border:1px solid #9ed5bd;border-radius:16px;background:#113642;color:#fff4dc}
+#mallorca-job-dialog::backdrop{background:#071d27bb}
+#mallorca-job-dialog h2{margin:0 42px 12px 0;color:#ffe0a2}
+#mallorca-job-dialog h3{margin:12px 0 6px}
+#mallorca-job-dialog p{font:15px/1.5 system-ui}
+#mallorca-job-dialog button{padding:10px 14px;border:1px solid #9ed5bd;border-radius:9px;background:#22515a;color:#fff4dc;font-weight:700;cursor:pointer}
+#mallorca-job-dialog .job-close{float:right;padding:5px 12px;font-size:20px}
+#mallorca-job-dialog #mallorca-job-start{width:100%;background:#ffe0a2;color:#173c42}
+#mallorca-job-status:not([hidden]){max-width:100%;padding:6px 9px;border:1px solid #ffe0a2;border-radius:8px;background:#173643ed;color:#fff4cf;text-align:center;font:700 clamp(10px,1.5vw,13px)/1.35 system-ui}
+.mallorca-weather-setting[hidden]{display:none!important}
+.weather-options{margin:0 12px 10px;padding:8px 10px;border:1px solid #587b7a;border-radius:8px;font:600 12px system-ui;color:#fff4d8}
+.weather-options>label{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:8px}
+#weather-types{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 8px}
+#weather-types label{display:flex;align-items:center;gap:4px;cursor:pointer}
 #fuel-dialog[open]{z-index:100;max-height:85dvh;overflow-y:auto}
 #tank-indicator{position:relative;text-align:center;min-width:45px;color:#d9ece4;font:700 9px system-ui}
 #tank-indicator strong{display:block;font:700 11px system-ui}.tank-dial{display:block;position:relative;width:35px;height:20px;margin:auto;border:3px solid #a9d8b8;border-bottom:0;border-radius:35px 35px 0 0;overflow:hidden}.tank-dial i{position:absolute;left:15px;bottom:0;width:2px;height:14px;background:#ffe39a;transform-origin:bottom}
@@ -1005,3 +1020,6 @@ body.fullscreen-fallback{overflow:hidden}
 #speed-gauge.too-slow #speed-fill{background:#e95f51}
 #speed-gauge.collecting{color:#a0ffb3!important}
 #speed-gauge.collecting #speed-fill{background:#56df9b}
+
+#game-frame #joystick-lock{right:-48px;top:0}
+.progress-dialog{width:min(92vw,600px);max-height:85dvh;overflow:auto;border:1px solid #a7dacf;border-radius:18px;padding:24px;background:#123743;color:#f3f6e8}.progress-dialog::backdrop{background:#071d27bb}.progress-level-row{white-space:pre-line;line-height:1.6}
