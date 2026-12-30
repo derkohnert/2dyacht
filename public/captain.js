@@ -14,11 +14,12 @@
   field.value=pathName||savedName;
 
   function showCaptain() {
-    const name=normal(field.value), klaus=name==='klaus', alfred=name==='alfred', christian=name==='christian';
-    document.documentElement.classList.toggle('classic', !klaus&&!alfred&&!christian);
+    const name=normal(field.value), klaus=name==='klaus', alfred=name==='alfred', christian=name==='christian', erhard=name==='erhard';
+    document.documentElement.classList.toggle('classic', !klaus&&!alfred&&!christian&&!erhard);
     document.documentElement.classList.toggle('alfred', alfred);
     document.documentElement.classList.toggle('christian', christian);
-    const icon = klaus ? 'klaus' : alfred ? 'alfred' : christian ? 'christian' : 'app-icon';
+    document.documentElement.classList.toggle('erhard', erhard);
+    const icon = klaus ? 'klaus' : alfred ? 'alfred' : christian ? 'christian' : erhard ? 'erhard' : 'app-icon';
     document.querySelector('link[rel="icon"]').href = './assets/' + icon + '-48.png';
     document.querySelector('link[rel="apple-touch-icon"]').href = './assets/' + icon + '-180.png';
     const displayName=(field.value.trim()||'Klaus').normalize('NFC');

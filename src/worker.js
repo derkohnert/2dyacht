@@ -1,3 +1,5 @@
+import { giftResponse } from './gift.js';
+
 const rewards = {10:'ferry',12:'hawk55',15:'yacht',19:'pershing',20:'liner'};
 const premium = {ferry:[85,10],yacht:[125,15],liner:[170,20],ocean:[210,15],grande:[295,15],cruise:[425,20],
   sun100:[380,20],pred65:[275,15],hawk55:[190,12],pershing:[340,19],aurora:[480,20],princess:[170],wally:[230],marauder:[285],shadow:[195],liberty:[95],pzero:[165],l63:[325]};
@@ -141,7 +143,7 @@ function validCaptainName(value){
 }
 function captainIcon(name){
   const normalized=name.toLocaleLowerCase('de');
-  return ['alfred','klaus','christian'].includes(normalized)?normalized:'app-icon';
+  return ['alfred','klaus','christian','erhard'].includes(normalized)?normalized:'app-icon';
 }
 export default {
   async fetch(request,env) {
@@ -162,6 +164,11 @@ export default {
     if(request.method==='GET'){
       const parts=url.pathname.split('/').filter(Boolean);
       let name='';
+      if(parts.length===2&&parts[1].toLowerCase()==='geschenk'){
+        try{name=decodeURIComponent(parts[0]).trim().normalize('NFC');}catch{}
+        if(!validCaptainName(name))return json({error:'Ungültiger Vorname'},400);
+        return giftResponse(request,name,captainIcon(name));
+      }
       try{if(parts.length===1)name=decodeURIComponent(parts[0]).trim().normalize('NFC');}catch{}
       if(validCaptainName(name)){
         const home=new URL('/',url);
