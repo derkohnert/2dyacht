@@ -94,8 +94,7 @@ const Speedboats=(()=>{
         }
       }
     }
-    c.translate(0,-lift*16+(ship.waveRoll??0)*5);
-    c.rotate((ship.waveRoll??0)*.09);
+    c.translate(0,-lift*16);
     if(type.offshore){
       c.translate(0,-hop*5);
     }
@@ -218,8 +217,10 @@ const Speedboats=(()=>{
   function waveZones(route){
     return [[.30,.53,.20],[.59,.30,.18],[.77,.67,.15]].map(([x,y,r])=>[x*route.width,y*route.height,r*route.height]);
   }
-  function waveAt(route,x,y){
-    return Math.max(0,...waveZones(route).map(([cx,cy,r])=>clamp((1-Math.hypot(x-cx,y-cy)/r)*3,0,1)));
+  function waveAt(zones,x,y){
+    let strength=0;
+    for(const [cx,cy,r] of zones)strength=Math.max(strength,clamp((1-Math.hypot(x-cx,y-cy)/r)*3,0,1));
+    return strength;
   }
   function coinChannel(route,type,difficulty,previous=null){
     const start=route.start[0],finish=route.goal[0];
@@ -447,14 +448,14 @@ const Speedboats=(()=>{
     }
     return {center,bank,paint,collision,slope,zone,warning};
   }
-  function paintMap(c,route,view,preview,pro=false,time=0){
+  function paintMap(c,route,view,preview,pro=false,paintSurface){
     const {x,y,width,height}=view;
     c.fillStyle='#206c7c';c.fillRect(x,y,width,height);
-    const step=preview?170:105;
-    c.strokeStyle='#a1e5d923';c.lineWidth=preview?5:1.3;
-    for(let wy=Math.max(50,Math.floor(y/step)*step);wy<Math.min(route.height,y+height+step);wy+=step){
+    const step=170;
+    c.strokeStyle='#a1e5d923';c.lineWidth=5;
+    if(preview)for(let wy=Math.max(50,Math.floor(y/step)*step);wy<Math.min(route.height,y+height+step);wy+=step){
       for(let wx=Math.max(50,Math.floor(x/step)*step);wx<Math.min(route.width,x+width+step);wx+=step){
-        const offset=Math.sin(wx*.013+wy*.008+(preview?0:time*1.2))*24;
+        const offset=Math.sin(wx*.013+wy*.008)*24;
         c.beginPath();c.moveTo(wx,wy+offset);c.quadraticCurveTo(wx+step*.25,wy+offset-12,wx+step*.5,wy+offset);c.stroke();
       }
     }
@@ -463,15 +464,8 @@ const Speedboats=(()=>{
       const gradient=c.createRadialGradient(cx,cy,r*.67,cx,cy,r);
       gradient.addColorStop(0,'#082b4a');gradient.addColorStop(1,'#082b4a00');
       c.fillStyle=gradient;c.fillRect(cx-r,cy-r,r*2,r*2);
-      c.strokeStyle='#bedfea99';c.lineWidth=3;
-      for(let wy=Math.max(cy-r,Math.floor(y/48)*48);wy<Math.min(cy+r,y+height+48);wy+=48){
-        for(let wx=Math.max(cx-r,Math.floor(x/90)*90);wx<Math.min(cx+r,x+width+90);wx+=90){
-          if(Math.hypot(wx-cx,wy-cy)>r*.94)continue;
-          const offset=Math.sin(wx*.02+wy*.03+time*3)*13;
-          c.beginPath();c.moveTo(wx,wy+offset);c.quadraticCurveTo(wx+28,wy+offset-24,wx+62,wy+offset);c.stroke();
-        }
-      }
     }
+    paintSurface?.(view);
     c.fillStyle='#9baf83';
     c.fillRect(0,0,route.width,24);c.fillRect(0,route.height-24,route.width,24);
     c.fillRect(0,0,24,route.height);c.fillRect(route.width-24,0,24,route.height);
@@ -500,6 +494,7 @@ const Speedboats=(()=>{
   function create(index,type,difficulty=0,timeTrial=false,previous=null){
     const route=routes[index];
     if(route.sea){const factor=1.5;type={...type,sceneScale:factor,length:type.length*factor,width:type.width*factor};}
+    const zones=waveZones(route);
     const collection=route.coinRun?coinChannel(route,type,difficulty,previous):null;
     const course=route.chase||collection?canyon(route,difficulty,type.glider?52:type.offshore?48:32,collection):null,obstacles=route.obstacles.map(([x,y,r])=>
       Array.from({length:32},(_,i)=>[x+Math.cos(i*Math.PI/16)*r,y+Math.sin(i*Math.PI/16)*r]));
@@ -548,7 +543,7 @@ const Speedboats=(()=>{
           c.fillStyle=color;c.beginPath();c.arc(...point,route.width*.012,0,Math.PI*2);c.fill();
         }
       },
-      difficulty,waveAt:(x,y)=>course?0:difficulty===2?Math.min(1,.32+waveAt(route,x,y)*1.2):0,
+      difficulty,waveAt:(x,y)=>course?0:difficulty===2?Math.min(1,.32+waveAt(zones,x,y)*1.2):0,
       hull:()=>hull(type),
       collision(poly,contact){
         for(const [x,y] of poly){
@@ -561,7 +556,7 @@ const Speedboats=(()=>{
         if(course)return course.collision(poly);
         return null;
       },
-      draw(c,ship,view,drawWake,victory,drawArmament,sinking=0,lighting){
+      draw(c,ship,view,drawWake,victory,drawArmament,sinking=0,lighting,paintSurface){
         const scale=960/view.width;
         const angle=view.angle??0,cos=Math.cos(angle),sin=Math.sin(angle);
         const cx=view.x+view.width/2,cy=view.y+view.height/2;
@@ -575,7 +570,7 @@ const Speedboats=(()=>{
           MapEdges.outside(c,view,route.width,route.height,course?{water:'#206c7c',bank:course.bank,land:'#806b55',cliff:true}:{water:'#206c7c'});
           c.save();c.beginPath();c.rect(0,0,route.width,route.height);c.clip();
         }
-        paintMap(c,route,bounds,false,!course&&difficulty===2,ship.waveTime??0);
+        paintMap(c,route,bounds,false,!course&&difficulty===2,paintSurface);
         Luxury.waterMotion(c,view,ship.waveTime??0);
         if(course){
           course.paint(c,bounds);

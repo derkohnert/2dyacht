@@ -322,46 +322,6 @@ const Mallorca=(()=>{
     walls.push([[x+u,y+v],[X+u,Y+v],[X-u,Y-v],[x-u,y-v]]);
   });
   let weatherExposure;
-  function drawSwells(c,weather,view,boost,quality){
-    if(weather.sea<.01)return;
-    const detail=MallorcaWeather.waveDetail(quality);
-    const centerX=view.x+view.width/2,centerY=view.y+view.height/2;
-    const extent=Math.hypot(view.width,view.height)/2+70;
-    c.save();c.lineCap='round';c.strokeStyle='#d9fbff';
-    for(const {field,weight} of weather.layers){
-      if(weight<.025)continue;
-      for(const wave of field.waves){
-        if(!detail.secondary&&wave.amplitude<.5)continue;
-        const strength=Math.min(1,field.sea*boost)*weight*wave.amplitude;
-        if(strength<.025)continue;
-        const spacing=wave.wavelength*Math.max(detail.spacing,Math.ceil(2*extent/(detail.lines*wave.wavelength)));
-        const projection=centerX*wave.x+centerY*wave.y;
-        const travel=weather.time*wave.wavelength/wave.period;
-        const first=Math.round((projection-travel)/spacing)*spacing+travel-projection;
-        const tangentX=-wave.y,tangentY=wave.x;
-        const segment=Math.max(90+quality*45,2*extent/detail.segments),along=centerX*tangentX+centerY*tangentY;
-        const startAlong=Math.floor((along-extent)/segment)*segment-along;
-        const weak=new Path2D(),strong=new Path2D();
-        for(let d=first-Math.ceil(extent/spacing)*spacing;d<=extent;d+=spacing){
-          for(let offset=startAlong;offset<=extent;offset+=segment){
-            const x=centerX+wave.x*d+tangentX*offset,y=centerY+wave.y*d+tangentY*offset;
-            if(!Luxury.visible(x,y,55))continue;
-            const exposure=weatherExposure(x,y);
-            if(exposure<.12)continue;
-            const span=segment*(.22+.16*(.5+.5*Math.sin((x+y)*.017)));
-            const path=exposure<.48?weak:strong;
-            path.moveTo(x-tangentX*span,y-tangentY*span);
-            if(quality<3)path.quadraticCurveTo(x+wave.x*span*.10,y+wave.y*span*.10,x+tangentX*span,y+tangentY*span);
-            else path.lineTo(x+tangentX*span,y+tangentY*span);
-          }
-        }
-        c.lineWidth=1.5+strength*2;
-        c.globalAlpha=strength*.24;c.stroke(weak);
-        c.globalAlpha=strength*.70;c.stroke(strong);
-      }
-    }
-    c.restore();
-  }
   function create({light,model=Marinas.fleet[0],size=1,speedboat,visited=new Set(),difficulty=0,weather=MallorcaWeather.create()}){
     const map=terrain('Mittag');
     const waterPath=new Path2D();waterPath.rect(-width,-height,width*3,height*3);
@@ -659,23 +619,17 @@ const Mallorca=(()=>{
           if(Luxury.visible(X,Y,200))Daylight.lighthouse(c,X,Y,.8,time,light,i*1.7,quality);
         }
       },
-      draw(c,ship,time,overview,drawWake,view,quality=0,opacity=1,drawModels,weatherQuality=quality){
-        const distant=view.width>=simpleWaterWidth;
+      draw(c,ship,time,overview,drawWake,view,quality=0,opacity=1,drawModels,waterField){
+        const distant=view.width>=simpleWaterWidth,activeSpeedboat=this.speedboat;
         paintChart(c,overview,view,quality,!!drawModels);
         c.save();
         c.clip(waterPath,'evenodd');
         if(!distant&&!quality)Luxury.waterMotion(c,{x:ship.x-600,y:ship.y-450,width:1200,height:900},time);
-        this.weatherPaintMs=0;
-        if(!distant&&weather.sea>=.01){
-          const begin=performance.now();
-          drawSwells(c,weather,view,weatherBoost,weatherQuality);
-          this.weatherPaintMs=performance.now()-begin;
-        }
         drawWake?.(distant);
         if(!distant)for(const boat of traffic){
           if(!Luxury.visible(boat.x,boat.y,boat.drawType[3]+120))continue;
-          const sample=weather.pose(boat,Marinas.dataFor(boat.type)[0],boat.drawType[3],weatherExposure(boat.x,boat.y),weatherBoost);
-          Luxury.updatePitch(boat,boat.type[3],boat.speed/57,time,sample.rough,sample.phase);
+          waterField.follow(boat,boat.drawType);
+          Luxury.updatePitch(boat,boat.type[3],boat.speed/57,time,boat.weatherRough,boat.weatherPhase);
           if(!boat.route)continue;
           if(quality<3)Luxury.foam(c,boat,boat.drawType[3],time,true);
           if(quality<2)Luxury.bowWave(c,boat,boat.drawType[3],time);
@@ -691,7 +645,6 @@ const Mallorca=(()=>{
         if(!spatial)for(const boat of traffic){
           if(!Luxury.visible(boat.x,boat.y,boat.drawType[3]))continue;
           c.save();
-          Luxury.rock(c,boat,ship,this.type[3],time);
           if(boat.speedboat){drawFast(c,boat);if(quality<2)BoatCrew.leisure(c,boat,boat.drawType[3],boat.drawType[3]*.35,boat.speedboat.max,time,[ship,...traffic],false);}else {paintTrafficBoat(c,boat,quality);if(boat.route&&quality<2)BoatCrew.leisure(c,boat,boat.drawType[3],boat.drawType[3]*.26,68,time,[ship,...traffic],boat.type[3]>=70);}
           c.restore();
         }
@@ -701,7 +654,7 @@ const Mallorca=(()=>{
         }
         function drawFast(c,ship){
           c.save();c.translate(ship.x,ship.y);c.scale(scale,scale);
-          Speedboats.drawBoat(c,{...ship,x:0,y:0,crewOwner:ship},speedboat,ship.lift??0);
+          Speedboats.drawBoat(c,{...ship,x:0,y:0,crewOwner:ship},ship.speedboat??activeSpeedboat,ship.lift??0);
           c.restore();
         }
         if(spatial){

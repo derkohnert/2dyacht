@@ -921,7 +921,7 @@ const Marinas=(()=>{
       quayLayer.width=width;quayLayer.height=height;
       drawQuays(quayLayer.getContext('2d'));
     }
-    function draw(c,ship,t,overview,wake,view,quality,opacity=1){
+    function draw(c,ship,t,overview,wake,view,quality,opacity=1,drawModels,waterField){
       prepareQuays();
       c.save();
       c.drawImage(quayLayer,0,0);
@@ -944,13 +944,14 @@ const Marinas=(()=>{
       paths.forEach((p,i)=>{if(Luxury.visibleSegment(p[0],p[1],p[2],p[3],28))walker(c,t,i,...p);});
       traffic.forEach((v,i)=>{
         if(!Luxury.visible(v.x,v.y,v.type[3]+350))return;
-        Luxury.updatePitch(v,v.type[3],[26,39,54][difficulty]/57,t);
+        waterField.follow(v,v.type);
+        Luxury.updatePitch(v,v.type[3],[26,39,54][difficulty]/57,t,v.weatherRough,v.weatherPhase);
         if(width>960){
           Luxury.foam(c,v,v.type[3],t);
           Luxury.bowWave(c,v,v.type[3],t);
         }
         if(!Luxury.visible(v.x,v.y,v.type[3]))return;
-        c.save();Luxury.rock(c,v,ship,type[3],t);
+        c.save();
         const moving=lanes.some(l=>l.moving?.vessel===v);
         if(v.speedboat){
           if(v.skier&&moving&&v.x>260&&Math.abs(v.y-height/2)<150)v.skier.draw(c,{...v,v:2},t);
@@ -1131,5 +1132,5 @@ const Marinas=(()=>{
     return {yacht,name,category,color,meters,beam,detailed3D,length:size,width:size*beam/meters,crewScale:largeVesselScale(type),max:calibratedSpeed(type,3+knots*.16),turn,accel:turn*1.05};
   }
   function passengerCapacity(type){return Math.max(1,Number((detailedFacts(type).people??'').match(/\d+/)?.[0]??6));}
-  return {passengerCapacity,seaModel,largeVesselScale,calibratedSpeed,markings,catalogDetails,catalogCard,catalogAction,buyCatalogBoat,islandPort,portCount:ports.length,localBoats,create,choose,orderedFleet,dataFor,specPanel,showInertia,inertia,api,fleet,firework,boat,hullFor,unlocked,renderShop,inspectTraffic};
+  return {passengerCapacity,seaModel,largeVesselScale,calibratedSpeed,markings,catalogDetails,catalogCard,catalogAction,buyCatalogBoat,islandPort,portCount:ports.length,localBoats,create,choose,orderedFleet,dataFor,detailedFacts,specPanel,showInertia,inertia,api,fleet,firework,boat,hullFor,unlocked,renderShop,inspectTraffic};
 })();

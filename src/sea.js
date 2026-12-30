@@ -61,29 +61,19 @@ function panorama(light){
 const common=`
   uniform sampler2D sky,sky2;
   uniform float skyMix;
-  uniform float t, sunHeight, seaState, seaDetail;
-  uniform vec2 offset, bow, seaDirection;
+  uniform float t, sunHeight;
+  uniform vec2 offset, bow;
   varying vec3 pos;
   vec3 horizon(vec3 d){
     vec2 uv=vec2(.5+atan(d.z,d.x)/6.283185,.12+asin(clamp(d.y,-1.,1.))*.88);
     return mix(texture2D(sky,uv).rgb,texture2D(sky2,uv).rgb,skyMix);
   }
 `;
-const waves=`
-  float wave(vec2 p){
-    p=vec2(dot(p,seaDirection),dot(p,vec2(-seaDirection.y,seaDirection.x)));
-    float swell=smoothstep(.22,.91,sin(dot(p,vec2(.019,.011))-t*.21));
-    float height=swell*.28*sin(dot(p,vec2(.23,.14))-t*1.28)+.106*sin(dot(p,vec2(.51,.28))-t*1.65)
-      +.064*sin(dot(p,vec2(-.34,.83))-t*1.91);
-    if(seaDetail>.5)height+=.035*sin(dot(p,vec2(1.68,-.46))+t*2.35)+.016*sin(dot(p,vec2(.91,2.4))-t*3.1);
-    return seaState*height;
-  }
-`;
 const surface=`
   uniform vec3 deep;
-  uniform float speed,beam,drive,boatLight,lightRange;
+  uniform float beam,boatLight,lightRange,scale,halfLength,daylight;
   uniform vec2 lampOrigin,lampDir;
-  uniform vec2 path[16];
+  varying vec4 sea;
   float hash(vec2 p){return fract(sin(dot(mod(p,256.),vec2(41.3,289.1)))*4375.5);}
   float noise(vec2 p){
     vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f);
@@ -92,35 +82,33 @@ const surface=`
   void main(){
     vec2 p=pos.xz+offset;
     float dist=distance(cameraPosition,pos);
-    float a=wave(p);
-    vec2 slope=vec2(a-wave(p+vec2(.06,0)),a-wave(p+vec2(0,.06)))/.06;
-    float n=noise(p*2.7+t*.6),f=noise(p*8.-t*.8);
-    slope+=vec2(n-.5,f-.5)*.16/(1.+dist*.021);
-    vec3 normal=normalize(vec3(slope.x,1.,slope.y));
+    vec2 chart=p/scale;
+    float n=noise(chart*.28+t*vec2(-.49,.18));
+    float f=noise(chart*.76+t*vec2(.55,.32));
+    vec3 normal=normalize(vec3(-sea.x,1.,-sea.y));
+    normal.xz+=vec2(n-.5,f-.5)*.138/(1.+dist*.036);
+    normal=normalize(normal);
     vec3 v=normalize(cameraPosition-pos),r=reflect(-v,normal);
     vec3 sun=normalize(vec3(1.,sunHeight,0.));
     float spec=pow(max(0.,dot(r,sun)),145.);
-    vec3 color=mix(deep*(1.+slope.x*1.8+.28*n),horizon(vec3(r.x,abs(r.y),r.z)),
-      .13+.8*pow(1.-clamp(dot(v,normal),0.,1.),3.));
-    color+=spec*vec3(1.,.85,.62)*1.15;
+    float fresnel=.026+.91*pow(1.-clamp(dot(v,normal),0.,1.),4.5);
+    vec3 ray=refract(-v,normal,1./1.333);
+    float depth=sea.w;
+    float optical=(.35+depth*7.)/max(.18,-ray.y);
+    vec2 bed=p+ray.xz*optical;
+    float sand=.75+.21*noise(bed*.83)+.11*noise(bed*3.1);
+    vec3 transmission=mix(deep,vec3(.17,.79,.69)*sand*daylight,exp(-optical*.39));
+    transmission*=clamp(.92+normal.x*.84+.14*n+.09*pos.y,.45,1.42);
+    vec3 color=mix(transmission,horizon(vec3(r.x,abs(r.y),r.z)),fresnel);
+    color+=spec*vec3(1.,.85,.62)*1.15*daylight;
     float x=dot(pos.xz,bow),z=abs(dot(pos.xz,vec2(-bow.y,bow.x)));
-    color*=.58+.42*smoothstep(.4,1.3,length(vec2(x*.19,z*.47)));
-    float foam=0.;
-    if(length(pos.xz)<86.){
-      float along=3.-drive*x;
-      float crest=abs(z-(beam*.62+along*.27+.15*n));
-      foam=smoothstep(0.,2.,along)*(1.-smoothstep(2.,21.,along))*
-        (1.-smoothstep(.0,.48+max(along,0.)*.065,crest));
-      for(int i=1;i<16;i++){
-        vec2 start=path[i-1],s=path[i]-start;
-        float u=clamp(dot(pos.xz-start,s)/max(.001,dot(s,s)),0.,1.);
-        float age=(float(i-1)+u)/15.;
-        float width=beam+age*7.;
-        float d=length(pos.xz-start-u*s)/width;
-        foam=max(foam,(1.-smoothstep(.35,1.2,d))*(1.-age));
-      }
-    }
-    color=mix(color,vec3(.87,.97,1.),min(1.,sqrt(speed)*1.3)*smoothstep(.08,.85,foam*(.25+n+f)));
+    float width=beam*(.9-.76*smoothstep(.16,1.1,x/halfLength));
+    float edge=max(abs(x)/halfLength,z/width);
+    color*=.27+.73*smoothstep(.84,1.68,edge);
+    float froth=smoothstep(.14,.94,sea.z*(.11+n+f));
+    float contact=1.-smoothstep(.0,.18,abs(edge-1.02+.1*(n-.5)));
+    froth=max(froth,contact*smoothstep(.05,.4,length(sea.xy))*(.2+.65*f));
+    color=mix(color,vec3(.87,.97,1.)*daylight,froth);
     vec2 lampDelta=pos.xz-lampOrigin;
     float ahead=dot(lampDelta,lampDir);
     float lightSide=abs(dot(lampDelta,vec2(-lampDir.y,lampDir.x)));
@@ -169,10 +157,13 @@ export function createSea(){
   const renderer=new T.WebGLRenderer({antialias:true,alpha:false});
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(42,1.6,.08,930);
   const skies=[],models=new WeakMap();
-  const path=Array.from({length:16},()=>new T.Vector2());
+  const bathymetry=new T.DataTexture(null,Ocean.cells,Ocean.cells,T.RGFormat);
+  bathymetry.magFilter=bathymetry.minFilter=T.LinearFilter;
+  let lastField,tileVersion;
   const uniforms={};
-  for(const name of ['t','seaState','seaDetail','seaDirection','offset','bow','sky','sunHeight','deep','speed','beam','drive','path','sky2','skyMix','boatLight','lightRange','lampOrigin','lampDir'])uniforms[name]={value:null};
-  uniforms.path.value=path;
+  for(const name of ['t','offset','bow','sky','sunHeight','deep','beam','sky2','skyMix','boatLight','lightRange','lampOrigin','lampDir',
+    'bathymetry','bands','dispersion','wakePath','pressure','vessel','chartRect','hullSize','scale','halfLength','pose','daylight','meshStep','wind'])uniforms[name]={value:null};
+  uniforms.bathymetry.value=bathymetry;
   const dome=new T.Mesh(new T.SphereGeometry(800,48,32),new T.ShaderMaterial({
     uniforms,side:T.BackSide,depthWrite:false,vertexShader:common+`
       void main(){pos=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
@@ -181,23 +172,69 @@ export function createSea(){
   scene.add(dome);
   // Concentrate vertices near the hull and spread them out towards the horizon.
   const ocean=new T.Mesh(new T.PlaneGeometry(2,2,180,180),new T.ShaderMaterial({
-    uniforms,side:T.DoubleSide,vertexShader:common+waves+`
+    uniforms,side:T.DoubleSide,vertexShader:common+Ocean.shader+`
+      uniform float scale,halfLength,beam,meshStep;
+      uniform vec3 pose;
+      varying vec4 sea;
       void main(){
         vec2 p=position.xy*(23.+position.xy*position.xy*440.);
-        pos=vec3(p.x,wave(p+offset),p.y);
+        float depth;
+        float spacing=meshStep*(23.+1320.*dot(position.xy,position.xy)*.5);
+        vec4 water=oceanSample((p+offset)/scale,spacing/scale,depth);
+        float along=dot(p,bow),side=dot(p,vec2(-bow.y,bow.x));
+        float taper=1.-.73*smoothstep(.38,1.05,along/halfLength);
+        float edge=max(abs(along)/halfLength,abs(side)/(beam*taper));
+        float line=pose.x+along*pose.y-side*pose.z;
+        float h=water.x*scale;
+        // The hull excludes water from its interior. Blend the pressured waterline into the swell.
+        float contact=1.-smoothstep(.97,1.61,edge);
+        h=mix(h,line+clamp(h-line,-.12,.12),contact);
+        water.yz=mix(water.yz,bow*pose.y-vec2(-bow.y,bow.x)*pose.z,contact*.73);
+        pos=vec3(p.x,h,p.y);
+        sea=vec4(water.yzw,depth);
         gl_Position=projectionMatrix*modelViewMatrix*vec4(pos,1.);
-      }`,fragmentShader:common+waves+surface
+      }`,fragmentShader:common+surface
   }));
   ocean.frustumCulled=false;scene.add(ocean);
-  const oceanMeshes=new Map([[180,ocean.geometry]]),seaDirection=new T.Vector2(1,0);
+  const oceanMeshes=new Map([[180,ocean.geometry]]);
+  // Wrap a world-space patch around the camera's subject. Fade the edges before recycling drops.
+  const caps=new T.BufferGeometry();
+  caps.setAttribute('position',new T.BufferAttribute(Float32Array.from({length:3*12000},()=>Math.random()),3));
+  const spindrift=new T.Points(caps,new T.ShaderMaterial({
+    uniforms,transparent:true,depthWrite:false,vertexShader:common+Ocean.shader+`
+      uniform float scale,halfLength;
+      uniform vec2 wind;
+      varying float opacity;
+      void main(){
+        float age=fract(t*(1.9+position.x)+position.z);
+        vec2 p=mod(position.xy*80.-offset,80.)-40.+wind*age*(1.3+position.y);
+        float depth;
+        vec4 cap=swellSample((p+offset)/scale,.36/scale,depth);
+        float weight=smoothstep(.22,.84,cap.w)*smoothstep(halfLength,halfLength*1.6,length(p));
+        float arc=4.*age*(1.-age);
+        float lift=arc*weight*(.11+position.z*.44);
+        vec3 drop=vec3(p.x,cap.x*scale+lift,p.y);
+        opacity=arc*weight*(1.-smoothstep(24.,38.,length(p)))*.64;
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(drop,1.);
+        gl_PointSize=clamp(30./max(1.,gl_Position.w),1.,3.);
+      }`,fragmentShader:`
+      uniform float daylight;
+      varying float opacity;
+      void main(){
+        float rim=1.-smoothstep(.15,.5,length(gl_PointCoord-.5));
+        gl_FragColor=vec4(vec3(.86,.97,1.)*daylight,opacity*rim);
+      }`
+  }));
+  spindrift.frustumCulled=false;scene.add(spindrift);
   const ambient=new T.HemisphereLight(0xfffaff,0x829fbf,1.7),key=new T.DirectionalLight(0xffefcf,2);
   scene.add(key,ambient);
   const land=new T.Group();scene.add(land);
   const spray=new T.BufferGeometry(),drops=new Float32Array(3*2400);
+  const seeds=Float32Array.from({length:2400*4},()=>Math.random());
   spray.setAttribute('position',new T.BufferAttribute(drops,3));
-  const mist=new T.Points(spray,new T.PointsMaterial({color:0xe9fcff,size:.105,transparent:true,opacity:.68,depthWrite:false}));
+  const mist=new T.Points(spray,new T.PointsMaterial({color:0xe9fcff,size:.073,transparent:true,opacity:.58,depthWrite:false}));
   mist.frustumCulled=false;scene.add(mist);
-  const trail=[];
+
   const lamps=new T.Group();
   const cabin=new T.PointLight(0xffdb9c,0,3.8,1.6);
   lamps.add(cabin);
@@ -213,9 +250,9 @@ export function createSea(){
     fluke.position.z=sign*.1;fluke.rotation.x=sign*.87;hook.add(fluke);
   }
   tackle.add(chain,hook);
-  let previous,model,bank=0,lastTime=0,orbit=0,heave=0,pitch=0,lastHeading=null;
+  let previous,model,lastTime=0,orbit=0,droneHeading=null,lastView=-1;
   return (ctx,run,ship,t,view,light,zoom,fade,freeView,bowSlap)=>{
-    const {type,route}=run,sceneScale=type.sceneScale??1,scale=8*sceneScale/type.length;
+    const {type,route,water}=run,sceneScale=type.sceneScale??1,scale=8*sceneScale/water.profile.length;
     const meters=type.meters??Marinas.dataFor(type)[0];
     const {x,y,a,lift=0}=ship,cs=Math.cos(a),sn=Math.sin(a);
     const speed=Math.min(1,Math.abs(ship.v)/type.max),drive=ship.v<0?-1:1;
@@ -237,7 +274,7 @@ export function createSea(){
         rear.position.z=Math.sign(rear.position.z)*(metric?metric.halfBeam*metric.scale*.65:.72);
       }
       cabin.position.set(-1.85,(model.userData.deck??.73)+.84,0);
-      heave=pitch=0;
+
       previous=run;
       land.children.forEach(o=>{o.geometry.dispose();o.material.dispose();});land.clear();
       for(const [ix,iy,r] of route.obstacles){
@@ -259,19 +296,20 @@ export function createSea(){
         const island=new T.Mesh(hill,new T.MeshLambertMaterial({vertexColors:true}));
         island.position.set(ix*scale,0,iy*scale);land.add(island);
       }
-      const finish=new T.Mesh(new T.TorusGeometry(9,.45,10,64),new T.MeshBasicMaterial({color:0xffcb43}));
-      finish.rotation.y=Math.PI/2;finish.position.set(route.goal[0]*scale,0,route.goal[1]*scale);land.add(finish);
-      trail.length=0;bank=0;lastHeading=null;
+      if(!run.anchoredView){
+        const finish=new T.Mesh(new T.TorusGeometry(9,.45,10,64),new T.MeshBasicMaterial({color:0xffcb43}));
+        finish.rotation.y=Math.PI/2;finish.position.set(route.goal[0]*scale,0,route.goal[1]*scale);land.add(finish);
+      }
+
     }
     land.position.set(-x*scale,0,-y*scale);
-    if(t-lastTime>.3)trail.length=0;
     lastTime=t;
     const offset=new T.Vector2(x*scale,y*scale),bow=new T.Vector2(cs,sn);
-    const stern=offset.clone().addScaledVector(bow,-drive*3.7*sceneScale);
-    if(!trail.length||trail[0].distanceTo(stern)>3){
-      trail.unshift(stern);trail.length=Math.min(16,trail.length);
+    water.tile(x,y,Math.max(800,155/scale));
+    if(lastField!==water||tileVersion!==water.version){
+      bathymetry.image.data=water.chart;bathymetry.needsUpdate=true;
+      tileVersion=water.version;lastField=water;
     }
-    path.forEach((v,i)=>v.copy(i?trail[Math.min(i-1,trail.length-1)]:stern).sub(offset));
     const next=fade?.to??light,mix=fade?.amount??0;
     const deep=new T.Color(palettes[light][6]).convertLinearToSRGB().lerp(new T.Color(palettes[next][6]).convertLinearToSRGB(),mix);
     const darkness=T.MathUtils.lerp([0,.26,.65][light],[0,.26,.65][next],mix);
@@ -285,15 +323,18 @@ export function createSea(){
         mesh.material.emissiveIntensity=cabin.intensity*.16;
       }
     }
-    const weatherQuality=run.weather?(run.weatherQuality??0):0;
+    const weatherQuality=run.weatherQuality??0;
+    spindrift.visible=ship.weatherRough>.38&&weatherQuality<3;
+    caps.setDrawRange(0,[12000,7800,4200,0,0][weatherQuality]);
     const subdivisions=[180,150,120,96,72][weatherQuality]??180;
     if(!oceanMeshes.has(subdivisions))oceanMeshes.set(subdivisions,new T.PlaneGeometry(2,2,subdivisions,subdivisions));
     ocean.geometry=oceanMeshes.get(subdivisions);
-    const seaState=run.weather ? .35+2.25*(ship.weatherRough??run.weather.sea) : run.difficulty===2?1.8:1;
-    const seaDetail=weatherQuality<2?1:0;
-    const rotation=run.weather?Math.atan2(run.weather.windY,run.weather.windX)-Math.atan2(.14,.23):0;
-    seaDirection.set(Math.cos(rotation),Math.sin(rotation));
-    const settings={t,seaState,seaDetail,seaDirection,offset,bow,sky:(skies[light]??=panorama(light)),sky2:(skies[next]??=panorama(next)),skyMix:mix,deep,speed,drive,boatLight,lightRange:25*type.length/70,beam:type.width*scale*.5,sunHeight:T.MathUtils.lerp([.39,.097,.22][light],[.39,.097,.22][next],mix)};
+    const settings={t:water.clock,offset,bow,wind:new T.Vector2(Math.cos(water.heading),Math.sin(water.heading)),
+      sky:(skies[light]??=panorama(light)),sky2:(skies[next]??=panorama(next)),skyMix:mix,deep,
+      scale,beam:type.width*sceneScale*4/type.length,halfLength:sceneScale*4,daylight:1-darkness,meshStep:2/subdivisions,
+      bands:water.spectrum,dispersion:water.dispersion,wakePath:water.track,pressure:water.pressure,vessel:water.vessel,chartRect:water.bounds,
+      hullSize:new T.Vector4(water.profile.length,water.profile.beam,Ocean.tuning.breakSlope,ship.waterImpact??0),
+      boatLight,lightRange:25*type.length/70,sunHeight:T.MathUtils.lerp([.39,.097,.22][light],[.39,.097,.22][next],mix)};
     for(const name in settings)uniforms[name].value=settings[name];
     ambient.intensity=T.MathUtils.lerp([1.94,1.42,.84][light],[1.94,1.42,.84][next],mix);key.intensity=T.MathUtils.lerp([2.1,1.85,.76][light],[2.1,1.85,.76][next],mix);
     key.color.set([0xfffaf3,0xffc284,0x9dbcff][light]).lerp(new T.Color([0xfffaf3,0xffc284,0x9dbcff][next]),mix);key.position.set(6,5,-3);
@@ -304,29 +345,13 @@ export function createSea(){
       chain.position.set(4.02,1-drop/2,0);
       hook.position.set(4.02,.92-drop,0);
     }
-    const wave=(d,lateral=0)=>{
-      const x=offset.x+d*cs-lateral*sn,z=offset.y+d*sn+lateral*cs;
-      const u=x*seaDirection.x+z*seaDirection.y,v=-x*seaDirection.y+z*seaDirection.x;
-      const swell=T.MathUtils.smoothstep(Math.sin(.019*u+.011*v-t*.21),.22,.91);
-      const height=swell*.28*Math.sin(.23*u+.14*v-t*1.28)+.106*Math.sin(.51*u+.28*v-t*1.65)+.064*Math.sin(-.34*u+.83*v-t*1.91);
-      const ripples=seaDetail ? .016*Math.sin(.91*u+2.4*v-t*3.1)+.035*Math.sin(1.68*u-.46*v+t*2.35) : 0;
-      return seaState*(height+ripples);
-    };
-    const yawRate=lastHeading===null||dt<=0?0:Math.atan2(Math.sin(a-lastHeading),Math.cos(a-lastHeading))/dt;
-    lastHeading=a;
-    const turning=T.MathUtils.clamp(yawRate/1.2,-1,1);
-    const targetBank=turning*T.MathUtils.smoothstep(speed,.03,.55);
-    bank+=(targetBank-bank)*(1-Math.exp(-dt*3));
+    const heave=ship.weatherHeave*scale,pitch=ship.weatherPitch,bank=ship.turnLean??0;
     const rise=ship.pitchRise??0,impact=ship.bowImpact??0;
     const plane=T.MathUtils.smoothstep(speed,.28,.82);
-    const fore=wave(3*sceneScale),aft=wave(-3*sceneScale),response=1-Math.exp(-dt*(9-6*plane));
-    const surface=(fore+2*wave(0)+aft)/4;
-    heave+=((1-.54*plane)*surface-heave)*response;
-    pitch+=((fore-aft)/(6*sceneScale)*(1-.64*plane)-pitch)*response;
-
-    const waveRoll=run.weather?(wave(0,-1.2)-wave(0,1.2))/2.4*Math.min(1,Math.sqrt(9/meters)):.035*Math.sin(t*2);
-    model.rotation.set(waveRoll*(1-.7*plane)+bank*.28,-a,pitch+speed*.035+rise*.14*(1-.42*plane)+(ship.launchRise??0)*.20,'YZX');
+    const trim=speed*.035+rise*.14*(1-.42*plane)+(ship.launchRise??0)*.20;
+    model.rotation.set(ship.weatherRoll+bank*.28,-a,pitch+trim,'YZX');
     model.position.y=heave+lift*.98+rise*.20*(1-.5*plane)+plane*.11+(ship.hop||0)*.25;
+    uniforms.pose.value=new T.Vector3(heave,Math.tan(pitch),Math.tan(ship.weatherRoll));
     model.updateMatrixWorld(true);
     const lightOrigin=front.getWorldPosition(new T.Vector3()),lightDirection=new T.Vector3(1,-.12,0).applyQuaternion(model.quaternion);
     uniforms.lampOrigin.value=new T.Vector2(lightOrigin.x,lightOrigin.z);
@@ -373,28 +398,41 @@ export function createSea(){
     }
     animateDeckCrew(model,t,model.rotation.x,pitch,bank,speed,dt);
     const sprayCount=[2400,1600,800,400,0][weatherQuality]??2400;
-    mist.rotation.y=-a;mist.visible=speed>.035&&sprayCount>0;
+    const sprayForce=Math.min(1,(speed+impact*.31)*Math.sqrt(ship.wakePower));
+    mist.rotation.y=-a;mist.visible=sprayForce>.035&&sprayCount>0;
+    mist.position.y=heave+Math.sin(pitch)*drive*sceneScale*2.65;
     if(mist.visible){
       for(let i=0;i<sprayCount;i++){
-        const u=(i*.618034+t*(1.65+(i%17)*.055))%1,b=(i*17%113)/113,jitter=(i*31%107)/107;
+        const u=(seeds[4*i]+t*(1.65+seeds[4*i+1]*.92))%1,b=seeds[4*i+2],jitter=seeds[4*i+3];
         drops[i*3]=sceneScale*drive*(2.65+impact*.61-u*(4+speed*7)-jitter*1.65);
-        drops[i*3+1]=.04+speed*(2.1+b*4.8+impact*7.2)*u*(1-u)-u*.3;
-        drops[i*3+2]=sceneScale*(i%2?1:-1)*(1.02+u*(1.5+2*b+jitter+impact*2.7)*speed+.32*jitter+lift*.5);
+        drops[i*3+1]=.04+sprayForce*(1.2+b*4.8+impact*4.7)*u*(1-u)-u*.3;
+        drops[i*3+2]=sceneScale*(i%2?1:-1)*(settings.beam/sceneScale*.83+u*(1.5+2*b+jitter+impact*2.7)*sprayForce+.32*jitter+lift*.5);
       }
       spray.setDrawRange(0,sprayCount);
       spray.attributes.position.needsUpdate=true;
-      mist.material.opacity=Math.min(.95,(.72+.48*impact)*Math.sqrt(speed));
+      mist.material.opacity=Math.min(.83,(.54+.34*impact)*Math.sqrt(sprayForce));
     }
     if(view===8)orbit+=dt*.32;
+    if(view===7){
+      if(lastView!==7||droneHeading===null)droneHeading=a;
+      else droneHeading+=Math.atan2(Math.sin(a-droneHeading),Math.cos(a-droneHeading))*(1-Math.exp(-dt*1.6));
+    }
+    lastView=view;
     const [angle,elevation,distance]=[[0,0,0],[Math.PI,.205,20],[0,.014,14],
       [-Math.PI/2,.014,14],[Math.PI/2,.014,14],[-.72,.34,15],[2.43,.31,15],
       [Math.PI,.81,26],[orbit,.45+.25*Math.sin(orbit),19],[freeView.angle,freeView.elevation,16]][view];
-    const radius=distance*Math.cos(elevation),target=.75+lift*.88;
-    camera.position.set(radius*Math.cos(a+angle),target+distance*Math.sin(elevation),radius*Math.sin(a+angle));
+    const sizeFactor=Math.max(1,Math.sqrt(Math.max(8,meters)/12));
+    const cameraDistance=distance*sizeFactor;
+    const target=view===7?.75:.75+lift*.88;
+    const radius=cameraDistance*Math.cos(elevation),cameraHeading=view===7?droneHeading:a;
+    const waveMotion=view!==7&&freeView.waveMotion!==false?heave*.38:0;
+    camera.position.set(radius*Math.cos(cameraHeading+angle),target+cameraDistance*Math.sin(elevation)+waveMotion,radius*Math.sin(cameraHeading+angle));
+    const surfaceAtEye=water.height(x+camera.position.x/scale,y+camera.position.z/scale)*scale;
+    camera.position.y=Math.max(camera.position.y,surfaceAtEye+.32);
     const lead=view===1?8:0;
-    camera.lookAt(cs*lead,target+lead*.094,sn*lead);
-    camera.fov=view===1?52:42;camera.zoom=zoom*T.MathUtils.clamp(1.35+Math.log2(meters/8.5)*.24,1.25,1.85);camera.updateProjectionMatrix();dome.position.copy(camera.position);
-    const width=Math.min(1440,ctx.canvas.width);
+    camera.lookAt(cs*lead,target+lead*.094+waveMotion,sn*lead);
+    camera.fov=view===1?52:42;camera.zoom=zoom;camera.updateProjectionMatrix();dome.position.copy(camera.position);
+    const width=Math.min([1440,1280,1080,960,800][weatherQuality],ctx.canvas.width);
     if(renderer.domElement.width!==width)renderer.setSize(width,width/1.6,false);
     renderer.render(scene,camera);
     run.hitBoat=(x,y)=>hitsBoat(model,camera,x,y);

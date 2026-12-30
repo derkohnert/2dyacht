@@ -178,6 +178,7 @@
                 <option>Schräg hinten</option><option>Drohne · Folgen</option><option>Drohne · Orbit</option><option>Freie Wahl</option>
               </select>
               <select id="sea-light" aria-label="Tageszeit" hidden><option>Tag</option><option selected>Abend</option><option>Nacht</option></select>
+              <button id="camera-wave-toggle" type="button" aria-pressed="true" hidden>Kamera-Wellen an</button>
               <label id="sea-zoom-control" hidden>3D-Zoom <input id="sea-zoom-range" type="range" min="0" max="15" value="5" aria-label="3D-Zoom einstellen"><output id="sea-zoom-value">63 %</output></label>
               <button id="perspective-button" type="button" aria-label="Bug nach oben" title="Bug nach oben" aria-pressed="false"><svg class="compass" viewBox="0 0 40 40" width="32" height="32" aria-hidden="true"><circle cx="20" cy="20" r="18" fill="#153d4e" stroke="#c2e9e3" stroke-width="1.3"/><g class="compass-needle"><path d="M20 5 L24 20 L20 17 L16 20 Z" fill="#ff715c"/><path d="M20 35 L16 20 L20 23 L24 20 Z" fill="#d5ebe7"/><text x="20" y="12" text-anchor="middle" font-size="6" font-weight="800" fill="#fff">N</text></g><circle cx="20" cy="20" r="2" fill="#fff"/></svg></button>
               <button id="overview-button" type="button" aria-label="Übersicht einblenden" title="Übersicht einblenden" aria-pressed="false" hidden>🗺</button>
@@ -364,21 +365,22 @@
     </main>
     <dialog id="progress-dialog" class="progress-dialog" aria-labelledby="progress-title"><form method="dialog" class="detail-close"><button aria-label="Schließen">×</button></form><header class="progress-header"><span class="detail-kicker">KAPITÄNSKONTO</span><h2 id="progress-title">Dein Spielstand</h2><p id="progress-captain"></p></header><div id="progress-summary" class="detail-grid"></div><section><h3>Hafentour</h3><div id="progress-levels"></div></section><section><h3>Persönliches Logbuch</h3><p id="progress-log-count"></p><ol id="progress-log"></ol></section><form method="dialog"><button class="detail-resume">Schließen</button></form></dialog>
     <script src="./courses.js?v=1.3.5"></script>
-    <script src="./water.js?v=1.3.9"></script>
+    <script src="./ocean.js?v=1"></script>
+    <script src="./water.js?v=1.4.0"></script>
     <script src="./village.js?v=1.3.14"></script>
     <script src="./coastlife.js?v=1.3.9"></script>
     <script src="./daylight.js?v=8"></script>
     <script src="./harbour-plans.js?v=5"></script>
-    <script src="./luxury.js?v=27"></script>
+    <script src="./luxury.js?v=28"></script>
     <script src="./crew.js?v=25"></script>
-    <script src="./watersports.js?v=4"></script>
-    <script src="./marinas.js?v=34"></script>
+    <script src="./watersports.js?v=5"></script>
+    <script src="./marinas.js?v=35"></script>
     <script src="./mallorca-weather.js?v=7"></script>
-    <script src="./mallorca.js?v=61"></script>
+    <script src="./mallorca.js?v=62"></script>
     <script src="./mallorca-jobs.js?v=1"></script>
     <script src="./map-edges.js?v=1"></script>
-    <script src="./speedboats.js?v=49"></script>
+    <script src="./speedboats.js?v=50"></script>
     <script src="./energy.js?v=2"></script>
-    <script src="./game.js?v=1.3.158"></script>
+    <script src="./game.js?v=1.3.162"></script>
   </body>
 </html>

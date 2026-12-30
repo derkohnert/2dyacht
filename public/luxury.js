@@ -365,7 +365,7 @@ const Luxury=(()=>{
   function bowWave(c,b,length,time){
     const impact=b.bowImpact??0;
     if(impact>.04){
-      c.save();c.translate(b.x,b.y);c.rotate(b.a);
+      c.save();c.translate(b.x,b.y);c.rotate(b.a+(b.v<-.05?Math.PI:0));
       const front=length*(.46-.1*(b.pitchRise??0));
       for(const side of [-1,1]){
         c.save();c.scale(1,side);
@@ -394,12 +394,12 @@ const Luxury=(()=>{
       const forward=(dx*Math.cos(b.a)+dy*Math.sin(b.a))/elapsed/57;
       if(Math.hypot(dx,dy)>1800*elapsed+length){
         state.speed=state.power=0;state.packets.length=0;
-      }else state.speed=Math.max(0,forward);
+      }else {state.speed=Math.abs(forward);state.reverse=forward<0;}
       Object.assign(state,{x:b.x,y:b.y,sample:time});
     }
     const speed=state.speed;
     const lift=1-.86*Math.max(0,Math.min(1,b.lift??0));
-    const demand=(1-Math.exp(-speed/1.05))*lift;
+    const demand=(1-Math.exp(-speed/1.05))*lift*(b.wakePower??1);
     const previous=state.power;
     state.power+=(demand-state.power)*(1-Math.exp(-dt/(demand>state.power?.32:.48)));
     const power=state.power;
@@ -410,7 +410,7 @@ const Luxury=(()=>{
     while(packets.length&&time-packets[0].time>lifetime)packets.shift();
     if(power>.04&&speed>.08&&time>=state.next){
       const phase=++state.serial*2.399963;
-      packets.push({x:b.x,y:b.y,a:b.a,time,power,phase,speed});
+      packets.push({x:b.x,y:b.y,a:b.a+(state.reverse?Math.PI:0),time,power,phase,speed});
       // Slightly irregular groups of waves, closer together as the boat accelerates.
       state.next=time+(.22/(1+speed*.12)+.045*(1+Math.sin(phase)))*(1+performanceLevel*.45);
     }
@@ -435,7 +435,7 @@ const Luxury=(()=>{
     }
     // Continuous pressure wave at the bow and shoulders, with a strength that follows speed.
     if(power>.015&&visible(b.x,b.y,length*1.8)){
-      c.save();c.translate(b.x,b.y);c.rotate(b.a);c.scale(k,k);
+      c.save();c.translate(b.x,b.y);c.rotate(b.a+(state.reverse?Math.PI:0));c.scale(k,k);
       for(const side of [-1,1]){
         c.save();c.scale(1,side);
         const phase=time*(2.1+Math.min(5,speed*.3))+side*.85;
@@ -465,20 +465,6 @@ const Luxury=(()=>{
       c.restore();
     }
     c.restore();
-  }
-  function rock(c,b,ship,length,time){
-    const size=b.type[3];
-    if(size>=length*.85)return;
-    const dx=b.x-ship.x,dy=b.y-ship.y;
-    const along=dx*Math.cos(ship.a)+dy*Math.sin(ship.a);
-    const across=Math.abs(dy*Math.cos(ship.a)-dx*Math.sin(ship.a));
-    const spread=length*.55+Math.max(0,-along)*.32;
-    const force=Math.max(0,1-across/spread)*Math.max(0,1-Math.abs(along+length*.4)/(length*1.55))
-      *Math.min(1,Math.max(0,ship.v)/1.2)*(1-size/length);
-    if(force<=0)return;
-    const phase=time*6+b.x*.07;
-    c.translate(b.x,b.y+Math.sin(phase)*force*9);
-    c.rotate(Math.cos(phase)*force*.24);c.translate(-b.x,-b.y);
   }
   const wakes=new WeakMap();
   let foamCloud=null;
@@ -611,14 +597,14 @@ const Luxury=(()=>{
     const swell=.5+.5*Math.cos(swellPhase??state.phase);
     const lift=1-.76*(boat.lift??0);
     const target=state.launch*.55+bounce+mass*lift*(speedFactor*(.6+.4*straight)*crest*(.74+.13*Math.sin(state.phase*.42))
-      +sea*(.4+.75*pace+state.launch*.42)*swell);
+      +sea*(.58*pace+state.launch*.42)*swell);
     const previous=state.rise;
     const response=target>previous?6:14;
     state.rise+=(Math.min(1,target)-previous)*(1-Math.exp(-dt*response));
     const previousImpact=boat.bowImpact??0;
-    boat.bowImpact=Math.max(0,previousImpact-dt*3.1);
+    boat.bowImpact=Math.max(boat.waterImpact??0,previousImpact-dt*3.1);
     let breaking=false;
-    if((ratio>.13||sea>.35)&&time>=state.nextBreak){
+    if(ratio>.13&&time>=state.nextBreak){
       const pressure=Math.min(1.5,pace**1.25*1.3+.32*sea+state.launch*.35);
       // Short-lived breaking crests are caused by forward pressure even on flat water.
       const impact=(.09+pressure*.57)*Math.max(.35,lift)*(.8+.2*mass);
@@ -658,6 +644,13 @@ const Luxury=(()=>{
   function pitchHull(c,boat,halfL){
     const rise=boat.pitchRise??0;
     const roll=boat.weatherRoll??0,pitch=boat.weatherPitch??0;
+    const heave=boat.heaveRatio??0;
+    if(Math.abs(heave)>.001){
+      // Project vertical travel towards the top of the screen even in heading-up mode.
+      const transform=c.getTransform(),up=-heave*halfL*.76/Math.max(.001,Math.hypot(transform.b,transform.d));
+      c.translate(up*transform.b,up*transform.d);
+      c.scale(1+heave*.35,1+heave*.35);
+    }
     c.translate(-pitch*halfL*.08,((boat.turnLean??0)*.09+roll*.20)*halfL);
     if(rise<.002&&Math.abs(roll)<.002&&Math.abs(pitch)<.002)return;
     // Foreshorten around the stern: the bow rises towards the viewer as the stern stays in the water.
@@ -714,5 +707,5 @@ const Luxury=(()=>{
     }
     c.stroke();c.restore();
   }
-  return {waterMotion,deckDetails,roundedRoute,steerTraffic,models,hull,draw,whenReady,update,water,bowWave,rock,foam,updatePitch,pitchShadow,pitchHull,setView,setPerformance,visible,visibleSegment};
+  return {waterMotion,deckDetails,roundedRoute,steerTraffic,models,hull,draw,whenReady,update,water,bowWave,foam,updatePitch,pitchShadow,pitchHull,setView,setPerformance,visible,visibleSegment};
 })();

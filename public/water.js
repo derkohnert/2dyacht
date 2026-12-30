@@ -34,58 +34,43 @@ function makeDepthField(level){
   }};
 }
 
-const swellSpacing=99;
-function swellLine(x,t){
-  return t*8.5-x*.24+10*Math.sin(x*.018+t*.23)+4*Math.cos(x*.035-t*.28);
-}
-
-function drawSwell(c,depth,t,strength,night){
-  const offset=(t*8.5)%swellSpacing;
-  c.save();
-  c.lineJoin='round';
-  for(let row=-1;row<=9;row++){
-    const crest=[];
-    let visible=false;
-    for(let x=0;x<=960;x+=4){
-      const y=row*swellSpacing+offset+swellLine(x,t)-t*8.5;
-      const height=depth.at(x,y)*strength;
-      if(height>.02)visible=true;
-      const curl=.64+.24*Math.cos(x*.043+y*.013)+.12*Math.sin(x*.19-t*.46);
-      crest.push({x,y,height,curl});
-    }
-    if(!visible)continue;
-    // Broad shaded face, a translucent lip and a broken cap of foam.
-    for(const [top,bottom,color] of [[-12,22,'#073b5b28'],[-12,14,'#06345244'],
-      [-14,-3,'#4fc3cb59'],[-15,-8,'#a5e9df87'],[-15,-11,'#e1fff4ce']]){
-      c.fillStyle=color;
-      c.globalAlpha=night?.61:1;
-      let start=0;
-      while(start<crest.length){
-        while(start<crest.length&&crest[start].height<=.02)start++;
-        if(start===crest.length)break;
-        let end=start;
-        c.beginPath();
-        while(end<crest.length&&crest[end].height>.02){
-          const p=crest[end++];
-          c.lineTo(p.x,p.y+top*p.height*p.curl);
-        }
-        for(let i=end-1;i>=start;i--){
-          const p=crest[i];
-          c.lineTo(p.x,p.y+bottom*p.height*p.curl);
-        }
-        c.closePath();c.fill();
-        start=end;
-      }
+// Canvas fallback for devices without WebGL. Sample in world space even with a rotated camera.
+let swellCanvas;
+function drawSwell(c,field,view,quality){
+  const width=[168,136,104,88,72][quality]??104;
+  const height=Math.round(width*view.height/view.width);
+  if(!swellCanvas||swellCanvas.width!==width||swellCanvas.height!==height){
+    const layer=document.createElement('canvas');
+    layer.width=width;layer.height=height;
+    const paint=layer.getContext('2d');
+    swellCanvas={layer,width,height,paint,row:new Float32Array(width),image:paint.createImageData(width,height)};
+  }
+  const {layer,paint,image,row}=swellCanvas;
+  const dx=view.width/width,dy=view.height/height;
+  for(let j=0;j<height;j++){
+    const y=view.y+(j+.5)*dy;
+    let last=field.height(view.x-.5*dx,y);
+    for(let i=0;i<width;i++){
+      const h=field.height(view.x+(i+.5)*dx,y);
+      const sx=(h-last)/dx,sy=j?(h-row[i])/dy:0;
+      const shade=h*.062-sx*.74-sy*.52,p=(j*width+i)*4;
+      const foam=Math.max(0,Math.sqrt(sx*sx+sy*sy)-Ocean.tuning.breakSlope)*Math.max(0,h);
+      image.data[p]=shade>0?105+150*foam:4;
+      image.data[p+1]=shade>0?216+39*foam:43;
+      image.data[p+2]=shade>0?221+34*foam:76;
+      image.data[p+3]=Math.min(190,Math.abs(shade)*155+foam*90);
+      row[i]=last=h;
     }
   }
-  c.restore();
+  paint.putImageData(image,0,0);
+  c.drawImage(layer,view.x,view.y,view.width,view.height);
 }
 
 // Only the water pass uses WebGL. The game canvas keeps its 2D context.
 function makeWaterRenderer(width,height,onLoss){
   const surface=document.createElement('canvas');
   surface.width=Math.round(width*.75);surface.height=Math.round(height*.75);
-  const gl=surface.getContext('webgl2',{alpha:false,antialias:false,depth:false,stencil:false});
+  const gl=surface.getContext('webgl2',{alpha:true,antialias:false,depth:false,stencil:false});
   if(!gl)throw Error('WebGL 2 nicht verfügbar');
   surface.addEventListener('webglcontextlost',onLoss);
   const program=gl.createProgram();
@@ -108,41 +93,39 @@ function makeWaterRenderer(width,height,onLoss){
     precision highp float;
     in vec2 uv;
     out vec4 color;
-    uniform sampler2D noiseMap,field,depthMap;
-    uniform float swell;
-    uniform vec4 boat;
-    uniform float t;
-    uniform float night;
+    uniform sampler2D noiseMap,field;
+    uniform vec4 viewport;
+    uniform float t,overlay;
+    ${Ocean.shader.replaceAll('texture2D(','texture(')}
     void main(){
-      vec3 map=texture(field,uv).rgb;
+      vec3 map=overlay>.5?vec3(128./255.,128./255.,0.):texture(field,uv).rgb;
       vec2 flow=(map.rg*255.-128.)/127.;
-      vec2 pixel=uv*vec2(960.,600.);
+      vec2 pixel=viewport.xy+uv*viewport.zw;
+      float depth;
+      vec4 water=oceanSample(pixel,viewport.z/720.,depth);
       vec2 p=pixel-8.*flow*sin(t*.72);
       vec2 a=texture(noiseMap,p*vec2(.00033,.00085)+t*vec2(.003,-.002)).rg-.5;
       vec2 b=texture(noiseMap,p*vec2(.00072,.0016)+a*.004+t*vec2(-.005,.004)).rg-.5;
       vec2 ripple=a*.68+b*.32;
-      float deep=texture(depthMap,(pixel*.25+.5)/vec2(241.,151.)).a*swell;
-      float phase=p.y*.085+p.x*.027-t*.65+1.25*sin(p.x*.026+t*.34)+.65*a.x;
-      float crest=sin(phase);
-      float group=sin(p.x*.032+p.y*.016-t*.57)+.64*cos(p.y*.059-t*.48+p.x*.011);
-      float shelf=smoothstep(.02,.94,map.b);
-      vec3 sea=mix(vec3(.125,.52,.57),vec3(.055,.327,.455),deep);
-      sea=mix(sea,vec3(.28,.71,.64),shelf*.65);
-      sea+=vec3(.55,.89,1.)*(ripple.y*.058+crest*.014+.01*group);
-      vec2 dir=vec2(cos(boat.z),sin(boat.z));
-      vec2 rel=pixel-boat.xy;
-      float aft=-dot(rel,dir);
-      float side=abs(dot(rel,vec2(-dir.y,dir.x)));
-      float wake=(1.-smoothstep(1.,9.,abs(side-9.-aft*.26+ripple.y*9.)))
-        *smoothstep(0.,28.,aft)*(1.-smoothstep(28.,144.,aft))*boat.w;
-      float foam=clamp(wake*(.48+.28*ripple.x)*mix(1.,.72,night),0.,1.);
-      color=vec4(mix(sea,vec3(.88,1.,.96),foam),1.);
+      vec2 slope=water.yz;
+      float light=dot(slope,vec2(-.83,-.55))+.052*water.x;
+      float foam=smoothstep(.13,.96,water.w*(.66+.85*ripple.x+.63*ripple.y));
+      float glint=smoothstep(.17,.65,light+.19*ripple.x);
+      float shade=clamp(.19+light*.58+ripple.y*.14,.0,.65);
+      vec3 sea=mix(vec3(.12,.56,.58),vec3(.027,.255,.39),depth);
+      sea=mix(sea,vec3(.28,.71,.64),smoothstep(.02,.94,map.b)*.65);
+      sea+=vec3(.39,.75,.77)*(shade-.16)+glint*.11;
+      sea+=vec3(.08,.27,.25)*smoothstep(.5,8.,water.x);
+      sea=mix(sea,vec3(.87,.99,.97),foam);
+      float alpha=mix(1.,clamp(.22+abs(light)*.58+foam*.66,.14,1.),overlay);
+      color=vec4(sea*alpha,alpha);
     }`);
   gl.linkProgram(program);
   if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
   gl.useProgram(program);
   const loc=name=>gl.getUniformLocation(program,name);
-  const clock=loc('t'),boat=loc('boat'),nightLight=loc('night');
+  const locations={};
+  for(const name of ['t','viewport','overlay','bands','dispersion','wakePath','vessel','pressure','hullSize','chartRect'])locations[name]=loc(name);
   function texture(unit,name,wrap){
     gl.activeTexture(gl.TEXTURE0+unit);
     gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());
@@ -156,8 +139,9 @@ function makeWaterRenderer(width,height,onLoss){
   for(let i=0;i<noise.length;i++)noise[i]=Math.random()*256;
   gl.texImage2D(gl.TEXTURE_2D,0,gl.RG8,256,256,0,gl.RG,gl.UNSIGNED_BYTE,noise);
   texture(1,'field',gl.CLAMP_TO_EDGE);
-  texture(2,'depthMap',gl.CLAMP_TO_EDGE);
-  const swell=loc('swell');
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array([128,128,0,255]));
+  texture(2,'bathymetry',gl.CLAMP_TO_EDGE);
+  let lastField,tileVersion;
   let lastRoute;
   function uploadField(level,route){
     // RG stores flow direction and strength. Blue stores distance to the beach.
@@ -188,23 +172,34 @@ function makeWaterRenderer(width,height,onLoss){
     }
     gl.activeTexture(gl.TEXTURE1);
     gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,map);
-    gl.activeTexture(gl.TEXTURE2);
-    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,level.depth.layer);
     lastRoute=route;
   }
-  return (ctx,level,route,ship,seconds,night=false,strength=0,quality=1)=>{
+  return (ctx,level,route,ship,field,view,quality=1,overlay=false)=>{
     if(gl.isContextLost())throw Error('WebGL-Kontext verloren');
     const targetWidth=Math.round(width*.75*quality),targetHeight=Math.round(height*.75*quality);
     if(surface.width!==targetWidth||surface.height!==targetHeight){
       surface.width=targetWidth;surface.height=targetHeight;
       gl.viewport(0,0,targetWidth,targetHeight);
     }
-    if(lastRoute!==route)uploadField(level,route);
-    gl.uniform1f(clock,seconds);
-    gl.uniform1f(swell,strength);
-    gl.uniform1f(nightLight,night?1:0);
-    gl.uniform4f(boat,ship.x,ship.y,ship.a,Math.max(0,Math.min(1,ship.v/2)));
+    if(!overlay&&lastRoute!==route)uploadField(level,route);
+    const {x,y,width:w,height:h}=view;
+    field.tile(x+w/2,y+h/2,Math.max(w,h));
+    if(lastField!==field||tileVersion!==field.version){
+      gl.activeTexture(gl.TEXTURE2);
+      gl.texImage2D(gl.TEXTURE_2D,0,gl.RG8,Ocean.cells,Ocean.cells,0,gl.RG,gl.UNSIGNED_BYTE,field.chart);
+      tileVersion=field.version;lastField=field;
+    }
+    gl.uniform1f(locations.t,field.clock);
+    gl.uniform1f(locations.overlay,overlay?1:0);
+    gl.uniform4f(locations.viewport,x,y,w,h);
+    gl.uniform4fv(locations.chartRect,field.bounds);
+    gl.uniform4fv(locations.bands,field.spectrum);
+    gl.uniform4fv(locations.dispersion,field.dispersion);
+    gl.uniform4fv(locations.wakePath,field.track);
+    gl.uniform4fv(locations.vessel,field.vessel);
+    gl.uniform4fv(locations.pressure,field.pressure);
+    gl.uniform4f(locations.hullSize,field.profile.length,field.profile.beam,Ocean.tuning.breakSlope,ship.waterImpact??0);
     gl.drawArrays(gl.TRIANGLES,0,3);
-    ctx.drawImage(surface,0,0,width,height);
+    ctx.drawImage(surface,x,y,w,h);
   };
 }

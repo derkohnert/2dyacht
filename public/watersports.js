@@ -12,6 +12,7 @@ const WaterSports=(()=>{
 
   function special(c,b,type){
     c.save();c.translate(b.x,b.y);c.rotate(b.a);c.scale(type.length/36,type.width/24);
+    Luxury.pitchHull(c,b,18);
     const color=type.color,t=b.waveTime??0;
     function oval(x,y,rx,ry,fill){c.fillStyle=fill;c.beginPath();c.ellipse(x,y,rx,ry,0,0,Math.PI*2);c.fill();}
     function panel(x,y,w,h,r,fill){c.fillStyle=fill;c.beginPath();c.roundRect(x,y,w,h,r);c.fill();}

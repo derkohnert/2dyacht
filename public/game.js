@@ -960,7 +960,7 @@
     if(dots.childElementCount!==l.count)dots.innerHTML='<i></i>'.repeat(l.count);
     for(let i=0;i<l.count;i++)dots.children[i].className=i<passengerCount?'full':remaining?'missing':'';
   }
-  let lastHud='';
+  let lastHud='',dualBeforeBeginner=null;
   function updateHud(){
     const l=level();
     if(pendingWeapon&&time>=readyAt&&!boarding&&mode==='playing')completeSwitch();
@@ -976,7 +976,12 @@
     boostLabel.textContent=energy.count||energy.refilling?(energy.refilling?'↻ ':'')+'⚡×'+energy.count:'TURBO';
     boostLabel.title=energy.refilling?'Turbo lädt 50 % schneller':'Spezialbooster · 50 % mehr Schub bis der Tank leer ist';
     $('#turbo-fill').style.background=energy.count||energy.refilling?'linear-gradient(90deg,#23ebea,#fff178)':'';
-    const right=$('#right-stick'),big=!!marina||!!speedRun||l.n>=3;
+    const right=$('#right-stick'),left=$('#joystick'),big=!!marina||!!speedRun||l.n>=3;
+    const beginner=!!speedRun?.collection&&selectedDifficulty===0;
+    left.classList.toggle('steer-only',beginner);
+    left.querySelector('.axis-left').textContent=beginner?'◀':kidsMode?'W':'◀';
+    left.querySelector('.axis-right').textContent=beginner?'▶':kidsMode?'O':'▶';
+    left.setAttribute('aria-label',beginner?'Links und rechts lenken · automatische Fahrt':kidsMode?'Direkt fahren: oben Norden, rechts Osten, unten Süden, links Westen':normalStickLabel);
     right.classList.toggle('kids-right',kidsMode);
     right.querySelector('.axis-down').hidden=false;
     right.querySelector('.axis-down').textContent=marina?.speedboat?.tow?'STOP':'RÜCK';
@@ -986,7 +991,19 @@
     right.querySelector('.ne').textContent='↷';
     right.querySelector('.sw').textContent='←';
     right.querySelector('.se').textContent='→';
-    right.setAttribute('aria-label',big?'Oben Turbo, unten Rückwärts, obere diagonale Pfeile zum Drehen, untere zum seitlichen Versetzen':'Oben Turbo, unten Rückwärts, links und rechts seitlich versetzen');
+    right.setAttribute('aria-label',beginner?'Links und rechts: Seitenruder':big?'Oben Turbo, unten Rückwärts, obere diagonale Pfeile zum Drehen, untere zum seitlichen Versetzen':'Oben Turbo, unten Rückwärts, links und rechts seitlich versetzen');
+    right.classList.toggle('side-only',beginner);
+    if(beginner&&dualBeforeBeginner===null){
+      dualBeforeBeginner=$('.touch-controls').classList.contains('dual');
+      if(!dualBeforeBeginner)setDual(true);
+    }else if(!beginner&&dualBeforeBeginner!==null){
+      setDual(dualBeforeBeginner);dualBeforeBeginner=null;
+    }
+    if(beginner){
+      right.querySelector('.axis-up').hidden=true;right.querySelector('.axis-down').hidden=true;
+      for(const side of ['left','right'])right.querySelector('.axis-'+side).hidden=false;
+      for(const pos of ['nw','ne','sw','se'])right.querySelector('.'+pos).hidden=true;
+    }else right.querySelector('.axis-up').hidden=false;
     for(const [selector,unlock] of [['#bow-button',3],['#stern-button',3],['#aim-stick',4],['#weapon-button',7],['#fire-button',4]]){
       const button=$(selector);
       button.disabled=!((marina||speedRun)&&unlock===3)&&(unlock===4?!weaponAvailable('cannon'):unlock===7?!weaponAvailable('torpedo'):l.n<unlock)&&!(selector==='#weapon-button'&&l.n>=4&&(specialAmmo.cannon||weaponSpecial));
@@ -1996,7 +2013,8 @@
   function hurt(boat,amount,point,burning=true){
     const player=boat===ship,key=player?'energy':'hp';
     if(player?mode!=='playing':!boat.alive)return;
-    boat[key]=Math.max(0,Math.round(((boat[key]??2)-amount)*100)/100);
+    const damage=player?amount*.7:amount;
+    boat[key]=Math.max(0,Math.round(((boat[key]??2)-damage)*100)/100);
     if(player){boat.lastDamageAt=time;boat.repairCrew=false;boat.cheerUntil=0;boat.panicUntil=time+3.5;react('panic');}
     scar(boat,point,burning);
     if(player&&boat[key]<=.4&&(!repairOffered||boat[key]===0)&&coins>=repairPrice()){
@@ -2339,6 +2357,14 @@
   }
   function drawWake(simple=false){
     if(simple===true){energy.draw(ctx,time);drawWeatherDebris();return;}
+    if(marina&&headingView){
+      const start=performance.now();
+      const view=headingView;
+      const cos=Math.abs(Math.cos(view.angle??0)),sin=Math.abs(Math.sin(view.angle??0));
+      const width=view.width*cos+view.height*sin,height=view.height*cos+view.width*sin;
+      paintSurface({x:view.x+(view.width-width)/2,y:view.y+(view.height-height)/2,width,height});
+      weatherFrameMs+=performance.now()-start;
+    }
     if(!largeMap())Luxury.bowWave(ctx,ship,boatSize().halfL*2,anim*.001);
     if(largeMap()){
       const length=marina?.type[3]??speedRun.type.length;
@@ -3321,12 +3347,48 @@
   function swellStrength(){
     return [0,.76,1.45][selectedDifficulty];
   }
-  function drawWater(){
-    if(gpuActive){
-      try{renderWater(ctx,level(),channel,ship,anim*.001,false,swellStrength(),performanceScales[performanceLevel]);}catch(error){fallback(error);}
+  let waterField,waterBoat,waterMap,waterType,waterDifficulty;
+  function updateOcean(){
+    const map=speedRun??marina??level(),type=speedRun?.type??marina?.speedboat??marina?.type;
+    const hullKey=type??shipScale;
+    if(waterBoat!==ship||waterMap!==map||waterType!==hullKey||waterDifficulty!==selectedDifficulty){
+      waterBoat=ship;waterMap=map;waterType=hullKey;waterDifficulty=selectedDifficulty;
+      const [meters,,,mass]=type?Marinas.dataFor(type):[(level().n>=3?14:9)*shipScale];
+      const hull=Ocean.hull(localHull(),meters,mass,type?Marinas.detailedFacts(type):undefined);
+      let depth,energy;
+      if(speedRun){
+        const {route,difficulty}=speedRun;
+        depth=(x,y)=>{
+          let clear=320;
+          for(const [u,v,r] of route.obstacles)clear=Math.min(clear,Math.hypot(x-u,y-v)-r);
+          return .1+.9*Speedboats.clamp(clear/320,0,1);
+        };
+        energy=(x,y)=>difficulty===2?map.waveAt(x,y):route.sea?[.11,.45][difficulty]:0;
+      }else if(marina){
+        depth=map.weatherExposure??(() => map.practice ? .52 : .18);
+        energy=map.weather?()=>1:() => map.practice ? .19 : .075;
+      }else{
+        depth=map.depth.at;
+        const strength=swellStrength()/1.45;
+        energy=()=>strength;
+      }
+      waterField=Ocean.create(hull,depth,energy,map.weather,map.weatherBoost);
     }
-    if(!gpuActive)drawClassicWater();
-    if(swellStrength())drawSwell(ctx,level().depth,anim*.001,swellStrength(),false);
+    waterField.step(ship,map.weather?.time??anim*.001,normalTopSpeed());
+  }
+  function paintSurface(view,overlay=true){
+    const detail=marina?.weather?effectiveWeatherQuality():performanceLevel;
+    if(gpuActive){
+      try{
+        renderWater(ctx,level(),channel,ship,waterField,view,performanceScales[detail],overlay);
+        return;
+      }catch(error){fallback(error);}
+    }
+    if(!overlay)drawClassicWater();
+    drawSwell(ctx,waterField,view,detail);
+  }
+  function drawWater(){
+    paintSurface({x:0,y:0,width:W,height:H},false);
     drawWaterDetails();
   }
   let waterCache=null;
@@ -4669,7 +4731,19 @@
   let seaZoom=5,seaRenderer,seaLoading;
   let anchored3D=false,anchorRun=null;
   function inSeaView(){return !!(anchored3D||(speedRun?.route.sea&&seaCamera.selectedIndex>0));}
-  const freeView={angle:Math.PI,elevation:.22};
+  const freeView={angle:Math.PI,elevation:.22,waveMotion:true};
+  const cameraWaveToggle=$('#camera-wave-toggle');
+  try{freeView.waveMotion=localStorage.getItem('harbor.cameraWaves')!=='0';}catch{}
+  function updateCameraWaveButton(){
+    cameraWaveToggle.hidden=!inSeaView()||(!anchored3D&&seaCamera.selectedIndex===7);
+    cameraWaveToggle.setAttribute('aria-pressed',String(freeView.waveMotion));
+    cameraWaveToggle.textContent='Kamera-Wellen '+(freeView.waveMotion?'an':'aus');
+  }
+  cameraWaveToggle.addEventListener('click',()=>{
+    freeView.waveMotion=!freeView.waveMotion;
+    try{localStorage.setItem('harbor.cameraWaves',freeView.waveMotion?'1':'0');}catch{}
+    updateCameraWaveButton();cameraWaveToggle.blur();
+  });
   let dragView=null,viewHint=false;
   canvas.addEventListener('pointerdown',e=>{
     if(!inSeaView()||(!anchored3D&&seaCamera.selectedIndex!==9)||dragView||mode!=='playing')return;
@@ -4712,7 +4786,7 @@
     }
   }
   const anchor3dButton=$('#anchor-3d');
-  function loadGraphicsModule(){return import('./sea.bundle.js?v=26');}
+  function loadGraphicsModule(){return import('./sea.bundle.js?v=28');}
   function loadSea(){
     if(!seaLoading)seaLoading=loadGraphicsModule().then(module=>{
       seaRenderer=module.createSea();
@@ -4742,6 +4816,16 @@
   function canAnchor(){
     return mode==='playing'&&!transition&&!pedestrian&&!pilotPath&&(marina||speedRun?.route.sea);
   }
+  function anchorReady(){
+    const weather=marina?.weather;
+    const wind=weather?Math.hypot(weather.windX,weather.windY):0;
+    const exposure=Math.max(0,Math.min(1,ship.weatherExposure??0));
+    const drift=Math.min(1,wind/34)*exposure;
+    const forwardLimit=.3+drift*.45;
+    const lateralLimit=.3+drift*.95;
+    return !ship.turboing&&(ship.propellerDrive??0)<.08&&
+      Math.abs(ship.v)<=forwardLimit&&Math.abs(ship.sway)<=lateralLimit;
+  }
   anchorButton.onclick=()=>{
     anchorButton.blur();
     if(!canAnchor())return;
@@ -4749,7 +4833,7 @@
       ship.anchor.hauling=true;anchored3D=false;anchorRun=null;
       anchorSound(true);
       message('Anker wird eingeholt');
-    }else if(Math.hypot(ship.v,ship.sway)<=.12){
+    }else if(anchorReady()){
       releaseControls();
       ship.anchor={x:ship.x,y:ship.y,a:ship.a,depth:0,elapsed:0};
       anchorSound(false);
@@ -4925,25 +5009,26 @@
     if(!anchorButton.hidden){
       const label=ship.anchor?.hauling?'⚓ Einholen …':ship.anchor?'⚓ Lichten':'⚓ Ankern';
       if(anchorButton.textContent!==label)anchorButton.textContent=label;
-      anchorButton.disabled=!!ship.anchor?.hauling||(!ship.anchor&&Math.hypot(ship.v,ship.sway)>.12);
+      anchorButton.disabled=!!ship.anchor?.hauling||(!ship.anchor&&!anchorReady());
       anchorButton.setAttribute('aria-pressed',String(!!ship.anchor));
     }
     seaCamera.hidden=!speedRun?.route.sea||!!speedRun?.type.armed;
+    updateCameraWaveButton();
     seaLight.hidden=!inSeaView();
     seaZoomControl.hidden=!inSeaView();
     perspectiveButton.hidden=!!speedRun?.route.sea;
     const daylight=activeDaylight(),cloud=marina?.weather?.cloud??0;
     const lightCycle=cloud?{...daylight,warm:daylight.warm*(1-cloud),dark:daylight.dark+(1-daylight.dark)*cloud*.65}:daylight;
     const length=speedRun?.type.length??marina?.speedboat?.length??marina?.originalLength??marina?.type[3]??(level().n>=7?120:level().n>=3?112:78);
-    const swell=marina?.weather?ship.weatherRough??marina.waveAt(ship.x,ship.y):marina?.waveAt?.(ship.x,ship.y);
+    updateOcean();
     Luxury.updatePitch(ship,marina?.type[3]??length,normalTopSpeed(),anim*.001,
-      swell??speedRun?.waveAt(ship.x,ship.y)??ship.roll??0,marina?.weather?ship.weatherPhase:marina?.wavePhase?.(ship.x,ship.y,time),
-      speedRun||marina?Marinas.dataFor(speedRun?.type??marina.speedboat??marina.type)[0]:12);
+      ship.weatherRough,ship.weatherPhase,speedRun||marina?Marinas.dataFor(speedRun?.type??marina.speedboat??marina.type)[0]:12);
     if(ship.bowSoundPending){
       if(mode==='playing'&&soundOn&&!document.hidden)bowSlap(ship.bowSoundPending);
       ship.bowSoundPending=0;
     }
     if(anchored3D&&anchorRun&&seaRenderer){
+      anchorRun.water=waterField;
       const light=lightCycle.dark>.45?2:lightCycle.dark>.12?1:0;
       anchorRun.weatherQuality=weatherDetail;
       seaRenderer(ctx,anchorRun,ship,anim*.001,9,light,smoothZoom(seaScales[seaZoom]*autoZoomScale,anchorRun),undefined,freeView,bowSlap);
@@ -4965,6 +5050,8 @@
       headingView=view;
       Luxury.setView(view,deckDetailLevel());
       if(inSeaView()&&seaRenderer&&mode==='playing'){
+        speedRun.water=waterField;
+        speedRun.weatherQuality=performanceLevel;
         let fade;
         if(seaDaylightTransition){
           const p=Math.min(1,(performance.now()-seaDaylightTransition.started)/15000);
@@ -4973,7 +5060,7 @@
         }
         seaRenderer(ctx,speedRun,ship,anim*.001,seaCamera.selectedIndex,seaLight.selectedIndex,smoothZoom(seaScales[seaZoom]*autoZoomScale,seaCamera),fade,freeView,bowSlap);
         activeBoatHit=speedRun.hitBoat;
-      }else speedRun.draw(ctx,ship,view,drawWake,mode==='victory'||mode==='won',drawArmament,mode==='sinking'?Math.min(1,sinkingElapsed/2600):mode==='sunk'?1:0,lightCycle);
+      }else speedRun.draw(ctx,ship,view,drawWake,mode==='victory'||mode==='won',drawArmament,mode==='sinking'?Math.min(1,sinkingElapsed/2600):mode==='sunk'?1:0,lightCycle,paintSurface);
       if(speedRun.collection&&mode==='playing'){
         const run=speedRun.collection,ready=run.eligible(ship);
         const max=turboTopSpeed(),speed=Math.max(0,ship.v);
@@ -5027,8 +5114,7 @@
         }catch(error){islandFallback(error);}
         return spatial;
       }:null;
-      marina.draw(ctx,ship,time,!pedestrian&&(!zoomMode||islandOverview),drawWake,view,performanceLevel,opacity,drawModels,weatherDetail);
-      weatherFrameMs+=marina.weatherPaintMs??0;
+      marina.draw(ctx,ship,time,!pedestrian&&(!zoomMode||islandOverview),drawWake,view,performanceLevel,opacity,drawModels,waterField);
       drawFuelStations();
       for(const mark of ship.scars??[]){
         const age=time-mark.at;
@@ -6007,6 +6093,8 @@
       const target=type.max*course.beginnerSpeed(ship.x);
       ship.v+=Speedboats.clamp(target-ship.v,-type.accel*seconds,type.accel*seconds);
       ship.thrust=1;ship.propellerDrive=1;ship.engineDir=1;ship.turboing=false;
+      const sideInput=Speedboats.clamp(rightStick.x+axis(['e'],['q']),-1,1);
+      ship.sideJet=sideInput;ship.bowJet=ship.sternJet=0;
       ship.waveTime=(ship.waveTime??0)+seconds;
       const input=Speedboats.clamp(x,-1,1);
       const oldAngle=ship.a;
@@ -6024,7 +6112,8 @@
       turnHull(delta);
       const angle=oldAngle-ship.a,oldV=ship.v,oldSway=ship.sway;
       ship.v=oldV*Math.cos(angle)-oldSway*Math.sin(angle);
-      ship.sway=(oldV*Math.sin(angle)+oldSway*Math.cos(angle))*Math.exp(-seconds*3);
+      const lateral=oldV*Math.sin(angle)+oldSway*Math.cos(angle);
+      ship.sway=lateral+(sideInput*1.5-lateral)*(1-Math.exp(-seconds*3));
     }else{
     const magnitude=Math.hypot(x,y),direct=kidsMode&&magnitude>.08;
     const directReverse=direct&&!type.tow&&Math.abs(Speedboats.angleDiff(inputBearing(y,x),ship.a))>Math.PI*.78;
@@ -6058,10 +6147,10 @@
     if(liftTarget===1&&ship.lift>.98)ship.lift=1;
     ship.waveTime=(ship.waveTime??0)+seconds;
     const rough=(speedRun?.waveAt(ship.x,ship.y)??marina?.waveAt?.(ship.x,ship.y)??0)*(1-.94*ship.lift);
-    ship.waveRoll=marina?.weather?Speedboats.clamp((ship.weatherRoll??0)/.32,-1,1):Math.sin(ship.waveTime*5)*rough;
+    ship.waveRoll=Speedboats.clamp((ship.weatherRoll??0)/.32,-1,1);
     if(type.offshore){
       const speedFactor=Speedboats.clamp((fraction-.4)/.6,0,1);
-      const crest=marina?.weather?Math.max(0,Math.cos(ship.weatherPhase??0))*(ship.weatherHeadSea??0):Math.max(0,Math.sin(ship.waveTime*3.2+ship.x*.004));
+      const crest=Math.max(0,Math.cos(ship.weatherPhase??0))*(ship.weatherHeadSea??0);
       const targetHop=speedFactor*(.08+.55*rough)*crest**(marina?.weather?2:4);
       ship.hop=(ship.hop??0)+(targetHop-(ship.hop??0))*(1-Math.exp(-seconds*5));
     }
@@ -6199,9 +6288,6 @@
           spray(170,1.8,.22);spray(420,1.25,.13,.15);voice(55,1.6,'sine',.055,29,.12);
         }
       }
-      if(marina.weather){
-        marina.weather.pose(ship,Marinas.dataFor(marina.speedboat??marina.type)[0],marina.type[3],marina.weatherExposure(ship.x,ship.y),marina.weatherBoost);
-      }
     }
     tickMallorcaJob();
     tickSeaRescue(dt);
@@ -6289,12 +6375,11 @@
     const error=Math.atan2(Math.sin(bearing),Math.cos(bearing));
     const delta=direct&&!reverse?dt*.00115*agility*Math.tanh(error*2):steer*rudder*dt*.06;
     const swell=marina?0:level().depth.at(ship.x,ship.y)*swellStrength();
-    const wave=(ship.y-swellLine(ship.x,anim*.001))*Math.PI*2/swellSpacing;
-    ship.roll=swell*Math.cos(wave);
+    ship.roll=swell*Speedboats.clamp((ship.weatherRoll??0)*3,-1,1);
     const jetBoost=marina?1+.7*(1-Math.min(1,Math.abs(ship.v)/2)):1;
     const weatherYaw=marina?.weather&&!marina.isDocked()?(ship.weatherRoll??0)*dt*.00017:0;
     const rotation=(delta+(ship.bowJet-ship.sternJet)*.00016*dt*agility*jetBoost)*(1-.24*swell)
-      -dt*.000067*swell*Math.sin(wave)+weatherYaw;
+      -dt*.0002*swell*(ship.weatherPitch??0)+weatherYaw;
     if(rotation||damageDrift())turnHull(rotation*(ship.rudderDamage?.28:1)+damageDrift()*dt/1000);
 
     const driveTarget=braking&&!kidsMode?0:throttle!==0?Math.abs(throttle):(turbo?.68:0),ramp=kidsMode?1400:ship.sport?220:big?680:290;ship.engineDir=throttle<0?-1:1;ship.thrust+=(driveTarget-ship.thrust)*Math.min(1,dt/(ramp*inertia));
@@ -6415,7 +6500,10 @@
     engineSound();
     if(!guide.open){
       const elapsed=dt*gameSpeed(),steps=Math.ceil(elapsed/40);
-      for(let i=0;i<steps;i++)update(elapsed/steps);
+      for(let i=0;i<steps;i++){
+        update(elapsed/steps);
+        updateOcean();
+      }
       const station=nearbyFuel();fuelAction.hidden=!station||!!fuelService;
       const tank=$("#tank-indicator");tank.hidden=!marina;
       if(marina){const value=tankFraction();$("#tank-value").textContent=Math.round(value*100)+" %";$("#tank-needle").style.transform=`rotate(${-125+250*value}deg)`;tank.classList.toggle("low",value<.1);}

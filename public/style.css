@@ -1099,3 +1099,9 @@ body.fullscreen-fallback{overflow:hidden}
 #game-frame .canvas-wrap:has(#overview-map:not([hidden])):has(#mallorca-job-status:not([hidden])) .map-notices{width:min(440px,calc(100% - min(46%,380px) - 28px))}
 
 .weather-crate-options{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:8px}.weather-crate-options button{min-height:44px;padding:10px;border:1px solid #85bbb1;border-radius:9px;background:#20525b;color:#fff4d8;font-weight:700;cursor:pointer}
+
+#game-frame #joystick.steer-only .axis-up,#game-frame #joystick.steer-only .axis-down{display:none!important}
+#game-frame #joystick.steer-only .axis-left,#game-frame #joystick.steer-only .axis-right{display:block!important;font-size:17px}
+#game-frame #right-stick.side-only .axis-left,#game-frame #right-stick.side-only .axis-right{display:block!important;font-size:17px}
+
+#game-frame #camera-wave-toggle:not([hidden]){pointer-events:auto;min-height:40px;padding:0 9px;border:1px solid #a4d5c9;border-radius:9px;background:#123d4be8;color:#fff;font:700 11px system-ui;cursor:pointer}
