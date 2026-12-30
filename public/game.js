@@ -6014,11 +6014,31 @@
 
   const progressKey='harbor.progress.v1';
   function readProgress(){try{return JSON.parse(localStorage.getItem(progressKey)||'{}')||{};}catch{return {};}}
+  let scenarioSession=null;
+  function recordScenario(elapsed){
+    const current=level();
+    const title=marina?.name??speedRun?.route.name??current.name;
+    const kind=marina?'marina':speedRun?'speed':current.mission!==undefined?'mission':current.course!==undefined?'course':'level';
+    const key=kind+':'+(kind==='level'?current.difficulty+':'+current.n:title);
+    if(!scenarioSession||scenarioSession.key!==key||scenarioSession.captain!==CaptainProfile.currentName()){
+      scenarioSession={key,captain:CaptainProfile.currentName(),elapsed:0,saved:false};
+    }
+    if(scenarioSession.saved)return;
+    scenarioSession.elapsed+=elapsed;
+    const extensive=!!marina||!!(speedRun&&(speedRun.route.sea||speedRun.route.coinRun));
+    if(extensive&&scenarioSession.elapsed<300)return;
+    const data=readProgress(),entry=data[scenarioSession.captain]||(data[scenarioSession.captain]={levels:{},log:[]});
+    entry.scenarios??={};
+    if(!Object.hasOwn(entry.scenarios,key))entry.scenarios[key]={name:title,date:new Date().toISOString()};
+    try{localStorage.setItem(progressKey,JSON.stringify(data));scenarioSession.saved=true;}catch{}
+  }
   function recordProgress(){
     const data=readProgress(),name=CaptainProfile.currentName();
     const entry=data[name]||(data[name]={levels:{},log:[]}),current=level();
-    if(!marina&&!speedRun && current.mission===undefined && current.course===undefined && current.n>=0 && current.n<20)entry.levels[selectedDifficulty+':'+current.n]=true;
-    entry.log.unshift({date:new Date().toISOString(),name:marina?.name??speedRun?.route.name??current.name,boat:ownBoatModel().name??ownBoatModel()[1],difficulty:difficultyNames[selectedDifficulty],seconds:Math.round(time),peak:logStats.peak,average:logStats.samples?logStats.sum/logStats.samples:0,fuel:{...logStats.fuel}});
+    entry.levels??={};entry.log??=[];
+    const tour=!marina&&!speedRun && current.mission===undefined && current.course===undefined && current.n>=0 && current.n<20;
+    if(tour)entry.levels[current.difficulty+':'+current.n]=true;
+    entry.log.unshift({date:new Date().toISOString(),name:marina?.name??speedRun?.route.name??current.name,boat:ownBoatModel().name??ownBoatModel()[1],difficulty:difficultyNames[selectedDifficulty],level:tour?current.n+1:undefined,code:tour?levelCode(current):undefined,seconds:Math.round(time),peak:logStats.peak,average:logStats.samples?logStats.sum/logStats.samples:0,fuel:{...logStats.fuel}});
     entry.log=entry.log.slice(0,100);
     try{localStorage.setItem(progressKey,JSON.stringify(data));}catch{}
   }
@@ -6043,12 +6063,26 @@
       const meter=document.createElement('meter');meter.min=0;meter.max=20;meter.value=count;meter.setAttribute('aria-label',label+' abgeschlossene Level');
       const grid=document.createElement('div');grid.className='progress-level-grid';
       for(let i=0;i<20;i++){
-        const cell=document.createElement('span'),done=!!levels[difficulty+':'+i];
-        cell.className=done?'complete':'';cell.textContent=String(i+1);cell.title=done?'Geschafft':'Offen';cell.setAttribute('aria-label',label+' Level '+(i+1)+', '+cell.title);
+        const done=!!levels[difficulty+':'+i],cell=document.createElement(done?'button':'span');
+        cell.className=done?'complete':'';cell.textContent=done?'✓ '+(i+1):String(i+1);cell.title=done?'Level-Code anzeigen':'Offen';cell.setAttribute('aria-label',label+' Level '+(i+1)+', '+cell.title);
+        if(done){
+          cell.type='button';
+          cell.addEventListener('click',()=>{
+            const result=section.querySelector('.progress-level-code');
+            result.textContent=label+' · Level '+(i+1)+' · Code '+levelCode({difficulty,n:i});
+          });
+        }
         grid.append(cell);
       }
-      section.append(header,meter,grid);container.append(section);
+      const code=document.createElement('p');code.className='progress-level-code';code.setAttribute('aria-live','polite');
+      section.append(header,meter,grid,code);container.append(section);
     });
+    const scenarios=$('#progress-scenarios');scenarios.replaceChildren();
+    const played=Object.values(entry.scenarios??{}).filter(item=>item&&typeof item.name==='string');
+    for(const event of events)if(event.name&&!played.some(item=>item.name===event.name))played.push({name:event.name});
+    played.sort((a,b)=>a.name.localeCompare(b.name,'de'));
+    if(!played.length){const item=document.createElement('li');item.textContent='Noch keine Szenarien aufgezeichnet.';scenarios.append(item);}
+    for(const scenario of played){const item=document.createElement('li');item.textContent='✓ '+scenario.name;scenarios.append(item);}
     const log=$('#progress-log');log.replaceChildren();
     $('#progress-log-count').textContent=events.length===1?'1 aufgezeichnete Fahrt':events.length+' aufgezeichnete Fahrten';
     if(!events.length){const item=document.createElement('li');item.className='progress-empty';item.textContent='Noch keine abgeschlossenen Fahrten aufgezeichnet.';log.append(item);}
@@ -6062,7 +6096,13 @@
       if(Number.isFinite(event.average))metrics.append(detailCard('Ø Tempo',displayNumber(event.average,1)+' kn'));
       if(Number.isFinite(event.peak))metrics.append(detailCard('Spitze',displayNumber(event.peak,1)+' kn'));
       for(const [kind,value] of Object.entries(event.fuel??{}))if(Number.isFinite(value))metrics.append(detailCard(kind==='electric'?'Strom':kind==='diesel'?'Diesel':'Benzin',displayNumber(value,2)+(kind==='electric'?' kWh':' l')));
-      item.append(date,title);if(subtitle.textContent)item.append(subtitle);item.append(metrics);log.append(item);
+      item.append(date,title);if(subtitle.textContent)item.append(subtitle);
+      if(event.code){
+        const button=document.createElement('button');button.type='button';button.className='progress-code-button';button.textContent='✓ Level '+event.level+' · Code anzeigen';
+        button.addEventListener('click',()=>{button.textContent='✓ Level '+event.level+' · '+event.code;});
+        item.append(button);
+      }
+      item.append(metrics);log.append(item);
     }
     $('#progress-dialog').showModal();
   });
@@ -6532,6 +6572,7 @@
     const active=mode==='playing'||mode==='victory'||mode==='sinking'||transition;
     if(document.hidden||(!active&&now-lastPaint<100)){requestAnimationFrame(loop);return;}
     const begin=performance.now();
+    if(mode==='playing'&&!transition&&!guide.open&&!document.hidden&&!document.querySelector('dialog[open]'))recordScenario(dt/1000);
     if(mode==='playing'&&!transition&&!guide.open&&!$('#speed-dialog').open)daylightElapsed+=dt/1000;
     engineSound();
     if(!guide.open){

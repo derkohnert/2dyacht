@@ -1083,8 +1083,12 @@ body.fullscreen-fallback{overflow:hidden}
 .progress-level-header{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:5px}
 .progress-level-header span{color:#aed5cc;font-size:12px}
 .progress-level-grid{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:5px;margin-top:9px}
-.progress-level-grid span{display:grid;place-items:center;aspect-ratio:1;border:1px solid #527b7e;border-radius:6px;color:#a1bbbf;background:#163b49;font-size:12px}
-.progress-level-grid span.complete{background:#4b9c7d;border-color:#86d3af;color:#f0fff2;font-weight:800}
+.progress-level-grid :is(span,button){display:grid;place-items:center;aspect-ratio:1;border:1px solid #527b7e;border-radius:6px;color:#a1bbbf;background:#163b49;font-size:12px}
+.progress-level-grid button.complete{background:#4b9c7d;border-color:#86d3af;color:#f0fff2;font-weight:800;cursor:pointer;padding:0}
+.progress-level-code{color:#f6e5bb;margin:8px 0 0}
+.progress-level-code:empty{display:none}
+.progress-code-button{border:1px solid #86d3af;border-radius:6px;background:#20594e;color:#f0fff2;padding:7px 10px;cursor:pointer}
+#progress-scenarios{padding:0;list-style:none;display:grid;gap:6px;color:#d4ede1}
 #progress-log-count{margin:-6px 0 12px;color:#b0d1cc;font-size:12px}
 #progress-log{list-style:none;padding:0;margin:0;display:grid;gap:10px}
 .progress-entry,.progress-empty{padding:14px;border:1px solid #67908e68;border-radius:12px;background:#113340}
