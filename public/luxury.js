@@ -622,7 +622,11 @@ const Luxury=(()=>{
       const impact=(previous-state.rise)/dt*.24*state.launchPulse*lift;
       boat.bowImpact=Math.max(boat.bowImpact,Math.min(1,impact));
     }
-    if((breaking||previousImpact<=.04)&&boat.bowImpact>.04&&time-(boat.lastBowSound??-10)>.23){
+    const stationary=Math.hypot(boat.v??state.speed,boat.sway??0)<.12;
+    const waveSound=stationary
+      ?sea>=.6&&(boat.waterImpact??0)>.08&&time-(boat.lastBowSound??-10)>=2
+      :(breaking||previousImpact<=.04)&&boat.bowImpact>.04&&time-(boat.lastBowSound??-10)>.23;
+    if(waveSound){
       boat.lastBowSound=time;
       boat.bowSoundPending=boat.bowImpact;
     }

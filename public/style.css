@@ -922,6 +922,11 @@ body.fullscreen-fallback{overflow:hidden}
 .settings-popup label,#game-frame .settings-popup.auto-zoom-control label{display:grid;grid-template-columns:1fr auto;gap:6px;align-items:center;width:100%;touch-action:none;user-select:none;cursor:ew-resize}
 .settings-popup input,#game-frame .settings-popup.auto-zoom-control input{grid-column:1/-1;width:100%;height:28px;touch-action:none;accent-color:#e3ba71;cursor:ew-resize}
 .settings-popup label.adjusting{outline:1px solid #d5efcb;border-radius:6px}
+@media (orientation:landscape) and (max-height:600px){
+  #sound-volume-wrap.settings-popup{max-height:calc(100dvh - 16px);overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;gap:4px;padding:8px 14px}
+  #sound-volume-wrap.settings-popup label{gap:0}
+  #sound-volume-wrap.settings-popup input{height:22px}
+}
 #game-frame .zoom-settings{display:block;position:relative}
 #auto-zoom-button{min-height:36px;padding:4px 8px;border:1px solid #719c94;border-radius:8px;background:#123d4b;color:#fff;font:700 12px system-ui;white-space:nowrap;cursor:pointer}
 #game-frame #joystick-lock{position:absolute;z-index:8;right:-8px;top:-8px;width:40px;height:40px;padding:0;border:2px solid #a4d5c9;border-radius:50%;background:#173d49;color:#8aa7a3;pointer-events:auto;touch-action:manipulation;font-size:18px}
@@ -1085,10 +1090,17 @@ body.fullscreen-fallback{overflow:hidden}
 .progress-level-grid{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:5px;margin-top:9px}
 .progress-level-grid :is(span,button){display:grid;place-items:center;aspect-ratio:1;border:1px solid #527b7e;border-radius:6px;color:#a1bbbf;background:#163b49;font-size:12px}
 .progress-level-grid button.complete{background:#4b9c7d;border-color:#86d3af;color:#f0fff2;font-weight:800;cursor:pointer;padding:0}
+.progress-level-grid button.complete[data-difficulty="1"]{background:#ad7929;border-color:#f1ca78;color:#fff9e8}
+.progress-level-grid button.complete[data-difficulty="2"]{background:#a04448;border-color:#f2a4a2;color:#fff5f1}
 .progress-level-code{color:#f6e5bb;margin:8px 0 0}
 .progress-level-code:empty{display:none}
 .progress-code-button{border:1px solid #86d3af;border-radius:6px;background:#20594e;color:#f0fff2;padding:7px 10px;cursor:pointer}
 #progress-scenarios{padding:0;list-style:none;display:grid;gap:6px;color:#d4ede1}
+#progress-scenarios li{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 10px;border-radius:8px;background:#163b49}
+.difficulty-badge{flex:none;padding:3px 8px;border-radius:999px;background:#36535c;color:#e4eeee;font-size:11px}
+#progress-scenarios li[data-difficulty="0"] .difficulty-badge{background:#4b9c7d;color:#fff}
+#progress-scenarios li[data-difficulty="1"] .difficulty-badge{background:#ad7929;color:#fff}
+#progress-scenarios li[data-difficulty="2"] .difficulty-badge{background:#a04448;color:#fff}
 #progress-log-count{margin:-6px 0 12px;color:#b0d1cc;font-size:12px}
 #progress-log{list-style:none;padding:0;margin:0;display:grid;gap:10px}
 .progress-entry,.progress-empty{padding:14px;border:1px solid #67908e68;border-radius:12px;background:#113340}

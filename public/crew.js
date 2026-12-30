@@ -236,7 +236,7 @@ const BoatCrew=(()=>{
         const f=transfer.loading?phase:1-phase;
         const sx=transfer.x+i*5,sy=transfer.y;
         guest(c,sx+(x-sx)*f,sy+(y-sy)*f,Math.atan2(y-sy,x-sx)+(transfer.loading?0:Math.PI),t,i,'walk',3.6);
-      }else if(length>=45)guest(c,x,y,b.a+(party?Math.sin(t*5+i)*.45:0),t,i,party?'wave':activity(t,i,'deck'),3.6,{x:-Math.max(-4,Math.min(4,(b.v??b.speed??0)*.6)),y:0});
+      }else if(length>=45)guest(c,x,y,b.a+(party?Math.sin(t*5+i)*.45:0),t,i,activity(t,i,'deck'),3.6,{x:-Math.max(-4,Math.min(4,(b.v??b.speed??0)*.6)),y:0});
     }
   }
   function guest(c,x,y,a,t,id,activity='look',size=4,wind){

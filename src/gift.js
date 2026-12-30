@@ -60,7 +60,7 @@ export function giftResponse(request, name, icon) {
   <meta name="theme-color" content="#102e3a">
   <title>Ein Geschenk für ${displayName} – Hafen-Taxi</title>
   <link rel="icon" href="/assets/${icon}-48.png" type="image/png">
-  <link rel="stylesheet" href="/gift.css">
+  <link rel="stylesheet" href="/gift.css?v=2">
 </head>
 <body style="--gift-background:url('/assets/${background}.png')">
   <main class="gift">
@@ -70,9 +70,36 @@ export function giftResponse(request, name, icon) {
       <p>Ich habe ein Spiel für Dich gebaut und wünsche Dir viel Spaß dabei.</p>
       ${greeting ? `<p>${escapeHtml(greeting)}</p>` : ''}
       <p class="signature">Viele Grüße,<br>Christian</p>
+      <button class="install-info" id="install-info" type="button" aria-label="Hinweis zum Vollbild öffnen" hidden>ⓘ Vollbild auf Handy und Tablet</button>
       <a class="open-gift" href="${path}">Geschenk öffnen ⚓</a>
     </article>
   </main>
+  <dialog id="install-help" aria-labelledby="install-title">
+    <h2 id="install-title">Spiel im Vollbild öffnen</h2>
+    <p>Öffne zuerst das Geschenk. Füge anschließend die Spielseite zum Home-Bildschirm hinzu und starte das Spiel über das neue Symbol.</p>
+    <ol>
+      <li><strong>iPhone und iPad</strong><br>Tippe in Safari auf <span class="share-icon" aria-label="Teilen-Symbol">□↑</span> <strong>Teilen</strong>. Wähle dann <strong>Zum Home-Bildschirm</strong> und „Hinzufügen“.</li>
+      <li><strong>Android</strong><br>Öffne im Browser das Menü <span class="share-icon" aria-label="Drei-Punkte-Menü">⋮</span> und wähle <strong>Zum Startbildschirm hinzufügen</strong> oder „App installieren“.</li>
+    </ol>
+    <form method="dialog"><button class="install-close">Verstanden</button></form>
+  </dialog>
+  <script>
+    (() => {
+      const mobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ||
+        (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+      if (!mobile) return;
+      const button = document.getElementById('install-info');
+      const dialog = document.getElementById('install-help');
+      button.hidden = false;
+      button.addEventListener('click', () => dialog.showModal());
+      let seen = false;
+      try { seen = localStorage.getItem('harbor.gift.installHint') === '1'; } catch {}
+      if (!seen) {
+        dialog.showModal();
+        try { localStorage.setItem('harbor.gift.installHint', '1'); } catch {}
+      }
+    })();
+  </script>
 </body>
 </html>`, {headers});
 }

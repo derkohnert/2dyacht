@@ -11,7 +11,7 @@
     <link rel="manifest" href="./manifest.webmanifest" />
     <meta name="description" content="Fahre durch 60 Hafenlevel, zünde Turbo, ziele mit Kanone und Torpedo und weiche gegnerischem Feuer aus." />
     <title>Hafen-Taxi — Kleine Fahrten, großer Hafen</title>
-    <link rel="stylesheet" href="./style.css?v=1.3.66" />
+    <link rel="stylesheet" href="./style.css?v=1.3.68" />
   </head>
   <body>
     <main class="shell">
@@ -26,6 +26,7 @@
             <label>Ton <output>100 %</output><input id="sound-volume" aria-label="Tonlautstärke" type="range" min="0" max="100" value="100"></label>
             <label>Motorstart <output>100 %</output><input id="starter-volume" aria-label="Motorstart" type="range" min="0" max="100" value="100"></label>
             <label>Leerlauf <output>75 %</output><input id="idle-volume" aria-label="Leerlauf" type="range" min="0" max="100" value="75"></label>
+            <label>Meeresrauschen <output>100 %</output><input id="sea-volume" aria-label="Meeresrauschen" type="range" min="0" max="100" value="100"></label>
           </div>
           <button id="music-toggle" class="sound-toggle" type="button" aria-label="Hintergrundmusik ein oder aus">♫ <span>MUSIK AN</span></button>
           <button id="music-volume-button" class="sound-toggle" type="button" aria-expanded="false">Musik ⚙</button><div id="music-volume-wrap" class="settings-popup" hidden><label>Musik <output>22 %</output><input id="music-volume" aria-label="Musiklautstärke" type="range" min="0" max="100" value="22"></label></div>
@@ -109,6 +110,7 @@
             <label class="render-option">Renderauflösung <select data-render-quality><option value="auto">Automatisch</option><option value="1">Flüssig (960 × 600)</option><option value="1.5">Ausgewogen (1440 × 900)</option><option value="2">Scharf (1920 × 1200)</option></select></label>
             <label class="inertia-option"><input type="checkbox" data-adaptive-performance checked> Automatische FPS-Optimierung (unter 25 FPS)</label>
             <button type="button" id="next-daylight">Nächste Tageszeit · in 15 Sekunden</button>
+            <button type="button" id="menu-3d">3D-Ansicht einschalten</button>
             <button type="button" id="menu-repair">Reparaturspiel</button>
             <button type="button" id="ship-scale">Schiffsgröße 1,00×</button>
             <button type="button" id="reset-fuel-total">Verbrauchszähler nullen</button><button type="button" id="restart-level">Level neu starten</button>
@@ -376,8 +378,8 @@
     <script src="./coastlife.js?v=1.3.9"></script>
     <script src="./daylight.js?v=8"></script>
     <script src="./harbour-plans.js?v=5"></script>
-    <script src="./luxury.js?v=28"></script>
-    <script src="./crew.js?v=25"></script>
+    <script src="./luxury.js?v=29"></script>
+    <script src="./crew.js?v=26"></script>
     <script src="./watersports.js?v=5"></script>
     <script src="./marinas.js?v=35"></script>
     <script src="./mallorca-weather.js?v=7"></script>
@@ -386,6 +388,6 @@
     <script src="./map-edges.js?v=1"></script>
     <script src="./speedboats.js?v=50"></script>
     <script src="./energy.js?v=2"></script>
-    <script src="./game.js?v=1.3.164"></script>
+    <script src="./game.js?v=1.3.170"></script>
   </body>
 </html>
