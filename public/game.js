@@ -202,6 +202,8 @@
   const level = () => levels[levelIndex];
   let waves, musicBus,engine,soundBus;
   let soundVolume=1,musicVolume=.22;
+  const motorVolume={starter:1,idle:.75};
+  let ignitionPending=false;
   try{const a=localStorage.getItem('harbor.soundVolume'),b=localStorage.getItem('harbor.musicVolume');if(a!==null)soundVolume=Math.max(0,Math.min(1,Number(a)||0));if(b!==null)musicVolume=Math.max(0,Math.min(1,Number(b)||0));}catch{}
   function enableAudio(){
     try{
@@ -375,11 +377,11 @@
     return {id,profile,primary,secondary,resonance,filter,wash,noise,
       stop(){primary.stop();secondary.stop();noise.stop();resonance.disconnect();wash.disconnect();}};
   }
-  function tuneMotor(motor,rpm,load,now,reverse=false,rotation=1){
+  function tuneMotor(motor,rpm,load,now,reverse=false){
     const [idle,full,response,family]=motor.profile;
     const electric=family==='electric',heavy=family==='heavy';
     const flutter=(electric?.002:.011)*(Math.sin(now*13.7)+.4*Math.sin(now*31.1));
-    const frequency=(idle+(full-idle)*rpm)*(1+flutter)*rotation;
+    const frequency=(idle+(full-idle)*rpm)*(1+flutter);
     motor.primary.frequency.setTargetAtTime(frequency,now,response);
     const ratio=electric?2.02:family==='turbine'?1.994:heavy?.504:1.012;
     motor.secondary.frequency.setTargetAtTime(frequency*ratio,now,response*1.14);
@@ -578,63 +580,101 @@
     console.error('Audio-Wiedergabe unterbrochen:',error);
     message('Ton nicht verfügbar. Die Fahrt läuft weiter.',4000);
   }
-  // Cranking, gearbox engagement and the last uneven exhaust pulses share
-  // the engine bus so that a pause or a boat change also fades these sounds.
-  function motorTransition(state,starting){
-    const [idle,,response,family]=state.motor.profile;
-    const bus=state.effects;
-    const duration=.13+response*1.35;
+  // Relative engine size for the sound mix, including multi-engine sports boats.
+  const motorSize={mini:.08,ski:.12,rib:.27,classic:.26,skiff:.21,liberty:.32,sport:.37,
+    shadow:.68,offshore:.77,marauder:1,l63:1,pershing:.96,pred65:.86,hawk55:.77,
+    riva:.55,princess:.69,wally:.81,pzero:.62,patrol:.74,yacht:.68,ocean:.88,
+    grande:.94,sun100:.92,tug:.82,ferry:.86,liner:.95,cruise:1,aurora:1};
+  function igniteMotor(state){
+    const {starter,motor,size}=state;
+    const [idle,,,family]=motor.profile;
     if(family==='electric'||family==='turbine'){
-      spray(starting?1450:810,duration,.032,0,bus);
-      return;
+      voice(125,.58,'sine',.032,idle*3,0,starter);
+      spray(1750,.65,.065,0,starter);
+      return .45;
     }
-    const pulses=starting?Math.round(2+response*7):3;
-    const weight=family==='heavy'?1.25:family==='outboard'?.65:1;
-    for(let i=0;i<pulses;i++){
-      const p=i/(pulses-1);
-      const delay=duration*(starting?p*(1.35-.55*p):p*(.52+.48*p));
-      const force=weight*(starting?.42+.58*p:1-.77*p);
-      voice(idle*(starting?1.1+p:1.75-p*.6),.075+response*.26,'sine',.023*force,idle*.79,delay,bus);
-      spray(idle*13,.08+response*.22,.065*force,delay,bus);
+    const crank=.33+.73*size,weight=.65+.65*size;
+    // Solenoid, accelerating compression strokes, then a short flare as the engine catches.
+    spray(2600,.09,.16,0,starter);
+    voice(165,.14,'triangle',.065,63,0,starter);
+    voice(280-size*110,crank,'triangle',.038,530-size*220,.045,starter);
+    const strokes=Math.round(3+size*5);
+    for(let i=0;i<strokes;i++){
+      const phase=i/strokes,delay=.04+crank*phase*(1.34-.34*phase);
+      voice(idle*(2+phase),.14,'triangle',weight*(.042+.03*phase),idle*.85,delay,starter);
+      spray(1250-size*580,.12,.17*weight,delay,starter);
     }
-    spray(starting?1800:940,duration,.045,0,bus);
+    const catchAt=crank+.04;
+    spray(830-size*370,.75,.32*weight,catchAt,starter);
+    voice(idle*3,.56,'sine',.15*weight,idle*.84,catchAt,starter);
+    const rev=audio.createOscillator(),gain=audio.createGain(),t=audio.currentTime+catchAt;
+    rev.setPeriodicWave(motorWaves.get(family));
+    rev.frequency.setValueAtTime(idle*.75,t);
+    rev.frequency.exponentialRampToValueAtTime(idle*(family==='sport'?2.65:1.9),t+.17);
+    rev.frequency.exponentialRampToValueAtTime(idle,t+.86);
+    gain.gain.setValueAtTime(0,t);
+    gain.gain.linearRampToValueAtTime(.116*weight,t+.065);
+    gain.gain.exponentialRampToValueAtTime(.001,t+1.12);
+    rev.connect(gain).connect(starter);rev.start(t);rev.stop(t+1.13);
+    return catchAt+.25;
+  }
+
+  function exhaustLoop(motor,size,output){
+    const [idle,,,family]=motor.profile;
+    if(family==='electric'||family==='turbine')return null;
+    const sport=family==='sport'||['wally','shadow'].includes(motor.id);
+    // Uneven firing intervals and two resonances give each exhaust bank its own pulse.
+    const spacing=sport?[.68,1.32,.93,1.07,1.25,.75,1,1]:[1,.94,1.08,.98];
+    const rate=24000,seconds=4,buffer=audio.createBuffer(1,rate*seconds,rate);
+    const data=buffer.getChannelData(0);
+    const cycles=Math.round(seconds*(sport?12-size*3:idle*.28)/spacing.length);
+    const interval=data.length/(cycles*spacing.length);
+    let cursor=0;
+    for(let i=0;i<cycles*spacing.length;i++){
+      const start=Math.round(cursor),force=(.74+Math.random()*.26)*(i%2?.78:1);
+      const base=(sport?88-size*39:idle*1.35)*(1+Math.random()*.09);
+      let phase=0,noise=0;
+      for(let j=0;j<rate*.22;j++){
+        const t=j/rate;
+        phase+=Math.PI*2*base*(1+.88*Math.exp(-t*47))/rate;
+        noise=.76*noise+.24*(Math.random()*2-1);
+        const body=Math.sin(phase)+.43*Math.sin(phase*2.08)+.23*Math.sin(phase*3.1);
+        const envelope=(1-Math.exp(-t*750))*Math.exp(-t*(sport?27:38));
+        data[(start+j)%data.length]+=force*envelope*(body+noise*1.4);
+      }
+      cursor+=interval*spacing[i%spacing.length]*(1+.045*Math.sin(i*2.1));
+    }
+    const source=audio.createBufferSource();
+    source.buffer=buffer;source.loop=true;source.connect(output);source.start();
+    return source;
   }
   function driveMotor(state,now,speed,load){
     const [idle,,response,family]=state.motor.profile;
     const demand=Math.max(ship.propellerDrive??ship.thrust,Math.abs(ship.sideJet),Math.abs(ship.bowJet),Math.abs(ship.sternJet));
     const engaged=!ship.anchor&&demand>(state.engaged?.015:.045);
-    const dt=Math.min(.1,now-state.last);
-    state.last=now;
-    if(engaged){
-      state.idleTime=0;
-      if(!state.running){
-        state.started=now;
-        state.running=true;
-        motorTransition(state,true);
-      }
-      if(!state.engaged&&now-state.shifted>.32){
-        state.shifted=now;
-        const delay=Math.max(0,state.started+response-now);
-        if(family!=='electric')voice(idle*2.7,.15,'sine',.014,idle,delay,state.effects);
-        spray(970,.35+response,.09,delay,state.effects);
-      }
-    }else if(state.running){
-      if(state.engaged)spray(610,.45+response,.075,0,state.effects);
-      state.idleTime+=dt;
-      if(ship.anchor||(speed<.045&&state.idleTime>.65+response*2)){
-        state.running=false;
-        state.stopped=now;
-        motorTransition(state,false);
-      }
-    }
+    if(engaged&&!state.engaged&&now-state.shifted>.32){
+      state.shifted=now;
+      if(family!=='electric')voice(idle*2.7,.15,'sine',.014,idle,0,state.effects);
+      spray(970,.35+response,.09,0,state.effects);
+    }else if(!engaged&&state.engaged)spray(610,.45+response,.075,0,state.effects);
     state.engaged=engaged;
-    const spinUp=Math.min(1,(now-state.started)/(.12+response*1.6));
-    const rotation=state.running?.38+.62*spinUp:Math.exp(-(now-state.stopped)/response);
     const surge=engaged?.18*Math.exp(-(now-state.shifted)/(.18+response)):0;
     const rpm=Math.min(1.36,.42*speed+.58*load+surge+(ship.turboing?.13:0));
-    tuneMotor(state.motor,rpm,load,now,ship.v<-.05,rotation);
+    tuneMotor(state.motor,rpm,load,now,ship.v<-.05);
+    const power=Math.min(1,Math.max(speed*6,load*4,engaged?.15:0));
+    const settle=Math.min(1,Math.max(0,(now-state.readyAt)*4));
+    const idleMix=(1-power)*settle*motorVolume.idle;
     const volume=(.009+.031*load+.012*speed+surge*.045+(ship.turboing?.012:0))*(family==='electric'?.48:1);
-    state.gain.gain.setTargetAtTime(state.running?volume*spinUp:0,now,state.running?.065:response*.48);
+    state.gain.gain.setTargetAtTime(volume*(power+idleMix),now,.065);
+    state.starter.gain.setTargetAtTime(motorVolume.starter,now,.025);
+    if(state.exhaust){
+      const sport=family==='sport'||['shadow','wally'].includes(state.motor.id);
+      state.idle.gain.setTargetAtTime(idleMix*(sport?.061:.027)*(.68+state.size),now,.075);
+      state.exhaust.playbackRate.setTargetAtTime(1+.2*power+.018*Math.sin(now*3.2),now,.12);
+    }
+  }
+  function fadeEngine(state,now){
+    for(const node of [state.gain,state.effects,state.idle,state.starter])node.gain.setTargetAtTime(0,now,.025);
   }
   function updateEngineSound(){
     nightSounds();
@@ -644,27 +684,29 @@
     const now=audio.currentTime;
     const active=soundOn&&mode==='playing'&&!guide.open&&(!transition||transition.sailing)&&!boarding&&!pedestrian&&!document.hidden;
     if(!active){
-      if(engine){
-        engine.gain.gain.setTargetAtTime(0,now,.035);
-        engine.effects.gain.setTargetAtTime(0,now,.025);
-        engine.last=now;
-      }
+      if(!soundOn)ignitionPending=false;
+      if(engine)fadeEngine(engine,now);
       return;
     }
     const type=speedRun?.type??marina?.speedboat??marina?.type;
     const id=type?motorId(type):ship.sport?'sport':level().n>=7?'patrol':level().n>=3?'ferry':'taxi';
-    if(engine?.motor.id!==id||engine.owner!==ship){
+    if(ignitionPending||engine?.motor.id!==id||engine.owner!==ship){
       const previous=engine;
       if(previous){
-        previous.gain.gain.setTargetAtTime(0,now,.025);
-        previous.effects.gain.setTargetAtTime(0,now,.025);
-        setTimeout(()=>{previous.motor.stop();previous.gain.disconnect();previous.effects.disconnect();},200);
+        fadeEngine(previous,now);
+        setTimeout(()=>{
+          previous.motor.stop();previous.exhaust?.stop();
+          for(const node of [previous.gain,previous.effects,previous.idle,previous.starter])node.disconnect();
+        },200);
       }
-      const gain=audio.createGain();gain.gain.value=0;gain.connect(soundBus);
-      const effects=audio.createGain();
-      effects.connect(soundBus);
-      engine={owner:ship,gain,effects,motor:createMotor(id,gain),last:now,
-        running:false,engaged:false,started:-10,shifted:-10,stopped:-10,idleTime:0};
+      const channel=volume=>{
+        const node=audio.createGain();node.gain.value=volume;node.connect(soundBus);return node;
+      };
+      const gain=channel(0),idle=channel(0),motor=createMotor(id,gain),size=motorSize[id]??.46;
+      engine={owner:ship,gain,idle,motor,size,effects:channel(1),starter:channel(motorVolume.starter),
+        exhaust:exhaustLoop(motor,size,idle),engaged:false,shifted:-10,readyAt:now};
+      if(ignitionPending&&motorVolume.starter>0)engine.readyAt+=igniteMotor(engine);
+      ignitionPending=false;
     }
     const speed=Math.min(1.5,Math.abs(ship.v)/normalTopSpeed());
     const load=Math.min(1,ship.thrust+.45*Math.abs(ship.sideJet)+.35*Math.abs(ship.bowJet));
@@ -1402,14 +1444,7 @@
         message('Du kannst auch andere Boote betreten! Geh am Steg zu einem Boot und drücke F oder „Einsteigen“.',8000);
       }else message('Zu Fuß · Pfeiltasten, WASD oder linker Stick · F zum Einsteigen');
     }else{
-      // Two light strikes confirm boarding, including returning to the same boat.
-      if(soundOn&&!audioPlaybackFailed&&enableAudio())try{
-        for(const delay of [0,.28]){
-          voice(880,.48,'sine',.032,870,delay);
-          voice(1760,.25,'sine',.012,1730,delay);
-          voice(2380,.18,'sine',.006,2350,delay);
-        }
-      }catch(error){reportAudioFailure(error);}
+      ignitionPending=soundOn&&!!enableAudio();
       if(target!==ship){
         const type=marina.type;
         marina.traffic.splice(marina.traffic.indexOf(target),1);
@@ -1652,6 +1687,7 @@
   }
   var logStats={peak:0,sum:0,samples:0,fuel:{}};
   function resetLevel(continueDaylight=false){
+    ignitionPending=soundOn&&(mode==='playing'||continueDaylight);
     mallorcaJob=null;
     seaRescue=null;nextSeaRescue=90;
     mallorcaJobStatus.hidden=true;
@@ -4234,7 +4270,7 @@
   });
   // A tap selects the current setting. Drag relative to the starting value,
   // even when the finger leaves the small slider.
-  for(const control of [autoZoomMinControl,autoZoomMaxControl,autoZoomDynamicsControl,$('#sound-volume'),$('#music-volume')]){
+  for(const control of [autoZoomMinControl,autoZoomMaxControl,autoZoomDynamicsControl,...document.querySelectorAll('.settings-popup input[id$="-volume"]')]){
     const label=control.parentElement;
     let drag=null;
     label.addEventListener('pointerdown',e=>{
@@ -6664,15 +6700,22 @@
     if(musicOn){fadeOpening();resetMusic();clearInterval(musicTimer);musicNote();musicTimer=setInterval(musicNote,350);}
     else {clearInterval(musicTimer);stopMusic();}
   });
-  for(const [id,key] of [['sound','soundVolume'],['music','musicVolume']]){
+  for(const id of ['sound','music','starter','idle']){
+    const key=id+'Volume';
     const slider=$('#'+id+'-volume');
-    slider.value=Math.round((id==='sound'?soundVolume:musicVolume)*100);
-    slider.parentElement.querySelector('output').textContent=slider.value+' %';
+    if(id in motorVolume)try{
+      const saved=localStorage.getItem('harbor.'+key);
+      if(saved!==null&&Number.isFinite(Number(saved)))motorVolume[id]=Math.max(0,Math.min(1,Number(saved)));
+    }catch{}
+    slider.value=Math.round((id==='sound'?soundVolume:id==='music'?musicVolume:motorVolume[id])*100);
+    const display=()=>slider.parentElement.querySelector('output').textContent=slider.value==='0'?'Aus':slider.value+' %';
+    display();
     slider.addEventListener('input',()=>{
-      slider.parentElement.querySelector('output').textContent=slider.value+' %';
+      display();
       const value=Number(slider.value)/100;
       if(id==='sound'){soundVolume=value;if(soundBus)soundBus.gain.setTargetAtTime(value,audio.currentTime,.05);}
-      else{musicVolume=value;if(musicBus)musicBus.gain.setTargetAtTime(musicOn?.52*value:0,audio.currentTime,.05);}
+      else if(id==='music'){musicVolume=value;if(musicBus)musicBus.gain.setTargetAtTime(musicOn?.52*value:0,audio.currentTime,.05);}
+      else motorVolume[id]=value;
       try{localStorage.setItem('harbor.'+key,String(value));}catch{}
     });
   }

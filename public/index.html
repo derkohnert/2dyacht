@@ -21,7 +21,12 @@
         <div class="top-actions">
           <button id="fullscreen-button" class="sound-toggle fullscreen-toggle" type="button" aria-label="Spiel im Vollbild öffnen">⛶ <span>VOLLBILD</span></button>
           <button id="sound-toggle" class="sound-toggle" type="button" aria-label="Ton ein oder aus">♫ <span>TON AN</span></button>
-          <button id="sound-volume-button" class="sound-toggle" type="button" aria-expanded="false">Ton ⚙</button><div id="sound-volume-wrap" class="settings-popup" hidden><label>Ton <output>100 %</output><input id="sound-volume" aria-label="Tonlautstärke" type="range" min="0" max="100" value="100"></label></div>
+          <button id="sound-volume-button" class="sound-toggle" type="button" aria-expanded="false">Ton ⚙</button>
+          <div id="sound-volume-wrap" class="settings-popup" hidden>
+            <label>Ton <output>100 %</output><input id="sound-volume" aria-label="Tonlautstärke" type="range" min="0" max="100" value="100"></label>
+            <label>Motorstart <output>100 %</output><input id="starter-volume" aria-label="Motorstart" type="range" min="0" max="100" value="100"></label>
+            <label>Leerlauf <output>75 %</output><input id="idle-volume" aria-label="Leerlauf" type="range" min="0" max="100" value="75"></label>
+          </div>
           <button id="music-toggle" class="sound-toggle" type="button" aria-label="Hintergrundmusik ein oder aus">♫ <span>MUSIK AN</span></button>
           <button id="music-volume-button" class="sound-toggle" type="button" aria-expanded="false">Musik ⚙</button><div id="music-volume-wrap" class="settings-popup" hidden><label>Musik <output>22 %</output><input id="music-volume" aria-label="Musiklautstärke" type="range" min="0" max="100" value="22"></label></div>
         </div>
@@ -381,6 +386,6 @@
     <script src="./map-edges.js?v=1"></script>
     <script src="./speedboats.js?v=50"></script>
     <script src="./energy.js?v=2"></script>
-    <script src="./game.js?v=1.3.162"></script>
+    <script src="./game.js?v=1.3.163"></script>
   </body>
 </html>
