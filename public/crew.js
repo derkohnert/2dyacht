@@ -105,11 +105,11 @@ const BoatCrew=(()=>{
     if(!b.anchor)return;
     const {elapsed,depth}=b.anchor;
     c.save();c.translate(b.x,b.y);c.rotate(b.a);
-    const x=length*.47,reach=depth*Math.max(12,length*.24);
+    const x=b.anchor.localX,edge=b.anchor.edge,reach=edge+(b.anchor.reach-edge)*depth;
     c.strokeStyle='#c9d8db';c.lineWidth=1.3;c.setLineDash([2,1]);
-    c.beginPath();c.moveTo(x,0);c.lineTo(x+reach,reach*.45);c.stroke();
+    c.beginPath();c.moveTo(x,edge);c.lineTo(x,reach);c.stroke();
     c.globalAlpha=1-depth*.48;c.font='12px system-ui';c.textAlign='center';
-    c.fillText('⚓',x+reach,reach*.45+4);c.globalAlpha=1;
+    c.fillText('⚓',x,reach+4);c.globalAlpha=1;
     if(length>=32){
       const size=Math.min(5,length*.062);
       const kiss=elapsed%94>50&&elapsed%94<55;

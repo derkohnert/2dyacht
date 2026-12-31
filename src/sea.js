@@ -388,8 +388,9 @@ export function createSea(){
     if(ship.anchor){
       const drop=ship.anchor.depth*1.85;
       chain.scale.y=drop+.08;
-      chain.position.set(4.02,1-drop/2,0);
-      hook.position.set(4.02,.92-drop,0);
+      const z=(ship.anchor.side??1)*type.width/type.length*4.6;
+      chain.position.set(1,1-drop/2,z);
+      hook.position.set(1,.92-drop,z);
     }
     const heave=ship.weatherHeave*scale,pitch=ship.weatherPitch,bank=ship.turnLean??0;
     const rise=ship.pitchRise??0,impact=ship.bowImpact??0;

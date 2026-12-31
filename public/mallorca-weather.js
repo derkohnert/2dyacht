@@ -99,13 +99,14 @@ const MallorcaWeather=(()=>{
   }
   function phase(wave,x,y,time){return tau*((x*wave.x+y*wave.y)/wave.wavelength-time/wave.period);}
 
-  function create(mode='auto',random=Math.random,allowed=types,welcomeSeconds=0){
+  function create(mode='auto',random=Math.random,allowed=types,welcomeSeconds=0,startWeather='normal'){
     let enabled=types.filter(id=>allowed.includes(id));
     let welcomeRemaining=Math.max(0,Number(welcomeSeconds)||0);
-    const initial=welcomeRemaining>0?'sunny':mode==='off'?'off':enabled.includes(mode)?mode:enabled.includes('sunny')?'sunny':enabled[0]??'off';
+    const initial=startWeather==='off'?'off':enabled.includes(startWeather)?startWeather:welcomeRemaining>0?'sunny':mode==='off'?'off':enabled.includes(mode)?mode:enabled.includes('sunny')?'sunny':enabled[0]??'off';
     const state={mode:mode==='off'||enabled.includes(mode)?mode:'auto',time:0,id:initial,cloud:0,sea:0,windX:0,windY:0,rain:0,fog:0,thunder:0,sunshine:0,flash:0,thunderPending:false,
       layers:[{field:makeField(initial,random()*tau),weight:1}],transition:null,nextAt:100+random()*70};
     let nextLightning=0,thunderAt=Infinity,crateUntil=null;
+    let startupUntil=startWeather!=='normal'&&initial!==state.mode&&state.mode!=='auto'?state.nextAt:null;
     Object.defineProperty(state,'welcomeRemaining',{get:()=>welcomeRemaining});
     state.limitWelcome=remaining=>{
       if(welcomeRemaining<=0||!Number.isFinite(remaining)||remaining>=welcomeRemaining)return;
@@ -138,7 +139,7 @@ const MallorcaWeather=(()=>{
     state.setMode=mode=>{
       if(mode!=='auto'&&!profiles[mode])return;
       if(mode!=='off'&&mode!=='auto'&&!enabled.includes(mode))mode='auto';
-      crateUntil=null;
+      crateUntil=null;startupUntil=null;
       state.mode=mode;
       if(welcomeRemaining>0)return;
       if(mode==='off'){
@@ -181,6 +182,7 @@ const MallorcaWeather=(()=>{
         if(state.mode==='auto')state.nextAt=state.time;
         else state.setMode(state.mode);
       }
+      if(startupUntil!==null&&state.time>=startupUntil){startupUntil=null;state.setMode(state.mode);}
       if(state.transition){
         const t=state.transition;t.elapsed+=seconds;
         const p=smooth(t.elapsed/t.duration);
