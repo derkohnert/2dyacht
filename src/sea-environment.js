@@ -278,7 +278,7 @@ export function createSeaEnvironment(scene){
       }
       if(kind==='fender'){
         if(fenders.count>=512)return;
-        const radius=Math.max(1.25,Math.min(2.6,detail.length*.027))*scale;
+        const radius=Math.max(1.25,Math.min(2.6,detail.length*.027))*scale*Math.max(.05,detail.amount??1);
         const normalX=-Math.sin(endX)*endY,normalZ=Math.cos(endX)*endY;
         const y=(run.water.height(u,v)+height*.42)*scale;
         place(fenders,x+normalX*radius*.48,y,z+normalZ*radius*.48,endX,
@@ -321,7 +321,7 @@ export function createSeaEnvironment(scene){
         }
       }
       const beam=2*Math.max(...port.hull().map(p=>Math.abs(p[1])));
-      Harbour.fittings(ship,port.type[3],beam,!!(ship.deckMoored||ship.anchor||port.mooring),port.mooring,emit,port.hull());
+      Harbour.fittings(ship,port.type[3],beam,!!(ship.deckMoored||ship.anchor||port.mooring),port.mooring,emit,port.hull(),undefined,t);
     }
     for(const pool of detailed.values())for(const model of pool)model.visible=false;
     const traffic=run.environment?.traffic?.()??[];
@@ -338,7 +338,7 @@ export function createSeaEnvironment(scene){
       const x=(pose.x-ship.x)*scale,z=(pose.y-ship.y)*scale,a=pose.a??0;
       const y=run.water.height(pose.x,pose.y)*scale;
       const h=Math.max(.16,length*.10);
-      if(port)Harbour.fittings(pose,length/scale,beam/scale,parked,v.slot,emit,outline);
+      if(port)Harbour.fittings(pose,length/scale,beam/scale,parked,v.slot,emit,outline,undefined,t);
       const occupied=!parked||!!v.fueling||!!v.visit?.aboard;
       const lighting=Daylight.boatLights(v,run.daylight??{dark:0,lamps:0},parked,occupied);
       if(outline&&(lighting.deck>.005||lighting.stand>.005)&&d<130){

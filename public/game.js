@@ -2879,7 +2879,7 @@
   canvas.addEventListener('pointerup',e=>{
     if(ownBoatTap?.id!==e.pointerId)return;
     const tap=ownBoatTap;ownBoatTap=null;
-    if(mode==='playing'&&!tap.moved&&Math.hypot(e.clientX-tap.x,e.clientY-tap.y)<14&&performance.now()-tap.at<700)openOwnBoat();
+    if(mode==='playing'&&!tap.moved&&Math.hypot(e.clientX-tap.x,e.clientY-tap.y)<14&&performance.now()-tap.at<700)showBoatInfo({type:ownBoatModel(),status:'Eigenes Boot',own:true});
   });
   canvas.addEventListener('pointermove',e=>{if(ownBoatTap?.id===e.pointerId&&Math.hypot(e.clientX-ownBoatTap.x,e.clientY-ownBoatTap.y)>=14)ownBoatTap.moved=true;});
   canvas.addEventListener('pointercancel',e=>{if(ownBoatTap?.id===e.pointerId)ownBoatTap=null;});
@@ -2891,14 +2891,10 @@
     if(marina?.inspectBoat){
       const padding=Math.min(60,Math.max(8,12*(headingView?.width??W)/W));
       const vessel=Marinas.inspectTraffic(marina.traffic,x,y,padding),now=performance.now();
-      if(vessel&&lastTrafficTap?.target===vessel&&now-lastTrafficTap.time<700){
-        const angle=vessel.a+(Math.random()<.5?1:-1)*.45;
-        vessel.x+=Math.cos(angle)*8;vessel.y+=Math.sin(angle)*8;
-        vessel.a+=Math.random()<.5?-.18:.18;
-      }
+      if(vessel&&lastTrafficTap?.target===vessel&&!$('#boat-info').hidden){openBoatSpecs();return;}
       lastTrafficTap=vessel?{target:vessel,time:now}:null;
       const boat=marina.inspectBoat(x,y,padding);
-      showBoatInfo(boat);return;
+      showBoatInfo(boat&&{...boat,type:vessel?.speedboat??boat.type});return;
     }
     if(speedRun)return;
     const target=traffic.find(t=>Math.hypot(t.x-x,t.y-y)<28||(t.tow&&Math.hypot(t.tow.x-x,t.tow.y-y)<24));
@@ -4539,21 +4535,24 @@
       autoZoomSample=now;
       const ground=nearestGround(ship.x,ship.y,marina.zoomGround??marina.ground);
       const approach=(ground.x-ship.x)*Math.cos(ship.a)+(ground.y-ship.y)*Math.sin(ship.a);
+      const berth=marina.mooring??(!marina.harbour?.waiting?marina.harbour?.target:null);
+      const berthDistance=berth?Math.hypot(ship.x-berth.x,ship.y-berth.y):Infinity;
       const range=300,limit=.42;
-      if(!autoZoomNear)autoZoomNear=ground.distance<range&&speed<limit&&(approach*ship.v>0||speed<.04);
-      else autoZoomNear=ground.distance<range+60&&speed<limit+.12&&!(approach*ship.v<-.2&&speed>.07);
+      if(!autoZoomNear)autoZoomNear=(berthDistance<160||ground.distance<range&&(approach*ship.v>0||speed<.04))&&speed<limit;
+      else autoZoomNear=(berthDistance<210||ground.distance<range+60)&&speed<limit+.12&&!(approach*ship.v<-.2&&speed>.07);
     }else if(!eligible||!marina)autoZoomNear=false;
     let target=1;
     if(eligible){
       const {min,max}=zoomLimits();
       const start=autoZoomNear?max:Math.max(min,Math.min(max,1));
       const throttle=Math.max(0,ship.thrust??0,ship.propellerDrive??0);
-      const motion=Math.min(1,Math.max(speed,throttle*.12));
-      target=start+(min-start)*motion;
-      if(motion>.015&&motion>=autoZoomMotion-.002)target=Math.min(target,autoZoomScale);
+      const motion=Math.min(1,Math.max(speed*1.35,Math.abs(ship.thrust??0)*.62,throttle*.62));
+      target=start+(min-start)*Math.pow(motion,autoZoomNear?1.8:.85);
+      if(autoZoomNear&&motion<.2)target=max;
+      if(motion>.25&&motion>=autoZoomMotion-.002)target=Math.min(target,autoZoomScale);
       autoZoomMotion=motion;
     }else autoZoomMotion=0;
-    autoZoomScale+=(target-autoZoomScale)*(1-Math.exp(-dt*(1.2+autoZoomDynamics*.086)));
+    autoZoomScale+=(target-autoZoomScale)*(1-Math.exp(-dt*(target<autoZoomScale?3.2+autoZoomDynamics*.12:1.2+autoZoomDynamics*.086)));
     if(target===1&&Math.abs(autoZoomScale-1)<.001)autoZoomScale=1;
   }
   const walkingZoomWidths=[900,720,600,480,400,320,280,240];
@@ -4562,17 +4561,29 @@
   const zoomButton=$('#zoom-button');
   const perspectiveButton=$('#perspective-button');
   let headingUp=false,headingView=null;
-  let boatInfoTimer;
+  let boatInfoTimer,selectedBoatInfo;
+  const boatInfo=$('#boat-info');
+  function openBoatSpecs(){
+    if(!selectedBoatInfo||mode!=='playing')return;
+    clearTimeout(boatInfoTimer);boatInfo.hidden=true;
+    if(selectedBoatInfo.own){openOwnBoat();return;}
+    const dialog=$('#traffic-specs-dialog'),container=$('#traffic-specs-content');
+    Marinas.catalogDetails(container,selectedBoatInfo.type);
+    const infoButton=container.querySelector('.catalog-info');
+    if(infoButton.getAttribute('aria-expanded')!=='true')infoButton.click();
+    releaseControls();mode='paused';dialog.showModal();
+  }
+  boatInfo.addEventListener('click',openBoatSpecs);
+  $('#traffic-specs-dialog').addEventListener('close',()=>{if(mode==='paused'){mode='playing';last=performance.now();}});
   function showBoatInfo(info){
     const panel=$('#boat-info');clearTimeout(boatInfoTimer);
-    panel.hidden=!info;
-    if(!info)return;
-    const type=info.type,beam=Math.round(Math.max(...Marinas.hullFor(type).map(([x,y])=>Math.abs(y)))*2);
-    $('#boat-info-name').textContent=type[1];
-    $('#boat-info-type').textContent=type[2]+' · '+info.status;
-    const agility=type[4]>=1.3?'sehr wendig':type[4]>=1?'wendig':'träge';
-    $('#boat-info-specs').textContent='Spielmodell (L × B) '+type[3]+' × '+beam+' · '+agility;
-    boatInfoTimer=setTimeout(()=>panel.hidden=true,5500);
+    panel.hidden=!info;selectedBoatInfo=info;
+    if(!info?.type){panel.hidden=true;return;}
+    const type=info.type;
+    $('#boat-info-name').textContent=type.name??type[1];
+    $('#boat-info-type').textContent=(type.category??type[2])+' · '+info.status;
+    $('#boat-info-specs').textContent='Tippen für technische Daten';
+    boatInfoTimer=setTimeout(()=>panel.hidden=true,8000);
   }
   try{headingUp=localStorage.getItem('harbor.headingUp')==='1';}catch{}
   function headingFollowsShip(){
@@ -5155,7 +5166,7 @@
     else if(marina?.gates&&islandView!=='2d')chooseIslandView('2d');
     $('#return-2d').blur();
   });
-  function loadGraphicsModule(){return import('./sea.bundle.js?v=40');}
+  function loadGraphicsModule(){return import('./sea.bundle.js?v=41');}
   function loadSea(){
     if(!seaLoading)seaLoading=loadGraphicsModule().then(module=>{
       seaRenderer=module.createSea();
@@ -7064,7 +7075,7 @@
       fuelAction.disabled=!station;
       fuelAction.title=station?'Tanken':'Zum Tanken die Tankstelle anfahren';
       const tank=$("#tank-indicator");tank.hidden=!marina;
-      if(marina){const value=tankFraction();$("#tank-value").textContent=Math.round(value*100)+" %";$("#tank-needle").style.transform=`rotate(${-125+250*value}deg)`;tank.classList.toggle("low",value<.1);}
+      if(marina){const value=tankFraction();$("#tank-value").textContent=Math.round(value*100)+" %";$("#tank-needle").style.transform='rotate('+(-78+166*value+Math.max(0,value-.95)*100)+'deg)';tank.dataset.fuelLevel=value<.15?'red':value<.4?'yellow':'green';tank.classList.toggle("low",value<.15);}
       const action=shoreAction();
       shoreButton.hidden=!action;
       shoreButton.disabled=!action;

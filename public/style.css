@@ -882,6 +882,8 @@ body.fullscreen-fallback{overflow:hidden}
 #game-frame .map-notices :is(#boat-info,#fleet-news,#curve-warning)[hidden] {display:none}
 #game-frame .map-notices #boat-info strong {font-size:clamp(11px,1.7vw,15px)}
 #game-frame .map-notices #boat-info span {font-size:inherit}
+#game-frame .map-notices #boat-info{pointer-events:auto;cursor:pointer;position:relative;}
+#traffic-specs-dialog{max-height:85dvh;overflow:auto}
 #game-frame #fps {top:auto;bottom:8px;left:8px;background:#082a32b8}
 #game-frame #overview-map {opacity:.85}
 #game-frame #shore-action:not([hidden]),#game-frame #take-wheel:not([hidden]) {
@@ -1059,8 +1061,8 @@ body.fullscreen-fallback{overflow:hidden}
 #weather-types label{display:flex;align-items:center;gap:4px;cursor:pointer}
 #fuel-dialog[open]{z-index:100;max-height:85dvh;overflow-y:auto}
 #tank-indicator{position:relative;text-align:center;min-width:45px;color:#d9ece4;font:700 9px system-ui}
-#tank-indicator strong{display:block;font:700 11px system-ui}.tank-dial{display:block;position:relative;width:35px;height:20px;margin:auto;border:3px solid #a9d8b8;border-bottom:0;border-radius:35px 35px 0 0;overflow:hidden}.tank-dial i{position:absolute;left:15px;bottom:0;width:2px;height:14px;background:#ffe39a;transform-origin:bottom}
-#tank-indicator.low{color:#ffb39e;animation:tank-pulse 1s ease-in-out infinite alternate}#tank-indicator.low .tank-dial{border-color:#ff7462}@keyframes tank-pulse{to{opacity:.42}}
+#tank-indicator strong{display:block;font:700 11px system-ui}.tank-dial{display:block;position:relative;width:35px;height:20px;margin:auto;border:3px solid #a9d8b8;border-bottom:0;border-radius:35px 35px 0 0;overflow:hidden}.tank-dial i{position:absolute;left:13px;bottom:4px;width:3px;height:12px;background:#ffe39a;transform-origin:bottom}
+#tank-indicator[data-fuel-level="green"] .tank-dial i{background:#75e6a1}#tank-indicator[data-fuel-level="yellow"] .tank-dial i{background:#ffde65}#tank-indicator[data-fuel-level="red"] .tank-dial i{background:#ff685c}#tank-indicator.low{color:#ffb39e}#tank-indicator.low .tank-dial{border-color:#ff7462}@keyframes tank-pulse{to{opacity:.42}}
 
 #collection-speed-marker{position:absolute;top:-3px;bottom:-3px;width:3px;background:#a0ffb3;box-shadow:0 0 3px #153e30}
 #collection-speed-marker[hidden]{display:none}

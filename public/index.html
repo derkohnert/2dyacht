@@ -11,7 +11,7 @@
     <link rel="manifest" href="./manifest.webmanifest" />
     <meta name="description" content="Fahre durch 60 Hafenlevel, zünde Turbo, ziele mit Kanone und Torpedo und weiche gegnerischem Feuer aus." />
     <title>Hafen-Taxi — Kleine Fahrten, großer Hafen</title>
-    <link rel="stylesheet" href="./style.css?v=1.3.82" />
+    <link rel="stylesheet" href="./style.css?v=1.3.85" />
   </head>
   <body>
     <main class="shell">
@@ -185,6 +185,7 @@
             <details class="premium-shop" hidden><summary>Boote mit Goldmünzen kaufen</summary><div class="premium-items"></div><output class="premium-status" aria-live="polite"></output></details>
             <button id="speed-start" type="button">Fahrt starten</button>
           </dialog>
+          <dialog id="traffic-specs-dialog" class="ship-details-dialog"><div id="traffic-specs-content"></div><form method="dialog"><button class="detail-resume">Schließen</button></form></dialog>
           <dialog id="own-boat-dialog" class="ship-details-dialog" aria-labelledby="own-boat-title">
             <form method="dialog" class="detail-close"><button type="submit" aria-label="Schließen">×</button></form>
             <div class="detail-hero"><div><span class="detail-kicker">DEIN BOOT</span><h2 id="own-boat-title"></h2><p id="own-boat-category"></p><span id="own-boat-status" class="detail-status"></span></div><canvas id="own-boat-preview" width="320" height="160" aria-label="Bootsvorschau"></canvas></div>
@@ -238,7 +239,7 @@
               <output id="fleet-news" hidden aria-live="polite"></output>
               <div id="toast" class="toast" aria-live="polite"></div>
               <div id="curve-warning" hidden></div>
-              <aside id="boat-info" hidden aria-live="polite"><strong id="boat-info-name"></strong><span id="boat-info-type"></span><span id="boat-info-specs"></span></aside>
+              <button type="button" id="boat-info" hidden aria-live="polite"><strong id="boat-info-name"></strong><span id="boat-info-type"></span><span id="boat-info-specs"></span></button>
             </div>
             <div id="overlay" class="overlay welcome">
               <div class="overlay-card">
@@ -425,11 +426,11 @@
     <script src="./marinas.js?v=45"></script>
     <script src="./mallorca-weather.js?v=9"></script>
     <script src="./mallorca.js?v=70"></script>
-    <script src="./harbour.js?v=4"></script>
+    <script src="./harbour.js?v=5"></script>
     <script src="./mallorca-jobs.js?v=1"></script>
     <script src="./map-edges.js?v=1"></script>
     <script src="./speedboats.js?v=53"></script>
     <script src="./energy.js?v=3"></script>
-    <script src="./game.js?v=1.3.196"></script>
+    <script src="./game.js?v=1.3.199"></script>
   </body>
 </html>

@@ -51,3 +51,23 @@ test('visual berth motion remains bounded and does not change the simulated boat
   assert.equal(boat.x,100);
   assert.equal(boat.y,55);
 });
+
+
+test('mooring equipment deploys and retracts progressively',()=>{
+  const slot={x:100,edge:20,a:Math.PI/2,gap:36};
+  const boat={x:100,y:55,a:Math.PI/2,v:0};
+  function equipment(parked,t){
+    const items=[];
+    Harbour.fittings(boat,100,24,parked,parked?slot:null,(...args)=>items.push(args),undefined,undefined,t);
+    return items;
+  }
+  assert.equal(equipment(false,0).filter(i=>i[0]==='fender').length,0);
+  const midway=equipment(true,.2).find(i=>i[0]==='fender');
+  assert.ok(midway[7].amount>0&&midway[7].amount<1);
+  for(let i=2;i<=9;i++)equipment(true,i*.2);
+  assert.equal(equipment(true,2).find(i=>i[0]==='fender')[7].amount,1);
+  boat.v=.2;
+  assert.ok(equipment(true,2.2).find(i=>i[0]==='fender')[7].amount<1);
+  for(let i=12;i<=20;i++)equipment(false,i*.2);
+  assert.equal(equipment(false,4.2).filter(i=>i[0]==='fender'||i[0]==='rope').length,0);
+});

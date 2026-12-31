@@ -136,29 +136,46 @@ const Harbour=(()=>{
     return {...v,x:v.x+c*along-s*across,y:v.y+s*along+c*across,
       a:v.a+.012*Math.sin(phase*.8),crewOwner:v};
   }
-  function fittings(v,length,beam,parked,slot,emit,hull,drawTransform){
+  const lineStates=new WeakMap();
+  function fittings(v,length,beam,parked,slot,emit,hull,drawTransform,t){
     const c=Math.cos(v.a),s=Math.sin(v.a);
     if(v.fueling){parked=true;slot=v.fueling;}
     const point=drawTransform
       ?(u,w)=>[drawTransform.a*u+drawTransform.c*w+drawTransform.e,drawTransform.b*u+drawTransform.d*w+drawTransform.f]
       :(u,w)=>[v.x+u*c-w*s,v.y+u*s+w*c];
     const angle=drawTransform?Math.atan2(drawTransform.b,drawTransform.a):v.a;
-    if(parked){
-      if(v.anchor){emit('light',...point(0,0),'#ffffff',length*.32);return;}
-      if(!slot)return;
-      for(const side of [-1,1]){
+    const owner=v.crewOwner??v;
+    let state=lineStates.get(owner);
+    if(Number.isFinite(t)){
+      const attached=!!(parked&&slot&&!v.anchor&&(v.fueling||!Number.isFinite(v.v)||Math.hypot(v.v,v.sway??0)<.12));
+      if(!state||t<state.t)state={amount:attached?1:0,t,slot};
+      const dt=Math.max(0,Math.min(.2,t-state.t));
+      state.amount=Math.max(0,Math.min(1,state.amount+(attached?1:-1)*dt/1.35));
+      if(attached)state.slot=slot;
+      state.t=t;lineStates.set(owner,state);
+    }
+    const amount=state?.amount??(parked?1:0);
+    const lineSlot=slot??state?.slot;
+    if(v.anchor){emit('light',...point(0,0),'#ffffff',length*.32);return;}
+    if(amount>.001&&lineSlot){
+      slot=lineSlot;
+      const eased=amount*amount*(3-2*amount);
+       for(const side of [-1,1]){
         const stern=Math.cos(v.a-slot.a)>0?-1:1;
         const anchorDistance=Math.min((slot.gap??beam*2)*.45,beam*.91);
         const dockX=slot.x-side*Math.sin(slot.a)*anchorDistance;
         const dockY=slot.edge+side*Math.cos(slot.a)*anchorDistance;
-        emit('rope',...point(stern*length*.39,side*beam*.32),'#aa9474',length*.08,dockX,dockY);
+        const [ropeX,ropeY]=point(stern*length*.39,side*beam*.32);
+        const lineProgress=Math.max(0,Math.min(1,(eased-.13)/.87));
+        if(lineProgress>.005)emit('rope',ropeX,ropeY,'#aa9474',length*.08,ropeX+(dockX-ropeX)*lineProgress,ropeY+(dockY-ropeY)*lineProgress);
         for(const u of [-.22,.19]){
           const along=u*length,edge=Daylight.hullEdge(hull,along,beam*.5);
-          emit('fender',...point(along,side*edge),'#9da9a7',length*.06,angle,side,{length});
+          emit('fender',...point(along,side*edge),'#9da9a7',length*.06,angle,side,{length,amount:eased});
         }
       }
-      return;
+      if(parked)return;
     }
+    if(parked)return;
     const lightX=length*.14;
     const edge=Daylight.hullEdge(hull,lightX,beam*.5);
     for(const side of [-1,1])emit('hullLight',...point(lightX,side*edge),side<0?'#ff3535':'#19ff88',length*.085,v.a+side*Math.PI/2);
@@ -183,7 +200,7 @@ const Harbour=(()=>{
         ctx.restore();return;
       }
       if(kind==='fender'){
-        const radius=Math.max(1.25,Math.min(2.6,detail.length*.027));
+        const radius=Math.max(1.25,Math.min(2.6,detail.length*.027))*Math.max(.05,detail.amount??1);
         ctx.save();ctx.translate(x,y);ctx.rotate(endX);
         // The hull edge is the cut line, with the entire bumper outside it.
         ctx.scale(1,endY);ctx.beginPath();ctx.rect(-radius*2,0,radius*4,radius*2);ctx.clip();
@@ -223,7 +240,7 @@ const Harbour=(()=>{
       for(const [x,y,color,h,kind='shore',endX,endY] of map.portLights)if(Luxury.visible(x,y,kind==='fuel'?100:24))emit(kind,x,y,color,h,endX,endY);
     }
     function equip(v,type,parked,slot){
-      if(!Luxury.visible(v.x,v.y,type[3])||(!parked&&!v.fueling&&strength<.1))return;
+      if(!Luxury.visible(v.x,v.y,type[3]))return;
       const beam=v===ship?2*Math.max(...map.hull().map(p=>Math.abs(p[1]))):v.portBeam;
       if(!beam)return;
       const hull=v===ship?map.hull():v.speedboat?Speedboats.hull(v.speedboat):Marinas.hullFor(type);
@@ -236,7 +253,7 @@ const Harbour=(()=>{
         transform=outer.inverse().multiply(ctx.getTransform());
         ctx.restore();
       }
-      fittings(pose,type[3],beam,parked,slot,emit,hull,transform);
+      fittings(pose,type[3],beam,parked,slot,emit,hull,transform,t);
     }
     for(const v of map.traffic)equip(v,v.drawType??v.type,map.available?.(v),v.slot);
     equip(ship,map.type,!!(ship.deckMoored||ship.anchor||map.mooring),map.mooring);
