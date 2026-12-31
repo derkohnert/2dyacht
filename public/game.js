@@ -1001,7 +1001,14 @@
     document.querySelectorAll('[data-difficulty]').forEach(b=>b.classList.toggle('selected',Number(b.dataset.difficulty)===selectedDifficulty));
   }
   const upgrades=[{level:5,title:'Deckkanone',icon:'◉',copy:'Kugel laden, Zielrichtung wählen und mit gehaltener Taste die Schusskraft dosieren.'},{level:8,title:'Torpedos & Gegner',icon:'◈',copy:'Torpedos fliegen direkt in die gewählte Richtung. Gegnerboote tauchen im Hafen auf.'},{level:10,title:'Gezeitenströmung',icon:'≋',copy:'In Teilen des Hafens ziehen sanfte Strömungen dein Boot sichtbar mit.'},{level:11,title:'Frachtaufträge',icon:'▧',copy:'Kisten und Fahrgäste brauchen Ladeplätze. Plane Lieferungen und wähle, welche Ladung zuerst mitfährt.'},{level:12,title:'Gegnerisches Feuer',icon:'⌖',copy:'Gegner nehmen dich sichtbar ins Visier und eröffnen nach einer Warnphase das Feuer.'},{level:14,title:'Feindtorpedos',icon:'➤',copy:'Nach zwei Kanonenschüssen wechseln Gegner auf Torpedos.'},{level:15,title:'Schwerer Torpedo',icon:'➤',copy:'Eine breitere, wirkungsvollere Torpedoausführung kommt in die Rohre.'},{level:16,title:'Angriffswellen',icon:'✦',copy:'Mehr Gegner patrouillieren und richten ihre Angriffe schneller auf dein Boot.'}];
-  function setOverlay(kicker,title,copy,button,action,stamp='⚓'){$('#replay-level').hidden=true;$('#race-result-ranking').hidden=true;$('#race-result-list').replaceChildren();const welcome=kicker==='WILLKOMMEN IM HAFEN';$('#overlay').classList.toggle('welcome',welcome);$('#overlay-kicker').textContent=kicker;$('#overlay-title').textContent=title;$('#overlay-copy').textContent=copy;$('#primary-button').innerHTML=button+' <span>→</span>';$('#overlay-stamp').textContent=stamp;$('#primary-button').onclick=action;$('#difficulty-picker').classList.toggle('hidden',!welcome);$('.code-entry').classList.toggle('visible',welcome);$('#code-feedback').classList.toggle('visible',welcome);$('#overlay').classList.remove('hidden');}
+  function updateStartButton(){
+    if(!$('#overlay').classList.contains('welcome'))return;
+    const levels=CaptainProfile.progress().levels??{};
+    const completed=Object.keys(levels).some(key=>key.startsWith(selectedDifficulty+':')&&levels[key]);
+    const next=Array.from({length:20},(_,i)=>i).find(i=>!levels[selectedDifficulty+':'+i]);
+    $('#primary-button').innerHTML=(completed?'Level '+((next??0)+1):'Leinen los!')+' <span aria-hidden="true">⛶</span>';
+  }
+  function setOverlay(kicker,title,copy,button,action,stamp='⚓'){$('#replay-level').hidden=true;$('#race-result-ranking').hidden=true;$('#race-result-list').replaceChildren();const welcome=kicker==='WILLKOMMEN IM HAFEN';$('#overlay').classList.toggle('welcome',welcome);$('#overlay-kicker').textContent=kicker;$('#overlay-title').textContent=title;$('#overlay-copy').textContent=copy;$('#primary-button').innerHTML=button+' <span>→</span>';$('#overlay-stamp').textContent=stamp;$('#primary-button').onclick=welcome?()=>{if(!document.fullscreenElement&&!document.body.classList.contains('fullscreen-fallback'))toggleFullscreen();start();}:action;if(welcome)updateStartButton();$('#difficulty-picker').classList.toggle('hidden',!welcome);$('.code-entry').classList.toggle('visible',welcome);$('#code-feedback').classList.toggle('visible',welcome);$('#overlay').classList.remove('hidden');}
   function updateUpgradePanel(){
     if(level().course!==undefined){
       $('#upgrade-emblem').textContent='⚓';
@@ -6515,7 +6522,8 @@
       if(CaptainProfile.currentName()===captain&&$('#progress-dialog').open)status.textContent=ok?'Mit Kapitänskonto synchronisiert':'Lokal gespeichert · Synchronisierung folgt';
     });
   });
-  window.addEventListener('captain-progress',()=>{if($('#progress-dialog').open)renderProgress();});
+  window.addEventListener('captain-progress',()=>{if($('#progress-dialog').open)renderProgress();updateStartButton();});
+  $('#captain-name').addEventListener('change',updateStartButton);
 
   function completeLevel(){
     if(mode!=='playing')return;
@@ -7296,7 +7304,7 @@
   });
   document.addEventListener('pointerdown',e=>{if(!settingsPopups.some(item=>item.button.contains(e.target)||item.popup.contains(e.target)))closeSettings();});
   document.addEventListener('keydown',e=>{if(e.key==='Escape')closeSettings();});
-  document.querySelectorAll('[data-difficulty]').forEach(button=>button.addEventListener('click',()=>{selectedDifficulty=Number(button.dataset.difficulty);document.querySelectorAll('[data-difficulty]').forEach(b=>b.classList.toggle('selected',b===button));$('#level-code-input').value='';$('#code-feedback').textContent='Code nach einem Levelaufstieg notieren und hier eingeben.';$('#code-feedback').classList.remove('error');}));
+  document.querySelectorAll('[data-difficulty]').forEach(button=>button.addEventListener('click',()=>{selectedDifficulty=Number(button.dataset.difficulty);updateStartButton();document.querySelectorAll('[data-difficulty]').forEach(b=>b.classList.toggle('selected',b===button));$('#level-code-input').value='';$('#code-feedback').textContent='Code nach einem Levelaufstieg notieren und hier eingeben.';$('#code-feedback').classList.remove('error');}));
   // Analog touch joystick: up/down throttle, left/right steering.
   const stopHolds=[];
   const stick=$('#joystick');
@@ -7373,6 +7381,20 @@
   });
   const rightStick={x:0,y:0,pointerId:null};
   const hornButton=$('#horn-button');
+  const swapOptions=document.querySelectorAll('[data-swap-throttle]');
+  const menuSwap=swapOptions[0].closest('label').cloneNode(true);
+  steering.append(menuSwap);
+  function setSwapControls(swap){
+    const right=$('#right-stick');
+    (swap?right:stick).append(throttleToggle,throttleLever);
+    (swap?stick:right).append(hornButton);
+    $('#game-frame').classList.toggle('swapped-controls',swap);
+    document.querySelectorAll('[data-swap-throttle]').forEach(input=>input.checked=swap);
+    try{localStorage.setItem('harbor.swapThrottle',swap?'yes':'no');}catch{}
+  }
+  document.querySelectorAll('[data-swap-throttle]').forEach(input=>input.addEventListener('change',()=>setSwapControls(input.checked)));
+  let swapControls=false;try{swapControls=localStorage.getItem('harbor.swapThrottle')==='yes';}catch{}
+  setSwapControls(swapControls);
   let hornPress=null;
   function finishHorn(cancelled=false){
     if(!hornPress)return;
@@ -7631,10 +7653,7 @@
       pilotPath=speedRun?[[900,2350],[1600,2200],[2220,2020],[2750,1670],[3250,1210],[3760,900],speedRun.route.goal]:[level().drop];
     }
   }
-  $('#start-full').onclick=()=>{
-    if(!document.fullscreenElement&&!document.body.classList.contains('fullscreen-fallback'))toggleFullscreen();
-    start();
-  };
+
   const full=()=>document.documentElement.classList.contains('game-full');
   for(const name of ['wheel','gesturestart','gesturechange','touchmove']){
     document.addEventListener(name,e=>{

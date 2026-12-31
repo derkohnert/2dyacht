@@ -1203,3 +1203,7 @@ body.fullscreen-fallback{overflow:hidden}
 .race-start-light[data-phase="green"] i:nth-child(3){background:#50f59a;box-shadow:0 0 24px #50f59a}
 .race-start-light strong{font:800 clamp(16px,3vw,26px) system-ui;text-align:center}
 .touch-controls[inert]{opacity:.5}
+
+#game-frame.swapped-controls #throttle-toggle{right:auto;left:-48px;top:0}
+#game-frame.swapped-controls #throttle-lever:not([hidden]){left:auto;right:calc(100% + 50px)}
+#game-frame.swapped-controls #horn-button{left:auto;right:-48px;top:47px}
