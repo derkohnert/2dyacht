@@ -5064,7 +5064,7 @@
     else if(marina?.gates&&islandView!=='2d')chooseIslandView('2d');
     $('#return-2d').blur();
   });
-  function loadGraphicsModule(){return import('./sea.bundle.js?v=34');}
+  function loadGraphicsModule(){return import('./sea.bundle.js?v=35');}
   function loadSea(){
     if(!seaLoading)seaLoading=loadGraphicsModule().then(module=>{
       seaRenderer=module.createSea();
@@ -5302,6 +5302,8 @@
     seaZoomControl.hidden=!inSeaView();
     perspectiveButton.hidden=!!speedRun?.route.sea;
     const vessel=marina?.speedboat??marina?.type??speedRun?.type;
+    ship.deckOccupied=!pedestrian||!!(ship.deckPassengers||ship.socialGuests?.length);
+    ship.deckMoored=!!(pedestrian||ship.anchor||marina?.mooring);
     ship.lightPackage=!!vessel&&CaptainProfile.hasExtra(Marinas.lightId(vessel));
     const daylight=activeDaylight(),cloud=marina?.weather?.cloud??0;
     const lightCycle=cloud?{...daylight,warm:daylight.warm*(1-cloud),dark:daylight.dark+(1-daylight.dark)*cloud*.65}:daylight;
@@ -5425,6 +5427,7 @@
         const length=boat.drawType?.[3]??boat.type?.[3]??boat.speedboat?.length??45;
         if(!Luxury.visible(boat.x,boat.y,length)){boat.visit?.draw(ctx,time);continue;}
         const parked=!!boat.fueling||!!marina.available?.(boat);
+        boat.deckOccupied=!parked||!!boat.fueling||!!boat.visit?.aboard;
         const activity=parked&&boat.visit?boat.visit.light*Math.max(0,Math.min(1,(lightCycle.lamps-.3)/.35)):0;
         const model=boat.drawType??boat.type;
         const outline=boat.speedboat?Speedboats.hull(boat.speedboat):Marinas.hullFor(model);
@@ -5447,7 +5450,7 @@
         }else Marinas.boat(ctx,ship,marina.type);
       };
       ctx.save();ctx.globalAlpha*=opacity;
-      Daylight.boat(ctx,ship,marina.type[3],lightCycle,!!(ship.anchor||marina.mooring),pedestrian?Math.max(0,Math.min(1,1-(performance.now()-pedestrian.leftAt-3000)/700)):1,0,spatial?undefined:paintShip,marina.hull(),performanceLevel,Marinas.headlightQuality(marina.speedboat??marina.type));
+      Daylight.boat(ctx,ship,marina.type[3],lightCycle,ship.deckMoored,pedestrian?Math.max(0,Math.min(1,1-(performance.now()-pedestrian.leftAt-3000)/700)):1,0,spatial?undefined:paintShip,marina.hull(),performanceLevel,Marinas.headlightQuality(marina.speedboat??marina.type));
       if(ship.cleanUntil>time){ctx.save();ctx.translate(ship.x,ship.y);ctx.rotate(ship.a);ctx.strokeStyle='#efffff';ctx.globalAlpha=.6;for(let i=0;i<4;i++){const x=Math.sin(time*1.5+i*2)*marina.type[3]*.35,y=Math.cos(time+i)*marina.type[3]*.12;ctx.beginPath();ctx.moveTo(x-3,y);ctx.lineTo(x+3,y);ctx.moveTo(x,y-3);ctx.lineTo(x,y+3);ctx.stroke();}ctx.restore();}
       BoatCrew.atAnchor(ctx,ship,marina.type[3]);
       ctx.restore();

@@ -123,53 +123,93 @@ const Daylight=(()=>{
     }
     c.restore();
   }
+  const lightStates=new WeakMap();
+  function boatLights(v,light,parked,occupied,headlight=1){
+    const night=Math.max(0,Math.min(1,(light.lamps-.12)/.78));
+    const targets={deck:occupied?night:0,stand:parked&&!occupied?night:0,
+      beam:!parked?Math.max(0,Math.min(1,(light.dark-.30)/.18))*headlight:0};
+    const now=performance.now();
+    let state=lightStates.get(v);
+    if(!state){state={deck:0,stand:0,beam:0,now:now-16};lightStates.set(v,state);}
+    const dt=Math.min(.25,Math.max(0,(now-state.now)/1000));
+    for(const key of Object.keys(targets)){
+      const rate=key==='stand'?3.4:key==='deck'?2.3:4;
+      state[key]+=(targets[key]-state[key])*(1-Math.exp(-rate*dt));
+    }
+    state.now=now;
+    return state;
+  }
+  function fixtures(length,hull){
+    const count=length<38?1:length<70?2:length<115?3:4;
+    const result=[];
+    for(let i=0;i<count;i++){
+      const x=length*(-.34+(i+.5)*.62/count);
+      let edge=length*.15;
+      if(hull?.length){
+        edge=0;
+        for(let j=0;j<hull.length;j++){
+          const [a,b]=hull[j],[d,e]=hull[(j+1)%hull.length];
+          if((a<=x&&x<d)||(d<=x&&x<a))edge=Math.max(edge,Math.abs(b+(e-b)*(x-a)/(d-a)));
+        }
+      }
+      if(edge<1)continue;
+      const span=Math.min(length*.105,edge*.85),reach=edge*.53;
+      for(const side of [-1,1])result.push({x,y:side*edge*.86,edge:side*edge,side,span,reach});
+    }
+    return result;
+  }
   function boat(c,v,length,light,parked=false,headlight=1,mooredLight=0,paintDeck,hull,quality=0,headlightQuality=1){
     if(!v||!Number.isFinite(v.x)||!Number.isFinite(v.y)||!Number.isFinite(v.a))return;
-    const strength=Math.max(0,Math.min(1,(light.dark-.30)/.18));
     const tail=Math.max(0,Math.min(1,(light.dark-.08)/.12));
-    const illumination=Math.min(1,Math.max(0,(light.lamps-.12)/.78));
-    const deck=illumination*(v.anchor?.62:parked?mooredLight:length>=55?.86:.52);
-    if(tail<=.005&&strength<=.005&&deck<=.005)return;
+    const occupied=v.deckOccupied??(!parked||mooredLight>.2);
+    const lights=boatLights(v,light,parked,occupied,headlight);
+    const deck=lights.deck;
+    if(tail<=.005&&lights.beam<=.005&&deck<=.005&&lights.stand<=.005)return;
     const L=Math.max(20,Math.min(200,length)),range=(L*2.35+65)*headlightQuality*(v.lightPackage?1.5:1);
     const beam=(L*.52+20)*Math.sqrt(headlightQuality)*(v.lightPackage?2:1);
     c.save();c.translate(v.x,v.y);c.rotate(v.a);
     const rise=v.pitchRise??0;
     const x=L*(.46-.148*rise);
-    // A single, low-opacity repaint preserves grain and upholstery under the warm pools.
-    if(deck>.005&&paintDeck&&hull?.length){
-      const base=c.getTransform(),w=Math.max(...hull.map(p=>Math.abs(p[1])));
-      c.save();Luxury.pitchHull(c,v,L/2);
+    const fittings=fixtures(length,hull);
+    if(deck>.005&&hull?.length){
+      c.save();Luxury.pitchHull(c,v,length/2);
       c.beginPath();hull.forEach(([u,z],i)=>i?c.lineTo(u,z):c.moveTo(u,z));c.closePath();c.clip();
-      c.save();c.setTransform(base);c.rotate(-v.a);c.translate(-v.x,-v.y);
-      c.globalAlpha*=deck*.33;paintDeck();c.restore();
-      c.globalCompositeOperation='screen';c.globalAlpha*=deck;
-      function pool(x,y,rx,ry,core){
-        c.save();c.translate(x,y);c.scale(rx,ry);
-        const g=c.createRadialGradient(0,0,0,0,0,1);
-        g.addColorStop(0,core);g.addColorStop(.35,'#ffd39248');
-        g.addColorStop(.72,'#ffb76313');g.addColorStop(1,'#ffad5000');
-        c.fillStyle=g;c.fillRect(-1,-1,2,2);c.restore();
+      for(const {x,y,side,span,reach} of fittings){
+        const inside=y-side*reach;
+        const g=c.createLinearGradient(0,y,0,inside);
+        g.addColorStop(0,'rgba(255,230,174,.48)');g.addColorStop(.38,'rgba(255,222,157,.20)');g.addColorStop(1,'rgba(255,222,157,0)');
+        c.globalAlpha=deck;c.fillStyle=g;c.beginPath();
+        c.moveTo(x-span/2,y);c.lineTo(x+span/2,y);c.lineTo(x+span*.85,inside);c.lineTo(x-span*.85,inside);c.closePath();c.fill();
+        c.strokeStyle='#fff0cd';c.lineWidth=Math.max(.65,Math.min(1.3,length*.012));c.lineCap='round';
+        c.beginPath();c.moveTo(x-span*.5,y);c.lineTo(x+span*.5,y);c.stroke();
       }
-      pool(-L*.09,0,L*.37,w*1.1,'#ffdfaa68');
-      for(const s of [-1,1])pool(-L*.19,w*.52*s,L*.24,w*.53,'#fff2c29c');
-      if(L>65)pool(L*.19,0,L*.17,w*.73,'#ffe9b970');
       c.restore();
     }
-    if(!parked&&strength*headlight>.005){
+    if(lights.stand>.005){
+      for(const {x,edge,side} of fittings){
+        const reach=Math.max(2,Math.min(5,length*.052)),end=edge+side*reach;
+        const g=c.createLinearGradient(0,edge,0,end);
+        g.addColorStop(0,'rgba(255,235,191,.5)');g.addColorStop(1,'rgba(255,235,191,0)');
+        c.globalAlpha=lights.stand;c.fillStyle=g;c.beginPath();c.moveTo(x-.5,edge);c.lineTo(x+.5,edge);c.lineTo(x+reach*.55,end);c.lineTo(x-reach*.55,end);c.closePath();c.fill();
+        c.fillStyle='#ffedcd';c.beginPath();c.arc(x,edge,Math.max(.45,Math.min(.95,length*.012)),0,Math.PI*2);c.fill();
+      }
+      c.globalAlpha=1;
+    }
+    if(lights.beam>.005){
       c.save();c.translate(0,-(v.lift??0)*16+(v.waveRoll??0)*5-(v.hop??0)*5);
       c.rotate((v.waveRoll??0)*.09);
       const layers=quality>=2?6:14,g=c.createLinearGradient(x,0,x+range,0);
       g.addColorStop(0,`rgba(255,244,197,${.052*8/layers})`);g.addColorStop(.24,`rgba(255,238,180,${.035*8/layers})`);g.addColorStop(1,'rgba(255,239,181,0)');
       for(let i=layers;i>=1;i--){
         const width=beam*i/layers;
-        c.globalAlpha=strength*headlight;c.fillStyle=g;c.beginPath();c.moveTo(x,-L*.055*i/layers);c.lineTo(x+range,-width);c.quadraticCurveTo(x+range+12,0,x+range,width);c.lineTo(x,L*.055*i/layers);c.closePath();c.fill();
+        c.globalAlpha=lights.beam;c.fillStyle=g;c.beginPath();c.moveTo(x,-L*.055*i/layers);c.lineTo(x+range,-width);c.quadraticCurveTo(x+range+12,0,x+range,width);c.lineTo(x,L*.055*i/layers);c.closePath();c.fill();
       }
-      c.globalAlpha=1;lamp(c,x,0,Math.max(6,L*.12),strength*headlight,'#ffe8ae');c.restore();
+      c.globalAlpha=1;lamp(c,x,0,Math.max(6,L*.12),lights.beam,'#ffe8ae');c.restore();
     }
     c.globalAlpha=1;
     if(!parked)lamp(c,-L*.45,0,Math.max(3,L*.055),tail*.8,'#fff9de');
 
     c.restore();
   }
-  return {state,next,shade,lamp,lantern,groundLight,streetLamp,lighthouse,boat};
+  return {state,next,shade,lamp,lantern,groundLight,streetLamp,lighthouse,boat,boatLights,fixtures};
 })();

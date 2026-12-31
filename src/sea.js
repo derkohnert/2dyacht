@@ -235,8 +235,24 @@ export function createSea(){
   splash.frustumCulled=false;scene.add(splash);
 
   const lamps=new T.Group();
-  const cabin=new T.PointLight(0xffdb9c,0,3.8,1.6);
-  lamps.add(cabin);
+  const deckLights=new T.Group();
+  const stripMaterial=new T.MeshBasicMaterial({color:0xffe6b6,transparent:true});
+  const markerMaterial=new T.MeshBasicMaterial({color:0xffe6b6,transparent:true});
+  const stripGeometry=new T.BoxGeometry(1,1,1);
+  const inwardLights=[];
+  const outwardLights=[];
+  const markerSpots=[];
+  for(const side of [-1,1]){
+    const spot=new T.SpotLight(0xffdfaa,0,2,.52,.9,1.8);
+    const target=new T.Object3D();
+    spot.target=target;deckLights.add(spot,target);
+    inwardLights.push({side,spot,target});
+    const markerSpot=new T.SpotLight(0xffe6bc,0,1.3,.32,.82,2);
+    const markerTarget=new T.Object3D();
+    markerSpot.target=markerTarget;deckLights.add(markerSpot,markerTarget);
+    markerSpots.push({side,spot:markerSpot,target:markerTarget});
+  }
+  lamps.add(deckLights);
   const searchlight=new T.SpotLight(0xffe6b5,0,100,.52,.94,1.3);
   searchlight.position.set(3.75,.7,0);
   const searchTarget=new T.Object3D();searchTarget.position.set(40,0,0);
@@ -273,11 +289,37 @@ export function createSea(){
       const metric=model.userData.metric;
       front.position.y=metric?model.userData.deck+.21:.65;
       for(const rear of lamps.children){
-        if(rear===front||rear===cabin||rear===searchlight||rear===searchTarget)continue;
+        if(rear===front||rear===deckLights||rear===searchlight||rear===searchTarget)continue;
         rear.position.y=metric?model.userData.deck:.52;
         rear.position.z=Math.sign(rear.position.z)*(metric?metric.halfBeam*metric.scale*.65:.72);
       }
-      cabin.position.set(-1.85,(model.userData.deck??.73)+.84,0);
+      for(const fixture of [...inwardLights,...outwardLights].filter(f=>f.mesh))deckLights.remove(fixture.mesh);
+      inwardLights.splice(2);outwardLights.length=0;
+      const port=run.environment?.port;
+      const length=port?.type[3]??type.length;
+      const outline=port?.hull()??Speedboats.hull(type);
+      const width=2*Math.max(...outline.map(p=>Math.abs(p[1])));
+      const halfBeam=metric?metric.halfBeam*metric.scale:1.36;
+      const deck=model.userData.deck??.68;
+      for(const f of Daylight.fixtures(length,outline)){
+        const x=f.x*8/length,z=f.y*halfBeam*2/width;
+        const strip=new T.Mesh(stripGeometry,stripMaterial);
+        strip.position.set(x,deck+.13,z);strip.scale.set(f.span*8/length,.035,.055);
+        deckLights.add(strip);inwardLights.push({mesh:strip});
+        const marker=new T.Mesh(stripGeometry,markerMaterial);
+        marker.position.set(x,deck+.025,f.edge*halfBeam*2/width*.98);
+        marker.scale.set(.055,.04,.055);deckLights.add(marker);outwardLights.push({mesh:marker});
+      }
+      for(const {side,spot,target} of inwardLights.slice(0,2)){
+        spot.position.set(-2.2,deck+.23,side*halfBeam*.83);
+        target.position.set(-2.2,deck,side*halfBeam*.35);
+        spot.distance=halfBeam*.94;
+      }
+      for(const {side,spot,target} of markerSpots){
+        spot.position.set(-1.6,deck+.025,side*halfBeam*.98);
+        target.position.set(-1.6,deck-.18,side*halfBeam*1.25);
+        spot.distance=halfBeam*.48;
+      }
 
       previous=run;
       land.children.forEach(o=>{o.geometry.dispose();o.material.dispose();});land.clear();
@@ -299,7 +341,10 @@ export function createSea(){
     const next=fade?.to??light,mix=fade?.amount??0;
     const deep=new T.Color(palettes[light][6]).convertLinearToSRGB().lerp(new T.Color(palettes[next][6]).convertLinearToSRGB(),mix);
     const darkness=run.daylight?.dark??T.MathUtils.lerp([0,.26,.65][light],[0,.26,.65][next],mix);
-    const boatLight=ship.anchor||run.environment?.port?.mooring?0:T.MathUtils.clamp((darkness-.30)/.18,0,1);
+    const lightState=run.daylight??{dark:darkness,lamps:T.MathUtils.lerp([0,.78,1][light],[0,.78,1][next],mix)};
+    const parked=!!(ship.deckMoored||ship.anchor||run.environment?.port?.mooring);
+    const illumination=Daylight.boatLights(ship,lightState,parked,ship.deckOccupied!==false);
+    const boatLight=illumination.beam;
     const lampQuality=Marinas.headlightQuality(type);
     searchlight.intensity=boatLight*(80+140*lampQuality);
     const rangeFactor=ship.lightPackage?1.5:1,widthFactor=ship.lightPackage?2:1;
@@ -308,13 +353,18 @@ export function createSea(){
     stern.visible=!ship.anchor&&!run.environment?.port;
     searchlight.position.copy(front.position);
     searchTarget.position.set(3.75+searchlight.distance*.78,-1.2,0);
-    lamps.visible=darkness>.08;
+    lamps.visible=darkness>.08||illumination.deck>.005||illumination.stand>.005||boatLight>.005;
     front.visible=boatLight>.005;
-    cabin.intensity=2.1*T.MathUtils.smoothstep(darkness,.08,.61);
+    stripMaterial.opacity=illumination.deck;
+    markerMaterial.opacity=illumination.stand;
+    for(const {mesh} of inwardLights.slice(2))mesh.visible=illumination.deck>.005;
+    for(const {mesh} of outwardLights)mesh.visible=illumination.stand>.005;
+    for(const {spot} of inwardLights.slice(0,2))spot.intensity=illumination.deck*1.6;
+    for(const {spot} of markerSpots)spot.intensity=illumination.stand*.22;
     for(const mesh of model.children){
       if(mesh.material?.color?.getHex()===0x235269){
         mesh.material.emissive.setHex(0xffbd76);
-        mesh.material.emissiveIntensity=cabin.intensity*.16;
+        mesh.material.emissiveIntensity=0;
       }
     }
     const weatherQuality=Math.max(mobile?1:0,run.weatherQuality??0);

@@ -161,6 +161,8 @@ export function createSeaEnvironment(scene){
   const glints=instances(new T.BoxGeometry(),1024);
   glints.material=new T.MeshBasicMaterial({transparent:true,depthWrite:false,blending:T.AdditiveBlending});
   const gear=instances(new T.BoxGeometry(),512);
+  const deckFixtures=instances(new T.BoxGeometry(),640);
+  deckFixtures.material=new T.MeshBasicMaterial();
   const sailShape=new T.Shape();sailShape.moveTo(-.5,0);sailShape.lineTo(.5,0);sailShape.lineTo(.42,1);sailShape.closePath();
   const sails=instances(new T.ShapeGeometry(sailShape),96);sails.material=new T.MeshLambertMaterial({side:T.DoubleSide});
   function place(mesh,x,y,z,angle,length,height,beam,color){
@@ -238,7 +240,7 @@ export function createSeaEnvironment(scene){
     if(environment!==run.environment||coast!==run.water.coast)rebuild(run.environment,run.water.coast);
     world.scale.setScalar(scale);world.position.set(-ship.x*scale,0,-ship.y*scale);
     hulls.count=cabins.count=sails.count=0;boatLabels=[];
-    signals.count=glints.count=gear.count=0;
+    signals.count=glints.count=gear.count=deckFixtures.count=0;
     const port=environment?.port;
     const strength=run.daylight?.lamps??0;
     signals.material.opacity=strength;
@@ -288,11 +290,28 @@ export function createSeaEnvironment(scene){
     for(const {v,d} of nearby){
       const type=v.drawType??v.type,fast=v.speedboat;
       const length=(type?.[3]??fast?.length??(v.kind==='ski'?20:35))*scale;
+      const outline=fast?Speedboats.hull(fast):type?Marinas.hullFor(type):null;
       const beam=(fast&&fast.length?fast.width/fast.length*length:type?2*Math.max(...Marinas.hullFor(type).map(p=>Math.abs(p[1])))*scale:length*.32);
       const x=(v.x-ship.x)*scale,z=(v.y-ship.y)*scale,a=v.a??0;
       const y=run.water.height(v.x,v.y)*scale;
       const h=Math.max(.16,length*.10);
       if(port)Harbour.fittings(v,length/scale,beam/scale,port.available?.(v),v.slot,emit);
+      const parked=!!(v.fueling||port?.available?.(v));
+      const occupied=!parked||!!v.fueling||!!v.visit?.aboard;
+      const lighting=Daylight.boatLights(v,run.daylight??{dark:0,lamps:0},parked,occupied);
+      if(outline&&(lighting.deck>.005||lighting.stand>.005)&&d<130){
+        for(const f of Daylight.fixtures(length/scale,outline)){
+          const fixture=(offset,span,width,height,brightness)=>{
+            if(brightness<=.005||deckFixtures.count>=640)return;
+            const u=f.x*scale,w=offset*scale;
+            const color=new T.Color(0xffe6bc).multiplyScalar(brightness);
+            place(deckFixtures,x+Math.cos(a)*u-Math.sin(a)*w,y+height,z+Math.sin(a)*u+Math.cos(a)*w,
+              a,span*scale,.025,width*scale,color);
+          };
+          fixture(f.y,f.span,.35,h*.66,lighting.deck);
+          fixture(f.edge,.55,.55,h*.29,lighting.stand);
+        }
+      }
       const cabinHeight=Math.max(.17,length*.105);
       const detail=quality<2&&d<44&&detailedCount<3&&(type||fast)&&type?.[0]!=='sail'?detailedBoat(type,fast,length,beam):null;
       if(detail){
@@ -310,7 +329,7 @@ export function createSeaEnvironment(scene){
       if(name&&d<80&&boatLabels.length<8)boatLabels.push({x:v.x,y:v.y,height:(y+h+cabinHeight*1.6)/scale,name,boat:true});
     }
     upload(hulls);upload(cabins);upload(sails);
-    upload(signals);upload(glints);upload(gear);
+    upload(signals);upload(glints);upload(gear);upload(deckFixtures);
   }
   function drawLabels(ctx,camera,ship,scale){
     const occupied=[];
