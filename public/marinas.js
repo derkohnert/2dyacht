@@ -670,6 +670,8 @@ const Marinas=(()=>{
     let assignment=null,waiting=false,mooring=null,retry=0,activity=1;
     const waitingArea={x:width*.10,y:height*.5+height*.13,label:'W1'};
     const events=[];
+    const tasks=document.querySelector('#berth-tasks');
+    const guided=()=>demo||tasks.checked||!!assignment||waiting;
     function missionBerth(){
       const next=targets[(visits*3)%targets.length];
       return next===mooring&&targets.length>1?targets[(visits*3+1)%targets.length]:next;
@@ -830,7 +832,7 @@ const Marinas=(()=>{
         vessel.visit?.tick(dt);
         if(vessel.mooredFor>0)vessel.mooredFor=Math.max(0,vessel.mooredFor-dt*activity);
       }
-      if(!parking&&!departing&&Math.hypot(ship.x-previous.x,ship.y-previous.y)>65){
+      if(guided()&&!parking&&!departing&&Math.hypot(ship.x-previous.x,ship.y-previous.y)>65){
         departing=true;reward();
       }
       for(let i=bursts.length-1;i>=0;i--){
@@ -846,6 +848,8 @@ const Marinas=(()=>{
       }
     }
     function confirm(ship,reward){
+      if(!guided())return 'Freie Fahrt · Liegeplatz bei Bedarf über UKW anfragen.';
+      if(waiting)return 'Bei W1 auf die Freigabe warten.';
       if(demo)return "Zum Anlegen bitte zuerst selbst steuern.";
       if(Math.hypot(ship.x-goal.x,ship.y-goal.y)>[26,18,11][difficulty])return 'Fahre in den markierten Liegeplatz '+goal.label+'.';
       if(Math.hypot(ship.v,ship.sway)>.5)return 'Bitte langsam anhalten.';
@@ -863,7 +867,7 @@ const Marinas=(()=>{
       }
       goal=missionBerth();
       if(parking)reward();
-      return (parking?'Eingeparkt · +5 Münzen':carrying?'Gäste an Bord':'Gäste ausgestiegen')+' · Weiter zu '+goal.label;
+      return (parking?'Eingeparkt · +5 Münzen':carrying?'Gäste an Bord':'Gäste ausgestiegen')+(guided()?' · Weiter zu '+goal.label:' · Freie Fahrt');
     }
     const hull=(model=type)=>model===type&&speedboat?Speedboats.hull(speedboat):hullFor(model);
     function collision(player,contact,ignore,terrainOnly=false){
@@ -1073,7 +1077,7 @@ const Marinas=(()=>{
         Speedboats.drawBoat(c,ship,speedboat,0);
         c.restore();return;
       }
-      if(!waiting){
+      if(guided()&&!waiting){
         const half=goal.gap/2-2;
         c.strokeStyle='#ffed84';c.lineWidth=2;c.setLineDash([9,5]);c.lineDashOffset=-t*16;
         c.strokeRect(goal.x-half,goal.y-type[3]/2-5,half*2,type[3]+10);c.setLineDash([]);
@@ -1097,6 +1101,7 @@ const Marinas=(()=>{
         poly.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));
         c.closePath();c.fill();
       }
+      if(!guided())return;
       const mark=waiting?waitingArea:goal;
       c.fillStyle='#ffe184';c.beginPath();c.arc(mark.x,mark.y,width*.012,0,Math.PI*2);c.fill();
     }
@@ -1139,7 +1144,7 @@ const Marinas=(()=>{
     return {guestPaths,hornExits:plan?.hornExits??[],fuelStations,ski,connected,index,ownedBoats,speedboat,prepareQuays,walkingObstacles:plan?plan.walkingObstacles:walkingObstacles,drawLighting,setDemo,tick,confirm,draw,traffic,shorelines:walls,ground:walls,shorePlan:plan?.shoreline,
       get mooring(){return mooring;},
       harbour:{allocate,release,events,entryBanks,slots,pontoons,
-        get target(){return waiting?waitingArea:goal;},
+        get target(){return guided()?(waiting?waitingArea:goal):null;},
         get waiting(){return waiting;}},
       available:v=>!lanes.some(l=>l.moving?.vessel===v),
       board(v){
@@ -1166,6 +1171,7 @@ const Marinas=(()=>{
       get task(){
         if(ski)return ski.instruction();
         if(demo)return 'Demo · Liegeplatz '+goal.label+' · Münzen ab Übernahme';
+        if(!guided())return 'Freie Fahrt';
         if(waiting)return 'W1 · Auf Freigabe warten';
         return goal.label+(sternOnly?' · Heck zum Kai':'')+' · '+(parking?'Einparken':carrying?'Gäste absetzen':'Gäste abholen')+' · Anlegen bestätigen';
       }};

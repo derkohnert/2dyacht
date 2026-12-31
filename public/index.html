@@ -11,7 +11,7 @@
     <link rel="manifest" href="./manifest.webmanifest" />
     <meta name="description" content="Fahre durch 60 Hafenlevel, zünde Turbo, ziele mit Kanone und Torpedo und weiche gegnerischem Feuer aus." />
     <title>Hafen-Taxi — Kleine Fahrten, großer Hafen</title>
-    <link rel="stylesheet" href="./style.css?v=1.3.75" />
+    <link rel="stylesheet" href="./style.css?v=1.3.76" />
   </head>
   <body>
     <main class="shell">
@@ -58,7 +58,8 @@
             <button type="button" id="kids" aria-pressed="false" title="Direkt in Bildschirmrichtung fahren">Kindermodus</button>
             <button type="button" id="dual" aria-pressed="false" title="Zwischen Manövertasten und rechtem Joystick wechseln">2 Sticks</button>
             <button type="button" id="keys-button" aria-label="Tastenbelegung" title="Tastenbelegung" aria-haspopup="dialog">?</button>
-            <button type="button" id="game-difficulty" aria-haspopup="dialog">Entspannt</button>
+            <button type="button" id="map-options" popovertarget="view-panel">Ansicht ▾</button>
+            <button type="button" id="game-difficulty" hidden aria-haspopup="dialog">Entspannt</button>
             <div class="tempo-tools">
               <div class="tempo" role="group" aria-label="Spielgeschwindigkeit"><button id="tempo-down" type="button" aria-label="Langsamer">−</button><span id="tempo-value" aria-live="polite">1,0×</span><button id="tempo-up" type="button" aria-label="Schneller">+</button></div>
               <button type="button" id="screen-button">⛶ Vollbild</button>
@@ -104,7 +105,9 @@
               <label class="inertia-option"><input type="checkbox" data-adaptive-performance checked> Automatische FPS-Optimierung (unter 25 FPS)</label>
             </fieldset>
             <fieldset class="menu-group" id="vhf" hidden>
-              <legend>UKW · Hafenfunk</legend>
+              <legend>Hafenbetrieb</legend>
+              <label>Liegeplatzaufträge <input type="checkbox" id="berth-tasks" checked></label>
+              <h3>UKW · Hafenfunk</h3>
               <strong id="vhf-port"></strong>
               <output id="vhf-log" aria-live="polite"></output>
               <div class="menu-button-grid">
@@ -205,7 +208,7 @@
           </dialog>
           <div class="canvas-wrap">
             <button id="take-wheel" type="button" hidden>Autopilot aus · Selbst steuern</button>
-            <div class="map-toolbar" role="group" aria-label="Kartenansicht">
+            <div id="view-panel" popover class="map-toolbar" role="group" aria-label="Kartenansicht">
               <button id="anchor-3d" type="button" aria-pressed="false" hidden>3D-Ansicht</button><button id="anchor-toggle" type="button" aria-pressed="false" hidden>⚓ Ankern</button>
               <button id="return-2d" type="button" hidden>2D ↩</button>
               <select id="sea-camera" aria-label="Kamera" hidden>
@@ -414,7 +417,7 @@
     <script src="./luxury.js?v=30"></script>
     <script src="./crew.js?v=26"></script>
     <script src="./watersports.js?v=6"></script>
-    <script src="./marinas.js?v=41"></script>
+    <script src="./marinas.js?v=42"></script>
     <script src="./mallorca-weather.js?v=7"></script>
     <script src="./mallorca.js?v=68"></script>
     <script src="./harbour.js?v=1"></script>
@@ -422,6 +425,6 @@
     <script src="./map-edges.js?v=1"></script>
     <script src="./speedboats.js?v=53"></script>
     <script src="./energy.js?v=3"></script>
-    <script src="./game.js?v=1.3.187"></script>
+    <script src="./game.js?v=1.3.188"></script>
   </body>
 </html>

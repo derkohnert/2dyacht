@@ -920,6 +920,26 @@ body.fullscreen-fallback{overflow:hidden}
 #game-frame #anchor-toggle{pointer-events:auto;background:#123d4be8;color:white;border:1px solid #a4d5c9;border-radius:9px;padding:0 7px;min-height:38px;white-space:nowrap;font-size:13px}
 #game-frame #anchor-toggle[aria-pressed=true]{background:#a55720}
 #game-frame #anchor-toggle:disabled{opacity:.55}
+#game-frame #view-panel:not(:popover-open),#game-frame #game-difficulty,
+#game-frame.in-port .weapons #port-task,#game-frame.in-port.hide-dock #dock-button,
+#game-frame #anchor-toggle[hidden],#vhf label[hidden]{display:none!important}
+#game-frame #view-panel:popover-open{
+  position:fixed;inset:auto 8px auto auto;margin:0;display:flex;flex-wrap:wrap;
+  padding:10px;gap:8px;align-items:center;justify-content:center;pointer-events:auto;
+  width:fit-content;max-width:min(280px,90vw);max-height:44dvh;overflow:auto;
+  background:#102f3bf5;border:1px solid #649693;border-radius:14px;box-shadow:0 6px 22px #001c2966;color:#fff
+}
+#game-frame .arsenal #map-options{order:-1;white-space:nowrap;min-width:0;padding:5px 10px;font:700 13px system-ui;color:#e3f7ef;border:1px solid #568587;border-radius:8px;background:#224956}
+#game-frame .arsenal #keys-button{margin-left:auto;order:-2}
+#game-frame .arsenal .tempo-tools{order:5;margin-left:6px}
+#game-frame #restart-dialog :is(#kids,#dual){display:block;margin:0;min-width:0}
+#game-frame #restart-dialog :is(#kids,#dual)[aria-pressed=true]{background:#c9ebbd;color:#12333d}
+#vhf h3{margin:12px 0 6px;font:700 14px system-ui;color:#a6f1dc}
+#game-frame .arsenal #anchor-toggle{position:static;order:-3;min-height:30px}
+#game-frame #view-panel button{pointer-events:auto;color:white;background:#204955;border:1px solid #85b8b4;border-radius:8px;min-height:36px}
+#game-frame:has(.overlay.hidden) #fullscreen-hud-button{display:none!important}
+#game-frame:has(.overlay:not(.hidden)) #map-options{display:none!important}
+@media(max-width:600px){#game-frame .arsenal #map-options{font-size:11px;padding:4px 6px}}
 #game-frame .map-toolbar{flex-wrap:wrap;justify-content:flex-end}
 
 #game-frame #game{touch-action:none}
@@ -1011,6 +1031,15 @@ body.fullscreen-fallback{overflow:hidden}
 #fuel-action{background:#e8c877;color:#16363c;border:1px solid #fbe3a5;border-radius:8px;padding:8px 13px;font-weight:700}
 #game-frame .harbor-actions{position:absolute;z-index:24;bottom:8px;left:8px;right:8px;display:flex;justify-content:center;align-items:center;gap:6px;flex-wrap:wrap;pointer-events:none}
 #game-frame .harbor-actions :is(#shore-action,#invite-action,#fuel-action):not([hidden]){position:static;transform:none;max-width:100%;margin:0;padding:8px 12px;border-radius:20px;box-shadow:0 3px 12px #00253666;font:700 clamp(11px,1.8vw,15px)/1.2 system-ui;cursor:pointer;touch-action:manipulation;pointer-events:auto}
+@media(pointer:coarse) and (orientation:landscape) and (max-height:700px){
+  #game-frame .arsenal :is(#map-options,#keys-button,#anchor-toggle,.tempo-tools){grid-column:1/-1;width:100%;margin:0;padding:3px;font-size:11px}
+  #game-frame #view-panel:popover-open{max-height:64dvh;gap:5px}
+  #game-frame #screen-audio{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));width:100%;margin:0;gap:2px}
+  #game-frame #screen-audio button{min-width:0;padding:2px;font-size:0}
+  #game-frame #screen-audio button::first-letter{font-size:11px}
+  #game-frame #screen-audio :is(#music-volume-button,#sound-volume-button){font-size:0}
+  #game-frame #screen-audio :is(#music-volume-button,#sound-volume-button)::before{content:'⚙';font-size:12px}
+}
 #game-frame .harbor-actions #fuel-action:not([hidden]){background:#36a9aa;color:#092e39;border:2px solid #b5ffff}
 #game-frame .harbor-actions #mallorca-job-action:not([hidden]){position:static;margin:0;padding:8px 12px;border-radius:20px;box-shadow:0 3px 12px #00253666;font:700 clamp(11px,1.8vw,15px)/1.2 system-ui;cursor:pointer;touch-action:manipulation;pointer-events:auto;background:#ffe0a2;color:#16363c;border:2px solid #fff3cb}
 #mallorca-job-dialog{width:min(440px,92vw);max-height:85dvh;overflow:auto;padding:20px;border:1px solid #9ed5bd;border-radius:16px;background:#113642;color:#fff4dc}

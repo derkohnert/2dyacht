@@ -5288,7 +5288,7 @@
     if((!ship.anchor||ship.anchor.hauling||!marina||pedestrian)&&anchored3D){anchored3D=false;anchorRun=null;}
     anchor3dButton.hidden=free3D||!(canAnchor()&&marina&&ship.anchor&&!ship.anchor.hauling);
     anchor3dButton.setAttribute('aria-pressed',String(anchored3D));
-    anchorButton.hidden=!canAnchor();
+    anchorButton.hidden=!canAnchor()||(!ship.anchor&&!anchorReady());
     if(!anchorButton.hidden){
       const label=ship.anchor?.hauling?'⚓ Einholen …':ship.anchor?'⚓ Lichten':'⚓ Ankern';
       if(anchorButton.textContent!==label)anchorButton.textContent=label;
@@ -6900,13 +6900,16 @@
       turboStickShown=showTurbo;
       if(dockedActions&&(dockedActions.map!==marina||Math.hypot(ship.x-dockedActions.x,ship.y-dockedActions.y)>75))dockedActions=null;
       const docked=!!dockedActions&&mode==='playing';
-      const station=nearbyFuel();fuelAction.hidden=(!station&&!docked)||!!fuelService;
+      const station=nearbyFuel();fuelAction.hidden=!station||!!fuelService;
+      const berth=marina?.harbour?.target;
+      const canDock=marina?.harbour?berth&&!marina.harbour.waiting&&Math.hypot(ship.x-berth.x,ship.y-berth.y)<55:marina?.atPort?.(ship)??true;
+      $('#game-frame').classList.toggle('hide-dock',!!marina&&(!canDock||!!pedestrian||Math.hypot(ship.v,ship.sway)>.5));
       fuelAction.disabled=!station;
       fuelAction.title=station?'Tanken':'Zum Tanken die Tankstelle anfahren';
       const tank=$("#tank-indicator");tank.hidden=!marina;
       if(marina){const value=tankFraction();$("#tank-value").textContent=Math.round(value*100)+" %";$("#tank-needle").style.transform=`rotate(${-125+250*value}deg)`;tank.classList.toggle("low",value<.1);}
       const action=shoreAction();
-      shoreButton.hidden=!action&&!docked;
+      shoreButton.hidden=!action;
       shoreButton.disabled=!action;
       invitedCandidate=action&&!pedestrian&&(ship.socialGuests?.length??0)+(ship.deckPassengers??0)<Math.max(0,Marinas.passengerCapacity(marina.speedboat??marina.type)-1)?harborGuests().find(g=>Math.hypot(g.x-action.x,g.y-action.y)<65):null;
       inviteButton.hidden=!invitedCandidate;
@@ -6935,6 +6938,7 @@
     requestAnimationFrame(loop);
   }
   window.addEventListener('keydown',e=>{
+    if(e.key==='Escape'&&$('#view-panel').matches(':popover-open'))return;
     if(helm){
       if(e.key===' '||e.key==='Enter'){
         if(e.repeat)e.preventDefault();
@@ -6957,6 +6961,35 @@
     if(e.key==='Escape'&&document.body.classList.contains('fullscreen-fallback')){toggleFullscreen();return;}if(e.target.tagName==='INPUT'||mode!=='playing')return;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' ','Enter'].includes(e.key))e.preventDefault();const k=e.key===' '?' ':e.key.length===1?e.key.toLowerCase():e.key;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','w','a','s','d','q','e','x','y',' '].includes(k))takeWheel();keys.add(k);if((k===','||k==='.')&&!e.repeat)interact();if(k==='Enter'&&!e.repeat)beginFire();if(k==='ö'&&!e.repeat)aimBy(-.14);if(k==='ä'&&!e.repeat)aimBy(.14);if(k==='1'&&!e.repeat)selectWeapon('cannon');if(k==='2'&&!e.repeat)selectWeapon('torpedo');if(k==='Escape'&&mode==='playing'){mode='paused';setOverlay('KURZE PAUSE','Einmal durchatmen.','Dein Boot treibt ganz gemütlich im Hafen. Wenn du bereit bist, geht es weiter.','Weiterfahren',()=>{mode='playing';$('#overlay').classList.add('hidden');},'Ⅱ');}});
   window.addEventListener('keyup',e=>{const k=e.key===' '?' ':e.key.length===1?e.key.toLowerCase():e.key;keys.delete(k);if(k==='Enter')releaseFire();});
   const restartDialog=$('#restart-dialog');
+  const tasks=$('#berth-tasks');
+  try{tasks.checked=localStorage.getItem('harbor.berthTasks')!=='off';}catch{}
+  tasks.onchange=()=>{
+    try{localStorage.setItem('harbor.berthTasks',tasks.checked?'on':'off');}catch{}
+    if(!tasks.checked)marina?.harbour?.release();
+    if(marina?.harbour)$('#status-message').textContent=marina.task;
+    lastHud='';overviewPaint=null;
+  };
+  const steering=document.createElement('fieldset');
+  steering.className='menu-group';
+  steering.innerHTML='<legend>Steuerung</legend><div class="menu-button-grid"></div>';
+  steering.querySelector('div').append($('#kids'),$('#dual'));
+  $('#game-difficulty-options').before(steering);
+  $('#map-options').before(anchorButton);
+  const views=$('#view-panel');
+  const view3d=document.createElement('button');
+  view3d.type='button';view3d.textContent='3D-Ansicht';
+  views.prepend(view3d);
+  view3d.onclick=toggleFree3D;
+  views.addEventListener('beforetoggle',event=>{
+    if(event.newState!=='open')return;
+    view3d.hidden=inSeaView()||!!pedestrian||!anchor3dButton.hidden||mode!=='playing';
+    const rect=$('#map-options').getBoundingClientRect();
+    views.style.top=Math.min(rect.bottom+5,innerHeight*.48)+'px';
+    views.style.right=Math.max(6,Math.min(innerWidth-300,innerWidth-rect.right))+'px';
+  });
+  views.addEventListener('click',event=>{
+    if(event.target.closest('button'))views.hidePopover();
+  });
   let restartPreviousMode=null;
   function closeRestart(){
     restartDialog.close();
@@ -6966,6 +6999,7 @@
   }
   function openRestart(){
     if(mode==='title'||restartDialog.open||repairDialog.open)return;
+    tasks.parentElement.hidden=!(marina?.harbour||marina?.gates);
     releaseControls();
     restartPreviousMode=mode;
     menu3d.textContent=inSeaView()?'2D-Ansicht einschalten':'3D-Ansicht einschalten';
