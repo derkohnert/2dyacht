@@ -104,7 +104,7 @@ const HarbourPlans=(()=>{
     }
     const moleWalks=walks.slice();
     const tram=shores[1].filter(([x])=>x>=1040).map(([x,y])=>[x+38,y+34]);
-    const windowLights=[],terraceLights=[],walkingObstacles=[],clipContext=document.createElement('canvas').getContext('2d');
+    const windowLights=[],terraceLights=[],walkingObstacles=[],hornExits=[],clipContext=document.createElement('canvas').getContext('2d');
     let clippedToLand=false;
     const obstacle=(x,y,w,h,a=0)=>{
       const cos=Math.cos(a),sin=Math.sin(a);
@@ -112,7 +112,7 @@ const HarbourPlans=(()=>{
       walkingObstacles.push([[0,0],[w,0],[w,h],[0,h]].map(([u,v])=>[x+u*cos-v*sin,y+u*sin+v*cos]));
     };
     function draw(c){
-      windowLights.length=terraceLights.length=walkingObstacles.length=0;
+      windowLights.length=terraceLights.length=walkingObstacles.length=hornExits.length=0;
       let seed=bay?head:127;
       const rand=()=>((seed=seed*16807%2147483647)/2147483647);
       const box=(x,y,w,h,color)=>{c.fillStyle=color;c.fillRect(x,y,w,h);};
@@ -172,6 +172,7 @@ const HarbourPlans=(()=>{
         for(let i=0;i<8;i++){
           const k=(i+(head||0)/10)%8,ink=['#167674','#ab4636','#32567c','#66823d'][k%4];
           const x=start+i*88,y=edge-87-(k%3)*3,w=74+(i%3)*4,h=35+9*(k%3);
+          hornExits.push([x+w*.56,y+20,x+w*.56,edge-12]);
           obstacle(x,y-h-9,w,h+29);
           c.save();c.translate(x,y);
           box(5,-h+6,w,84,'#50382655');
@@ -284,7 +285,7 @@ const HarbourPlans=(()=>{
       }
       c.restore();
     }
-    return {draw,animate,lighting,walkingObstacles,groups,walks,route,island,entryBanks:[banks[0][0][1],banks[1][0][1]]};
+    return {draw,animate,lighting,walkingObstacles,hornExits,groups,walks,route,island,entryBanks:[banks[0][0][1],banks[1][0][1]]};
   }
   return {build};
 })();

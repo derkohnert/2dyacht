@@ -268,6 +268,43 @@
       voice(hz,.76,'triangle',volume,hz,delay,bus);
     }
   }
+  // Air horns have a finite attack and a pressure tail. Larger ships use lower, longer tones.
+  function startPlayerHorn(){
+    if(!soundOn||!enableAudio())return null;
+    const type=speedRun?.type??marina?.speedboat??marina?.type;
+    const meters=type?Marinas.dataFor(type)[0]:12;
+    const size=Math.max(0,Math.min(1,Math.log2(meters/5)/4));
+    const frequency=480-350*size;
+    const now=audio.currentTime,output=audio.createGain(),filter=audio.createBiquadFilter();
+    const volume=.065+.05*size,attack=.055+.085*size;
+    output.gain.value=0;output.connect(soundBus);
+    filter.type='lowpass';filter.frequency.value=2400-1250*size;filter.Q.value=.75;filter.connect(output);
+    const tones=[1,1.255].map((ratio,i)=>{
+      const tone=audio.createOscillator(),level=audio.createGain();
+      tone.type='sawtooth';tone.frequency.setValueAtTime(frequency*ratio*.94,now);
+      tone.frequency.exponentialRampToValueAtTime(frequency*ratio,now+attack);
+      level.gain.value=i?.43:.7;tone.connect(level).connect(filter);tone.start();return tone;
+    });
+    const flutter=audio.createOscillator(),depth=audio.createGain();
+    flutter.frequency.value=27-9*size;depth.gain.value=frequency*.008;
+    flutter.connect(depth);for(const tone of tones)depth.connect(tone.frequency);flutter.start();
+    output.gain.setTargetAtTime(volume,now,attack/3);
+    return {
+      warn(){output.gain.setTargetAtTime(volume*1.65,audio.currentTime,.12);},
+      stop(){
+        const t=audio.currentTime,tail=.21+.23*size;
+        output.gain.cancelAndHoldAtTime?.(t);
+        output.gain.setTargetAtTime(0,t,tail/5);
+        for(const [i,tone] of tones.entries()){
+          tone.frequency.cancelScheduledValues(t);
+          tone.frequency.setTargetAtTime(frequency*(i?1.255:1)*.84,t,tail/3);
+          tone.stop(t+tail);
+        }
+        flutter.stop(t+tail);
+        setTimeout(()=>output.disconnect(),(tail+.1)*1000);
+      }
+    };
+  }
   function isNightWater(){
     return activeDaylight().dark>.49;
   }
@@ -1277,12 +1314,22 @@
   const shoreButton=$('#shore-action'),inviteButton=$('#invite-action');
   const guestNames=['Mara','Sofia','Lina','Nora','Elena','Lea'];
   let invitedCandidate=null;
+  const hornGuests={chart:null,people:new Map(),visitors:[]};
   function harborGuests(){
     const people=[];
     for(const [id,path] of (marina?.guestPaths??[]).entries()){
       if(ship.socialGuests?.some(g=>g.id===id&&g.chart===marina))continue;
       const [x,y,X,Y]=path,phase=(time*.18+id*.43)%2,f=1-Math.abs(1-phase);
-      people.push({id,x:x+(X-x)*f,y:y+(Y-y)*f,a:Math.atan2(Y-y,X-x)+(phase>1?Math.PI:0)});
+      const guest={id,x:x+(X-x)*f,y:y+(Y-y)*f,a:Math.atan2(Y-y,X-x)+(phase>1?Math.PI:0)};
+      const reaction=hornGuests.chart===marina&&hornGuests.people.get(id);
+      if(reaction&&time<reaction.end){
+        const progress=Math.min(1,Math.max(0,(time-reaction.start)/reaction.duration));
+        guest.x=reaction.x+(reaction.toX-reaction.x)*progress;
+        guest.y=reaction.y+(reaction.toY-reaction.y)*progress;
+        guest.a=progress<1?Math.atan2(reaction.toY-reaction.y,reaction.toX-reaction.x):Math.atan2(ship.y-guest.y,ship.x-guest.x);
+        guest.hornActivity=progress<1?'walk':'wave';
+      }
+      people.push(guest);
     }
     return people;
   }
@@ -1302,7 +1349,16 @@
       if(!Luxury.visible(guest.x,guest.y,12))continue;
       const nearby=Math.hypot(guest.x-ship.x,guest.y-ship.y)<95;
       const wave=nearby&&BoatCrew.waveBriefly(time,guest.id);
-      BoatCrew.guest(ctx,guest.x,guest.y,wave?Math.atan2(ship.y-guest.y,ship.x-guest.x):guest.a,time,guest.id,wave?'wave':BoatCrew.activity(time,guest.id,'land'));
+      BoatCrew.guest(ctx,guest.x,guest.y,guest.hornActivity?guest.a:wave?Math.atan2(ship.y-guest.y,ship.x-guest.x):guest.a,time,guest.id,guest.hornActivity??(wave?'wave':BoatCrew.activity(time,guest.id,'land')));
+    }
+    if(hornGuests.chart===marina){
+      for(const guest of hornGuests.visitors){
+        if(time<guest.start||time>=guest.end)continue;
+        const progress=Math.min(1,(time-guest.start)/guest.duration);
+        const x=guest.x+(guest.toX-guest.x)*progress,y=guest.y+(guest.toY-guest.y)*progress;
+        const heading=progress<1?Math.atan2(guest.toY-guest.y,guest.toX-guest.x):Math.atan2(ship.y-y,ship.x-x);
+        if(Luxury.visible(x,y,12))BoatCrew.guest(ctx,x,y,heading,time,guest.id,progress<1?'walk':'wave');
+      }
     }
     for(const [i,guest] of (ship.socialGuests??[]).entries()){
       const age=Math.max(0,time-guest.joined),p=Math.min(1,age/3);
@@ -1914,7 +1970,43 @@
     if(!marina?.traffic.includes(v)||time-(v.lastImpact??-3)<1.3)return;
     v.lastImpact=time;v.damage=Math.min(1,(v.damage??0)+.025+impact*.075);
   }
+  function reactToHorn(long,people=true){
+    const range=long?850:280;
+    for(const boat of marina?.traffic??traffic){
+      if(boat.kind==='swimmer'||boat.kind==='canoe')continue;
+      const dx=ship.x-boat.x,dy=ship.y-boat.y,distance=Math.hypot(dx,dy);
+      if(distance>range||distance<1)continue;
+      const approaching=(dx*Math.cos(boat.a)+dy*Math.sin(boat.a))/distance>.2;
+      const moving=marina?!!boat.route||!marina.available?.(boat):true;
+      if(!moving&&!(boat.motionSpeed>1))continue;
+      if(approaching&&distance<330){
+        boat.hornYield={until:time+3+Math.random()*2,turn:1,slow:.45};
+      }else if(long&&Math.random()<.78){
+        boat.hornYield={until:time+2+Math.random()*3,turn:0,slow:Math.random()<.45?0:.15+Math.random()*.25};
+      }
+    }
+    if(long||!people||!marina)return;
+    if(hornGuests.chart!==marina){hornGuests.chart=marina;hornGuests.people.clear();hornGuests.visitors.length=0;}
+    hornGuests.visitors=hornGuests.visitors.filter(guest=>time<guest.end);
+    for(const guest of harborGuests()){
+      if(Math.hypot(guest.x-ship.x,guest.y-ship.y)>290||Math.random()>.7||guest.hornActivity)continue;
+      const [x,y,X,Y]=marina.guestPaths[guest.id];
+      const [toX,toY]=Math.hypot(X-ship.x,Y-ship.y)<Math.hypot(x-ship.x,y-ship.y)?[X,Y]:[x,y];
+      const duration=Math.max(.35,Math.hypot(toX-guest.x,toY-guest.y)/27);
+      hornGuests.people.set(guest.id,{...guest,toX,toY,start:time,duration,end:time+duration+1.5+Math.random()*1.5});
+    }
+    for(const [x,y,toX,toY] of (marina.hornExits??[])){
+      if(Math.hypot(toX-ship.x,toY-ship.y)>300||Math.random()>.65||hornGuests.visitors.some(g=>g.x===x&&g.y===y))continue;
+      const duration=Math.max(.4,Math.hypot(toX-x,toY-y)/28),start=time+Math.random()*.35;
+      hornGuests.visitors.push({id:100+hornGuests.visitors.length,x,y,toX,toY,start,duration,end:start+duration+1.5+Math.random()*1.5});
+    }
+  }
   function resolveTraffic(v,next,dt){
+    const warning=v.hornYield?.until>time?v.hornYield:null;
+    if(warning&&warning.slow===0){
+      v.a=next.previousAngle??v.a;v.motionSpeed=0;v.yawRate=0;next.reached=false;
+      return false;
+    }
     const length=(v.drawType??v.type)[3],handling=Math.max(.22,Math.min(1,Math.sqrt(16/Marinas.dataFor(v.type)[0])));
     const previousAngle=next.previousAngle??v.a,requestedAngle=v.a;
     const dx=next.x-v.x,dy=next.y-v.y,distance=Math.hypot(dx,dy);
@@ -1950,6 +2042,12 @@
       // In an encounter, both captains turn to starboard.
       steering+=(opposing||Math.abs(lateral)<beam*.3?1:-Math.sign(lateral))*threat;
       slow=Math.min(slow,Math.max(.32,1-threat*.8));
+    }
+    if(warning){
+      steering+=warning.turn*.72;
+      slow=Math.min(slow,warning.slow);
+      nav.age=0;nav.escape=0;
+      v.motionSpeed*=Math.exp(-dt*2.8*(1-warning.slow));
     }
     const turn=Math.max(-.92,Math.min(.92,steering*1.45));
     function safe(x,y,angle){
@@ -2002,7 +2100,7 @@
       [side*.5,side*.95,-side*.5,-side*.95];
     for(const offset of angles){
       const direction=bearing+offset,angle=Math.abs(offset)>2.5?previousAngle:angleFor(direction);
-      if(attempt(direction,maxStep*(Math.abs(offset)>2.5?.6:.75),angle))return true;
+      if(attempt(direction,maxStep*(Math.abs(offset)>2.5?.6:.75)*(warning?warning.slow:1),angle))return true;
     }
     // A stationary hull can still safely rotate to prepare its next manoeuvre.
     if(!safe(v.x,v.y,requestedAngle))v.a=previousAngle;
@@ -2801,11 +2899,16 @@
         return Math.hypot(ahead.x-b.x,ahead.y-b.y)<radius&&
           Math.hypot(ahead.x-b.x,ahead.y-b.y)<Math.hypot(t.x-b.x,t.y-b.y);
       });
-      t.drive=(t.drive??1)+((blocked?0:1)-(t.drive??1))*Math.min(1,step*6);
+      const warning=t.hornYield?.until>time?t.hornYield:null;
+      t.drive=(t.drive??1)+((blocked?0:warning?.slow??1)-(t.drive??1))*Math.min(1,step*6);
       t.s+=t.dir*t.speed*t.drive*step;
       const target=pose(t.s,t.dir),drift=currentAt(t.x,t.y);
       t.offsetX=((t.offsetX??0)+drift.x*step)*Math.exp(-step*.65);
       t.offsetY=((t.offsetY??0)+drift.y*step)*Math.exp(-step*.65);
+      if(warning?.turn){
+        t.offsetX-=Math.sin(t.a)*warning.turn*18*step;
+        t.offsetY+=Math.cos(t.a)*warning.turn*18*step;
+      }
       const x=target.x+t.offsetX,y=target.y+t.offsetY;
       if(clearWater(x,y,16))Object.assign(t,{x,y,a:target.a});
       else {t.offsetX=t.offsetY=0;Object.assign(t,target);}
@@ -6880,6 +6983,46 @@
     message(kidsMode?'Kindermodus an · Rechts fährt nach Osten.':'Normale Steuerung · Links und rechts lenken.');
   });
   const rightStick={x:0,y:0,pointerId:null};
+  const hornButton=$('#horn-button');
+  let hornPress=null;
+  function finishHorn(cancelled=false){
+    if(!hornPress)return;
+    const press=hornPress;hornPress=null;
+    clearTimeout(press.timer);
+    hornButton.setAttribute('aria-pressed','false');
+    if(hornButton.hasPointerCapture(press.id))hornButton.releasePointerCapture(press.id);
+    if(!cancelled&&!press.long)reactToHorn(false);
+    if(press.sound){
+      const remaining=cancelled?0:Math.max(0,160-(performance.now()-press.started));
+      setTimeout(()=>press.sound.stop(),remaining);
+    }
+  }
+  hornButton.addEventListener('pointerdown',event=>{
+    event.stopPropagation();event.preventDefault();
+    if(mode!=='playing'||pedestrian||transition||hornPress||event.button!==0)return;
+    hornButton.setPointerCapture(event.pointerId);
+    hornButton.setAttribute('aria-pressed','true');
+    const press={id:event.pointerId,started:performance.now(),long:false,sound:startPlayerHorn()};
+    hornPress=press;
+    reactToHorn(false,false);
+    press.timer=setTimeout(()=>{
+      if(hornPress!==press||mode!=='playing')return;
+      press.long=true;press.sound?.warn();reactToHorn(true);
+    },650);
+  });
+  for(const name of ['pointerup','pointercancel','lostpointercapture'])hornButton.addEventListener(name,event=>{
+    event.stopPropagation();
+    if(hornPress?.id===event.pointerId)finishHorn(name!=='pointerup');
+  });
+  hornButton.addEventListener('click',event=>{
+    event.stopPropagation();
+    if(event.detail===0&&mode==='playing'&&!pedestrian&&!transition&&!hornPress){
+      const sound=startPlayerHorn();
+      reactToHorn(false);
+      if(sound)setTimeout(()=>sound.stop(),180);
+    }
+  });
+  stopHolds.push(()=>finishHorn(true));
   // A new touch on a control with an unfinished touch clears the old input.
   const activeTouchControls=new Map();
   document.addEventListener('pointerdown',e=>{

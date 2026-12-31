@@ -356,7 +356,7 @@ const Mallorca=(()=>{
         }
       }
     }
-    const piers=[],guestPaths=[],fuelStations=[];
+    const piers=[],guestPaths=[],fuelStations=[],hornExits=[];
     ports.forEach((p,i)=>{
       const point=(d,w)=>p.point(d,i===0?-w:w);
       const end=i===3?39:i===0?70:100;
@@ -364,6 +364,8 @@ const Mallorca=(()=>{
       const pier=world([point(26,5),point(34,5),point(34,end),point(26,end)]);
       piers.push(pier);ground.push(pier);
       guestPaths.push(world([point(26,5),point(26,end)]).flat());
+      const entrance=world([point(10,12),point(25,12)]).flat();
+      hornExits.push(entrance);
       for(let j=0;j<(i===3?1:3);j++){
         const type=Marinas.localBoats[(i+j)%3],w=i===3?29:i===0?23+j*20:34+j*29;
         const [x,y]=point(39+type[3]/2,w),[X,Y]=point(80,w);
@@ -497,7 +499,7 @@ const Mallorca=(()=>{
     let activeType=type;
     const find=s=>ports.find(p=>distance(s,p)<=Math.max(34,activeType[3]*.56));
     return {
-      name:'Mallorca',endless:true,guestPaths,fuelStations,simpleWaterWidth,hills:map.hills,
+      name:'Mallorca',endless:true,guestPaths,hornExits,fuelStations,simpleWaterWidth,hills:map.hills,
       weather,weatherBoost,weatherExposure,waveAt:(x,y)=>Math.min(1,weather.sea*weatherExposure(x,y)*weatherBoost),
       visited,gates,traffic,shorelines:[...([coast,dragonera].map(points=>points.map(([x,y])=>[x+offsetX,y+offsetY]))),...reefWalls],originalLength:length,light,topSpeed,turboSpeed:topSpeed*4.8/3.3,type,speedboat,width,height,zoom:5,start:{x:948+offsetX,y:1160+offsetY},guests:0,
       exterior:{water:'#26727b'},
