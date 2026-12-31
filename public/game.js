@@ -1054,7 +1054,7 @@
     lastHud=key;
     const boostLabel=$('#boost-label');
     boostLabel.textContent=energy.count||energy.refilling?(energy.refilling?'↻ ':'')+'⚡×'+energy.count:'TURBO';
-    boostLabel.title=energy.refilling?'Turbo lädt 50 % schneller':'Spezialbooster · 50 % mehr Schub bis der Tank leer ist';
+    boostLabel.title=energy.refilling?'Nächster Booster startet nach 0,3 Sekunden':'Spezialbooster · 100 % Turbo und 50 % mehr Schub';
     $('#turbo-fill').style.background=energy.count||energy.refilling?'linear-gradient(90deg,#23ebea,#fff178)':'';
     const right=$('#right-stick'),left=$('#joystick'),big=!!marina||!!speedRun||l.n>=3;
     const beginner=!!speedRun?.collection&&selectedDifficulty===0;
@@ -1788,13 +1788,12 @@
     takeWheel();
     $('#boat-info').hidden=true;
     seaCamera.selectedIndex=0;seaZoom=9;
+    chooseIslandView('2d',false);
     speedRun=speedChoice?Speedboats.create(speedChoice.index,speedChoice.type,selectedDifficulty,speedChoice.timeTrial):null;
     if(speedRun?.route.sea&&!speedRun.type.armed){
       const detailed=speedChoice.type.detailed3D;
-      seaCamera.selectedIndex=9;
       freeView.angle=detailed?2.08:Math.PI;
       freeView.elevation=detailed?.11:.205;
-      seaCamera.onchange();
     }
     showTempo();
     raceFinish=null;raceTicket=null;
@@ -3391,8 +3390,7 @@
   let renderWater=null,gpuActive=false,coastCache=null;
   const renderChoices=[...document.querySelectorAll('[data-render-quality]')];
   let renderQuality='auto',autoResolution=null,lastPhysicalScale=0;
-  let islandView='3d-top',islandRenderer,islandLoading;
-  try{islandView=localStorage.getItem('harbor.islandView')??'3d-top';}catch{}
+  let islandView='2d',islandRenderer,islandLoading;
   const islandSettings=document.querySelectorAll('[data-island-view]');
   const islandDialog=$('#island-view');
   function chooseIslandView(value,save=true){
@@ -6652,9 +6650,9 @@
     if(marina&&ship.socialGuests?.some(g=>time-g.joined<3)){ship.v=ship.sway=ship.thrust=0;tickMarina(dt);updateWake(dt);return;}
     if(pilotPath&&marina)return cruiseHarbour(dt);
     if(pilotPath)steerPilot();
-    if((marina||speedRun)&&energy.collect(boatHull(),time,contact)){
+    if((marina||speedRun)&&energy.collect(boatHull(),time,contact,ship)){
       if(soundOn&&enableAudio()){spray(4200,.52,.34);spray(1650,.36,.25,.06);voice(360,.3,'sine',.055,1350);}
-      message('⚡ Spezialbooster · +50 % Schub und schnellere Aufladung');
+      message('⚡ Spezialbooster · 100 % Turbo und +50 % Schub');
     }
     const from={x:ship.x,y:ship.y};
     if(speedRun||marina?.speedboat){updateSpeed(dt);checkPassage(from);return;}
@@ -7086,13 +7084,23 @@
   });
   throttleLever.addEventListener('pointermove',event=>{
     if(!leverDrag||event.pointerId!==leverDrag.id)return;
-    event.preventDefault();if(Math.abs(leverDrag.y-event.clientY)>6)leverDrag.moved=true;throttleRange.value=Math.round(Math.max(-100,Math.min(100,leverDrag.value+(leverDrag.y-event.clientY)*1.25)));showLever();
+    event.preventDefault();
+    if(Math.abs(leverDrag.y-event.clientY)>6)leverDrag.moved=true;
+    if(leverDrag.moved){
+      throttleRange.value=Math.round(Math.max(-100,Math.min(100,leverDrag.value+(leverDrag.y-event.clientY)*.5)));showLever();
+    }
   });
   throttleLever.addEventListener('pointerup',event=>{
     if(leverDrag?.id!==event.pointerId)return;
     if(!leverDrag.moved&&event.timeStamp-leverDrag.time<400){
       if(lastLeverTap&&event.timeStamp-lastLeverTap<400){throttleRange.value=0;showLever();lastLeverTap=0;}
-      else lastLeverTap=event.timeStamp;
+      else{
+        const bounds=throttleLever.getBoundingClientRect();
+        const position=(event.clientY-bounds.top)/bounds.height;
+        // Reverse to forward passes through neutral on a quick tap.
+        throttleRange.value=position<.33?(leverDrag.value<0?0:100):position>.67?-100:0;
+        showLever();lastLeverTap=event.timeStamp;
+      }
     }else lastLeverTap=0;
     leverDrag=null;
   });

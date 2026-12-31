@@ -2,7 +2,7 @@ const Energy=(()=>{
   // Keep the collection ledger across chart changes, including return visits.
   function create(){
     const taken=new Set();
-    let crates=[],burst=null,count=0,refilling=false;
+    let crates=[],burst=null,count=0,refilling=false,rechargePause=0;
     function place(map,race,contact){
       crates=[];burst=null;
       function add(id,x,y){
@@ -36,12 +36,14 @@ const Energy=(()=>{
     function position(box,t){
       return [box.x+11*Math.sin(t*.53+box.x),box.y+7*Math.cos(t*.8+box.y)];
     }
-    function collect(hull,t,contact){
+    function collect(hull,t,contact,ship){
       for(const box of crates){
         const [x,y]=position(box,t);
         if(!contact(hull,[[x-12,y-12],[x+12,y-12],[x+12,y+12],[x-12,y+12]]))continue;
         taken.add(box.id);crates=crates.filter(b=>b!==box);
-        burst={x,y,t};count++;return true;
+        burst={x,y,t};
+        if(!count&&!refilling){ship.turbo=100;ship.turboWait=0;}
+        count++;return true;
       }
       return false;
     }
@@ -103,15 +105,19 @@ const Energy=(()=>{
       c.restore();
     }
     function update(ship,on,dt,drain){
+      if(refilling){
+        rechargePause=Math.max(0,rechargePause-dt);
+        if(!rechargePause){ship.turbo=100;ship.turboWait=0;refilling=false;}
+        return;
+      }
       if(on){
         ship.turbo=Math.max(0,ship.turbo-drain*dt/1000);ship.turboWait=1900;
-        if(!ship.turbo&&count){count--;refilling=true;}
+        if(!ship.turbo&&count){count--;if(count){refilling=true;rechargePause=300;}}
       }else if(ship.turbo<100){
-        const rate=refilling?1.5:1;
-        ship.turboWait=Math.max(0,ship.turboWait-rate*dt);
-        if(!ship.turboWait)ship.turbo=Math.min(100,ship.turbo+16*rate*dt/1000);
+        if(count)return;
+        ship.turboWait=Math.max(0,ship.turboWait-dt);
+        if(!ship.turboWait)ship.turbo=Math.min(100,ship.turbo+16*dt/1000);
       }
-      if(ship.turbo===100)refilling=false;
     }
     return {place,collect,draw,update,get count(){return count;},get refilling(){return refilling;},
       get power(){return count&&!refilling?1.5:1;}};
