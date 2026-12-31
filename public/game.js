@@ -5155,7 +5155,7 @@
     else if(marina?.gates&&islandView!=='2d')chooseIslandView('2d');
     $('#return-2d').blur();
   });
-  function loadGraphicsModule(){return import('./sea.bundle.js?v=39');}
+  function loadGraphicsModule(){return import('./sea.bundle.js?v=40');}
   function loadSea(){
     if(!seaLoading)seaLoading=loadGraphicsModule().then(module=>{
       seaRenderer=module.createSea();

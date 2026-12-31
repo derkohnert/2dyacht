@@ -669,6 +669,7 @@ const Mallorca=(()=>{
         }
       },
       draw(c,ship,time,overview,drawWake,view,quality=0,opacity=1,drawModels,waterField){
+        this.visualTime=time;
         const distant=view.width>=simpleWaterWidth,activeSpeedboat=this.speedboat;
         paintChart(c,overview,view,quality,!distant||!!drawModels);
         c.save();
@@ -695,7 +696,8 @@ const Mallorca=(()=>{
         if(!spatial)for(const boat of traffic){
           if(!Luxury.visible(boat.x,boat.y,boat.drawType[3]))continue;
           c.save();
-          if(boat.speedboat){drawFast(c,boat);if(quality<2)BoatCrew.leisure(c,boat,boat.drawType[3],boat.drawType[3]*.35,boat.speedboat.max,time,[ship,...traffic],false);}else {paintTrafficBoat(c,boat,quality);if(boat.route&&quality<2)BoatCrew.leisure(c,boat,boat.drawType[3],boat.drawType[3]*.26,68,time,[ship,...traffic],boat.type[3]>=70);}
+          const pose=Harbour.mooredPose(boat,time,!boat.route);
+          if(boat.speedboat){drawFast(c,pose);if(quality<2)BoatCrew.leisure(c,boat,boat.drawType[3],boat.drawType[3]*.35,boat.speedboat.max,time,[ship,...traffic],false);}else {paintTrafficBoat(c,pose,quality);if(boat.route&&quality<2)BoatCrew.leisure(c,boat,boat.drawType[3],boat.drawType[3]*.26,68,time,[ship,...traffic],boat.type[3]>=70);}
           c.restore();
         }
         if(overview){

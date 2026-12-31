@@ -124,18 +124,38 @@ const Harbour=(()=>{
     for(const p of map.fuelStations??[])points.push([p.x,p.y,'#f3e7d2',14,'fuel',p.stopX,p.stopY]);
     return points;
   }
-  function fittings(v,length,beam,parked,slot,emit,hull){
+  // Keep the simulated berth fixed while a subset of moored boats moves gently
+  // within the slack of its lines. The same pose is used by every renderer.
+  function mooredPose(v,t,parked){
+    if(!parked||!v.slot||v.fueling||!Number.isFinite(t))return v;
+    const seed=Math.abs(Math.sin(v.slot.x*.067+v.slot.edge*.031));
+    if(seed<.38)return v;
+    const phase=t*(.35+seed*.12)+seed*19;
+    const along=.55*Math.sin(phase),across=.38*Math.sin(phase*.73+1.4);
+    const c=Math.cos(v.a),s=Math.sin(v.a);
+    return {...v,x:v.x+c*along-s*across,y:v.y+s*along+c*across,
+      a:v.a+.012*Math.sin(phase*.8),crewOwner:v};
+  }
+  function fittings(v,length,beam,parked,slot,emit,hull,drawTransform){
     const c=Math.cos(v.a),s=Math.sin(v.a);
     if(v.fueling){parked=true;slot=v.fueling;}
-    const point=(u,w)=>[v.x+u*c-w*s,v.y+u*s+w*c];
+    const point=drawTransform
+      ?(u,w)=>[drawTransform.a*u+drawTransform.c*w+drawTransform.e,drawTransform.b*u+drawTransform.d*w+drawTransform.f]
+      :(u,w)=>[v.x+u*c-w*s,v.y+u*s+w*c];
+    const angle=drawTransform?Math.atan2(drawTransform.b,drawTransform.a):v.a;
     if(parked){
       if(v.anchor){emit('light',...point(0,0),'#ffffff',length*.32);return;}
       if(!slot)return;
       for(const side of [-1,1]){
         const stern=Math.cos(v.a-slot.a)>0?-1:1;
-        emit('rope',...point(stern*length*.39,side*beam*.32),'#ebd7aa',length*.08,
-          slot.x-side*s*Math.min(slot.gap*.45,beam*.91),slot.edge+side*c*Math.min(slot.gap*.45,beam*.91));
-        for(const u of [-.22,.19])emit('fender',...point(u*length,side*beam*.5),'#d7f0ff',length*.06);
+        const anchorDistance=Math.min((slot.gap??beam*2)*.45,beam*.91);
+        const dockX=slot.x-side*Math.sin(slot.a)*anchorDistance;
+        const dockY=slot.edge+side*Math.cos(slot.a)*anchorDistance;
+        emit('rope',...point(stern*length*.39,side*beam*.32),'#aa9474',length*.08,dockX,dockY);
+        for(const u of [-.22,.19]){
+          const along=u*length,edge=Daylight.hullEdge(hull,along,beam*.5);
+          emit('fender',...point(along,side*edge),'#9da9a7',length*.06,angle,side,{length});
+        }
       }
       return;
     }
@@ -149,13 +169,29 @@ const Harbour=(()=>{
   function draw(ctx,map,ship,light,t,quality){
     const strength=light.lamps,sea=map.weather?.sea??.12;
     ctx.save();
-    function emit(kind,x,y,color,height,endX,endY){
+    function emit(kind,x,y,color,height,endX,endY,detail){
       if(kind==='rope'){
-        ctx.strokeStyle=color;ctx.lineWidth=1.3;
-        ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(endX,endY);ctx.stroke();return;
+        const dx=endX-x,dy=endY-y,distance=Math.hypot(dx,dy);
+        const sag=Math.min(3.2,distance*.10),nx=distance?-dy/distance:0,ny=distance?dx/distance:0;
+        const cx=(x+endX)*.5+nx*sag,cy=(y+endY)*.5+ny*sag;
+        ctx.save();ctx.lineCap='round';
+        const line=()=>{ctx.beginPath();ctx.moveTo(x,y);ctx.quadraticCurveTo(cx,cy,endX,endY);ctx.stroke();};
+        ctx.strokeStyle='#514738';ctx.lineWidth=2.8;line();
+        ctx.strokeStyle='#ac9778';ctx.lineWidth=1.85;line();
+        ctx.setLineDash([1.5,2.1]);ctx.lineDashOffset=-.5;
+        ctx.strokeStyle='#e1d0ae';ctx.lineWidth=.65;line();
+        ctx.restore();return;
       }
       if(kind==='fender'){
-        ctx.fillStyle=color;ctx.beginPath();ctx.arc(x,y,2,0,Math.PI*2);ctx.fill();return;
+        const radius=Math.max(1.25,Math.min(2.6,detail.length*.027));
+        ctx.save();ctx.translate(x,y);ctx.rotate(endX);
+        // The hull edge is the cut line, with the entire bumper outside it.
+        ctx.scale(1,endY);ctx.beginPath();ctx.rect(-radius*2,0,radius*4,radius*2);ctx.clip();
+        const gradient=ctx.createLinearGradient(0,0,0,radius*1.6);
+        gradient.addColorStop(0,'#788684');gradient.addColorStop(.4,color);gradient.addColorStop(1,'#697977');
+        ctx.fillStyle=gradient;ctx.strokeStyle='#586866';ctx.lineWidth=.5;
+        ctx.beginPath();ctx.ellipse(0,0,radius*.92,radius*1.38,0,0,Math.PI*2);ctx.fill();ctx.stroke();
+        ctx.restore();return;
       }
       if(strength<.1)return;
       if(kind==='sternLight')return; // The boat renderer already draws the stern lamp.
@@ -191,7 +227,16 @@ const Harbour=(()=>{
       const beam=v===ship?2*Math.max(...map.hull().map(p=>Math.abs(p[1]))):v.portBeam;
       if(!beam)return;
       const hull=v===ship?map.hull():v.speedboat?Speedboats.hull(v.speedboat):Marinas.hullFor(type);
-      fittings(v,type[3],beam,parked,slot,emit,hull);
+      const pose=v===ship?v:mooredPose(v,t,parked);
+      let transform;
+      if(parked||v.fueling){
+        const outer=ctx.getTransform();
+        ctx.save();ctx.translate(pose.x,pose.y);ctx.rotate(pose.a);
+        Luxury.pitchHull(ctx,pose,type[3]/2);
+        transform=outer.inverse().multiply(ctx.getTransform());
+        ctx.restore();
+      }
+      fittings(pose,type[3],beam,parked,slot,emit,hull,transform);
     }
     for(const v of map.traffic)equip(v,v.drawType??v.type,map.available?.(v),v.slot);
     equip(ship,map.type,!!(ship.deckMoored||ship.anchor||map.mooring),map.mooring);
@@ -202,5 +247,5 @@ const Harbour=(()=>{
     }
     ctx.restore();
   }
-  return {reset,menu,call,transmit,tick,demand,target,lights,fittings,draw};
+  return {reset,menu,call,transmit,tick,demand,target,lights,fittings,draw,mooredPose};
 })();

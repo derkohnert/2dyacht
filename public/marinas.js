@@ -1066,10 +1066,11 @@ const Marinas=(()=>{
         if(!Luxury.visible(v.x,v.y,v.type[3]))return;
         c.save();
         const moving=lanes.some(l=>l.moving?.vessel===v);
+        const pose=Harbour.mooredPose(v,t,!moving);
         if(v.speedboat){
-          if(v.skier&&moving&&v.x>260&&Math.abs(v.y-height/2)<150)v.skier.draw(c,{...v,v:2},t);
-          Speedboats.drawBoat(c,(v.speedboat.jet||v.speedboat.special)&&!v.visit?.aboard?{...v,empty:true}:v,v.speedboat);
-        }else {boat(c,v,v.type);if(moving&&!v.visit){const visiting=BoatCrew.leisure(c,v,v.type[3],v.type[3]*(v.type[7]?.beam?2*v.type[7].beam/100:.26),54,t,[ship,...traffic]);if(!visiting)crew(c,v,v.type,t,i);}}
+          if(v.skier&&moving&&v.x>260&&Math.abs(v.y-height/2)<150)v.skier.draw(c,{...pose,v:2},t);
+          Speedboats.drawBoat(c,(v.speedboat.jet||v.speedboat.special)&&!v.visit?.aboard?{...pose,empty:true}:pose,v.speedboat);
+        }else {boat(c,pose,v.type);if(moving&&!v.visit){const visiting=BoatCrew.leisure(c,v,v.type[3],v.type[3]*(v.type[7]?.beam?2*v.type[7].beam/100:.26),54,t,[ship,...traffic]);if(!visiting)crew(c,v,v.type,t,i);}}
         c.restore();
       });
       if(ski){

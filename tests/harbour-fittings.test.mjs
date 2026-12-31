@@ -1,0 +1,53 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import test from 'node:test';
+import vm from 'node:vm';
+
+const daylight=readFileSync(new URL('../public/daylight.js',import.meta.url),'utf8');
+const harbour=readFileSync(new URL('../public/harbour.js',import.meta.url),'utf8');
+const controls=['speech','density','noise','volume'].map(name=>({id:'vhf-'+name,type:'checkbox'}));
+const context={document:{querySelector:()=>({querySelector:()=>({}),querySelectorAll:()=>controls})},window:{}};
+const {Harbour}=vm.runInNewContext(daylight+'\n'+harbour+'\n({Harbour})',context);
+
+test('fenders follow the actual hull edge and lines stay attached to the fixed dock',()=>{
+  const hull=[[50,0],[20,12],[-50,9],[-50,-9],[20,-12]];
+  const slot={x:100,edge:20,a:Math.PI/2,gap:36};
+  const boat={x:100,y:55,a:Math.PI/2,slot};
+  function equipment(pose){
+    const items=[];
+    Harbour.fittings(pose,100,24,true,slot,(...args)=>items.push(args),hull);
+    return items;
+  }
+  const before=equipment(boat);
+  const fenders=before.filter(item=>item[0]==='fender');
+  assert.equal(fenders.length,4);
+  for(const [,x,y,,,angle,side] of fenders){
+    const localX=(x-boat.x)*Math.cos(boat.a)+(y-boat.y)*Math.sin(boat.a);
+    const localY=-(x-boat.x)*Math.sin(boat.a)+(y-boat.y)*Math.cos(boat.a);
+    const edge=9+(localX+50)*3/70;
+    assert.ok(Math.abs(localY-side*edge)<1e-8);
+    assert.equal(angle,boat.a);
+  }
+  const moved={...boat,x:boat.x+.5,y:boat.y+.3,a:boat.a+.01};
+  const after=equipment(moved);
+  const oldLines=before.filter(item=>item[0]==='rope');
+  const newLines=after.filter(item=>item[0]==='rope');
+  for(let i=0;i<2;i++){
+    assert.notDeepEqual(oldLines[i].slice(1,3),newLines[i].slice(1,3));
+    assert.deepEqual(oldLines[i].slice(5,7),newLines[i].slice(5,7));
+  }
+});
+
+test('visual berth motion remains bounded and does not change the simulated boat',()=>{
+  const slot={x:100,edge:20,a:Math.PI/2,gap:36};
+  const boat={x:100,y:55,a:Math.PI/2,slot};
+  const poses=Array.from({length:200},(_,i)=>Harbour.mooredPose(boat,i*.1,true));
+  assert.ok(poses.some(pose=>pose!==boat));
+  for(const pose of poses){
+    assert.ok(Math.hypot(pose.x-boat.x,pose.y-boat.y)<.7);
+    assert.ok(Math.abs(pose.a-boat.a)<=.012);
+  }
+  assert.equal(Harbour.mooredPose(boat,12,false),boat);
+  assert.equal(boat.x,100);
+  assert.equal(boat.y,55);
+});

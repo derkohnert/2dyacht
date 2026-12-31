@@ -132,12 +132,13 @@ export function createIsland(){
     for(const v of map.traffic){
       const l=v.drawType[3],beam=l*.3;
       if(Math.hypot(v.x-x,v.y-z)>view.width*.62+l)continue;
+      const pose=Harbour.mooredPose(v,map.visualTime,!v.route);
       if(!far&&quality<2){
         let model=trafficModels.get(v.drawType[0]);
         if(!model){model=boat(Marinas.seaModel(v.drawType));trafficModels.set(v.drawType[0],model);scene.add(model);}
         if(!model.visible){
-          model.visible=true;model.position.set(v.x,v.weatherHeave??0,v.y);
-          model.rotation.set(v.weatherRoll??0,-v.a,(v.pitchRise??0)*.05+(v.weatherPitch??0),'YXZ');
+          model.visible=true;model.position.set(pose.x,v.weatherHeave??0,pose.y);
+          model.rotation.set(v.weatherRoll??0,-pose.a,(v.pitchRise??0)*.05+(v.weatherPitch??0),'YXZ');
           model.scale.setScalar(l/8);
           const specs=Marinas.seaModel(v.drawType);
           if(!model.userData.metric)model.scale.z*=specs.width/specs.length*8/2.72;
@@ -146,9 +147,9 @@ export function createIsland(){
           continue;
         }
       }
-      place(hulls,v.x,0,v.y,v.a,l,l*.1,beam,v.drawType[5]||0xcedade);
-      place(cabins,v.x,l*.145,v.y,v.a,l*.48,l*.09,beam*.77,0xfaf2db);
-      if(!far)place(cabins,v.x,l*.2,v.y,v.a,l*.31,l*.026,beam*.68,0x366980);
+      place(hulls,pose.x,0,pose.y,pose.a,l,l*.1,beam,v.drawType[5]||0xcedade);
+      place(cabins,pose.x,l*.145,pose.y,pose.a,l*.48,l*.09,beam*.77,0xfaf2db);
+      if(!far)place(cabins,pose.x,l*.2,pose.y,pose.a,l*.31,l*.026,beam*.68,0x366980);
     }
     upload(hulls);upload(cabins);
     gl.render(scene,camera);
