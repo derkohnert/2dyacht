@@ -554,7 +554,8 @@ const Marinas=(()=>{
     const rentals=style==='palma'?WaterSports.choices():[];
     for(let row=0;row<2;row++){
       const sign=row?-1:1,profile=row?bottom:top;
-      const sportsPitch=ownedBoats?38:style==='palma'&&row===1?Math.min(pitch,60):pitch;
+      const ownedBeam=ownedBoats?Math.max(beam,...ownedFleet.map(model=>2*Math.max(...hullFor(model).map(point=>Math.abs(point[1]))))):0;
+      const sportsPitch=ownedBoats?Math.max(54,ownedBeam+20):style==='palma'&&row===1?Math.min(pitch,60):pitch;
       const positions=[];
       if(plan){
         for(const [left,right,y] of plan.groups[row]){

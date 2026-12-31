@@ -32,6 +32,41 @@
   let name=normal(field.value), profiles={};
   try { profiles=JSON.parse(localStorage.getItem('harbor.captains')||'{}'); } catch {}
   const busy=new Map();
+  const fuelBusy=new Map(),fuelLoaded=new Set(),fuelTimers=new Map();
+  const clampFuel=v=>Math.max(0,Math.min(1,v));
+  function fuelState(n,boat){
+    const p=profile(n);p.fuel??={};
+    return p.fuel[boat]??=( {initial:.3+Math.random()*.65,base:null,pending:[],buffer:0} );
+  }
+  function fuelValue(s){return clampFuel(s.pending.reduce((v,e)=>clampFuel(v+e.delta),s.base??s.initial)+(s.buffer||0));}
+  function flushFuel(n,boat){
+    const s=fuelState(n,boat);
+    if(s.buffer){s.pending.push({id:crypto.randomUUID(),delta:s.buffer});s.buffer=0;save();}
+    syncFuel(n,boat);
+  }
+  function syncFuel(n,boat){
+    const key=n+'\0'+boat;if(fuelBusy.has(key))return;
+    const s=fuelState(n,boat);
+    const task=(async()=>{try{
+      do{
+        const event=s.pending[0];
+        const res=await fetch('/api/fuel',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:n,boat,initial:s.initial,...event}),keepalive:true});
+        if(!res.ok)throw Error('Tankstand offline');
+        const result=await res.json();if(!Number.isFinite(result.fraction))throw Error('Ungültiger Tankstand');
+        s.base=clampFuel(result.fraction);if(event&&s.pending[0]?.id===event.id)s.pending.shift();
+        fuelLoaded.add(key);save();
+      }while(s.pending.length);
+    }catch{}finally{fuelBusy.delete(key);}})();
+    fuelBusy.set(key,task);
+  }
+  function fuel(boat){const s=fuelState(name,boat),key=name+'\0'+boat;if(!fuelLoaded.has(key)&&!fuelBusy.has(key)){save();syncFuel(name,boat);}return fuelValue(s);}
+  function adjustFuel(boat,delta){
+    const n=name,s=fuelState(n,boat),before=fuelValue(s);
+    const change=clampFuel(before+delta)-before;if(!change)return;
+    s.buffer=(s.buffer||0)+change;
+    const key=n+'\0'+boat;
+    if(!fuelTimers.has(key))fuelTimers.set(key,setTimeout(()=>{fuelTimers.delete(key);flushFuel(n,boat);},1000));
+  }
   function profile(n){
     if(!Object.hasOwn(profiles,n))Object.defineProperty(profiles,n,{value:{points:0,coins:0,pending:[]},enumerable:true,writable:true});
     return profiles[n];
@@ -106,7 +141,7 @@
     sync(name);
   }
   window.CaptainProfile={
-    balance,select,currentName:()=>name,buyBoat,buyExtra,hasExtra,finishRace,
+    balance,select,currentName:()=>name,buyBoat,buyExtra,hasExtra,finishRace,fuel,adjustFuel,
     add(points,coins){
       profile(name).pending.push({id:crypto.randomUUID(),points,coins});
       save();notify();sync(name);
@@ -114,8 +149,10 @@
   };
   showCaptain();save();notify();sync(name);
   for(const n of Object.keys(profiles))if(profiles[n].pending.length)sync(n);
-  window.addEventListener('online',()=>{for(const n of Object.keys(profiles))sync(n);});
-  setInterval(()=>{for(const n of Object.keys(profiles))if(n===name||profiles[n].pending.length)sync(n);},15000);
+  function flushAllFuel(){for(const n of Object.keys(profiles))for(const boat of Object.keys(profiles[n].fuel??{}))flushFuel(n,boat);}
+  window.addEventListener('pagehide',flushAllFuel);
+  window.addEventListener('online',()=>{for(const n of Object.keys(profiles))sync(n);flushAllFuel();});
+  setInterval(()=>{for(const n of Object.keys(profiles))if(n===name||profiles[n].pending.length)sync(n);flushAllFuel();},15000);
   field.addEventListener('focus', () => field.select());
   field.addEventListener('input', showCaptain);
   field.addEventListener('blur', () => { field.value = field.value.trim() || 'Klaus';select(); });

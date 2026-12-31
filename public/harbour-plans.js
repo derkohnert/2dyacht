@@ -6,7 +6,7 @@ const HarbourPlans=(()=>{
     palma:   [165,268,140,165,1040,1110,1030,970,1850,1080],
     pollenca:[302,383,237,210,944,805,897,1020,1710,1270],
     alcudia: [120,176,302,250,1090,930,1100,1080,1870,910],
-    cristo:  [390,271,415,302,815,949,784,860,1780,1180],
+    cristo:  [405,310,430,350,795,900,765,830,1780,1180],
     dor:     [226,405,318,255,867,744,980,935,1880,995],
     jordi:   [355,213,167,188,960,825,1060,895,1660,1130]
   };
@@ -50,6 +50,13 @@ const HarbourPlans=(()=>{
       return out;
     }
     const shores=banks.map(smooth);
+    function nearPromenade(x,y,radius){
+      return shores.some(bank=>{
+        let lo=0,hi=bank.length-1;
+        while(lo<hi){const mid=(lo+hi)>>1;if(bank[mid][0]<x)lo=mid+1;else hi=mid;}
+        return Math.abs(y-bank[lo][1])<radius;
+      });
+    }
     const end=shores[0].at(-1)[0];
     const blocks=[],walks=[];
     function strip(a,b){
@@ -68,7 +75,7 @@ const HarbourPlans=(()=>{
     }
     if(bay){
       mole([[arm,n-12],[arm,n+112],[arm+47,n+145]],10);
-      mole([[510,g+10],[563,780],[645,751]],12);
+      mole(style==='cristo'?[[510,g+10],[563,765],[645,755]]:[[510,g+10],[563,780],[645,751]],12);
     }else if(soller){
       mole([[482,291],[558,440],[752,477]],14);
       mole([[1112,190],[1112,365],[1154,433]],10);
@@ -122,7 +129,11 @@ const HarbourPlans=(()=>{
         c.lineWidth=w;c.strokeStyle=color;c.stroke();
       }
       function roof(x,y,a,w,h,hiddenByPromenade=false){
-        if(!hiddenByPromenade)obstacle(x,y,w,h,a);
+        // The promenade is painted over background roofs; their invisible
+        // collision boxes must not close the path along the waterfront.
+        const cx=x+w/2,cy=y+h/2;
+        const onPromenade=nearPromenade(cx,cy,82+Math.hypot(w,h)/2);
+        if(!hiddenByPromenade&&!onPromenade)obstacle(x,y,w,h,a);
         c.save();c.translate(x,y);c.rotate(a);
         box(4,6,w,h,'#23343666');box(0,0,w,h,'#fff2d6');
         box(2,2,w-4,h-4,island?'#b4603d':'#435b68');

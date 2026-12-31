@@ -21,6 +21,8 @@ export class Fleet {
     this.db.exec('CREATE TABLE IF NOT EXISTS captain_purchases (name TEXT NOT NULL, id TEXT NOT NULL, PRIMARY KEY(name,id))');
     this.db.exec('CREATE TABLE IF NOT EXISTS captains (name TEXT PRIMARY KEY, points INTEGER NOT NULL, coins INTEGER NOT NULL)');
     this.db.exec('CREATE TABLE IF NOT EXISTS captain_events (name TEXT, id TEXT, PRIMARY KEY(name,id))');
+    this.db.exec('CREATE TABLE IF NOT EXISTS captain_fuel (name TEXT NOT NULL, boat TEXT NOT NULL, fraction REAL NOT NULL, PRIMARY KEY(name,boat))');
+    this.db.exec('CREATE TABLE IF NOT EXISTS captain_fuel_events (name TEXT NOT NULL, id TEXT NOT NULL, PRIMARY KEY(name,id))');
     this.db.exec('CREATE TABLE IF NOT EXISTS canyon_times (track INTEGER,difficulty INTEGER,name TEXT,boat TEXT,millis INTEGER,PRIMARY KEY(track,difficulty,name))');
     this.db.exec('CREATE TABLE IF NOT EXISTS canyon_runs (ticket TEXT PRIMARY KEY,track INTEGER,difficulty INTEGER,name TEXT,boat TEXT,started INTEGER,millis INTEGER,reward INTEGER)');
   }
@@ -60,6 +62,24 @@ export class Fleet {
   }
   async fetch(request) {
     if(new URL(request.url).pathname==='/api/canyon-race')return this.canyonRace(request);
+    if(new URL(request.url).pathname==='/api/fuel'){
+      const data=await request.json().catch(()=>null);
+      const name=typeof data?.name==='string'?data.name.trim().normalize('NFC').toLocaleLowerCase('de'):'';
+      if(!validCaptainName(name)||typeof data.boat!=='string'||!/^[a-z0-9_-]{1,32}$/.test(data.boat)||
+        !Number.isFinite(data.initial)||data.initial<0||data.initial>1)return json({error:'Ungültiger Tankstand.'},400);
+      if(data.id!==undefined&&(typeof data.id!=='string'||data.id.length>64||!Number.isFinite(data.delta)||Math.abs(data.delta)>1))return json({error:'Ungültige Tankänderung.'},400);
+      return this.storage.transactionSync(()=>{
+        this.db.exec('INSERT OR IGNORE INTO captain_fuel VALUES (?,?,?)',name,data.boat,data.initial);
+        if(data.id!==undefined){
+          const exists=this.db.exec('SELECT id FROM captain_fuel_events WHERE name=? AND id=?',name,data.id).toArray().length;
+          if(!exists){
+            this.db.exec('UPDATE captain_fuel SET fraction=MAX(0,MIN(1,fraction+?)) WHERE name=? AND boat=?',data.delta,name,data.boat);
+            this.db.exec('INSERT INTO captain_fuel_events VALUES (?,?)',name,data.id);
+          }
+        }
+        return json({fraction:this.db.exec('SELECT fraction FROM captain_fuel WHERE name=? AND boat=?',name,data.boat).one().fraction});
+      });
+    }
     if(new URL(request.url).pathname==='/api/captain'){
       const data=await request.json().catch(()=>null);
       if(!data||typeof data.name!=='string')return json({},400);
@@ -187,7 +207,7 @@ export default {
         return response;
       }
     }
-    if(!['/api/fleet','/api/captain','/api/canyon-race'].includes(url.pathname))return env.ASSETS.fetch(request);
+    if(!['/api/fleet','/api/captain','/api/canyon-race','/api/fuel'].includes(url.pathname))return env.ASSETS.fetch(request);
     if(request.method!=='GET'&&(request.method!=='POST'||request.headers.get('Origin')!==url.origin||
       request.headers.get('Content-Type')!=='application/json'))return json({},403);
     return env.FLEET.get(env.FLEET.idFromName('global')).fetch(request);
