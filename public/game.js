@@ -3421,6 +3421,7 @@
 
   const performanceChoices=[...document.querySelectorAll('[data-adaptive-performance]')];
   const performanceScales=[1,.8,.65,.5,.4];
+  const touchScreen=matchMedia('(pointer: coarse)').matches;
   let adaptivePerformance=true,performanceLevel=0;
   let weatherQualitySetting='auto';
   try{weatherQualitySetting=localStorage.getItem('harbor.mallorcaWeatherQuality')??'auto';}catch{}
@@ -3528,50 +3529,52 @@
       coastCache={layer,l,grass};
     }
     ctx.drawImage(coastCache.layer,0,0,W,H);
-    if(performanceLevel<2)drawShoreWaves(ctx,l,anim*.001);
   }
   function swellStrength(){
     return [0,.76,1.45][selectedDifficulty];
   }
-  let waterField,waterBoat,waterMap,waterType,waterDifficulty;
+  let waterField,waterBoat,waterMap,waterType,waterDifficulty,rockCount;
   function updateOcean(){
     const map=speedRun??marina??level(),type=speedRun?.type??marina?.speedboat??marina?.type;
     const hullKey=type??shipScale;
-    if(waterBoat!==ship||waterMap!==map||waterType!==hullKey||waterDifficulty!==selectedDifficulty){
+    if(waterBoat!==ship||waterMap!==map||waterType!==hullKey||waterDifficulty!==selectedDifficulty||rockCount!==map.rocks?.length){
       waterBoat=ship;waterMap=map;waterType=hullKey;waterDifficulty=selectedDifficulty;
       const [meters,,,mass]=type?Marinas.dataFor(type):[(level().n>=3?14:9)*shipScale];
       const hull=Ocean.hull(localHull(),meters,mass,type?Marinas.detailedFacts(type):undefined);
-      let depth,energy;
+      let exposure,energy;
       if(speedRun){
         const {route,difficulty}=speedRun;
-        depth=(x,y)=>{
-          let clear=320;
-          for(const [u,v,r] of route.obstacles)clear=Math.min(clear,Math.hypot(x-u,y-v)-r);
-          return .1+.9*Speedboats.clamp(clear/320,0,1);
-        };
+        exposure=()=>1;
         energy=(x,y)=>difficulty===2?map.waveAt(x,y):route.sea?[.11,.45][difficulty]:0;
       }else if(marina){
-        depth=map.weatherExposure??(() => map.practice ? .52 : .18);
-        energy=map.weather?()=>1:() => map.practice ? .19 : .075;
+        exposure=map.weatherExposure??(() => map.practice ? .52 : .18);
+        energy=map.weather?(x,y)=>.12+.88*exposure(x,y):() => map.practice ? .19 : .075;
       }else{
-        depth=map.depth.at;
+        exposure=map.depth.at;
         const strength=swellStrength()/1.45;
-        energy=()=>strength;
+        energy=(x,y)=>strength*(.32+.68*exposure(x,y));
       }
-      waterField=Ocean.create(hull,depth,energy,map.weather,map.weatherBoost);
+      rockCount=map.rocks?.length;
+      waterField=Ocean.create(hull,exposure,energy,map.weather,map.weatherBoost,Coast.build(map,obstacle));
     }
     waterField.step(ship,map.weather?.time??anim*.001,normalTopSpeed());
   }
   function paintSurface(view,overlay=true){
-    const detail=marina?.weather?effectiveWeatherQuality():performanceLevel;
+    const detail=Math.max(touchScreen&&adaptivePerformance?1:0,marina?.weather?effectiveWeatherQuality():performanceLevel);
     if(gpuActive){
-      try{
-        renderWater(ctx,level(),channel,ship,waterField,view,performanceScales[detail],overlay);
-        return;
-      }catch(error){fallback(error);}
+      try{renderWater(ctx,level(),channel,ship,waterField,view,performanceScales[detail],overlay);}
+      catch(error){fallback(error);}
     }
-    if(!overlay)drawClassicWater();
-    drawSwell(ctx,waterField,view,detail);
+    if(!gpuActive){
+      if(!overlay)drawClassicWater();
+      drawSwell(ctx,waterField,view,detail);
+    }
+    ctx.save();ctx.fillStyle='#edffff';
+    waterField.spray(view,detail,(x,y,z,alpha)=>{
+      ctx.globalAlpha=alpha*.83;
+      ctx.fillRect(x,y-z*.32,1+z*.08,1+z*.12);
+    });
+    ctx.restore();
   }
   function drawWater(){
     paintSurface({x:0,y:0,width:W,height:H},false);
@@ -4985,25 +4988,17 @@
   function seaEnvironment(){
     if(marina){
       marina.prepareQuays?.();
-      const island=!!marina.gates,natural=island||!!marina.practice;
-      const ground=marina.ground??marina.shorelines??[];
+      const island=!!marina.gates;
       const labels=island?marina.gates.map(g=>({...marina.portPosition(g.name)??g,height:24,name:g.name})):[{x:marina.width*.76,y:marina.height*.18,name:marina.name}];
-      return {land:island?ground.slice(0,2):ground,quays:island?ground.slice(2):[],natural,
+      return {
         buildings:marina.walkingObstacles??[],hills:marina.hills,labels,traffic:()=>marina.traffic};
     }
     if(speedRun){
-      const {route,shoreBank,leader}=speedRun,land=[];
-      if(shoreBank)for(const side of [-1,1]){
-        const edge=side<0?0:route.height;
-        for(let x=0;x<route.width;x+=48){
-          const end=Math.min(route.width,x+48);
-          land.push([[x,edge],[x,shoreBank(x,side)],[end,shoreBank(end,side)],[end,edge]]);
-        }
-      }
-      return {land,natural:true,labels:[{x:route.goal[0],y:route.goal[1],name:'Ziel'}],traffic:()=>leader?[{...leader,speedboat:{...Speedboats.boats[1],color:'#b8ee7b'}}]:[]};
+      const {route,leader}=speedRun;
+      return {labels:[{x:route.goal[0],y:route.goal[1],name:'Ziel'}],traffic:()=>leader?[{...leader,speedboat:{...Speedboats.boats[1],color:'#b8ee7b'}}]:[]};
     }
     const l=level();
-    return {land:l.strips??l.shores.map(({edge,points})=>[[0,edge],...points,[W,edge]]),natural:true,
+    return {
       buildings:l.houses.map(h=>[[h.x,h.y],[h.x+35,h.y],[h.x+35,h.y+22],[h.x,h.y+22]]),
       buoys:l.buoys,labels:l.docks.map(([x,y],i)=>({x,y,name:i===0?'Abholen':i===l.docks.length-1?'Ziel':'Zwischenstopp'})),
       traffic:()=>[...traffic.filter(v=>v.kind!=='swimmer'),...enemies.filter(v=>v.alive)]};
@@ -5036,7 +5031,7 @@
     else if(marina?.gates&&islandView!=='2d')chooseIslandView('2d');
     $('#return-2d').blur();
   });
-  function loadGraphicsModule(){return import('./sea.bundle.js?v=32');}
+  function loadGraphicsModule(){return import('./sea.bundle.js?v=33');}
   function loadSea(){
     if(!seaLoading)seaLoading=loadGraphicsModule().then(module=>{
       seaRenderer=module.createSea();

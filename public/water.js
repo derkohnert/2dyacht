@@ -46,19 +46,24 @@ function drawSwell(c,field,view,quality){
     swellCanvas={layer,width,height,paint,row:new Float32Array(width),image:paint.createImageData(width,height)};
   }
   const {layer,paint,image,row}=swellCanvas;
-  const dx=view.width/width,dy=view.height/height;
+  const dx=view.width/width,dy=view.height/height,bed={},wave={};
   for(let j=0;j<height;j++){
     const y=view.y+(j+.5)*dy;
     let last=field.height(view.x-.5*dx,y);
     for(let i=0;i<width;i++){
-      const h=field.height(view.x+(i+.5)*dx,y);
+      const x=view.x+(i+.5)*dx;
+      const h=field.height(x,y,field.terrain(x,y,bed));
       const sx=(h-last)/dx,sy=j?(h-row[i])/dy:0;
       const shade=h*.062-sx*.74-sy*.52,p=(j*width+i)*4;
-      const foam=Math.max(0,Math.sqrt(sx*sx+sy*sy)-Ocean.tuning.breakSlope)*Math.max(0,h);
-      image.data[p]=shade>0?105+150*foam:4;
-      image.data[p+1]=shade>0?216+39*foam:43;
-      image.data[p+2]=shade>0?221+34*foam:76;
-      image.data[p+3]=Math.min(190,Math.abs(shade)*155+foam*90);
+      const surf=bed.distance<35?field.breaker(x,y,bed,wave).foam:0;
+      const foam=Math.min(1,surf+Math.max(0,Math.sqrt(sx*sx+sy*sy)-Ocean.tuning.breakSlope)*Math.max(0,h));
+      const shallow=1-bed.depth,sand=shallow**5;
+      const ripple=shallow*(9*Math.cos(x*.17+y*.12+h)+6*Math.sin(x*.29-y*.23+field.clock));
+      const light=shade*90+ripple;
+      image.data[p]=(10+shallow*9+sand*122+light)*(1-foam)+239*foam;
+      image.data[p+1]=(75+shallow*108+sand*25+light)*(1-foam)+255*foam;
+      image.data[p+2]=(126+shallow*58-sand*31+light)*(1-foam)+252*foam;
+      image.data[p+3]=Math.min(246,152+shallow*46+Math.abs(shade)*90+foam*55);
       row[i]=last=h;
     }
   }
@@ -97,12 +102,13 @@ function makeWaterRenderer(width,height,onLoss){
     uniform vec4 viewport;
     uniform float t,overlay;
     ${Ocean.shader.replaceAll('texture2D(','texture(')}
+    ${Ocean.seabed}
     void main(){
       vec3 map=overlay>.5?vec3(128./255.,128./255.,0.):texture(field,uv).rgb;
       vec2 flow=(map.rg*255.-128.)/127.;
       vec2 pixel=viewport.xy+uv*viewport.zw;
       float depth;
-      vec4 water=oceanSample(pixel,viewport.z/720.,depth);
+      vec4 water=oceanSample(pixel,max(length(dFdx(pixel)),length(dFdy(pixel))),depth);
       vec2 p=pixel-8.*flow*sin(t*.72);
       vec2 a=texture(noiseMap,p*vec2(.00033,.00085)+t*vec2(.003,-.002)).rg-.5;
       vec2 b=texture(noiseMap,p*vec2(.00072,.0016)+a*.004+t*vec2(-.005,.004)).rg-.5;
@@ -112,12 +118,18 @@ function makeWaterRenderer(width,height,onLoss){
       float foam=smoothstep(.13,.96,water.w*(.66+.85*ripple.x+.63*ripple.y));
       float glint=smoothstep(.17,.65,light+.19*ripple.x);
       float shade=clamp(.19+light*.58+ripple.y*.14,.0,.65);
-      vec3 sea=mix(vec3(.12,.56,.58),vec3(.027,.255,.39),depth);
+      vec3 sea=vec3(.024,.225,.408);
+      if(depth<.99){
+        vec2 bed=pixel-slope*(4.+depth*8.)+ripple*1.35;
+        float patchNoise=texture(noiseMap,bed*.00034).r;
+        float grain=texture(noiseMap,bed*.0017).g;
+        sea=seabedColor(sea,bed,depth,depth,grain,patchNoise);
+      }
       sea=mix(sea,vec3(.28,.71,.64),smoothstep(.02,.94,map.b)*.65);
       sea+=vec3(.39,.75,.77)*(shade-.16)+glint*.11;
       sea+=vec3(.08,.27,.25)*smoothstep(.5,8.,water.x);
       sea=mix(sea,vec3(.87,.99,.97),foam);
-      float alpha=mix(1.,clamp(.22+abs(light)*.58+foam*.66,.14,1.),overlay);
+      float alpha=mix(1.,clamp(.62+.27*(1.-depth)+abs(light)*.37+foam*.55,.14,1.),overlay);
       color=vec4(sea*alpha,alpha);
     }`);
   gl.linkProgram(program);
@@ -125,7 +137,7 @@ function makeWaterRenderer(width,height,onLoss){
   gl.useProgram(program);
   const loc=name=>gl.getUniformLocation(program,name);
   const locations={};
-  for(const name of ['t','viewport','overlay','bands','dispersion','wakePath','vessel','pressure','hullSize','chartRect'])locations[name]=loc(name);
+  for(const name of ['t','viewport','overlay','surf','wakeBounds','bands','dispersion','wakePath','vessel','pressure','hullSize','chartRect'])locations[name]=loc(name);
   function texture(unit,name,wrap){
     gl.activeTexture(gl.TEXTURE0+unit);
     gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());
@@ -141,6 +153,7 @@ function makeWaterRenderer(width,height,onLoss){
   texture(1,'field',gl.CLAMP_TO_EDGE);
   gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array([128,128,0,255]));
   texture(2,'bathymetry',gl.CLAMP_TO_EDGE);
+  texture(3,'coastMap',gl.CLAMP_TO_EDGE);
   let lastField,tileVersion;
   let lastRoute;
   function uploadField(level,route){
@@ -187,12 +200,16 @@ function makeWaterRenderer(width,height,onLoss){
     if(lastField!==field||tileVersion!==field.version){
       gl.activeTexture(gl.TEXTURE2);
       gl.texImage2D(gl.TEXTURE_2D,0,gl.RG8,Ocean.cells,Ocean.cells,0,gl.RG,gl.UNSIGNED_BYTE,field.chart);
+      gl.activeTexture(gl.TEXTURE3);
+      gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,Ocean.cells,Ocean.cells,0,gl.RGBA,gl.UNSIGNED_BYTE,field.coastChart);
       tileVersion=field.version;lastField=field;
     }
     gl.uniform1f(locations.t,field.clock);
     gl.uniform1f(locations.overlay,overlay?1:0);
     gl.uniform4f(locations.viewport,x,y,w,h);
     gl.uniform4fv(locations.chartRect,field.bounds);
+    gl.uniform4fv(locations.surf,field.surf);
+    gl.uniform4fv(locations.wakeBounds,field.wakeBounds);
     gl.uniform4fv(locations.bands,field.spectrum);
     gl.uniform4fv(locations.dispersion,field.dispersion);
     gl.uniform4fv(locations.wakePath,field.track);

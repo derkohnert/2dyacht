@@ -190,16 +190,30 @@ const Speedboats=(()=>{
     if(Number.isFinite(ship.waveTime)&&ship.x!==0)BoatCrew.leisure(c,ship,type.length,type.width,type.max,ship.waveTime,[],false);
   }
 
+  const islandArt=new WeakMap();
   function island(c,obstacle){
     const [x,y,r]=obstacle;
-    c.fillStyle='#b0e5c688';c.beginPath();c.arc(x,y,r+20,0,Math.PI*2);c.fill();
-    c.fillStyle='#d5c695';c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fill();
-    c.fillStyle='#658453';c.beginPath();c.arc(x,y,r*.76,0,Math.PI*2);c.fill();
-    c.fillStyle='#3e684c';
-    for(let i=0;i<7;i++){
-      const a=i*2.39,x1=x+Math.sin(a)*r*.48,y1=y+Math.cos(a)*r*.48;
-      c.beginPath();c.arc(x1,y1,r*.14,0,Math.PI*2);c.fill();
+    let layer=islandArt.get(obstacle);
+    if(!layer){
+      layer=document.createElement('canvas');layer.width=layer.height=r*2+4;
+      const paint=layer.getContext('2d'),points=Coast.island(obstacle);
+      paint.translate(r+2-x,r+2-y);
+      paint.beginPath();for(const p of points)paint.lineTo(...p);paint.closePath();
+      paint.clip();
+      const hill=paint.createRadialGradient(x-r*.16,y-r*.12,5,x,y,r);
+      hill.addColorStop(0,'#506f48');hill.addColorStop(.8,'#97a864');hill.addColorStop(1,'#c3ba7d');
+      paint.fillStyle=hill;paint.fill();
+      for(let i=0;i<r*1.9;i++){
+        const a=i*2.39,d=r*.85*Math.sqrt(i/(r*1.9)),u=x+Math.sin(a)*d,v=y+Math.cos(a)*d;
+        const s=r*(.025+.026*(1+Math.sin(i*31)));
+        paint.fillStyle='#213e344c';paint.beginPath();paint.ellipse(u+2,v+3,s*1.2,s,a,0,Math.PI*2);paint.fill();
+        paint.fillStyle=['#416c4d','#57824e','#638845','#789657'][i%4];
+        paint.beginPath();paint.ellipse(u,v,s,s*.8,a,0,Math.PI*2);paint.fill();
+        paint.fillStyle='#b9cc7166';paint.beginPath();paint.arc(u-s*.22,v-s*.3,s*.43,0,Math.PI*2);paint.fill();
+      }
+      Coast.paint(paint,points);islandArt.set(obstacle,layer);
     }
+    c.drawImage(layer,x-r-2,y-r-2);
   }
   function marker(c,point,label,finish,radius){
     const [x,y]=point;
@@ -387,11 +401,20 @@ const Speedboats=(()=>{
     const slope=x=>(center(x+1)-center(x-1))/2;
     const zone=x=>route.slow?.find(z=>x>=z.from&&x<=z.to);
     const warning=x=>route.slow?.find(z=>x>=z.from-1400&&x<=z.to);
-    function bank(x,side){
+    function contour(x,side){
       if(collection)return collection.bank(x,side);
       const t=clamp((x-start)/(finish-start),0,1);
       const half=(450+([130,100,72][difficulty]-450)*t)*(route.variant?Math.hypot(1,slope(x)):1);
       return center(x)+side*half;
+    }
+    const step=16;
+    const banks=[-1,1].map(side=>({edge:side<0?0:route.height,points:Array.from({length:Math.ceil(route.width/step)+1},(_,i)=>{
+      const x=Math.min(route.width,i*step);return [x,contour(x,side)];
+    })}));
+    function bank(x,side){
+      const points=banks[side<0?0:1].points;
+      const i=clamp(Math.floor(x/step),0,points.length-2),a=points[i],b=points[i+1];
+      return a[1]+(b[1]-a[1])*clamp((x-a[0])/(b[0]-a[0]),0,1);
     }
     function paint(c,view,simple=false){
       // Reuse the same bank coordinates for navigation and scenery.
@@ -399,7 +422,7 @@ const Speedboats=(()=>{
       for(const side of [-1,1]){
         const edge=side<0?0:route.height;
         const points=[];
-        for(let x=left;x<right;x+=28)points.push([x,bank(x,side)]);
+        for(let x=Math.floor(left/step)*step;x<right;x+=step)points.push([x,bank(x,side)]);
         points.push([right,bank(right,side)]);
         const trace=(offset=0)=>{
           c.beginPath();points.forEach(([x,y],i)=>i?c.lineTo(x,y+offset*side):c.moveTo(x,y+offset*side));
@@ -443,7 +466,7 @@ const Speedboats=(()=>{
       }
       return collision;
     }
-    return {center,bank,paint,collision,slope,zone,warning};
+    return {center,bank,banks,paint,collision,slope,zone,warning};
   }
   function paintMap(c,route,view,preview,pro=false,paintSurface){
     const {x,y,width,height}=view;
@@ -493,8 +516,8 @@ const Speedboats=(()=>{
     if(route.sea){const factor=1.5;type={...type,sceneScale:factor,length:type.length*factor,width:type.width*factor};}
     const zones=waveZones(route);
     const collection=route.coinRun?coinChannel(route,type,difficulty,previous):null;
-    const course=route.chase||collection?canyon(route,difficulty,type.glider?52:type.offshore?48:32,collection):null,obstacles=route.obstacles.map(([x,y,r])=>
-      Array.from({length:32},(_,i)=>[x+Math.cos(i*Math.PI/16)*r,y+Math.sin(i*Math.PI/16)*r]));
+    const course=route.chase||collection?canyon(route,difficulty,type.glider?52:type.offshore?48:32,collection):null,obstacles=route.obstacles.map(Coast.island);
+    const shores=obstacles.map((points,i)=>points.map((a,j)=>[a,points[(j+1)%points.length],route.obstacles[i].slice(0,2)]));
     const start={x:route.start[0],y:route.start[1],a:Math.atan2(route.goal[1]-route.start[1],route.goal[0]-route.start[0])};
     const rivalType={...boats[1],color:'#b8ee7b'};
     const leader=course&&!collection&&!timeTrial?{x:start.x+[300,380,460][difficulty],y:0,a:0,v:0,thrust:1}:null;
@@ -523,7 +546,7 @@ const Speedboats=(()=>{
       leader.a=Math.atan2(slope,1);
       leader.v=speed/57;
     }
-    return {collection,channelCenter:course?.center,route,type,start,distance,chase:!!leader,timeTrial:!!route.chase&&timeTrial,leader,limit,gap,tick,shorelines:obstacles,shoreBank:course?.bank,
+    return {collection,channelCenter:course?.center,route,type,start,distance,chase:!!leader,timeTrial:!!route.chase&&timeTrial,leader,limit,gap,tick,shorelines:obstacles,banks:course?.banks,shoreBank:course?.bank,
       get penalty(){return penalty;},
       slowLimit:x=>course?.zone(x)?.limit,warning:x=>course?.warning(x),
       overview(c){
@@ -533,8 +556,8 @@ const Speedboats=(()=>{
           return;
         }
         c.fillStyle='#98ad72';
-        for(const [x,y,r] of route.obstacles){
-          c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fill();
+        for(const points of obstacles){
+          c.beginPath();for(const p of points)c.lineTo(...p);c.closePath();c.fill();
         }
         for(const [point,color] of [[route.start,'#75e9ab'],[route.goal,'#ffe184']]){
           c.fillStyle=color;c.beginPath();c.arc(...point,route.width*.012,0,Math.PI*2);c.fill();
@@ -549,7 +572,11 @@ const Speedboats=(()=>{
           if(y<24)return {nx:0,ny:1,depth:24-y};
           if(y>route.height-24)return {nx:0,ny:-1,depth:y-route.height+24};
         }
-        for(const obstacle of obstacles){const hit=contact(poly,obstacle);if(hit)return hit;}
+        for(let i=0;i<shores.length;i++){
+          const [x,y,r]=route.obstacles[i];
+          if(Math.hypot(poly[0][0]-x,poly[0][1]-y)>r+type.length*1.5)continue;
+          for(const triangle of shores[i]){const hit=contact(poly,triangle);if(hit)return hit;}
+        }
         if(course)return course.collision(poly);
         return null;
       },

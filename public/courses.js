@@ -197,60 +197,6 @@ function drawCoast(ctx,l,grass){
   ctx.restore();
 }
 
-function drawShoreWaves(ctx,l,seconds){
-  ctx.save();
-  ctx.lineCap='round';ctx.lineJoin='round';
-  for(const {edge,points} of l.shores){
-    const landward=edge?1:-1;
-    for(let i=3;i<points.length-3;i+=4){
-      const [x,y]=points[i];
-      if((!edge&&l.docks.some(d=>Math.abs(d[0]-x)<46))||
-        (l.lock&&Math.abs(x-480)<135))continue;
-      const profile=shoreProfile(l,edge,x),seed=profile.seed;
-      const strength=shoreNoise(i+45,seed);
-      if(strength<.23)continue;
-      const phase=(seconds/(2.6+strength*2)+shoreNoise(i,seed))%1;
-      const run=Math.sin(Math.PI*phase);
-      const reach=(1-phase)*(profile.rocky?19:25)-1.5;
-      const width=1+Math.floor(strength*2);
-      const alpha=run*(profile.rocky?.65:.48);
-      ctx.strokeStyle='rgba(221,255,248,'+alpha+')';
-      ctx.lineWidth=.9+strength*1.5;
-      const crest=[];
-      for(let j=-width;j<=width;j++){
-        const [u,v]=points[i+j],curl=(1-Math.abs(j)/(width+1))*3;
-        crest.push([u,v-landward*(reach+curl)]);
-      }
-      ctx.beginPath();ctx.moveTo(...crest[0]);
-      for(let j=1;j<crest.length-1;j++){
-        const [u,v]=crest[j],[nx,ny]=crest[j+1];
-        ctx.quadraticCurveTo(u,v,(u+nx)/2,(v+ny)/2);
-      }
-      ctx.lineTo(...crest.at(-1));
-      ctx.stroke();
-      if(phase>.74){
-        const splash=Math.sin((phase-.74)/.26*Math.PI);
-        ctx.fillStyle='rgba(233,255,248,'+(.72*splash)+')';
-        for(let j=0;j<4;j++){
-          const dx=(shoreNoise(i*7+j,seed)-.5)*18;
-          const dy=(shoreNoise(i*4+j+9,seed)-.5)*9+splash*3;
-          ctx.beginPath();ctx.ellipse(x+dx,y+landward*(dy+1),1.1+strength,.8,0,0,Math.PI*2);ctx.fill();
-        }
-        if(profile.rocky){
-          ctx.strokeStyle='rgba(240,255,251,'+(.65*splash)+')';
-          ctx.lineWidth=1.2;
-          for(let j=-1;j<=1;j++){
-            ctx.beginPath();ctx.moveTo(x+j*4,y);
-            ctx.quadraticCurveTo(x+j*6,y+landward*4*splash,x+j*9,y+landward*8*splash);
-            ctx.stroke();
-          }
-        }
-      }
-    }
-  }
-  ctx.restore();
-}
-
 function makeCoast(docks,height,narrow=false){
   const strips=[];
   const shores=[-1,1].map(side=>{

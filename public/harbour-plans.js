@@ -63,6 +63,8 @@ const HarbourPlans=(()=>{
       for(let i=1;i<a.length;i++)walls.push([a[i-1],a[i],b[i],b[i-1]]);
     }
     shores.forEach((s,row)=>strip(s,s.map(([x])=>[x,row*1200])));
+    // Rendering uses the outer contour, never the seams between collision strips.
+    const banksEnd=walls.length;
     walls.push([[end,0],[1920,0],[1920,1200],[end,1200]]);
     function mole(points,r){
       for(let i=1;i<points.length;i++){
@@ -144,7 +146,7 @@ const HarbourPlans=(()=>{
       c.lineJoin='round';
       box(0,0,1920,1200,island?'#008a982c':'#203d5250');
       const coast=[...shores[0],...shores[1].slice().reverse(),[-100,banks[1][0][1]],[-100,1300],[2020,1300],[2020,-100],[-100,-100],[-100,banks[0][0][1]],shores[0][0]];
-      for(const [w,color] of [[152,'#54dfca27'],[80,'#74f3cc40'],[26,'#d0fff368'],[8,'#213d46']])line(coast,w,color);
+      line(coast,4,'#213d4680');
       clipContext.beginPath();coast.forEach(([x,y],i)=>i?clipContext.lineTo(x,y):clipContext.moveTo(x,y));clipContext.closePath();
       clippedToLand=true;
       c.save();c.clip();box(0,0,1920,1200,island?'#818849':'#a79c86');
@@ -296,7 +298,8 @@ const HarbourPlans=(()=>{
       }
       c.restore();
     }
-    return {draw,animate,lighting,walkingObstacles,hornExits,groups,walks,route,island,entryBanks:[banks[0][0][1],banks[1][0][1]]};
+    return {draw,animate,lighting,walkingObstacles,hornExits,groups,walks,route,island,
+      shoreline:{banksEnd,shores,island,soller},entryBanks:[banks[0][0][1],banks[1][0][1]]};
   }
   return {build};
 })();

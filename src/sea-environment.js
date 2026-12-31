@@ -3,13 +3,121 @@ import {boat} from './boat.js';
 
 const LAND_COLOR=0x8eaa76,QUAY_COLOR=0xd4c4a4,ROOF_COLOR=0xb96b47;
 
+// A single mipmapped texture adds sand grains and strata without per-fragment noise.
+function terrainTexture(){
+  const size=128,data=new Uint8Array(size*size*4);
+  let seed=873;
+  const random=()=>((seed=seed*16807%2147483647)/2147483647);
+  const noise=Float32Array.from({length:size*size},random);
+  const at=(x,y)=>noise[(x%size)+(y%size)*size];
+  function octave(x,y){
+    const u=Math.floor(x),v=Math.floor(y);
+    return T.MathUtils.lerp(T.MathUtils.lerp(at(u,v),at(u+1,v),x-u),
+      T.MathUtils.lerp(at(u,v+1),at(u+1,v+1),x-u),y-v);
+  }
+  for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+    const n=at(x,y)*.28+octave(x/4,y/4)*.26+octave(x/16,y/16)*.46;
+    const value=Math.min(255,98+185*n);
+    data.set([value,value,value,255],4*(x+y*size));
+  }
+  const texture=new T.DataTexture(data,size,size);
+  texture.wrapS=texture.wrapT=T.RepeatWrapping;
+  texture.magFilter=T.LinearFilter;texture.minFilter=T.LinearMipmapLinearFilter;
+  texture.generateMipmaps=true;texture.needsUpdate=true;
+  return texture;
+}
+function terrainUVs(geometry){
+  const pos=geometry.attributes.position,uv=new Float32Array(pos.count*2);
+  for(let i=0;i<pos.count;i++){
+    uv[2*i]=(pos.getX(i)+pos.getY(i)*.45)/68;
+    uv[2*i+1]=(pos.getZ(i)+pos.getY(i)*1.6)/68;
+  }
+  geometry.setAttribute('uv',new T.BufferAttribute(uv,2));
+}
+
 // Combine the chart polygons into a single lit mesh. In particular, keep the
 // concave island coast and narrow harbour pontoons at their actual coordinates.
-export function terrainGeometry(areas){
+export function terrainGeometry(areas,paths=[]){
   const positions=[],colors=[];
+  areas=areas.slice();
   function triangle(a,b,c,color){
     positions.push(...a,...b,...c);
     for(let i=0;i<3;i++)colors.push(color.r,color.g,color.b);
+  }
+  function band(a,b,c,d,color){
+    triangle(a,b,c,color);triangle(a,c,d,color);
+  }
+  for(const path of paths){
+    const {points,kind,edges}=path;
+    if(kind==='wall'){
+      // Dark submerged courses, a salt-stained splash zone, then a pale coping.
+      areas.push({points,height:1.1,bottom:-9,color:0x506361},
+        {points,height:3.85,bottom:1.1,color:0x9b907d},
+        {points,height:4.55,bottom:3.85,color:QUAY_COLOR});
+      for(const {x,y,dx,dy,len,nx,ny} of edges){
+        for(let i=0;i<len;i+=12){
+          const u=x+dx*i/len+nx*.04,v=y+dy*i/len+ny*.04;
+          const a=dx*.37/len,b=dy*.37/len;
+          band([u,1.1,v],[u,3.85,v],[u+a,3.85,v+b],[u+a,1.1,v+b],new T.Color(0x655f57));
+        }
+      }
+      continue;
+    }
+    const rock=kind==='rock',island=kind==='island',open=path.open;
+    const center=rock||island?points.reduce(([x,z],[u,v])=>[x+u/points.length,z+v/points.length],[0,0]):null;
+    const ring=points.map(([x,z],i)=>{
+      const prev=edges[(i-1-(open?1:0)+edges.length)%edges.length],next=edges[(i-(open?1:0)+edges.length)%edges.length];
+      const hard=(prev.hard+next.hard)*.5;
+      const rear=open&&(i===0||i===points.length-1);
+      const variation=.5+.5*Math.sin(x*.31+z*.13);
+      let nx=(prev.nx+next.nx)*.5,nz=(prev.ny+next.ny)*.5;
+      if(open&&i===1){nx=0;nz=next.ny;}
+      if(open&&i===points.length-2){nx=0;nz=prev.ny;}
+      const width=rear?0:Math.min(17+variation*6,Math.min(prev.len,next.len)*1.25,open?Math.abs(z-points[0][1])*.7:Infinity);
+      const p=(f,h)=>[x-nx*width*f,h,z-nz*width*f];
+      const wall=kind==='port'&&prev.kind==='wall'&&next.kind==='wall';
+      const toe=[x,wall?1.1:.24+hard*1.1,z];
+      const shelf=wall?p(0,4.55):rock?[x*.65+center[0]*.35,5+variation*4,z*.65+center[1]*.35]:
+        p(.62-.49*hard,1.85+hard*hard*(8+13*variation));
+      const crest=rock?[center[0],10,center[1]]:p(1,3.8);
+      return {base:[x,-10,z],toe,shelf,crest,hard,variation,wall};
+    });
+    for(let i=0;i<ring.length;i++){
+      const a=ring[i],b=ring[(i+1)%ring.length],r=(a.hard+b.hard)/2;
+      const face=new T.Color(0xf6d79e).lerp(new T.Color(0x877d70),r).multiplyScalar(.82+.28*a.variation);
+      const ridge=new T.Color(0xc8bc7c).lerp(new T.Color(0x918679),r);
+      if(a.wall&&b.wall){face.set(0x9b907d);ridge.set(QUAY_COLOR);}
+      band(a.base,b.base,b.toe,a.toe,face.clone().multiplyScalar(.56));
+      band(a.toe,b.toe,b.shelf,a.shelf,face);
+      if(rock)triangle(a.shelf,b.shelf,a.crest,ridge);
+      else band(a.shelf,b.shelf,b.crest,a.crest,ridge);
+    }
+    if(island){
+      // These contours are radial by construction. Build ridges from the inner
+      // beach ring, retaining a continuous skirt even on irregular headlands.
+      const size=Math.min(300,Math.min(...points.map(([x,z])=>Math.hypot(x-center[0],z-center[1]))));
+      let outer=ring.map(p=>p.crest);
+      for(let j=1;j<=6;j++){
+        const f=1-j/6;
+        const inner=ring.map(({crest:[x,h,z]})=>{
+          const u=center[0]+(x-center[0])*f,v=center[1]+(z-center[1])*f;
+          const ridge=.27+.08*Math.sin(u*.041+v*.025)+.044*Math.cos(v*.084-u*.053);
+          return [u,3.8+size*(1-f*f)*ridge,v];
+        });
+        for(let i=0;i<ring.length;i++){
+          const k=(i+1)%ring.length;
+          const tint=new T.Color(0x53784f).lerp(new T.Color(0x9ca16c),.5+.5*Math.sin(i*.68+j*1.72));
+          if(j===6)triangle(outer[i],outer[k],inner[i],tint);
+          else band(outer[i],outer[k],inner[k],inner[i],tint);
+        }
+        outer=inner;
+      }
+    }else if(!rock){
+      const contour=ring.map(({crest:[x,h,z]})=>new T.Vector2(x,z));
+      for(const [a,b,c] of T.ShapeUtils.triangulateShape(contour,[])){
+        triangle(ring[a].crest,ring[b].crest,ring[c].crest,new T.Color(LAND_COLOR));
+      }
+    }
   }
   for(const {points,height,color=LAND_COLOR,bottom=-2} of areas){
     if(points.length<3)continue;
@@ -30,13 +138,13 @@ export function terrainGeometry(areas){
   const geometry=new T.BufferGeometry();
   geometry.setAttribute('position',new T.Float32BufferAttribute(positions,3));
   geometry.setAttribute('color',new T.Float32BufferAttribute(colors,3));
-  geometry.computeVertexNormals();
+  geometry.computeVertexNormals();terrainUVs(geometry);
   return geometry;
 }
 
 export function createSeaEnvironment(scene){
   const world=new T.Group();scene.add(world);
-  const terrainMaterial=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide});
+  const terrainMaterial=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide,map:terrainTexture()});
   const transform=new T.Object3D(),tint=new T.Color(),projected=new T.Vector3();
   const shape=new T.Shape();
   [[-.5,-.4],[-.5,.4],[.18,.5],[.4,.28],[.5,0],[.4,-.28],[.18,-.5]].forEach(([x,y],i)=>i?shape.lineTo(x,y):shape.moveTo(x,y));
@@ -56,7 +164,7 @@ export function createSeaEnvironment(scene){
     mesh.setMatrixAt(mesh.count,transform.matrix);mesh.setColorAt(mesh.count++,tint.set(color));
   }
   function upload(mesh){mesh.instanceMatrix.needsUpdate=true;if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true;}
-  let environment,labels=[],boatLabels=[];
+  let environment,coast,labels=[],boatLabels=[];
   const detailed=new Map();
   function detailedBoat(type,fast,length,beam){
     const key=fast?`fast:${fast.name}:${fast.color}`:`fleet:${type[0]}:${type[5]}`;
@@ -76,27 +184,26 @@ export function createSeaEnvironment(scene){
     model.scale.set(length/8,length/8,model.userData.metric?length/8:beam/2.72);
     return model;
   }
-  function rebuild(next){
+  function rebuild(next,shore){
     for(const child of world.children)child.geometry.dispose();
     world.clear();environment=next;labels=next?.labels??[];
-    if(!next)return;
-    const areas=next.land.map(points=>({points,height:next.natural?3.8:4.5,color:next.natural?LAND_COLOR:QUAY_COLOR}));
-    for(const points of next.quays??[])areas.push({points,height:2.4,color:QUAY_COLOR});
-    for(const [i,points] of (next.buildings??[]).entries()){
+    coast=shore;
+    const areas=[];
+    for(const [i,points] of (next?.buildings??[]).entries()){
       const span=Math.min(Math.hypot(points[1][0]-points[0][0],points[1][1]-points[0][1]),Math.hypot(points[2][0]-points[1][0],points[2][1]-points[1][1]));
       const height=Math.max(7,Math.min(25,span*.7+i%5));
       areas.push({points,height,color:i%3?0xffe6bc:0xe9c89e,bottom:3});
       areas.push({points,height:height+1.5,color:ROOF_COLOR,bottom:height});
     }
-    for(const [x,z,r] of next.buoys??[]){
+    for(const [x,z,r] of next?.buoys??[]){
       const radius=Math.min(5,r??3),points=Array.from({length:8},(_,i)=>[x+Math.cos(i*Math.PI/4)*radius,z+Math.sin(i*Math.PI/4)*radius]);
       areas.push({points,height:7,color:0xe7573d});
     }
-    const geometry=terrainGeometry(areas);
+    const geometry=terrainGeometry(areas,coast.paths);
     world.add(new T.Mesh(geometry,terrainMaterial));
-    if(next.hills?.length){
+    if(next?.hills?.length){
       const hillPositions=[],hillColors=[],hillNormals=[];
-      const coast=next.land[0];
+      const coast=shore.paths[0].points;
       const inside=(x,z)=>{let hit=false;for(let i=0,j=coast.length-1;i<coast.length;j=i++){
         const [a,b]=coast[i],[c,d]=coast[j];if((b>z)!==(d>z)&&x<(c-a)*(z-b)/(d-b)+a)hit=!hit;
       }return hit;};
@@ -119,11 +226,11 @@ export function createSeaEnvironment(scene){
         }
       }
       const hills=new T.BufferGeometry();hills.setAttribute('position',new T.Float32BufferAttribute(hillPositions,3));
-      hills.setAttribute('color',new T.Float32BufferAttribute(hillColors,3));hills.setAttribute('normal',new T.Float32BufferAttribute(hillNormals,3));world.add(new T.Mesh(hills,terrainMaterial));
+      hills.setAttribute('color',new T.Float32BufferAttribute(hillColors,3));hills.setAttribute('normal',new T.Float32BufferAttribute(hillNormals,3));terrainUVs(hills);world.add(new T.Mesh(hills,terrainMaterial));
     }
   }
   function update(run,ship,scale,quality){
-    if(environment!==run.environment)rebuild(run.environment);
+    if(environment!==run.environment||coast!==run.water.coast)rebuild(run.environment,run.water.coast);
     world.scale.setScalar(scale);world.position.set(-ship.x*scale,0,-ship.y*scale);
     hulls.count=cabins.count=sails.count=0;boatLabels=[];
     for(const pool of detailed.values())for(const model of pool)model.visible=false;

@@ -4,7 +4,7 @@ const Ocean=(()=>{
   const clamp=(n,lo=0,hi=1)=>Math.max(lo,Math.min(hi,n));
   const smooth=n=>(n=clamp(n),n*n*(3-2*n));
   const tuning={height:1,response:1,damping:.83,breakSlope:.325,displacement:1,wakeLife:4.8};
-  const cells=96,components=9,history=24;
+  const cells=160,components=9,history=24;
 
   // Intersect five waterline stations with the collision hull, including its tapered ends.
   function hull(outline,meters,tonnes,facts={}){
@@ -29,13 +29,41 @@ const Ocean=(()=>{
     return {length,beam,stations,inertia,volume,cg};
   }
 
-  function create(profile,depthAt,energyAt,weather=null,boost=1){
+  function create(profile,depthAt,energyAt,weather=null,boost=1,coast=null){
     const {length,beam,volume}=profile;
     const spectrum=new Float32Array(components*4),track=new Float32Array(history*4);
     const dispersion=new Float32Array(components*4);
     const pressure=new Float32Array(4),vessel=new Float32Array(4);
     const chart=new Uint8Array(cells*cells*2),bounds=new Float32Array(4);
-    const trail=[];
+    const coastChart=new Uint8Array(cells*cells*4),surf=new Float32Array(4);
+    const ground={},samplePoint={},land=new Uint8Array(cells*cells);
+    // Keep shelter and wave zones independent from the optical depth of the seabed.
+    function terrain(x,y,out){
+      if(coast)coast.sample(x,y,out);
+      else {out.distance=104;out.hard=0;out.nx=out.ny=0;out.depth=depthAt(x,y);}
+      // In beginner mode retain a small wash right at the edge, without
+      // adding offshore swell. Explicitly disabled weather remains still.
+      out.energy=clamp(Math.max(energyAt(x,y),weather?0:.055*(1-smooth(Math.abs(out.distance)/36))));
+      return out;
+    }
+    function surfPower(g){
+      const onshore=clamp(.38-.62*(g.nx*surf[0]+g.ny*surf[1]));
+      return surf[3]*Math.sqrt(g.energy)*(.25+.75*onshore);
+    }
+    // Incoming crests turn parallel to the shore. A hard face reflects a second,
+    // outward travelling wave, whereas the beach drains in a much flatter sheet.
+    function breaker(x,y,g,out){
+      const d=Math.max(0,g.distance),r=g.hard,power=surfPower(g);
+      const phase=(x*surf[0]+y*surf[1])*.024+surf[2];
+      const incoming=Math.cos(phase-d*.166),back=Math.cos(phase+d*.21);
+      const reach=1-smooth((d-4)/(31-15*r));
+      out.height=reach*power*(incoming+.16*(2*incoming*incoming-1)+(.13+.69*r)*back);
+      const swash=1-smooth(Math.abs(d-2.8-2.4*Math.cos(phase+.6))/2.1);
+      out.foam=reach*Math.sqrt(power)*(.16+1.12*smooth((incoming-.32)/.64)+.45*smooth((back-.42)/.55)+swash);
+      return out;
+    }
+    function depth(x,y){return coast?coast.sample(x,y,ground).depth:depthAt(x,y);}
+    const trail=[],wakeBounds=new Float32Array(4);
     let clock,previousSpeed=0,lastAngle,version=0,heading=0,sea=0;
     let primary=0;
     const motions=new WeakMap();
@@ -70,14 +98,16 @@ const Ocean=(()=>{
         for(const [amplitude,wavelength,period,direction] of swell)add(amplitude*10,wavelength,period,direction,index*1.173);
       }
       spectrum.fill(0,index);
+      const wind=weather&&Math.hypot(weather.windX,weather.windY)>.01?Math.atan2(weather.windY,weather.windX):heading;
+      surf.set([Math.cos(wind),Math.sin(wind),spectrum[primary+2],sea]);
     }
 
     // Shallow banks retard the phase, sharpen the crest and attenuate the swell.
     function bendAt(x,y){
       return .64*Math.sin(x*.014-y*.021-clock*.33)+.45*Math.sin(x*.026+y*.009-clock*.51);
     }
-    function height(x,y){
-      const shallow=1-depthAt(x,y),bend=bendAt(x,y);
+    function height(x,y,g=terrain(x,y,ground)){
+      const shallow=1-g.depth,bend=bendAt(x,y);
       let h=0;
       for(let i=0;i<spectrum.length;i+=4){
         const amp=spectrum[i+3];
@@ -85,19 +115,31 @@ const Ocean=(()=>{
         const c=Math.cos(x*spectrum[i]+y*spectrum[i+1]+spectrum[i+2]+shallow*1.35+bend*dispersion[i+3]);
         h+=amp*(c+(.13+.12*shallow)*(2*c*c-1));
       }
-      return h*energyAt(x,y)*(1-.68*shallow);
+      return h*g.energy*(1-.68*shallow)+(g.distance<35?breaker(x,y,g,samplePoint).height:0);
     }
 
     // Rebuild a small, world-aligned bathymetry tile only when the view nears its edge.
     function tile(x,y,span){
-      const size=2**Math.ceil(Math.log2(Math.max(256,span*1.45)));
-      if(bounds[2]===size&&Math.abs(x-bounds[0]-size/2)<(size-span)/2&&Math.abs(y-bounds[1]-size/2)<(size-span)/2)return;
+      const size=2**Math.ceil(Math.log2(Math.max(256,span*1.4)));
+      const margin=(size*.86-span)/2;
+      if(bounds[2]===size&&Math.abs(x-bounds[0]-size/2)<margin&&Math.abs(y-bounds[1]-size/2)<margin)return;
       const step=size/cells;
       bounds.set([Math.round(x/step)*step-size/2,Math.round(y/step)*step-size/2,size,size]);
+      coast?.landMask(land,cells,bounds[0],bounds[1],step);
       for(let j=0;j<cells;j++)for(let i=0;i<cells;i++){
         const u=bounds[0]+(i+.5)*step,v=bounds[1]+(j+.5)*step,p=2*(j*cells+i);
-        chart[p]=Math.round(255*depthAt(u,v));
-        chart[p+1]=Math.round(255*energyAt(u,v));
+        const g=terrain(u,v,ground);
+        if(land[p/2]){
+          g.distance=-Math.abs(g.distance);
+          g.energy*=1-smooth(-g.distance/9);
+          g.depth*=1-smooth(-g.distance/8);
+        }else g.distance=Math.abs(g.distance);
+        chart[p]=Math.round(255*g.depth);
+        chart[p+1]=Math.round(255*clamp(g.energy));
+        coastChart[p*2]=Math.round(clamp((g.distance+24)/127.5)*255);
+        coastChart[p*2+1]=Math.round(g.hard*255);
+        coastChart[p*2+2]=Math.round(128+127*g.nx);
+        coastChart[p*2+3]=Math.round(128+127*g.ny);
       }
       version++;
     }
@@ -124,6 +166,7 @@ const Ocean=(()=>{
         if(trail.length>=history)trail.pop();
       }
       track.fill(0);
+      wakeBounds.fill(0);
       if(!trail.length)return;
       for(let i=0;i<=trail.length;i++){
         const p=i?trail[i-1]:point,age=(time-p.time)/tuning.wakeLife;
@@ -131,6 +174,11 @@ const Ocean=(()=>{
         track[4*i]=p.x-x+drift*Math.cos(heading);
         track[4*i+1]=p.y-y+drift*Math.sin(heading);
         track[4*i+2]=age;
+        const radius=beam*(.52+age)+age*length*2.35+beam*.65;
+        wakeBounds[0]=Math.min(wakeBounds[0],track[4*i]-radius);
+        wakeBounds[1]=Math.min(wakeBounds[1],track[4*i+1]-radius);
+        wakeBounds[2]=Math.max(wakeBounds[2],track[4*i]+radius);
+        wakeBounds[3]=Math.max(wakeBounds[3],track[4*i+1]+radius);
         const separate=i>0&&p.drive!==(i===1?point:trail[i-2]).drive;
         track[4*i+3]=p.power*(1-age)**2*(separate?-1:1);
       }
@@ -157,9 +205,39 @@ const Ocean=(()=>{
         lip=Math.max(lip,power*Math.exp(-ridge*ridge));
         wash=Math.max(wash,power*(1-smooth((distance/width-.14)/1.16)));
       }
-      return height(x,y)+(lip*.66-wash*.17)*Math.min(length*.022,2.1)*pressure[3];
+      return height(x,y)+(lip*.66-wash*.17)*Math.min(length*.022,2.1)*pressure[3]*(1+.28*(1-smooth((depth(x,y)-.06)/.49)));
     }
 
+    // Ballistic drops are generated only for visible edges. Both cameras use the
+    // same seeds, crest clock and released stern pressure, with a fixed work cap.
+    function spray(view,quality,emit){
+      if(!coast||quality>=4)return;
+      const limit=[850,510,260,100][quality],stride=[5,7,10,16][quality];
+      let total=0;
+      for(const e of coast.edges){
+        if(Math.max(e.x,e.x+e.dx)<view.x-12||Math.min(e.x,e.x+e.dx)>view.x+view.width+12||
+           Math.max(e.y,e.y+e.dy)<view.y-12||Math.min(e.y,e.y+e.dy)>view.y+view.height+12)continue;
+        const count=Math.ceil(e.len/stride);
+        for(let i=0;i<count;i++){
+          const f=(i+.5)/count,x=e.x+f*e.dx,y=e.y+f*e.dy;
+          const seed=x*.39+y*.73,phase=(x*surf[0]+y*surf[1])*.024+surf[2];
+          const energy=Math.max(weather?0:.055,clamp(energyAt(x,y))),direct=surfPower({nx:e.nx,ny:e.ny,energy});
+          const wake=track[7]&&x-vessel[0]>=wakeBounds[0]&&y-vessel[1]>=wakeBounds[1]&&
+            x-vessel[0]<=wakeBounds[2]&&y-vessel[1]<=wakeBounds[3]?
+            Math.max(0,disturbedHeight(x,y)-height(x,y)):0;
+          const strike=(direct*smooth((Math.cos(phase+.42)-.39)/.6)+wake)*(.36+e.hard);
+          if(strike<.035)continue;
+          for(let j=0;j<4-quality;j++){
+            const age=clock*1.52+seed+j*.314,a=age-Math.floor(age);
+            const arc=4*a*(1-a),s=Math.sqrt(strike),spread=1+a*s*(3+j*2);
+            const drift=a*a*s*3,scatter=Math.sin(seed*17+j*1.5)*3;
+            emit(x+e.nx*spread+surf[0]*drift-e.ny*scatter,y+e.ny*spread+surf[1]*drift+e.nx*scatter,
+              arc*s*(3+j*1.9+2*e.hard),arc*clamp(.24+s));
+            if(++total>=limit)return;
+          }
+        }
+      }
+    }
     function step(boat,time,topSpeed){
       const dt=clock===undefined?0:time-clock;
       if(clock===time)return;
@@ -192,7 +270,7 @@ const Ocean=(()=>{
       let {heave,pitch,roll,vh,vp,vr,lastBow}=state;
       const {x,y,a}=boat,c=Math.cos(a),s=Math.sin(a);
       const contact=1-.92*clamp(boat.lift??0);
-      const rough=clamp(sea*energyAt(x,y)*depthAt(x,y))*contact;
+      const rough=clamp(sea*energyAt(x,y)*depth(x,y))*contact;
       // Weighted plane fit gives independent fore/aft and port/starboard restoring moments.
       let area=0,mx=0,mxx=0,mh=0,mxh=0,myh=0,myy=0,bow=0;
       for(const station of stations){
@@ -232,19 +310,45 @@ const Ocean=(()=>{
       boat.weatherExposure=depthAt(x,y);boat.weatherRough=rough;
       boat.weatherHeadSea=rough*(.55-.45*Math.cos(a-heading));
       boat.weatherPhase=x*spectrum[primary]+y*spectrum[primary+1]+spectrum[primary+2]
-        +(1-boat.weatherExposure)*1.35+bendAt(x,y)*dispersion[primary+3];
+        +(1-depth(x,y))*1.35+bendAt(x,y)*dispersion[primary+3];
     }
-    return {step,follow,height,tile,profile,spectrum,dispersion,track,pressure,vessel,chart,bounds,
+    return {step,follow,height,tile,profile,spectrum,dispersion,track,pressure,vessel,chart,bounds,coast,coastChart,depth,surf,spray,breaker,terrain,wakeBounds,
       get version(){return version;},get clock(){return clock;},get heading(){return heading;}};
   }
   // Both renderers use these chart-space coefficients, including the CPU sampler's crest harmonic.
   const shader=`
-    uniform sampler2D bathymetry;
+    uniform sampler2D bathymetry, coastMap;
+    uniform vec4 surf,wakeBounds;
+    vec4 coastAt(vec2 uv){
+      vec4 c=texture2D(coastMap,uv);
+      c.r=max(0.,c.r*127.5-24.);
+      c.ba=(c.ba*255.-128.)/127.;
+      return c;
+    }
+    // Same phases and damping as breaker() on the CPU. The normal derivative
+    // produces the steep leading face and the reversed slope after impact.
+    vec4 shoreWave(vec2 p,vec4 c,float energy){
+      float d=c.r,r=c.g;
+      vec2 n=c.ba;
+      float power=surf.w*sqrt(energy)*(.25+.75*clamp(.38-.62*dot(n,surf.xy),0.,1.));
+      float phase=dot(p,surf.xy)*.024+surf.z;
+      vec2 angles=phase+vec2(-.166,.21)*d;
+      vec2 waves=cos(angles),deriv=-sin(angles);
+      float reach=1.-smoothstep(4.,35.-15.*r,d);
+      float h=waves.x+.16*(2.*waves.x*waves.x-1.)+(.13+.69*r)*waves.y;
+      float swash=1.-smoothstep(0.,2.1,abs(d-2.8-2.4*cos(phase+.6)));
+      float foam=.16+1.12*smoothstep(.32,.96,waves.x)+.45*smoothstep(.42,.97,waves.y)+swash;
+      vec2 slope=deriv.x*(1.+.64*waves.x)*(.024*surf.xy-.166*n)+(.13+.69*r)*deriv.y*(.024*surf.xy+.21*n);
+      return reach*vec4(power*h,power*slope,sqrt(power)*foam);
+    }
     uniform vec4 dispersion[${components}];
     uniform vec4 bands[${components}], wakePath[${history}], chartRect, vessel, pressure, hullSize;
     // height, surface gradient and amount of aerated water
     vec4 swellSample(vec2 p, float footprint, out float depth){
-      vec2 terrain=texture2D(bathymetry,(p-chartRect.xy)/chartRect.zw).rg;
+      vec2 uv=(p-chartRect.xy)/chartRect.zw;
+      float border=smoothstep(.42,.5,max(abs(uv.x-.5),abs(uv.y-.5)));
+      vec2 terrain=texture2D(bathymetry,uv).rg;
+      terrain.x=mix(terrain.x,1.,border);
       depth=terrain.x;
       float shallow=1.-depth, power=terrain.y*(1.-.68*shallow);
       vec2 group=vec2(dot(p,vec2(.014,-.021)),dot(p,vec2(.026,.009)))-t*vec2(.33,.51);
@@ -269,7 +373,12 @@ const Ocean=(()=>{
       }
       float limit=hullSize.z/(1.+.65*shallow);
       float breaker=smoothstep(limit,limit+.25,crest)+.32*smoothstep(limit,limit+.22,trailing);
-      return vec4(h,slope,breaker);
+      vec4 result=vec4(h,slope,breaker);
+      if(border<1.){
+        vec4 c=coastAt(uv);
+        if(c.r<35.)result+=shoreWave(p,c,terrain.y)*(1.-border)*(1.-smoothstep(7.,28.,footprint));
+      }
+      return result;
     }
     vec4 oceanSample(vec2 p, float footprint, out float depth){
       vec4 swell=swellSample(p,footprint,depth);
@@ -292,7 +401,7 @@ const Ocean=(()=>{
         foam=ridge*(strength+hullSize.w*.8*envelope);
       }
       // The sampled stern path persists through braking and follows turns and reverse travel.
-      if(dot(delta,delta)<L*L*225. && wakePath[1].w!=0.){
+      if(wakePath[1].w!=0. && all(greaterThanEqual(delta,wakeBounds.xy)) && all(lessThanEqual(delta,wakeBounds.zw))){
         float lip=0.,wash=0.;
         for(int i=1;i<${history};i++){
           vec4 a=wakePath[i-1], b=wakePath[i];
@@ -313,9 +422,27 @@ const Ocean=(()=>{
         foam=max(foam,max(lip*.58,wash));
         displaced+=lip*.66-wash*.17;
       }
-      float h=swell.x+displaced*min(L*.022,2.1)*pressure.w;
+      // Wake shoaling amplifies the ridge and releases white water over a shelf.
+      float impact=1.-smoothstep(.06,.55,depth);
+      float h=swell.x+displaced*min(L*.022,2.1)*pressure.w*(1.+.28*impact);
+      foam*=1.+.78*impact;
       return vec4(h,slope,max(swell.w,foam*sqrt(pressure.w)));
     }
   `;
-  return {create,hull,tuning,cells,components,history,shader};
+  // Depth-dependent absorption and a refracted, chart-locked bottom. All colors
+  // are display RGB, matching the game's existing water passes.
+  const seabed=`
+    vec3 seabedColor(vec3 deep,vec2 bed,float depth,float optical,float grain,float patchNoise){
+      float ripple=sin(dot(bed,vec2(.61,.24))+patchNoise*5.);
+      float stone=smoothstep(.57,.78,patchNoise+.23*(grain-.5));
+      vec3 bottom=mix(vec3(.94,.83,.57),vec3(.22,.38,.32),stone);
+      bottom*=.79+.31*grain+.07*ripple;
+      float caustic=abs(sin(bed.x*.28+t*.86+patchNoise*3.)+cos(bed.y*.35-t*.63+grain*.9));
+      bottom+=.32*(1.-smoothstep(.015,.17,caustic));
+      vec3 turquoise=vec3(.032,.72,.69);
+      vec3 water=mix(turquoise,deep,smoothstep(.06,.98,optical));
+      return mix(water,bottom*vec3(.68,1.,1.),.79*exp(-optical*4.8)*(1.-depth));
+    }
+  `;
+  return {create,hull,tuning,cells,components,history,shader,seabed};
 })();

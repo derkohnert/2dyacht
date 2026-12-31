@@ -3,7 +3,7 @@ import {boat,animateDeckCrew,animateDrive,scaleDeckPeople,hitsBoat} from './boat
 import {createSeaEnvironment} from './sea-environment.js';
 
 const palettes=[
-  ['#2265ad','#85cff3','#e9f4f3','#74949e','#688594','#466574','#09627b','#fffde8'],
+  ['#2265ad','#85cff3','#e9f4f3','#74949e','#688594','#466574','#063869','#fffde8'],
   ['#393a75','#db7c80','#ffcd88','#a96968','#735567','#423e59','#193c54','#ffefbc'],
   ['#03091e','#102952','#365177','#223758','#152444','#0a152c','#06172d','#c8ebff']
 ];
@@ -77,10 +77,12 @@ const surface=`
     float fresnel=.026+.91*pow(1.-clamp(dot(v,normal),0.,1.),4.5);
     vec3 ray=refract(-v,normal,1./1.333);
     float depth=sea.w;
-    float optical=(.35+depth*7.)/max(.18,-ray.y);
-    vec2 bed=p+ray.xz*optical;
-    float sand=.75+.21*noise(bed*.83)+.11*noise(bed*3.1);
-    vec3 transmission=mix(deep,vec3(.17,.79,.69)*sand*daylight,exp(-optical*.39));
+    float optical=depth/max(.18,-ray.y);
+    vec3 transmission=deep;
+    if(optical<1.){
+      vec2 bed=chart+ray.xz*(2.+depth*12.);
+      transmission=seabedColor(deep/daylight,bed,depth,optical,noise(bed*.44),noise(bed*.087))*daylight;
+    }
     transmission*=clamp(.92+normal.x*.84+.14*n+.09*pos.y,.45,1.42);
     vec3 color=mix(transmission,horizon(vec3(r.x,abs(r.y),r.z)),fresnel);
     color+=spec*vec3(1.,.85,.62)*1.15*daylight;
@@ -137,16 +139,22 @@ function makeCrew(){
 }
 
 export function createSea(){
-  const renderer=new T.WebGLRenderer({antialias:true,alpha:false});
+  const mobile=matchMedia('(pointer: coarse)').matches;
+  const renderer=new T.WebGLRenderer({antialias:!mobile,alpha:false});
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(42,1.6,.08,930);
   const skies=[],models=new WeakMap();
   const bathymetry=new T.DataTexture(null,Ocean.cells,Ocean.cells,T.RGFormat);
   bathymetry.magFilter=bathymetry.minFilter=T.LinearFilter;
+  const coastMap=new T.DataTexture(null,Ocean.cells,Ocean.cells,T.RGBAFormat);
+  coastMap.magFilter=coastMap.minFilter=T.LinearFilter;
   let lastField,tileVersion;
   const uniforms={};
   for(const name of ['t','offset','bow','sky','sunHeight','deep','beam','sky2','skyMix','boatLight','lightRange','lampOrigin','lampDir',
     'bathymetry','bands','dispersion','wakePath','pressure','vessel','chartRect','hullSize','scale','halfLength','pose','daylight','meshStep','wind'])uniforms[name]={value:null};
   uniforms.bathymetry.value=bathymetry;
+  uniforms.coastMap={value:coastMap};
+  uniforms.surf={value:null};
+  uniforms.wakeBounds={value:null};
   const dome=new T.Mesh(new T.SphereGeometry(800,48,32),new T.ShaderMaterial({
     uniforms,side:T.BackSide,depthWrite:false,vertexShader:common+`
       void main(){pos=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
@@ -168,7 +176,7 @@ export function createSea(){
         float taper=1.-.73*smoothstep(.38,1.05,along/halfLength);
         float edge=max(abs(along)/halfLength,abs(side)/(beam*taper));
         float line=pose.x+along*pose.y-side*pose.z;
-        float h=water.x*scale;
+        float h=water.x*scale*(1.-smoothstep(54.,114.,length(p)));
         // The hull excludes water from its interior. Blend the pressured waterline into the swell.
         float contact=1.-smoothstep(.97,1.61,edge);
         h=mix(h,line+clamp(h-line,-.12,.12),contact);
@@ -176,7 +184,7 @@ export function createSea(){
         pos=vec3(p.x,h,p.y);
         sea=vec4(water.yzw,depth);
         gl_Position=projectionMatrix*modelViewMatrix*vec4(pos,1.);
-      }`,fragmentShader:common+surface
+      }`,fragmentShader:common+Ocean.seabed+surface
   }));
   ocean.frustumCulled=false;scene.add(ocean);
   const oceanMeshes=new Map([[180,ocean.geometry]]);
@@ -218,6 +226,11 @@ export function createSea(){
   spray.setAttribute('position',new T.BufferAttribute(drops,3));
   const mist=new T.Points(spray,new T.PointsMaterial({color:0xe9fcff,size:.073,transparent:true,opacity:.58,depthWrite:false}));
   mist.frustumCulled=false;scene.add(mist);
+
+  const splashGeometry=new T.BufferGeometry(),splashData=new Float32Array(850*3);
+  splashGeometry.setAttribute('position',new T.BufferAttribute(splashData,3).setUsage(T.DynamicDrawUsage));
+  const splash=new T.Points(splashGeometry,new T.PointsMaterial({color:0xe6faff,size:.118,transparent:true,opacity:.76,depthWrite:false}));
+  splash.frustumCulled=false;scene.add(splash);
 
   const lamps=new T.Group();
   const cabin=new T.PointLight(0xffdb9c,0,3.8,1.6);
@@ -265,26 +278,6 @@ export function createSea(){
 
       previous=run;
       land.children.forEach(o=>{o.geometry.dispose();o.material.dispose();});land.clear();
-      for(const [ix,iy,r] of route.obstacles){
-        if(!Number.isFinite(r)||r<=0)continue;
-        // Keep the waterline on the collision circle. Vary only the inland relief.
-        const radius=r*scale;
-        const hill=new T.SphereGeometry(radius,72,24,0,Math.PI*2,0,Math.PI*.52);
-        const vertices=hill.attributes.position,colors=[];
-        const sand=new T.Color(0xe5bd86),green=new T.Color(0x447251),stone=new T.Color(0x7d8171);
-        for(let i=0;i<vertices.count;i++){
-          const u=vertices.getX(i)/radius,v=vertices.getZ(i)/radius;
-          const ridge=.38+.1*Math.sin(6*u+ix*.01)+.09*Math.sin(9*v+u*5)+.055*Math.cos(21*u-16*v)+.023*Math.sin(72*v+37*u);
-          const height=vertices.getY(i)/radius;
-          vertices.setY(i,radius*(height>0?height**1.8*ridge:height));
-          const color=sand.clone().lerp(green,T.MathUtils.smoothstep(height*ridge,.065,.115))
-            .lerp(stone,T.MathUtils.smoothstep(height*ridge,.29,.45));
-          colors.push(...color.multiplyScalar(.85+.15*Math.sin(29*u+58*v)).toArray());
-        }
-        hill.setAttribute('color',new T.Float32BufferAttribute(colors,3));hill.computeVertexNormals();
-        const island=new T.Mesh(hill,new T.MeshLambertMaterial({vertexColors:true}));
-        island.position.set(ix*scale,0,iy*scale);land.add(island);
-      }
       if(!run.anchoredView){
         const finish=new T.Mesh(new T.TorusGeometry(9,.45,10,64),new T.MeshBasicMaterial({color:0xffcb43}));
         finish.rotation.y=Math.PI/2;finish.position.set(route.goal[0]*scale,0,route.goal[1]*scale);land.add(finish);
@@ -294,9 +287,10 @@ export function createSea(){
     land.position.set(-x*scale,0,-y*scale);
     lastTime=t;
     const offset=new T.Vector2(x*scale,y*scale),bow=new T.Vector2(cs,sn);
-    water.tile(x,y,Math.max(800,155/scale));
+    water.tile(x,y,Math.max(640,76/scale));
     if(lastField!==water||tileVersion!==water.version){
       bathymetry.image.data=water.chart;bathymetry.needsUpdate=true;
+      coastMap.image.data=water.coastChart;coastMap.needsUpdate=true;
       tileVersion=water.version;lastField=water;
     }
     const next=fade?.to??light,mix=fade?.amount??0;
@@ -317,14 +311,14 @@ export function createSea(){
         mesh.material.emissiveIntensity=cabin.intensity*.16;
       }
     }
-    const weatherQuality=run.weatherQuality??0;
+    const weatherQuality=Math.max(mobile?1:0,run.weatherQuality??0);
     environment.update(run,ship,scale,weatherQuality);
     spindrift.visible=ship.weatherRough>.38&&weatherQuality<3;
     caps.setDrawRange(0,[12000,7800,4200,0,0][weatherQuality]);
     const subdivisions=[180,150,120,96,72][weatherQuality]??180;
     if(!oceanMeshes.has(subdivisions))oceanMeshes.set(subdivisions,new T.PlaneGeometry(2,2,subdivisions,subdivisions));
     ocean.geometry=oceanMeshes.get(subdivisions);
-    const settings={t:water.clock,offset,bow,wind:new T.Vector2(Math.cos(water.heading),Math.sin(water.heading)),
+    const settings={t:water.clock,surf:water.surf,wakeBounds:water.wakeBounds,offset,bow,wind:new T.Vector2(Math.cos(water.heading),Math.sin(water.heading)),
       sky:(skies[light]??=panorama(light)),sky2:(skies[next]??=panorama(next)),skyMix:mix,deep,
       scale,beam:type.width*sceneScale*4/type.length,halfLength:sceneScale*4,daylight:1-darkness,meshStep:2/subdivisions,
       bands:water.spectrum,dispersion:water.dispersion,wakePath:water.track,pressure:water.pressure,vessel:water.vessel,chartRect:water.bounds,
@@ -428,6 +422,19 @@ export function createSea(){
     const lead=view===1?8:0;
     camera.lookAt(cs*lead,target+lead*.094+waveMotion,sn*lead);
     camera.fov=view===1?52:42;camera.zoom=zoom;camera.updateProjectionMatrix();dome.position.copy(camera.position);
+    let count=0;
+    const reach=45/scale;
+    water.spray({x:x-reach,y:y-reach,width:2*reach,height:2*reach},weatherQuality,(u,v,h,alpha)=>{
+      if(alpha<.09)return;
+      splashData[count++]=(u-x)*scale;
+      splashData[count++]=(h+water.height(u,v))*scale;
+      splashData[count++]=(v-y)*scale;
+    });
+    splash.visible=count>0;
+    if(count){
+      splashGeometry.setDrawRange(0,count/3);splashGeometry.attributes.position.needsUpdate=true;
+      splash.material.opacity=.8*(1-darkness);
+    }
     const width=Math.min([1440,1280,1080,960,800][weatherQuality],ctx.canvas.width);
     if(renderer.domElement.width!==width)renderer.setSize(width,width/1.6,false);
     renderer.render(scene,camera);
