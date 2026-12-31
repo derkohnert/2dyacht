@@ -11,7 +11,7 @@
     <link rel="manifest" href="./manifest.webmanifest" />
     <meta name="description" content="Fahre durch 60 Hafenlevel, zünde Turbo, ziele mit Kanone und Torpedo und weiche gegnerischem Feuer aus." />
     <title>Hafen-Taxi — Kleine Fahrten, großer Hafen</title>
-    <link rel="stylesheet" href="./style.css?v=1.3.80" />
+    <link rel="stylesheet" href="./style.css?v=1.3.82" />
   </head>
   <body>
     <main class="shell">
@@ -246,7 +246,7 @@
                 <p id="overlay-kicker" class="eyebrow">WILLKOMMEN IM HAFEN</p>
                 <label class="captain">Kapitän <input id="captain-name" aria-label="Vorname ändern" maxlength="24" autocomplete="off" value="Klaus" spellcheck="false" /><span aria-hidden="true">✎</span></label>
                 <output id="captain-balance"></output>
-                <script src="./progress.js?v=1"></script>
+                <script src="./progress.js?v=2"></script>
                 <script src="./captain.js?v=15"></script>
                 <h2 id="overlay-title">Hafen-Taxi</h2>
                 <p id="overlay-copy">Dein Boot wartet schon. Nimm deine Fahrgäste am markierten Steg auf und bring sie sicher ans andere Ufer.</p>
@@ -273,7 +273,7 @@
                 <p class="touch-instructions">Joystick fährt und lenkt. Zum Zielen den Zielregler ziehen; im Kindermodus auch direkt auf die Karte tippen oder ziehen.</p>
                 <button id="primary-button" class="primary-button" type="button">Leinen los <span>→</span></button>
                 <div class="start-actions">
-                  <button type="button" class="primary-button" id="go-to" aria-haspopup="dialog">Szenario wählen</button>
+                  <button type="button" class="primary-button" id="go-to" aria-haspopup="dialog">Herrliche Szenarien</button>
                   <button type="button" class="primary-button random-start" id="random-start">Zufallsspiel</button>
                   <button type="button" class="primary-button" id="progress-open">Dein Spielstand</button>
                 </div>
@@ -410,7 +410,7 @@
       </section>
       <footer class="site-footer"><span>HAFEN-TAXI <span>·</span> EIN KLEINES SPIEL FÜR ZWISCHENDURCH</span><span>GUTE FAHRT! <span>↗</span></span></footer>
     </main>
-    <dialog id="progress-dialog" class="progress-dialog" aria-labelledby="progress-title"><form method="dialog" class="detail-close"><button aria-label="Schließen">×</button></form><header class="progress-header"><span class="detail-kicker">KAPITÄNSKONTO</span><h2 id="progress-title">Dein Spielstand</h2><p id="progress-captain"></p><p id="progress-sync" aria-live="polite"></p></header><div id="progress-summary" class="detail-grid"></div><section><h3>Hafentour</h3><p>Abgeschlossene Level und das jeweils nächste Level sind direkt spielbar.</p><div id="progress-levels"></div></section><section><h3>Gespielte Szenarien</h3><ul id="progress-scenarios"></ul></section><section><h3>Persönliches Logbuch</h3><p id="progress-log-count"></p><ol id="progress-log"></ol></section><form method="dialog"><button class="detail-resume">Schließen</button></form></dialog>
+    <dialog id="progress-dialog" class="progress-dialog" aria-labelledby="progress-title"><form method="dialog" class="detail-close"><button aria-label="Schließen">×</button></form><header class="progress-header"><span class="detail-kicker">KAPITÄNSKONTO</span><h2 id="progress-title">Dein Spielstand</h2><p id="progress-sync" aria-live="polite"></p></header><div id="progress-summary" class="detail-grid"></div><section><h3>Hafentour</h3><p>Abgeschlossene Level und das jeweils nächste Level sind direkt spielbar.</p><div id="progress-levels"></div></section><section><h3>Gespielte Szenarien</h3><ul id="progress-scenarios"></ul></section><section><h3>Persönliches Logbuch</h3><p id="progress-log-count"></p><ol id="progress-log"></ol></section><form method="dialog"><button class="detail-resume">Schließen</button></form></dialog>
     <script src="./courses.js?v=1.3.6"></script>
     <script src="./coast.js?v=1"></script>
     <script src="./ocean.js?v=2"></script>
@@ -430,6 +430,6 @@
     <script src="./map-edges.js?v=1"></script>
     <script src="./speedboats.js?v=53"></script>
     <script src="./energy.js?v=3"></script>
-    <script src="./game.js?v=1.3.194"></script>
+    <script src="./game.js?v=1.3.196"></script>
   </body>
 </html>

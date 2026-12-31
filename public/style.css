@@ -1185,10 +1185,10 @@ body.fullscreen-fallback{overflow:hidden}
 /* Start menu and race signal */
 .start-actions{display:none}
 .welcome .start-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:9px auto 0;width:90%}
-.welcome .start-actions .primary-button{display:block;width:100%;min-width:0;margin:0;padding:9px 5px;font:700 13px system-ui;border:1px solid #84b9a9;border-radius:8px;background:#1a5661;color:#f4ffef}
-.welcome .start-actions .primary-button:hover,.welcome .start-actions .primary-button:focus-visible{background:#33756e;outline:2px solid #f5d894;outline-offset:1px}
+.welcome .start-actions .primary-button,.welcome .start-actions #go-to{display:block;width:100%;min-width:0;margin:0;padding:9px 5px;font:700 13px system-ui;border:1px solid #84b9a9;border-radius:8px;background:#1a5661;color:#f4ffef}
+.welcome .start-actions .primary-button:hover,.welcome .start-actions .primary-button:focus-visible,.welcome .start-actions #go-to:hover,.welcome .start-actions #go-to:focus-visible{background:#33756e;outline:2px solid #f5d894;outline-offset:1px}
 .game-full .welcome .start-actions #start-full{display:none}
-.game-full .welcome .start-actions #progress-open{grid-column:1/-1}
+.welcome .start-actions #progress-open{grid-column:1/-1}
 .welcome #primary-button{margin-top:12px}
 .welcome .overlay-foot{display:block!important;font:12px system-ui;letter-spacing:0;margin:13px 0 0;color:#c4d8d1}
 .overlay-foot span{white-space:nowrap;color:#a7c7c1}
@@ -1207,3 +1207,5 @@ body.fullscreen-fallback{overflow:hidden}
 #game-frame.swapped-controls #throttle-toggle{right:auto;left:-48px;top:0}
 #game-frame.swapped-controls #throttle-lever:not([hidden]){left:auto;right:calc(100% + 50px)}
 #game-frame.swapped-controls #horn-button{left:auto;right:-48px;top:47px}
+
+.overlay:not(.welcome) .overlay-foot{display:none}

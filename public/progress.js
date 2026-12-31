@@ -26,7 +26,7 @@ globalThis.HarborProgress=(()=>{
         if(code)levels['EGP'.indexOf(code[1])+':'+(Number(code[2])-1)]=true;
         const clean={date:event.date.slice(0,32),name:event.name.slice(0,160)};
         for(const key of ['boat','difficulty','code'])if(typeof event[key]==='string')clean[key]=event[key].slice(0,160);
-        for(const key of ['level','seconds','peak','average'])if(Number.isFinite(event[key]))clean[key]=event[key];
+        for(const key of ['level','seconds','peak','average','skill'])if(Number.isFinite(event[key]))clean[key]=event[key];
         clean.fuel={};
         for(const kind of ['electric','diesel','petrol','gasoline','benzine'])if(Number.isFinite(event.fuel?.[kind]))clean.fuel[kind]=event.fuel[kind];
         const id=typeof event.id==='string'&&event.id.length<64?event.id:JSON.stringify([clean.date,clean.name,clean.boat,clean.difficulty,clean.code,clean.seconds]);

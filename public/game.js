@@ -2264,6 +2264,7 @@
     const player=boat===ship,key=player?'energy':'hp';
     if(player?mode!=='playing':!boat.alive)return;
     const damage=player?amount*.7:amount;
+    if(player)logStats.damage=(logStats.damage??0)+damage;
     boat[key]=Math.max(0,Math.round(((boat[key]??2)-damage)*100)/100);
     if(player){boat.lastDamageAt=time;boat.repairCrew=false;boat.cheerUntil=0;boat.panicUntil=time+3.5;react('panic');}
     scar(boat,point,burning);
@@ -6394,6 +6395,13 @@
   $('#own-boat-resume').onclick=()=>ownBoatDialog.close();
   ownBoatDialog.addEventListener('close',()=>{if(mode==='paused'){mode='playing';last=performance.now();lastHud='';updateHud();}});
 
+  let playTimePending=0;
+  function playTimeKey(){return 'harbor.playTime.'+encodeURIComponent(CaptainProfile.currentName());}
+  function savePlayTime(){
+    if(playTimePending<=0)return;
+    try{const key=playTimeKey();localStorage.setItem(key,String((Number(localStorage.getItem(key))||0)+playTimePending));playTimePending=0;}catch{}
+  }
+  window.addEventListener('pagehide',savePlayTime);
   let scenarioSession=null;
   function recordScenario(elapsed){
     const current=level();
@@ -6422,7 +6430,7 @@
     entry.scenarios??={};
     const scenario=entry.scenarios[scenarioKey]??={name:scenarioName,date:new Date().toISOString()};
     scenario.bestDifficulty=Math.max(Number.isInteger(scenario.bestDifficulty)?scenario.bestDifficulty:-1,tour?current.difficulty:selectedDifficulty);
-    entry.log.unshift({id:crypto.randomUUID(),date:new Date().toISOString(),name:marina?.name??speedRun?.route.name??current.name,boat:ownBoatModel().name??ownBoatModel()[1],difficulty:difficultyNames[selectedDifficulty],level:tour?current.n+1:undefined,code:tour?levelCode(current):undefined,seconds:Math.round(time),peak:logStats.peak,average:logStats.samples?logStats.sum/logStats.samples:0,fuel:{...logStats.fuel}});
+    entry.log.unshift({id:crypto.randomUUID(),date:new Date().toISOString(),name:marina?.name??speedRun?.route.name??current.name,boat:ownBoatModel().name??ownBoatModel()[1],difficulty:difficultyNames[selectedDifficulty],level:tour?current.n+1:undefined,code:tour?levelCode(current):undefined,seconds:Math.round(time),peak:logStats.peak,average:logStats.samples?logStats.sum/logStats.samples:0,fuel:{...logStats.fuel},skill:Math.max(0,Math.min(10,10-(logStats.damage??0)*5))});
     entry.log=entry.log.slice(0,100);
     CaptainProfile.recordProgress(entry);
   }
@@ -6441,12 +6449,19 @@
     const entry=CaptainProfile.progress(),balance=CaptainProfile.balance();
     const levels=entry.levels??{},events=Array.isArray(entry.log)?entry.log:[];
     const completed=Object.keys(levels).filter(key=>levels[key]&&/^[0-2]:(?:[0-9]|1[0-9])$/.test(key)).length;
-    $('#progress-captain').textContent=CaptainProfile.currentName();
+    savePlayTime();
+    const captain=CaptainProfile.currentName();
+    let totalSeconds=0;try{totalSeconds=Number(localStorage.getItem(playTimeKey()))||0;}catch{}
+    const scored=events.filter(event=>Number.isFinite(event.skill));
+    const skill=scored.length?scored.reduce((sum,event)=>sum+event.skill,0)/scored.length:null;
+    $('#progress-title').textContent=captain+(/s$/i.test(captain)?'': 's')+' Spielstand';
     $('#progress-summary').replaceChildren(
       detailCard('Goldmünzen',displayNumber(balance.coins),'Kontostand'),
       detailCard('Punkte',displayNumber(balance.points),'Gesamtwertung'),
       detailCard('Hafentour',completed+' / 60','Abgeschlossene Level',completed/60*100),
-      detailCard('Logbuch',String(events.length),'Gespeicherte Fahrten'));
+      detailCard('Logbuch',String(events.length),'Gespeicherte Fahrten'),
+      detailCard('Gesamtspielzeit',Math.floor(totalSeconds/3600)+' h '+Math.floor(totalSeconds%3600/60)+' min','Auf diesem Gerät'),
+      detailCard('Fahrfähigkeit',skill===null?'–':displayNumber(skill,1)+' / 10','Abgeschlossene Fahrten · weniger Schaden erhöht den Wert'));
     const container=$('#progress-levels');container.replaceChildren();
     ['Entspannt','Geübt','Profi'].forEach((label,difficulty)=>{
       const section=document.createElement('section');section.className='progress-level-row';
@@ -6504,6 +6519,7 @@
       metrics.append(detailCard('Fahrzeit',Math.floor(duration/60)+':'+String(Math.floor(duration%60)).padStart(2,'0')+' min'));
       if(Number.isFinite(event.average))metrics.append(detailCard('Ø Tempo',displayNumber(event.average,1)+' kn'));
       if(Number.isFinite(event.peak))metrics.append(detailCard('Spitze',displayNumber(event.peak,1)+' kn'));
+      if(Number.isFinite(event.skill))metrics.append(detailCard('Fahrfähigkeit',displayNumber(event.skill,1)+' / 10'));
       for(const [kind,value] of Object.entries(event.fuel??{}))if(Number.isFinite(value))metrics.append(detailCard(kind==='electric'?'Stromverbrauch':kind==='diesel'?'Dieselverbrauch':'Benzinverbrauch',(value>0&&value<.01?'< 0,01':displayNumber(value,2))+(kind==='electric'?' kWh':' l')));
       item.append(date,title);if(subtitle.textContent)item.append(subtitle);
       if(event.code){
@@ -7023,7 +7039,7 @@
     if(document.hidden||(!active&&now-lastPaint<100)){requestAnimationFrame(loop);return;}
     const begin=performance.now();
     if(mode==='playing'&&!transition&&!guide.open&&!document.querySelector('dialog[open]')&&updateRaceStart(dt)){draw();requestAnimationFrame(loop);return;}
-    if(mode==='playing'&&!transition&&!guide.open&&!document.hidden&&!document.querySelector('dialog[open]'))recordScenario(dt/1000);
+    if(mode==='playing'&&!transition&&!guide.open&&!document.hidden&&!document.querySelector('dialog[open]')){playTimePending+=dt/1000;if(playTimePending>=10)savePlayTime();recordScenario(dt/1000);}
     if(mode==='playing'&&!transition&&!guide.open&&!$('#speed-dialog').open)daylightElapsed+=dt/1000;
     engineSound();
     if(!guide.open){
