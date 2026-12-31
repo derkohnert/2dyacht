@@ -95,7 +95,7 @@ const surface=`
     vec2 lampDelta=pos.xz-lampOrigin;
     float ahead=dot(lampDelta,lampDir);
     float lightSide=abs(dot(lampDelta,vec2(-lampDir.y,lampDir.x)));
-    float cone=smoothstep(0.,2.,ahead)*(1.-smoothstep(3.,lightRange,ahead))*(1.-smoothstep(.0,1.3,lightSide/(1.+max(0.,ahead)*.24)));
+    float cone=smoothstep(0.,2.,ahead)*(1.-smoothstep(3.,lightRange,ahead))*(1.-smoothstep(.0,1.3,lightSide/(1.+max(0.,ahead)*.42)));
     color+=boatLight*cone*vec3(.25,.21,.13);
     gl_FragColor=vec4(mix(color,horizon(normalize(vec3(-v.x,.001,-v.z))),smoothstep(100.,410.,dist)),1.);
   }`;
@@ -222,7 +222,7 @@ export function createSea(){
   const lamps=new T.Group();
   const cabin=new T.PointLight(0xffdb9c,0,3.8,1.6);
   lamps.add(cabin);
-  const searchlight=new T.SpotLight(0xffe6b5,0,70,.36,.78,1.3);
+  const searchlight=new T.SpotLight(0xffe6b5,0,100,.52,.94,1.3);
   searchlight.position.set(3.75,.7,0);
   const searchTarget=new T.Object3D();searchTarget.position.set(40,0,0);
   searchlight.target=searchTarget;lamps.add(searchlight,searchTarget);
@@ -305,7 +305,7 @@ export function createSea(){
     const boatLight=ship.anchor?0:T.MathUtils.clamp((darkness-.30)/.18,0,1);
     const lampQuality=Marinas.headlightQuality(type);
     searchlight.intensity=boatLight*(80+140*lampQuality);
-    searchlight.distance=25*lampQuality+18;
+    searchlight.distance=38*lampQuality+28;
     searchlight.position.copy(front.position);
     searchTarget.position.set(3.75+searchlight.distance*.78,-1.2,0);
     lamps.visible=darkness>.08;
@@ -329,7 +329,7 @@ export function createSea(){
       scale,beam:type.width*sceneScale*4/type.length,halfLength:sceneScale*4,daylight:1-darkness,meshStep:2/subdivisions,
       bands:water.spectrum,dispersion:water.dispersion,wakePath:water.track,pressure:water.pressure,vessel:water.vessel,chartRect:water.bounds,
       hullSize:new T.Vector4(water.profile.length,water.profile.beam,Ocean.tuning.breakSlope,ship.waterImpact??0),
-      boatLight,lightRange:25*type.length/70*lampQuality,sunHeight:T.MathUtils.lerp([.39,.097,.22][light],[.39,.097,.22][next],mix)};
+      boatLight,lightRange:40*type.length/70*lampQuality,sunHeight:T.MathUtils.lerp([.39,.097,.22][light],[.39,.097,.22][next],mix)};
     for(const name in settings)uniforms[name].value=settings[name];
     ambient.intensity=T.MathUtils.lerp([1.94,1.42,.84][light],[1.94,1.42,.84][next],mix);key.intensity=T.MathUtils.lerp([2.1,1.85,.76][light],[2.1,1.85,.76][next],mix);
     key.color.set([0xfffaf3,0xffc284,0x9dbcff][light]).lerp(new T.Color([0xfffaf3,0xffc284,0x9dbcff][next]),mix);key.position.set(6,5,-3);

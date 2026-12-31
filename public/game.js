@@ -1719,6 +1719,15 @@
       voyage.size=harborChoice.size??1;
       harborChoice={port,type:model,speedboat:fast,parking:voyage.parking};
       marina=prepared??Marinas.create(port,model,voyage.parking,selectedDifficulty,fast,voyage);
+      // Share the existing weather clock, including the remaining duration of
+      // temporary weather. Harbour walls shelter the water from the open sea.
+      const portMap=marina;
+      const shelter=MallorcaWeather.createExposure(portMap.width,portMap.height,portMap.shorelines,[]);
+      portMap.weather=mallorcaWeather;
+      portMap.weatherBoost=selectedDifficulty===2?1.22:1;
+      portMap.weatherExposure=(x,y)=>shelter(x,y)*(.28+.55*Math.max(0,1-x/(portMap.width*.45)));
+      portMap.waveAt=(x,y)=>Math.min(1,portMap.weather.sea*portMap.weatherExposure(x,y)*portMap.weatherBoost);
+      portMap.isDocked=()=>!!pedestrian||!!(dockedActions?.map===portMap&&Math.hypot(ship.x-dockedActions.x,ship.y-dockedActions.y)<30);
       Object.assign(ship,marina.start,{a:0});
     }else{
       harborChoice={mallorca:true,model,speedboat:fast,light:voyage.light,size:voyage.size,visited:voyage.visited};
@@ -5029,7 +5038,7 @@
     else if(marina?.gates&&islandView!=='2d')chooseIslandView('2d');
     $('#return-2d').blur();
   });
-  function loadGraphicsModule(){return import('./sea.bundle.js?v=31');}
+  function loadGraphicsModule(){return import('./sea.bundle.js?v=32');}
   function loadSea(){
     if(!seaLoading)seaLoading=loadGraphicsModule().then(module=>{
       seaRenderer=module.createSea();

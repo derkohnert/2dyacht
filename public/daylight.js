@@ -28,12 +28,12 @@ const Daylight=(()=>{
       layer.fillStyle='#bc6846';layer.globalAlpha=light.warm;layer.fillRect(0,0,shadeCanvas.width,shadeCanvas.height);
       layer.fillStyle='#071839';layer.globalAlpha=light.dark;layer.fillRect(0,0,shadeCanvas.width,shadeCanvas.height);
       layer.setTransform(c.getTransform());layer.translate(v.x,v.y);layer.rotate(v.a);
-      const L=Math.max(20,Math.min(200,length)),range=(L*1.6+45)*quality;
-      const x=L*.46,beam=L*.31+12;
+      const L=Math.max(20,Math.min(200,length)),range=(L*2.35+65)*quality;
+      const x=L*.46,beam=L*.52+20;
       layer.globalCompositeOperation='destination-out';layer.globalAlpha=Math.min(.92,(light.dark-.30)/.18*.72);
       const g=layer.createRadialGradient(x+range*.34,0,0,x+range*.34,0,range*.72);
       g.addColorStop(0,'rgba(0,0,0,.92)');g.addColorStop(.55,'rgba(0,0,0,.50)');g.addColorStop(1,'rgba(0,0,0,0)');
-      layer.fillStyle=g;layer.beginPath();layer.moveTo(x,0);layer.lineTo(x+range,-beam*quality);layer.quadraticCurveTo(x+range*1.1,0,x+range,beam*quality);layer.closePath();layer.fill();
+      layer.fillStyle=g;for(let i=12;i>=1;i--){const width=beam*quality*i/12;layer.globalAlpha=Math.min(.92,(light.dark-.30)/.18*.72)/12;layer.beginPath();layer.moveTo(x,0);layer.lineTo(x+range,-width);layer.quadraticCurveTo(x+range*1.1,0,x+range,width);layer.closePath();layer.fill();}
       layer.globalCompositeOperation='source-over';layer.globalAlpha=1;
       c.save();c.setTransform(1,0,0,1,0,0);c.drawImage(shadeCanvas,0,0);c.restore();
       return;
@@ -130,7 +130,7 @@ const Daylight=(()=>{
     const illumination=Math.min(1,Math.max(0,(light.lamps-.12)/.78));
     const deck=illumination*(v.anchor?.62:parked?mooredLight:length>=55?.86:.52);
     if(tail<=.005&&strength<=.005&&deck<=.005)return;
-    const L=Math.max(20,Math.min(200,length)),range=(L*1.6+45)*headlightQuality,beam=(L*.31+12)*Math.sqrt(headlightQuality);
+    const L=Math.max(20,Math.min(200,length)),range=(L*2.35+65)*headlightQuality,beam=(L*.52+20)*Math.sqrt(headlightQuality);
     c.save();c.translate(v.x,v.y);c.rotate(v.a);
     const rise=v.pitchRise??0;
     const x=L*(.46-.148*rise);
@@ -157,8 +157,8 @@ const Daylight=(()=>{
     if(!parked&&strength*headlight>.005){
       c.save();c.translate(0,-(v.lift??0)*16+(v.waveRoll??0)*5-(v.hop??0)*5);
       c.rotate((v.waveRoll??0)*.09);
-      const layers=quality>=2?3:8,g=c.createLinearGradient(x,0,x+range,0);
-      g.addColorStop(0,`rgba(255,244,197,${.065*8/layers})`);g.addColorStop(.24,`rgba(255,238,180,${.028*8/layers})`);g.addColorStop(1,'rgba(255,239,181,0)');
+      const layers=quality>=2?6:14,g=c.createLinearGradient(x,0,x+range,0);
+      g.addColorStop(0,`rgba(255,244,197,${.052*8/layers})`);g.addColorStop(.24,`rgba(255,238,180,${.035*8/layers})`);g.addColorStop(1,'rgba(255,239,181,0)');
       for(let i=layers;i>=1;i--){
         const width=beam*i/layers;
         c.globalAlpha=strength*headlight;c.fillStyle=g;c.beginPath();c.moveTo(x,-L*.055*i/layers);c.lineTo(x+range,-width);c.quadraticCurveTo(x+range+12,0,x+range,width);c.lineTo(x,L*.055*i/layers);c.closePath();c.fill();
