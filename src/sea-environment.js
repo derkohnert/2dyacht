@@ -260,16 +260,18 @@ export function createSeaEnvironment(scene){
       }
       if(strength<.08||signals.count>=512)return;
       const y=run.water.height(u,v)*scale;
-      const size=kind==='shore'?.48:.23;
+      const hullLight=kind==='hullLight'||kind==='sternLight';
+      const size=kind==='shore'?.48:hullLight?.095:.18;
       place(signals,x,y+height*scale,z,0,size,size,size,color);
       if(quality>2||x*x+z*z>16000)return;
-      const angle=Math.atan2(-z,-x);
+      const angle=hullLight?endX:Math.atan2(-z,-x);
       for(let i=1;i<=2;i++){
         const phase=u+v+i*2+t*3;
         const distance=i*(.7+rough*.5)+.22*Math.sin(phase);
         const a=u+Math.cos(angle)*distance/scale,b=v+Math.sin(angle)*distance/scale;
         place(glints,(a-ship.x)*scale,run.water.height(a,b)*scale+.045,(b-ship.y)*scale,
-          angle,.48+rough*.26,.035,.16+.08*Math.sin(phase),color);
+          angle,hullLight?.16:.48+rough*.26,.035,hullLight?.075:.16+.08*Math.sin(phase),
+          hullLight?new T.Color(color).multiplyScalar(.45):color);
       }
     }
     if(port){
@@ -280,7 +282,7 @@ export function createSeaEnvironment(scene){
         for(const [x,y,color,h] of port.portLights)emit('shore',x,y,color,h);
       }
       const beam=2*Math.max(...port.hull().map(p=>Math.abs(p[1])));
-      Harbour.fittings(ship,port.type[3],beam,!!(ship.anchor||port.mooring),port.mooring,emit);
+      Harbour.fittings(ship,port.type[3],beam,!!(ship.deckMoored||ship.anchor||port.mooring),port.mooring,emit,port.hull());
     }
     for(const pool of detailed.values())for(const model of pool)model.visible=false;
     const traffic=run.environment?.traffic?.()??[];
@@ -295,7 +297,7 @@ export function createSeaEnvironment(scene){
       const x=(v.x-ship.x)*scale,z=(v.y-ship.y)*scale,a=v.a??0;
       const y=run.water.height(v.x,v.y)*scale;
       const h=Math.max(.16,length*.10);
-      if(port)Harbour.fittings(v,length/scale,beam/scale,port.available?.(v),v.slot,emit);
+      if(port)Harbour.fittings(v,length/scale,beam/scale,port.available?.(v),v.slot,emit,outline);
       const parked=!!(v.fueling||port?.available?.(v));
       const occupied=!parked||!!v.fueling||!!v.visit?.aboard;
       const lighting=Daylight.boatLights(v,run.daylight??{dark:0,lamps:0},parked,occupied);
@@ -308,8 +310,8 @@ export function createSeaEnvironment(scene){
             place(deckFixtures,x+Math.cos(a)*u-Math.sin(a)*w,y+height,z+Math.sin(a)*u+Math.cos(a)*w,
               a,span*scale,.025,width*scale,color);
           };
-          fixture(f.y,f.span,.35,h*.66,lighting.deck);
-          fixture(f.edge,.55,.55,h*.29,lighting.stand);
+          fixture(f.y,f.span,.25,h*.66,lighting.deck*.72);
+          fixture(f.edge+f.side*.08,.42,.26,h*.25,lighting.stand);
         }
       }
       const cabinHeight=Math.max(.17,length*.105);

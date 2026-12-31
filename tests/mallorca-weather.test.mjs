@@ -7,6 +7,24 @@ const source=readFileSync(new URL('../public/mallorca-weather.js',import.meta.ur
 const weather=vm.runInNewContext(source+'\nMallorcaWeather');
 const random=()=>.5;
 
+test('new captains stay in sunny weather for five playing minutes even with a storm selected',()=>{
+  const state=weather.create('storm',random,['storm','rain'],300);
+  assert.equal(state.id,'sunny');
+  state.advance(400,200);
+  assert.equal(state.welcomeRemaining,100);
+  state.setMode('rain');
+  state.setAllowed(['storm','rain']);
+  assert.equal(state.chooseCrateWeather('storm'),false);
+  state.advance(198,99);
+  assert.equal(state.id,'sunny');
+  assert.equal(state.rain,0);
+  state.advance(2,1);
+  assert.equal(state.id,'sunny');
+  assert.equal(state.welcomeRemaining,0);
+  state.advance(12);
+  assert.equal(state.id,'rain');
+});
+
 test('automatic weather respects enabled types and can be turned off',()=>{
   const state=weather.create('auto',random,['rain','fog']);
   assert.equal(state.id,'rain');

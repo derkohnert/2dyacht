@@ -236,18 +236,18 @@ export function createSea(){
 
   const lamps=new T.Group();
   const deckLights=new T.Group();
-  const stripMaterial=new T.MeshBasicMaterial({color:0xffe6b6,transparent:true});
+  const stripMaterial=new T.MeshBasicMaterial({color:0xe9d9ba,transparent:true});
   const markerMaterial=new T.MeshBasicMaterial({color:0xffe6b6,transparent:true});
   const stripGeometry=new T.BoxGeometry(1,1,1);
   const inwardLights=[];
   const outwardLights=[];
   const markerSpots=[];
   for(const side of [-1,1]){
-    const spot=new T.SpotLight(0xffdfaa,0,2,.52,.9,1.8);
+    const spot=new T.SpotLight(0xffecd0,0,2,.52,.98,1.8);
     const target=new T.Object3D();
     spot.target=target;deckLights.add(spot,target);
     inwardLights.push({side,spot,target});
-    const markerSpot=new T.SpotLight(0xffe6bc,0,1.3,.32,.82,2);
+    const markerSpot=new T.SpotLight(0xffe6bc,0,1.3,.24,.92,2);
     const markerTarget=new T.Object3D();
     markerSpot.target=markerTarget;deckLights.add(markerSpot,markerTarget);
     markerSpots.push({side,spot:markerSpot,target:markerTarget});
@@ -304,20 +304,20 @@ export function createSea(){
       for(const f of Daylight.fixtures(length,outline)){
         const x=f.x*8/length,z=f.y*halfBeam*2/width;
         const strip=new T.Mesh(stripGeometry,stripMaterial);
-        strip.position.set(x,deck+.13,z);strip.scale.set(f.span*8/length,.035,.055);
+        strip.position.set(x,deck+.065,z);strip.scale.set(f.span*8/length,.022,.035);
         deckLights.add(strip);inwardLights.push({mesh:strip});
         const marker=new T.Mesh(stripGeometry,markerMaterial);
-        marker.position.set(x,deck+.025,f.edge*halfBeam*2/width*.98);
+        marker.position.set(x,deck-.10,f.edge*halfBeam*2/width*1.005);
         marker.scale.set(.055,.04,.055);deckLights.add(marker);outwardLights.push({mesh:marker});
       }
       for(const {side,spot,target} of inwardLights.slice(0,2)){
-        spot.position.set(-2.2,deck+.23,side*halfBeam*.83);
-        target.position.set(-2.2,deck,side*halfBeam*.35);
+        spot.position.set(-2.2,deck+.15,side*halfBeam*.83);
+        target.position.set(-2.2,deck-.04,side*halfBeam*.24);
         spot.distance=halfBeam*.94;
       }
       for(const {side,spot,target} of markerSpots){
-        spot.position.set(-1.6,deck+.025,side*halfBeam*.98);
-        target.position.set(-1.6,deck-.18,side*halfBeam*1.25);
+        spot.position.set(-1.6,deck-.10,side*halfBeam*1.005);
+        target.position.set(-1.6,deck-.35,side*halfBeam*1.45);
         spot.distance=halfBeam*.48;
       }
 
@@ -355,12 +355,12 @@ export function createSea(){
     searchTarget.position.set(3.75+searchlight.distance*.78,-1.2,0);
     lamps.visible=darkness>.08||illumination.deck>.005||illumination.stand>.005||boatLight>.005;
     front.visible=boatLight>.005;
-    stripMaterial.opacity=illumination.deck;
+    stripMaterial.opacity=illumination.deck*.65;
     markerMaterial.opacity=illumination.stand;
     for(const {mesh} of inwardLights.slice(2))mesh.visible=illumination.deck>.005;
     for(const {mesh} of outwardLights)mesh.visible=illumination.stand>.005;
-    for(const {spot} of inwardLights.slice(0,2))spot.intensity=illumination.deck*1.6;
-    for(const {spot} of markerSpots)spot.intensity=illumination.stand*.22;
+    for(const {spot} of inwardLights.slice(0,2))spot.intensity=illumination.deck*1.1;
+    for(const {spot} of markerSpots)spot.intensity=illumination.stand*.12;
     for(const mesh of model.children){
       if(mesh.material?.color?.getHex()===0x235269){
         mesh.material.emissive.setHex(0xffbd76);

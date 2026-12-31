@@ -124,7 +124,7 @@ const Harbour=(()=>{
     for(const p of map.fuelStations??[])points.push([p.x,p.y,'#b4fcff',10]);
     return points;
   }
-  function fittings(v,length,beam,parked,slot,emit){
+  function fittings(v,length,beam,parked,slot,emit,hull){
     const c=Math.cos(v.a),s=Math.sin(v.a);
     if(v.fueling){parked=true;slot=v.fueling;}
     const point=(u,w)=>[v.x+u*c-w*s,v.y+u*s+w*c];
@@ -139,8 +139,11 @@ const Harbour=(()=>{
       }
       return;
     }
-    for(const side of [-1,1])emit('light',...point(length*.14,side*beam*.48),side<0?'#ff3535':'#19ff88',length*.16);
-    emit('light',...point(-length*.47,0),'#fff9de',length*.11);
+    const lightX=length*.14;
+    const edge=Daylight.hullEdge(hull,lightX,beam*.5);
+    for(const side of [-1,1])emit('hullLight',...point(lightX,side*edge),side<0?'#ff3535':'#19ff88',length*.085,v.a+side*Math.PI/2);
+    const stern=hull?Math.min(...hull.map(p=>p[0])):-length*.5;
+    emit('sternLight',...point(stern,0),'#fff9de',length*.085,v.a+Math.PI);
     if(length>=38)emit('light',...point(.04*length,0),'#fffce6',length*(v.type?.[0]==='sail'?1.13:.29));
   }
   function draw(ctx,map,ship,light,t,quality){
@@ -155,7 +158,16 @@ const Harbour=(()=>{
         ctx.fillStyle=color;ctx.beginPath();ctx.arc(x,y,2,0,Math.PI*2);ctx.fill();return;
       }
       if(strength<.1)return;
-      Daylight.lamp(ctx,x,y,kind==='shore'?12:5,strength,color);
+      if(kind==='sternLight')return; // The boat renderer already draws the stern lamp.
+      if(kind==='hullLight'){
+        Daylight.outsideLamp(ctx,x,y,endX,strength,color,4);
+        return;
+      }
+      if(kind==='light'){
+        ctx.save();ctx.globalAlpha*=strength;ctx.fillStyle=color;
+        ctx.beginPath();ctx.arc(x,y,.75,0,Math.PI*2);ctx.fill();ctx.restore();return;
+      }
+      Daylight.lamp(ctx,x,y,12,strength,color);
       ctx.fillStyle=color;
       for(let j=1;j<=(quality>=2?2:5);j++){
         const phase=t*3+x+y+j*2;
@@ -172,10 +184,11 @@ const Harbour=(()=>{
       if(!Luxury.visible(v.x,v.y,type[3])||(!parked&&!v.fueling&&strength<.1))return;
       const beam=v===ship?2*Math.max(...map.hull().map(p=>Math.abs(p[1]))):v.portBeam;
       if(!beam)return;
-      fittings(v,type[3],beam,parked,slot,emit);
+      const hull=v===ship?map.hull():v.speedboat?Speedboats.hull(v.speedboat):Marinas.hullFor(type);
+      fittings(v,type[3],beam,parked,slot,emit,hull);
     }
     for(const v of map.traffic)equip(v,v.drawType??v.type,map.available?.(v),v.slot);
-    equip(ship,map.type,!!(ship.anchor||map.mooring),map.mooring);
+    equip(ship,map.type,!!(ship.deckMoored||ship.anchor||map.mooring),map.mooring);
     const mark=target(map);
     if(map.radioTarget||map.harbour?.waiting){
       ctx.strokeStyle='#ffdb68';ctx.lineWidth=3;ctx.beginPath();ctx.arc(mark.x,mark.y,24,0,Math.PI*2);ctx.stroke();

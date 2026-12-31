@@ -20,6 +20,7 @@ export class Fleet {
     this.db.exec('CREATE TABLE IF NOT EXISTS captain_extras (name TEXT NOT NULL, id TEXT NOT NULL, PRIMARY KEY(name,id))');
     this.db.exec('CREATE TABLE IF NOT EXISTS captain_purchases (name TEXT NOT NULL, id TEXT NOT NULL, PRIMARY KEY(name,id))');
     this.db.exec('CREATE TABLE IF NOT EXISTS captains (name TEXT PRIMARY KEY, points INTEGER NOT NULL, coins INTEGER NOT NULL)');
+    this.db.exec('CREATE TABLE IF NOT EXISTS captain_harbor_welcome (name TEXT PRIMARY KEY, remaining REAL NOT NULL)');
     this.db.exec('CREATE TABLE IF NOT EXISTS captain_events (name TEXT, id TEXT, PRIMARY KEY(name,id))');
     this.db.exec('CREATE TABLE IF NOT EXISTS captain_fuel (name TEXT NOT NULL, boat TEXT NOT NULL, fraction REAL NOT NULL, PRIMARY KEY(name,boat))');
     this.db.exec('CREATE TABLE IF NOT EXISTS captain_fuel_events (name TEXT NOT NULL, id TEXT NOT NULL, PRIMARY KEY(name,id))');
@@ -96,8 +97,13 @@ export class Fleet {
           this.db.exec('INSERT INTO captain_events VALUES (?,?)',name,data.id);
         }
       }
+      const remaining=data.harborWelcomeRemaining;
+      if(Number.isFinite(remaining)&&remaining>=0&&remaining<=300){
+        this.db.exec('INSERT INTO captain_harbor_welcome VALUES (?,?) ON CONFLICT(name) DO UPDATE SET remaining=MIN(remaining,excluded.remaining)',name,remaining);
+      }
+      const harborWelcomeRemaining=this.db.exec('SELECT remaining FROM captain_harbor_welcome WHERE name=?',name).toArray()[0]?.remaining??null;
       const extras=this.db.exec('SELECT id FROM captain_extras WHERE name=?',name).toArray().map(row=>row.id);
-      return json({...this.db.exec('SELECT points,coins FROM captains WHERE name=?',name).one(),extras});
+      return json({...this.db.exec('SELECT points,coins FROM captains WHERE name=?',name).one(),extras,harborWelcomeRemaining});
     }
     const url=new URL(request.url);
     const data=request.method==='GET'?null:await request.json().catch(()=>null);

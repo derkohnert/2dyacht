@@ -1777,7 +1777,11 @@
     mallorcaJobStatus.hidden=true;
     mallorcaJobAction.hidden=true;
     weatherDebrisMap=null;weatherDebris=[];weatherChangeAt=null;
-    mallorcaWeather=MallorcaWeather.create(weatherSetting,Math.random,allowedWeather);
+    const harborStart=mode==='playing'&&harborChoice&&(harborChoice.mallorca||harborChoice.port!=null);
+    const prior=harborStart&&readProgress()[CaptainProfile.currentName()];
+    const playedBefore=!!Object.keys(prior?.scenarios??{}).some(key=>key.startsWith('marina:'));
+    const welcome=harborStart?CaptainProfile.harborWelcomeRemaining(playedBefore):0;
+    mallorcaWeather=MallorcaWeather.create(weatherSetting,Math.random,allowedWeather,welcome);
     weatherQuality.reset();resetQualitySample();
     logStats={peak:0,sum:0,samples:0,fuel:{}};
     if(!continueDaylight){
@@ -1807,7 +1811,7 @@
     }
     $('#game-frame').classList.toggle('in-speed',!!speedRun);
     marina=harborChoice?.mallorca?Mallorca.create({...harborChoice,difficulty:selectedDifficulty,weather:mallorcaWeather}):harborChoice?.practice!=null?Mallorca.createPractice(harborChoice):harborChoice?Marinas.create(harborChoice.port,harborChoice.type,harborChoice.parking,selectedDifficulty,harborChoice.speedboat):null;
-    if(marina?.connected)applyPortWeather(marina);
+    if(marina?.connected||marina?.harbour)applyPortWeather(marina);
     energy=Energy.create();if(!speedRun?.collection)energy.place(marina,speedRun,contact);
     $('#game-frame').classList.toggle('in-port',!!marina);
     $('#game-frame').classList.toggle('armed-port',armedPort());
@@ -2520,7 +2524,7 @@
   weatherCrateDialog.addEventListener('close',()=>{if(mode==='paused'){mode='playing';last=performance.now();lastHud='';updateHud();}});
 
   function updateWeatherDebris(){
-    if(!(marina?.weather||marina?.connected))return;
+    if(!(marina?.weather||marina?.connected)||mallorcaWeather.welcomeRemaining>0)return;
     if(weatherDebrisMap!==marina){weatherDebrisMap=marina;weatherDebris=[];weatherDebrisNext=time+4+Math.random()*8;}
     if(weatherChangeAt!==null&&time>=weatherChangeAt){
       weatherChangeAt=null;
@@ -5064,7 +5068,7 @@
     else if(marina?.gates&&islandView!=='2d')chooseIslandView('2d');
     $('#return-2d').blur();
   });
-  function loadGraphicsModule(){return import('./sea.bundle.js?v=35');}
+  function loadGraphicsModule(){return import('./sea.bundle.js?v=36');}
   function loadSea(){
     if(!seaLoading)seaLoading=loadGraphicsModule().then(module=>{
       seaRenderer=module.createSea();
@@ -6665,7 +6669,10 @@
     if(mode!=='playing')return;time+=dt/1000;
     if(marina?.weather||marina?.connected){
       updateWeatherDebris();
-      mallorcaWeather.advance(dt/1000);
+      const welcoming=mallorcaWeather.welcomeRemaining>0;
+      if(welcoming)mallorcaWeather.limitWelcome(CaptainProfile.harborWelcomeRemaining());
+      mallorcaWeather.advance(dt/1000,dt/1000/gameSpeed());
+      if(welcoming)CaptainProfile.updateHarborWelcome(mallorcaWeather.welcomeRemaining);
       if(mallorcaWeather.thunderPending){
         mallorcaWeather.thunderPending=false;
         if(marina.weather&&soundOn&&audio?.state==='running'){

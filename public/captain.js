@@ -101,11 +101,12 @@
     try{
       do{
         const event=p.pending[0];
-        const res=await fetch('/api/captain',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:n,seed:p.seed??0,...event}),keepalive:true});
+        const res=await fetch('/api/captain',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:n,seed:p.seed??0,harborWelcomeRemaining:p.harborWelcomeRemaining,...event}),keepalive:true});
         if(!res.ok)throw Error('Spielstand offline');
         const b=await res.json();
         if(!Number.isSafeInteger(b.points)||!Number.isSafeInteger(b.coins))throw Error('Ungültiger Spielstand');
         p.points=b.points;p.coins=b.coins;if(Array.isArray(b.extras))p.extras=b.extras;delete p.seed;
+        if(Number.isFinite(b.harborWelcomeRemaining))p.harborWelcomeRemaining=Math.min(p.harborWelcomeRemaining??300,b.harborWelcomeRemaining);
         if(event)p.pending.shift();
         save();if(n===name)notify();
       }while(p.pending.length);
@@ -140,7 +141,24 @@
     }
     sync(name);
   }
+  function harborWelcomeRemaining(playedBefore=false){
+    const p=profile(name);
+    if(!Number.isFinite(p.harborWelcomeRemaining)){
+      p.harborWelcomeRemaining=playedBefore?0:300;
+      save();
+    }
+    return p.harborWelcomeRemaining;
+  }
+  function updateHarborWelcome(remaining){
+    const p=profile(name),previous=p.harborWelcomeRemaining;
+    if(!Number.isFinite(previous)||remaining>=previous)return;
+    p.harborWelcomeRemaining=Math.max(0,remaining);
+    if(Math.ceil(previous/5)!==Math.ceil(remaining/5))save();
+    if(remaining===0)sync(name);
+  }
+  window.addEventListener('pagehide',()=>{save();if(Number.isFinite(profile(name).harborWelcomeRemaining))sync(name);});
   window.CaptainProfile={
+    harborWelcomeRemaining,updateHarborWelcome,
     balance,select,currentName:()=>name,buyBoat,buyExtra,hasExtra,finishRace,fuel,adjustFuel,
     add(points,coins){
       profile(name).pending.push({id:crypto.randomUUID(),points,coins});

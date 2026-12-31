@@ -139,21 +139,35 @@ const Daylight=(()=>{
     state.now=now;
     return state;
   }
+  // Determine the actual hull edge at a fixture's longitudinal position.
+  function hullEdge(hull,x,fallback){
+    if(!hull?.length)return fallback;
+    let edge=0;
+    for(let j=0;j<hull.length;j++){
+      const [a,b]=hull[j],[d,e]=hull[(j+1)%hull.length];
+      if((a<=x&&x<d)||(d<=x&&x<a))edge=Math.max(edge,Math.abs(b+(e-b)*(x-a)/(d-a)));
+    }
+    return edge;
+  }
+  function outsideLamp(c,x,y,angle,strength,color,reach=4){
+    if(strength<=.005)return;
+    c.save();c.translate(x,y);c.rotate(angle);
+    const gradient=c.createLinearGradient(0,0,reach,0);
+    gradient.addColorStop(0,color+'70');gradient.addColorStop(.4,color+'28');gradient.addColorStop(1,color+'00');
+    c.globalAlpha*=strength;c.fillStyle=gradient;
+    c.beginPath();c.moveTo(0,-.55);c.quadraticCurveTo(reach*.55,-reach*.55,reach,0);
+    c.quadraticCurveTo(reach*.55,reach*.55,0,.55);c.closePath();c.fill();
+    c.fillStyle=color;c.beginPath();c.arc(.3,0,.65,-Math.PI/2,Math.PI/2);c.closePath();c.fill();
+    c.restore();
+  }
   function fixtures(length,hull){
     const count=length<38?1:length<70?2:length<115?3:4;
     const result=[];
     for(let i=0;i<count;i++){
       const x=length*(-.34+(i+.5)*.62/count);
-      let edge=length*.15;
-      if(hull?.length){
-        edge=0;
-        for(let j=0;j<hull.length;j++){
-          const [a,b]=hull[j],[d,e]=hull[(j+1)%hull.length];
-          if((a<=x&&x<d)||(d<=x&&x<a))edge=Math.max(edge,Math.abs(b+(e-b)*(x-a)/(d-a)));
-        }
-      }
+      const edge=hullEdge(hull,x,length*.15);
       if(edge<1)continue;
-      const span=Math.min(length*.105,edge*.85),reach=edge*.53;
+      const span=Math.min(length*.105,edge*.85),reach=edge*.64;
       for(const side of [-1,1])result.push({x,y:side*edge*.86,edge:side*edge,side,span,reach});
     }
     return result;
@@ -172,28 +186,37 @@ const Daylight=(()=>{
     const x=L*(.46-.148*rise);
     const fittings=fixtures(length,hull);
     if(deck>.005&&hull?.length){
+      const base=c.getTransform();
       c.save();Luxury.pitchHull(c,v,length/2);
       c.beginPath();hull.forEach(([u,z],i)=>i?c.lineTo(u,z):c.moveTo(u,z));c.closePath();c.clip();
+      // Restore existing surface detail only within the narrow lit walkways.
+      if(paintDeck){
+        c.save();c.beginPath();
+        for(const {x,y,side,span,reach} of fittings){
+          c.moveTo(x-span/2,y);c.lineTo(x+span/2,y);
+          c.lineTo(x+span*.85,y-side*reach);c.lineTo(x-span*.85,y-side*reach);c.closePath();
+        }
+        c.clip();
+        c.setTransform(base);c.rotate(-v.a);c.translate(-v.x,-v.y);
+        c.globalAlpha*=deck*.28;paintDeck();c.restore();
+      }
       for(const {x,y,side,span,reach} of fittings){
         const inside=y-side*reach;
         const g=c.createLinearGradient(0,y,0,inside);
-        g.addColorStop(0,'rgba(255,230,174,.48)');g.addColorStop(.38,'rgba(255,222,157,.20)');g.addColorStop(1,'rgba(255,222,157,0)');
+        g.addColorStop(0,'rgba(255,239,210,.08)');g.addColorStop(.18,'rgba(255,239,210,.34)');g.addColorStop(.55,'rgba(255,235,197,.21)');g.addColorStop(1,'rgba(255,235,197,0)');
         c.globalAlpha=deck;c.fillStyle=g;c.beginPath();
         c.moveTo(x-span/2,y);c.lineTo(x+span/2,y);c.lineTo(x+span*.85,inside);c.lineTo(x-span*.85,inside);c.closePath();c.fill();
-        c.strokeStyle='#fff0cd';c.lineWidth=Math.max(.65,Math.min(1.3,length*.012));c.lineCap='round';
+        c.globalAlpha=deck*.65;c.strokeStyle='#e7d9bd';c.lineWidth=Math.max(.45,Math.min(.85,length*.009));c.lineCap='round';
         c.beginPath();c.moveTo(x-span*.5,y);c.lineTo(x+span*.5,y);c.stroke();
       }
       c.restore();
     }
     if(lights.stand>.005){
+      c.save();Luxury.pitchHull(c,v,length/2);
       for(const {x,edge,side} of fittings){
-        const reach=Math.max(2,Math.min(5,length*.052)),end=edge+side*reach;
-        const g=c.createLinearGradient(0,edge,0,end);
-        g.addColorStop(0,'rgba(255,235,191,.5)');g.addColorStop(1,'rgba(255,235,191,0)');
-        c.globalAlpha=lights.stand;c.fillStyle=g;c.beginPath();c.moveTo(x-.5,edge);c.lineTo(x+.5,edge);c.lineTo(x+reach*.55,end);c.lineTo(x-reach*.55,end);c.closePath();c.fill();
-        c.fillStyle='#ffedcd';c.beginPath();c.arc(x,edge,Math.max(.45,Math.min(.95,length*.012)),0,Math.PI*2);c.fill();
+        outsideLamp(c,x,edge,side*Math.PI/2,lights.stand,'#ffe9c2',Math.max(2,Math.min(5,length*.052)));
       }
-      c.globalAlpha=1;
+      c.restore();
     }
     if(lights.beam>.005){
       c.save();c.translate(0,-(v.lift??0)*16+(v.waveRoll??0)*5-(v.hop??0)*5);
@@ -207,9 +230,9 @@ const Daylight=(()=>{
       c.globalAlpha=1;lamp(c,x,0,Math.max(6,L*.12),lights.beam,'#ffe8ae');c.restore();
     }
     c.globalAlpha=1;
-    if(!parked)lamp(c,-L*.45,0,Math.max(3,L*.055),tail*.8,'#fff9de');
+    if(!parked)outsideLamp(c,hull?Math.min(...hull.map(p=>p[0])):-length*.5,0,Math.PI,tail*.8,'#fff9de',Math.max(2,Math.min(5,L*.055)));
 
     c.restore();
   }
-  return {state,next,shade,lamp,lantern,groundLight,streetLamp,lighthouse,boat,boatLights,fixtures};
+  return {state,next,shade,lamp,lantern,groundLight,streetLamp,lighthouse,boat,boatLights,fixtures,hullEdge,outsideLamp};
 })();

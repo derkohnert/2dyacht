@@ -99,12 +99,19 @@ const MallorcaWeather=(()=>{
   }
   function phase(wave,x,y,time){return tau*((x*wave.x+y*wave.y)/wave.wavelength-time/wave.period);}
 
-  function create(mode='auto',random=Math.random,allowed=types){
+  function create(mode='auto',random=Math.random,allowed=types,welcomeSeconds=0){
     let enabled=types.filter(id=>allowed.includes(id));
-    const initial=mode==='off'?'off':enabled.includes(mode)?mode:enabled.includes('sunny')?'sunny':enabled[0]??'off';
+    let welcomeRemaining=Math.max(0,Number(welcomeSeconds)||0);
+    const initial=welcomeRemaining>0?'sunny':mode==='off'?'off':enabled.includes(mode)?mode:enabled.includes('sunny')?'sunny':enabled[0]??'off';
     const state={mode:mode==='off'||enabled.includes(mode)?mode:'auto',time:0,id:initial,cloud:0,sea:0,windX:0,windY:0,rain:0,fog:0,thunder:0,sunshine:0,flash:0,thunderPending:false,
       layers:[{field:makeField(initial,random()*tau),weight:1}],transition:null,nextAt:100+random()*70};
     let nextLightning=0,thunderAt=Infinity,crateUntil=null;
+    Object.defineProperty(state,'welcomeRemaining',{get:()=>welcomeRemaining});
+    state.limitWelcome=remaining=>{
+      if(welcomeRemaining<=0||!Number.isFinite(remaining)||remaining>=welcomeRemaining)return;
+      welcomeRemaining=Math.max(0,remaining);
+      if(welcomeRemaining===0)state.setMode(state.mode);
+    };
 
     function summarize(){
       let best=-1;
@@ -133,6 +140,7 @@ const MallorcaWeather=(()=>{
       if(mode!=='off'&&mode!=='auto'&&!enabled.includes(mode))mode='auto';
       crateUntil=null;
       state.mode=mode;
+      if(welcomeRemaining>0)return;
       if(mode==='off'){
         state.layers=[{field:makeField('off',0),weight:1}];state.transition=null;state.flash=0;thunderAt=Infinity;state.thunderPending=false;summarize();
       }else if(mode==='auto'){
@@ -142,7 +150,7 @@ const MallorcaWeather=(()=>{
       else change(mode,12);
     };
     state.chooseCrateWeather=id=>{
-      if(!enabled.includes(id))return false;
+      if(welcomeRemaining>0||!enabled.includes(id))return false;
       change(id,6);crateUntil=state.time+186;
       return true;
     };
@@ -156,10 +164,18 @@ const MallorcaWeather=(()=>{
       enabled=types.filter(id=>ids.includes(id));
       if(state.mode==='off')return;
       if(state.mode!=='auto'&&!enabled.includes(state.mode))state.mode='auto';
+      if(welcomeRemaining>0)return;
       if(!enabled.includes(state.id)||state.transition&&!enabled.includes(state.transition.to.field.id))change(enabled[0]??'off',12);
     };
-    state.advance=seconds=>{
+    state.advance=(seconds,welcomeElapsed=seconds)=>{
       state.time+=seconds;
+      if(welcomeRemaining>0){
+        const protectedTime=Math.min(welcomeRemaining,welcomeElapsed);
+        welcomeRemaining-=protectedTime;
+        if(welcomeRemaining>0)return;
+        seconds*=welcomeElapsed>0?1-protectedTime/welcomeElapsed:0;
+        state.setMode(state.mode);
+      }
       if(crateUntil!==null&&state.time>=crateUntil){
         crateUntil=null;
         if(state.mode==='auto')state.nextAt=state.time;
