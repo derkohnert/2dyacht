@@ -28,8 +28,8 @@ const Daylight=(()=>{
       layer.fillStyle='#bc6846';layer.globalAlpha=light.warm;layer.fillRect(0,0,shadeCanvas.width,shadeCanvas.height);
       layer.fillStyle='#071839';layer.globalAlpha=light.dark;layer.fillRect(0,0,shadeCanvas.width,shadeCanvas.height);
       layer.setTransform(c.getTransform());layer.translate(v.x,v.y);layer.rotate(v.a);
-      const L=Math.max(20,Math.min(200,length)),range=(L*2.35+65)*quality;
-      const x=L*.46,beam=L*.52+20;
+      const L=Math.max(20,Math.min(200,length)),range=(L*2.35+65)*quality*(v.lightPackage?1.5:1);
+      const x=L*.46,beam=(L*.52+20)*(v.lightPackage?2:1);
       layer.globalCompositeOperation='destination-out';layer.globalAlpha=Math.min(.92,(light.dark-.30)/.18*.72);
       const g=layer.createRadialGradient(x+range*.34,0,0,x+range*.34,0,range*.72);
       g.addColorStop(0,'rgba(0,0,0,.92)');g.addColorStop(.55,'rgba(0,0,0,.50)');g.addColorStop(1,'rgba(0,0,0,0)');
@@ -130,7 +130,8 @@ const Daylight=(()=>{
     const illumination=Math.min(1,Math.max(0,(light.lamps-.12)/.78));
     const deck=illumination*(v.anchor?.62:parked?mooredLight:length>=55?.86:.52);
     if(tail<=.005&&strength<=.005&&deck<=.005)return;
-    const L=Math.max(20,Math.min(200,length)),range=(L*2.35+65)*headlightQuality,beam=(L*.52+20)*Math.sqrt(headlightQuality);
+    const L=Math.max(20,Math.min(200,length)),range=(L*2.35+65)*headlightQuality*(v.lightPackage?1.5:1);
+    const beam=(L*.52+20)*Math.sqrt(headlightQuality)*(v.lightPackage?2:1);
     c.save();c.translate(v.x,v.y);c.rotate(v.a);
     const rise=v.pitchRise??0;
     const x=L*(.46-.148*rise);
@@ -166,7 +167,7 @@ const Daylight=(()=>{
       c.globalAlpha=1;lamp(c,x,0,Math.max(6,L*.12),strength*headlight,'#ffe8ae');c.restore();
     }
     c.globalAlpha=1;
-    for(const side of [-1,1])lamp(c,-L*.43,side*L*.105,Math.max(3,L*.055),tail*(parked?.35:.8),'#ff4242');
+    if(!parked)lamp(c,-L*.45,0,Math.max(3,L*.055),tail*.8,'#fff9de');
 
     c.restore();
   }

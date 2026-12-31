@@ -365,7 +365,9 @@ const Mallorca=(()=>{
       for(let j=0;j<(i===3?1:3);j++){
         const type=Marinas.localBoats[(i+j)%3],w=i===3?29:i===0?23+j*20:34+j*29;
         const [x,y]=point(39+type[3]/2,w),[X,Y]=point(80,w);
-        const v={x:x+offsetX,y:y+offsetY,a:Math.atan2(Y-y,X-x),type,drawType:type,speed:0};
+        const a=Math.atan2(Y-y,X-x),[qx,qy]=point(34,w);
+        const v={x:x+offsetX,y:y+offsetY,a,type,drawType:type,speed:0,
+          slot:{x:qx+offsetX,edge:qy+offsetY,a,gap:18}};
         if((i+j)%3===0){
           v.visit=BoatCrew.visit(v,world([point(10,5),point(30,5),point(30,w),point(39+type[3]/2,w)]),i*4+j*9,false);
         }
@@ -450,12 +452,29 @@ const Mallorca=(()=>{
       vessel(Marinas.fleet[8],routes[1],1,.7,68,direction),
       vessel(Marinas.fleet[2],routes[1],4,.4,37,!direction)
     );
-    function moveTraffic(dt,ship,resolveTraffic){
+    const fleet=traffic.filter(v=>v.route);
+    let activeCount=fleet.length;
+    function moveTraffic(dt,ship,resolveTraffic,demand){
+      const desired=Math.min(fleet.length,Math.ceil(demand*6));
+      // Change density outside the player's immediate surroundings.
+      if(activeCount!==desired){
+        const vessel=fleet[activeCount>desired?activeCount-1:activeCount];
+        if(Math.hypot(vessel.x-ship.x,vessel.y-ship.y)>480){
+          if(activeCount>desired){
+            traffic.splice(traffic.indexOf(vessel),1);
+            activeCount--;
+          }else{
+            traffic.unshift(vessel);
+            activeCount++;
+          }
+        }
+      }
       for(const v of traffic){
         v.visit?.tick(dt);
         if(!v.route)continue;
         const [x,y]=v.route[(v.index+1)%v.route.length];
-        const next=Luxury.steerTraffic(v,x,y,dt,v.speed*v.speedFactor);
+        const nearGate=gates.some(g=>Math.hypot(v.x-g.x,v.y-g.y)<240);
+        const next=Luxury.steerTraffic(v,x,y,dt,v.speed*v.speedFactor*(nearGate?.54:1));
         if(resolveTraffic&&!resolveTraffic(v,next,dt))continue;
         v.x=next.x;v.y=next.y;
         const [previousX,previousY]=v.route[v.index];
@@ -513,6 +532,11 @@ const Mallorca=(()=>{
       paintTrafficBoat,atPort:s=>!!find(s),portAt:s=>find(s)?.name,
       portDistance:s=>Math.min(...ports.map(p=>distance(s,p))),
       isDocked:()=>!!docked,
+      get mooring(){
+        if(!docked)return null;
+        const [x,y]=docked.point(42,0);
+        return {x:x+offsetX,edge:y+offsetY,a:Math.atan2(docked.y-y,docked.x-x),gap:15};
+      },
       portPosition:name=>{const p=ports.find(port=>port.name===name);return p?{x:p.x+offsetX,y:p.y+offsetY}:null;},
       available:v=>!v.route,
       board(v){
@@ -543,8 +567,8 @@ const Mallorca=(()=>{
           const hit=contact(player,poly);if(hit)return {...hit,other:v};
         }
       },
-      tick(dt,ship,reward,pedestrian,resolveTraffic){
-        moveTraffic(dt,ship,resolveTraffic);
+      tick(dt,ship,reward,pedestrian,resolveTraffic,demand=1){
+        moveTraffic(dt,ship,resolveTraffic,demand);
         if(burst&&(burst.age+=dt)>1.6)burst=null;
         near=find(ship);
         if(docked&&distance(ship,docked)>Math.max(65,activeType[3]*.75)){docked=null;reward();}

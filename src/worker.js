@@ -3,7 +3,7 @@ import { giftResponse } from './gift.js';
 const rewards = {10:'ferry',12:'hawk55',15:'yacht',19:'pershing',20:'liner'};
 const premium = {ferry:[85,10],yacht:[125,15],liner:[170,20],ocean:[210,15],grande:[295,15],cruise:[425,20],
   sun100:[380,20],pred65:[275,15],hawk55:[190,12],pershing:[340,19],aurora:[480,20],princess:[170],wally:[230],marauder:[285],shadow:[195],liberty:[95],pzero:[165],l63:[325]};
-const extraPrices={doubleCannon:180,doubleTorpedo:240};
+const extraPrices={doubleCannon:180,doubleTorpedo:240,light:60};
 const raceTargets=[22,26,32,38];
 const raceBoats=['Sportboot','Offshore-Racer','Hydro-Gleiter'];
 const json = (body,status=200) => Response.json(body,{status,headers:{'Cache-Control':'no-store'}});
@@ -114,12 +114,14 @@ export class Fleet {
     if(!data)return json({},400);
     if(data.action==='buyExtra'){
       const id=data.extra;
-      if(typeof id!=='string'||!Object.hasOwn(extraPrices,id))return json({error:'Dieses Extra ist nicht verfügbar.'},400);
+      const light=typeof id==='string'&&/^light:[\p{L}\p{N} .·’'_-]{1,80}$/u.test(id);
+      if(!light&&id!=='doubleCannon'&&id!=='doubleTorpedo')return json({error:'Dieses Extra ist nicht verfügbar.'},400);
+      const price=light?extraPrices.light:extraPrices[id];
       return this.storage.transactionSync(()=>{
         const wallet=()=>this.db.exec('SELECT points,coins FROM captains WHERE name=?',name).toArray()[0]||{points:0,coins:0};
         if(extras().includes(id))return json({...fleet(),...wallet(),added:[]});
-        if(wallet().coins<extraPrices[id])return json({error:'Nicht genug Goldmünzen.'},409);
-        this.db.exec('UPDATE captains SET coins=coins-? WHERE name=?',extraPrices[id],name);
+        if(wallet().coins<price)return json({error:'Nicht genug Goldmünzen.'},409);
+        this.db.exec('UPDATE captains SET coins=coins-? WHERE name=?',price,name);
         this.db.exec('INSERT INTO captain_extras VALUES (?,?)',name,id);
         return json({...fleet(),...wallet(),added:[id]});
       });

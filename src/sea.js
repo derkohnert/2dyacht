@@ -54,7 +54,7 @@ const common=`
 `;
 const surface=`
   uniform vec3 deep;
-  uniform float beam,boatLight,lightRange,scale,halfLength,daylight;
+  uniform float beam,boatLight,lightRange,lightWidth,scale,halfLength,daylight;
   uniform vec2 lampOrigin,lampDir;
   varying vec4 sea;
   float hash(vec2 p){return fract(sin(dot(mod(p,256.),vec2(41.3,289.1)))*4375.5);}
@@ -97,7 +97,9 @@ const surface=`
     vec2 lampDelta=pos.xz-lampOrigin;
     float ahead=dot(lampDelta,lampDir);
     float lightSide=abs(dot(lampDelta,vec2(-lampDir.y,lampDir.x)));
-    float cone=smoothstep(0.,2.,ahead)*(1.-smoothstep(3.,lightRange,ahead))*(1.-smoothstep(.0,1.3,lightSide/(1.+max(0.,ahead)*.42)));
+    float reachFactor=lightWidth>1. ? 1.5 : 1.;
+    float halfWidth=lightWidth*(1.+max(0.,ahead)*.42/reachFactor);
+    float cone=smoothstep(0.,2.,ahead)*(1.-smoothstep(3.,lightRange,ahead))*(1.-smoothstep(.0,1.3,lightSide/halfWidth));
     color+=boatLight*cone*vec3(.25,.21,.13);
     gl_FragColor=vec4(mix(color,horizon(normalize(vec3(-v.x,.001,-v.z))),smoothstep(100.,410.,dist)),1.);
   }`;
@@ -149,7 +151,7 @@ export function createSea(){
   coastMap.magFilter=coastMap.minFilter=T.LinearFilter;
   let lastField,tileVersion;
   const uniforms={};
-  for(const name of ['t','offset','bow','sky','sunHeight','deep','beam','sky2','skyMix','boatLight','lightRange','lampOrigin','lampDir',
+  for(const name of ['t','offset','bow','sky','sunHeight','deep','beam','sky2','skyMix','boatLight','lightRange','lightWidth','lampOrigin','lampDir',
     'bathymetry','bands','dispersion','wakePath','pressure','vessel','chartRect','hullSize','scale','halfLength','pose','daylight','meshStep','wind'])uniforms[name]={value:null};
   uniforms.bathymetry.value=bathymetry;
   uniforms.coastMap={value:coastMap};
@@ -241,7 +243,8 @@ export function createSea(){
   searchlight.target=searchTarget;lamps.add(searchlight,searchTarget);
   const front=new T.Mesh(new T.SphereGeometry(.075,10,8),new T.MeshBasicMaterial({color:0xffe6a8}));
   front.position.set(3.75,.65,0);lamps.add(front);
-  for(const z of [-.72,.72]){const rear=new T.Mesh(new T.SphereGeometry(.065,10,8),new T.MeshBasicMaterial({color:0xff3020}));rear.position.set(-4,.52,z);lamps.add(rear);}
+  const stern=new T.Mesh(new T.SphereGeometry(.065,10,8),new T.MeshBasicMaterial({color:0xfff9de}));
+  stern.position.set(-4,.52,0);lamps.add(stern);
   const crew=makeCrew();
   const tackle=new T.Group(),iron=new T.MeshPhongMaterial({color:0x70818e});
   const chain=new T.Mesh(new T.CylinderGeometry(.018,.018,1,8),iron);
@@ -295,11 +298,14 @@ export function createSea(){
     }
     const next=fade?.to??light,mix=fade?.amount??0;
     const deep=new T.Color(palettes[light][6]).convertLinearToSRGB().lerp(new T.Color(palettes[next][6]).convertLinearToSRGB(),mix);
-    const darkness=T.MathUtils.lerp([0,.26,.65][light],[0,.26,.65][next],mix);
-    const boatLight=ship.anchor?0:T.MathUtils.clamp((darkness-.30)/.18,0,1);
+    const darkness=run.daylight?.dark??T.MathUtils.lerp([0,.26,.65][light],[0,.26,.65][next],mix);
+    const boatLight=ship.anchor||run.environment?.port?.mooring?0:T.MathUtils.clamp((darkness-.30)/.18,0,1);
     const lampQuality=Marinas.headlightQuality(type);
     searchlight.intensity=boatLight*(80+140*lampQuality);
-    searchlight.distance=38*lampQuality+28;
+    const rangeFactor=ship.lightPackage?1.5:1,widthFactor=ship.lightPackage?2:1;
+    searchlight.distance=(38*lampQuality+28)*rangeFactor;
+    searchlight.angle=Math.atan(Math.tan(.52)*widthFactor/rangeFactor);
+    stern.visible=!ship.anchor&&!run.environment?.port;
     searchlight.position.copy(front.position);
     searchTarget.position.set(3.75+searchlight.distance*.78,-1.2,0);
     lamps.visible=darkness>.08;
@@ -312,7 +318,7 @@ export function createSea(){
       }
     }
     const weatherQuality=Math.max(mobile?1:0,run.weatherQuality??0);
-    environment.update(run,ship,scale,weatherQuality);
+    environment.update(run,ship,scale,weatherQuality,t);
     spindrift.visible=ship.weatherRough>.38&&weatherQuality<3;
     caps.setDrawRange(0,[12000,7800,4200,0,0][weatherQuality]);
     const subdivisions=[180,150,120,96,72][weatherQuality]??180;
@@ -323,7 +329,7 @@ export function createSea(){
       scale,beam:type.width*sceneScale*4/type.length,halfLength:sceneScale*4,daylight:1-darkness,meshStep:2/subdivisions,
       bands:water.spectrum,dispersion:water.dispersion,wakePath:water.track,pressure:water.pressure,vessel:water.vessel,chartRect:water.bounds,
       hullSize:new T.Vector4(water.profile.length,water.profile.beam,Ocean.tuning.breakSlope,ship.waterImpact??0),
-      boatLight,lightRange:40*type.length/70*lampQuality,sunHeight:T.MathUtils.lerp([.39,.097,.22][light],[.39,.097,.22][next],mix)};
+      boatLight,lightWidth:widthFactor,lightRange:40*type.length/70*lampQuality*rangeFactor,sunHeight:T.MathUtils.lerp([.39,.097,.22][light],[.39,.097,.22][next],mix)};
     for(const name in settings)uniforms[name].value=settings[name];
     ambient.intensity=T.MathUtils.lerp([1.94,1.42,.84][light],[1.94,1.42,.84][next],mix);key.intensity=T.MathUtils.lerp([2.1,1.85,.76][light],[2.1,1.85,.76][next],mix);
     key.color.set([0xfffaf3,0xffc284,0x9dbcff][light]).lerp(new T.Color([0xfffaf3,0xffc284,0x9dbcff][next]),mix);key.position.set(6,5,-3);

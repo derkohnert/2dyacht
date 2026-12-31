@@ -233,8 +233,11 @@ const Marinas=(()=>{
     wallet.append(label,number,unit,trail);parent.append(wallet);return wallet;
   }
   function armedType(type){return Array.isArray(type)?(['patrol','assault'].includes(type[0])?type[0]:null):type?.armed;}
+  function lightId(type){
+    return 'light:'+(Array.isArray(type)?(type[0]==='speed'?type[1]:type[0]):type.yacht??type.armed??type.name);
+  }
   function showExtras(type){
-    const arm=armedType(type);if(!arm)return;
+    const arm=armedType(type),light=lightId(type);
     const dialog=document.querySelector('#boat-extras');
     const items=dialog.querySelector('.extra-items'),status=dialog.querySelector('output');
     const wallet=dialog.querySelector('.catalog-wallet')??purchaseWallet(dialog.querySelector('.extra-wallet'));
@@ -243,13 +246,15 @@ const Marinas=(()=>{
       if(!wallet.dataset.animating)wallet.querySelector('b').textContent=CaptainProfile.balance().coins.toLocaleString('de-DE');
       items.replaceChildren();
       for(const [id,title,description] of [
+        [light,'Lichtpaket · '+(type.name??type[1]),'Doppelte Leuchtbreite und 50 % mehr Reichweite für dieses Modell.'],
         ['doubleCannon','Doppelkanone','Zwei Schüsse. Zweiter Schuss nach einer Sekunde manuell auslösbar.'],
         ['doubleTorpedo','Doppeltorpedorohr','Zwei Torpedos. Zweiter Torpedo nach einer Sekunde manuell auslösbar.']
       ]){
+        if(id!==light&&!arm)continue;
         if(id==='doubleTorpedo'&&arm!=='assault')continue;
         const row=document.createElement('section'),heading=document.createElement('strong'),copy=document.createElement('p'),button=document.createElement('button');
-        heading.textContent=title;copy.textContent=description+' Dauerhaft für geeignete Boote.';
-        const owned=state?.extras?.includes(id)||CaptainProfile.hasExtra(id),price=state?.extraPrices?.[id];
+        heading.textContent=title;copy.textContent=description+(id===light?'':' Dauerhaft für geeignete Boote.');
+        const owned=state?.extras?.includes(id)||CaptainProfile.hasExtra(id),price=state?.extraPrices?.[id===light?'light':id];
         button.type='button';button.textContent=owned?'Freigeschaltet':price?'Kaufen · '+price+' Goldmünzen':'Preis wird geladen …';
         button.disabled=owned||busy||!price||CaptainProfile.balance().coins<price;
         button.onclick=async()=>{
@@ -280,7 +285,7 @@ const Marinas=(()=>{
     const wallet=catalogWallets.get(button),extras=actions.querySelector('.catalog-extras');
     wallet.hidden=!locked&&!wallet.dataset.animating;
     if(!wallet.dataset.animating)wallet.querySelector('b').textContent=CaptainProfile.balance().coins.toLocaleString('de-DE');
-    extras.hidden=!armedType(type);extras.onclick=()=>showExtras(type);
+    extras.hidden=false;extras.onclick=()=>showExtras(type);
 
     const model=Array.isArray(type)?type:type?.purchase;
     const price=locked&&model?state.prices?.[model[0]]:null;
@@ -588,6 +593,7 @@ const Marinas=(()=>{
         const reach=Math.max(54,length+9);
         const slot={x,edge:y,y:y+sign*(length/2+(reserved?8:5)),a:sign*Math.PI/2,row,i,model,label:(row?'B':'A')+(i+1)};
         const gap=reserved?Math.min(berthWidth,sportsPitch-7):sportsPitch-7;
+        Object.assign(slot,{gap:sternOnly?pitch:gap,reach,reserved});
         for(const side of [-1,1]){
           if(sternOnly&&(side<0||i%5!==4))continue;
           const pier=[x+side*(gap/2+3)-3,row?y-reach:y,6,reach];
@@ -631,10 +637,65 @@ const Marinas=(()=>{
         }
       }
     }
+    // Keep fuel fingers clear of permanent residents and mission berths.
+    const fuelStations=[];
+    for(const fraction of [.3,.7]){
+      const slot=slots.filter(s=>!s.row&&!s.reserved&&!s.pump&&!s.occupant?.ownedId)
+        .sort((a,b)=>Number(!!a.occupant)-Number(!!b.occupant)||Math.abs(a.x-width*fraction)-Math.abs(b.x-width*fraction))[0];
+      if(!slot)continue;
+      if(slot.occupant)traffic.splice(traffic.indexOf(slot.occupant),1);
+      slot.occupant=null;
+      slot.pump=true;
+      fuelStations.push({slot,x:slot.x,y:slot.edge,stopX:slot.x,stopY:slot.edge+Math.max(32,type[3]*.55),name,attended:Math.random()>.3});
+    }
+    if(!fuelStations.length){
+      const s=targets[0];
+      fuelStations.push({slot:s,x:s.x,y:s.edge,stopX:s.x,stopY:s.y,name,attended:true,private:true});
+    }
+    if(ownedBoats){
+      for(const row of [0,1]){
+        const slot=slots.find(s=>s.row===row&&!s.occupant&&!s.pump&&!s.reserved);
+        if(!slot)continue;
+        const model=fleet[row?8:2];
+        const y=slot.edge+(row?-1:1)*(model[3]/2+5);
+        slot.y=y;
+        slot.occupant={...slot,type:model,slot};
+        traffic.push(slot.occupant);
+      }
+    }
     let ski=speedboat?.tow?WaterSports.session(speedboat):null;
     const start=ski?.start??{x:83*scale,y:height/2};
     if(ski)wall(-40,0,45,height);
     let goal=targets[0],previous=start,carrying=false,visits=0,departing=false;
+    let assignment=null,waiting=false,mooring=null,retry=0,activity=1;
+    const waitingArea={x:width*.10,y:height*.5+height*.13,label:'W1'};
+    const events=[];
+    function missionBerth(){
+      const next=targets[(visits*3)%targets.length];
+      return next===mooring&&targets.length>1?targets[(visits*3+1)%targets.length]:next;
+    }
+    function release(){
+      if(assignment)goal=missionBerth();
+      assignment=null;
+      waiting=false;
+    }
+    function allocate(ship){
+      if(demo||ski)return 'Bitte erst das Steuer übernehmen.';
+      if(assignment)return 'Ihr Platz '+goal.label+' bleibt reserviert.';
+      const length=type[3],breadth=2*Math.max(...hull().map(p=>Math.abs(p[1])));
+      const suitable=slots.filter(s=>!s.pump&&!s.reserved&&s.reach>=length+6&&s.gap>=breadth+4);
+      const candidates=suitable.some(s=>!s.occupant||(activity&&lanes[s.row].eligible.includes(s.occupant)))
+        ?suitable:targets.filter(s=>s.gap>=breadth+2&&s.reach>=length+6);
+      const free=candidates.filter(s=>!s.occupant&&!s.returning&&s!==mooring&&
+        !traffic.some(v=>Math.abs(v.x-s.x)<(breadth+v.type[3]*.36)/2+2&&Math.abs(v.y-s.edge)<length+v.type[3]*.5+8));
+      free.sort((a,b)=>a.reach-b.reach||Math.abs(ship.x-a.x)-Math.abs(ship.x-b.x));
+      assignment=free[0];
+      waiting=!assignment;
+      retry=3;
+      if(waiting)return 'Alle passenden Plätze belegt. Bitte bei W1 warten. Wir melden uns.';
+      goal={...assignment,y:assignment.edge+(assignment.row?-1:1)*(length/2+8)};
+      return 'Liegeplatz '+goal.label+' für Sie reserviert. Bitte langsam mit dem Heck zum Kai.';
+    }
     // Reserve room for the whole turning circle at the deepest finger pier.
     const north=Math.max(...pontoons.filter(p=>p[1]<height/2).map(p=>p[1]+p[3]));
     const south=Math.min(...pontoons.filter(p=>p[1]>=height/2).map(p=>p[1]));
@@ -642,7 +703,7 @@ const Marinas=(()=>{
     const center=(north+south)/2,offset=parallel?Math.min(66,(south-north)/4):0;
     const lanes=[0,1].map(row=>{
       const y=center+(row?offset:-offset);
-      const maxLength=plan?72:sternOnly?55:Math.min(pitch*.9,(south-north-2*offset-6)*.91);
+      const maxLength=plan?94:sternOnly?55:Math.min(pitch*.9,(south-north-2*offset-6)*.91);
       const eligible=traffic.filter(v=>!v.ownedId&&!v.speedboat&&!localBoats.includes(v.type)&&v.row===row&&v.type[3]<=maxLength);
       return {row,y,eligible,cooldown:1+row*2,cycle:0,moving:null};
     });
@@ -662,7 +723,8 @@ const Marinas=(()=>{
       return [[slot.x,y],[-110,y]];
     }
     function advance(lane,dt,ship,pedestrian,resolveTraffic){
-      lane.cooldown-=dt;
+      lane.cooldown-=dt*activity;
+      if(!lane.moving&&activity===0)return;
       if(!lane.moving&&lane.cooldown<=0){
         const {eligible}=lane;
         if(!eligible.length)return;
@@ -677,34 +739,56 @@ const Marinas=(()=>{
         }
         if(!vessel)return;
         vessel.visit?.depart();
+        events.push({other:true,text:vessel.type[1]+' an Hafenmeister, wir legen von '+vessel.slot.label+' ab. — Verstanden, Ausfahrt langsam passieren.'});
         vessel.laneBias=(Math.random()-.5)*(plan?24:Math.min(70,Math.max(16,(south-north)*.2)));
         lane.moving={vessel,steps:Luxury.roundedRoute([[vessel.x,vessel.y],...course(lane,vessel.slot,vessel)],28).slice(1)};
       }
       if(!lane.moving)return;
-      const moving=lane.moving,v=moving.vessel,[x,y]=moving.steps[0],dx=x-v.x,dy=y-v.y;
-      if(moving.fueling>0){moving.fueling-=dt;v.motionSpeed=0;return;}
+      const moving=lane.moving,v=moving.vessel;
+      if(!moving.inbound&&Math.abs(v.y-v.slot.edge)>v.type[3]+30)v.slot.occupant=null;
+      if(moving.offshore>0){moving.offshore-=dt;v.motionSpeed=0;return;}
+      if(!moving.inbound&&!moving.steps.length){
+        if(assignment===v.slot||mooring===v.slot||Math.hypot(ship.x-v.slot.x,ship.y-v.slot.y)<(type[3]+v.type[3])*.5||
+          traffic.some(b=>b!==v&&Math.hypot(b.x-v.slot.x,b.y-v.slot.y)<(b.type[3]+v.type[3])*.4)){
+          moving.offshore=3;return;
+        }
+        returnToPort(lane,v);
+        return;
+      }
+      if(moving.fueling>0){
+        moving.fueling-=dt;v.motionSpeed=0;
+        if(moving.fueling<=0){v.fueling=null;moving.station.busy=false;}
+        return;
+      }
+      const [x,y]=moving.steps[0],dx=x-v.x,dy=y-v.y;
       const distance=Math.hypot(dx,dy);
       const docking=moving.inbound&&moving.steps.length===1;
-      const speed=docking?Math.min(14,Math.max(3,distance*.75)):[26,39,54][difficulty];
-      const next=Luxury.steerTraffic(v,x,y,dt,speed,docking?v.slot.a:undefined);
+      const pumping=moving.station&&y===moving.station.stopY&&x===moving.station.stopX;
+      const speed=docking||pumping?Math.min(14,Math.max(3,distance*.75)):
+        (v.x<0?48:[26,32,38][difficulty])*Math.min(1,Math.sqrt(54/v.type[3]));
+      const next=Luxury.steerTraffic(v,x,y,dt,speed,docking?v.slot.a:pumping?Math.PI/2:undefined);
       const gap=Math.hypot(next.x-ship.x,next.y-ship.y);
-      if(resolveTraffic){if(!resolveTraffic(v,next,dt)){if(moving.fuelStop&&(v.blockedFor??0)>6){moving.steps.shift();moving.fuelStop=false;}return;}}
+      if(resolveTraffic){if(!resolveTraffic(v,next,dt))return;}
       else if(gap<(type[3]+v.type[3])*.5+6&&gap<=Math.hypot(v.x-ship.x,v.y-ship.y))return;
       v.x=next.x;v.y=next.y;
       if(!next.reached)return;
-      if(moving.fuelStop){moving.fuelStop=false;moving.fueling=6;}
+      if(pumping){
+        moving.fueling=6+Math.random()*9;v.fueling=moving.station.slot;
+        events.push({other:true,text:v.type[1]+' am Tanksteg. — Verstanden, bitte Motor abstellen.'});
+      }
       if(docking&&Math.abs(Speedboats.angleDiff(v.slot.a,v.a))>.025)return;
       moving.steps.shift();
       if(moving.steps.length)return;
       if(moving.inbound){
-        Object.assign(v,{x:v.slot.x,y:v.slot.y,a:v.slot.a,mooredFor:10,yawRate:0,motionSpeed:0,roll:0});
+        v.slot.returning=null;v.slot.occupant=v;
+        Object.assign(v,{x:v.slot.x,y:v.slot.y,a:v.slot.a,mooredFor:15+Math.random()*55,yawRate:0,motionSpeed:0,roll:0});
         v.visit?.arrive();
-        lane.moving=null;lane.cooldown=[8,3,.5][difficulty];return;
+        lane.moving=null;lane.cooldown=[12,9,6][difficulty]+Math.random()*8;return;
       }
-      const free=v.visit?null:slots.find(s=>!s.occupant&&s.row===lane.row&&!targets.includes(s)&&s.model===v.type);
-      v.slot.occupant=null;
-      if(free)v.slot=free;
-      v.slot.occupant=v;
+      moving.offshore=6+Math.random()*14;
+    }
+    function returnToPort(lane,v){
+      v.slot.returning=v;
       v.laneBias=(Math.random()-.5)*(plan?24:Math.min(70,Math.max(16,(south-north)*.2)));
       const steps=course(lane,v.slot,v).reverse();
       steps.shift();
@@ -716,12 +800,14 @@ const Marinas=(()=>{
       steps.push([v.slot.x,v.slot.y]);
       const fuelDue=(v.fuelTrips=(v.fuelTrips??Math.floor(Math.random()*3))+1)>=3;
       const returnSteps=Luxury.roundedRoute([[v.x,v.y],...steps],24).slice(1);
-      if(fuelDue&&fuelStations.length){
+      const station=fuelDue&&fuelStations.find(s=>!s.private&&!s.busy&&!s.reservedFor&&s.slot.gap>v.type[3]*.38+4&&s.stopY-s.y>v.type[3]/2+3);
+      if(station){
         v.fuelTrips=0;
-        const station=fuelStations[Math.floor(Math.random()*fuelStations.length)];
-        returnSteps.unshift([station.stopX,station.stopY]);
+        station.busy=true;
+        const approach=course(lanes[0],station.slot,v).reverse().slice(1);
+        returnSteps.unshift(...approach,[station.stopX,station.stopY],...approach.slice().reverse());
       }
-      lane.moving={vessel:v,inbound:true,fuelStop:fuelDue&&fuelStations.length>0,steps:returnSteps};
+      lane.moving={vessel:v,inbound:true,station,steps:returnSteps};
     }
     let activeRow=0;
     // The demonstration reserves the fairway. Traffic resumes at handover.
@@ -731,11 +817,18 @@ const Marinas=(()=>{
       previous={x:ship.x,y:ship.y};
       departing=false;
     }
-    function tick(dt,ship,reward,pedestrian,resolveTraffic){
+    function tick(dt,ship,reward,pedestrian,resolveTraffic,demand=1){
       if(demo||ski)return;
+      activity=demand;
+      for(const pump of fuelStations)if(pump.reservedFor>0)pump.reservedFor=Math.max(0,pump.reservedFor-dt);
+      if(mooring&&Math.hypot(ship.x-previous.x,ship.y-previous.y)>type[3]*.6+10)mooring=null;
+      if(waiting&&(retry-=dt)<=0){
+        const reply=allocate(ship);
+        if(!waiting)events.unshift({text:reply});
+      }
       for(const vessel of traffic){
         vessel.visit?.tick(dt);
-        if(vessel.mooredFor>0)vessel.mooredFor=Math.max(0,vessel.mooredFor-dt);
+        if(vessel.mooredFor>0)vessel.mooredFor=Math.max(0,vessel.mooredFor-dt*activity);
       }
       if(!parking&&!departing&&Math.hypot(ship.x-previous.x,ship.y-previous.y)>65){
         departing=true;reward();
@@ -760,13 +853,15 @@ const Marinas=(()=>{
       if(parking&&Math.abs(Math.cos(ship.a))>[.56,.38,.22][difficulty])return 'Richte das Boot längs zum Steg aus.';
       ship.v=ship.sway=ship.thrust=0;
       bursts.push({x:ship.x,y:ship.y,age:0});
+      mooring=assignment??goal;
+      assignment=null;waiting=false;
       previous=goal;departing=false;visits++;
       if(!parking){
         carrying=!carrying;
         ship.passengerTransfer={x:goal.x,y:goal.edge+(goal.row?12:-12),loading:carrying,elapsed:0,duration:2.4,count:2};
         ship.deckPassengers=carrying?2:0;
       }
-      goal=targets[(visits*3)%targets.length];
+      goal=missionBerth();
       if(parking)reward();
       return (parking?'Eingeparkt · +5 Münzen':carrying?'Gäste an Bord':'Gäste ausgestiegen')+' · Weiter zu '+goal.label;
     }
@@ -928,7 +1023,6 @@ const Marinas=(()=>{
       }
       c.lineTo(goal.x,goal.y);c.stroke();
     }
-    const fuelStations=slots.filter(s=>s.row===0).filter((_,i,a)=>i===Math.floor(a.length*.3)||i===Math.floor(a.length*.7)).map(s=>({x:s.x,y:s.edge,stopX:s.x,stopY:s.edge+(s.row?-1:1)*Math.max(28,type[3]*.55),name,attended:Math.random()>.3}));
     let quayLayer;
     function prepareQuays(){
       if(quayLayer)return;
@@ -979,11 +1073,13 @@ const Marinas=(()=>{
         Speedboats.drawBoat(c,ship,speedboat,0);
         c.restore();return;
       }
-      const half=berthWidth/2-2;
-      c.strokeStyle='#ffed84';c.lineWidth=2;c.setLineDash([9,5]);c.lineDashOffset=-t*16;
-      c.strokeRect(goal.x-half,goal.y-type[3]/2-5,half*2,type[3]+10);c.setLineDash([]);
-      c.fillStyle='#163e49ee';c.fillRect(goal.x-18,goal.y-11,36,22);c.font='bold 15px system-ui';c.fillStyle='#ffeb90';c.fillText(goal.label,goal.x,goal.y+5);
-      c.strokeStyle='#b8f5e488';c.lineWidth=2;c.setLineDash([3,10]);guide(c,ship);c.setLineDash([]);
+      if(!waiting){
+        const half=goal.gap/2-2;
+        c.strokeStyle='#ffed84';c.lineWidth=2;c.setLineDash([9,5]);c.lineDashOffset=-t*16;
+        c.strokeRect(goal.x-half,goal.y-type[3]/2-5,half*2,type[3]+10);c.setLineDash([]);
+        c.fillStyle='#163e49ee';c.fillRect(goal.x-18,goal.y-11,36,22);c.font='bold 15px system-ui';c.fillStyle='#ffeb90';c.fillText(goal.label,goal.x,goal.y+5);
+        c.strokeStyle='#b8f5e488';c.lineWidth=2;c.setLineDash([3,10]);guide(c,ship);c.setLineDash([]);
+      }
       if(connected){
         c.font='bold 14px system-ui';c.fillStyle='#06374ccc';c.fillRect(12,665,117,27);
         c.fillStyle='#afffea';c.fillText('← Mallorca',70,684);
@@ -1001,7 +1097,8 @@ const Marinas=(()=>{
         poly.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));
         c.closePath();c.fill();
       }
-      c.fillStyle='#ffe184';c.beginPath();c.arc(goal.x,goal.y,width*.012,0,Math.PI*2);c.fill();
+      const mark=waiting?waitingArea:goal;
+      c.fillStyle='#ffe184';c.beginPath();c.arc(mark.x,mark.y,width*.012,0,Math.PI*2);c.fill();
     }
     const entryBanks=plan?.entryBanks??[Math.min(top[0]*scale,120),height-Math.min(bottom[0]*scale,120)];
     const exterior={
@@ -1040,8 +1137,13 @@ const Marinas=(()=>{
       if(connected)Daylight.lighthouse(c,67,entryBanks[1]+24,.73,t,light,index*.7+2);
     }
     return {guestPaths,hornExits:plan?.hornExits??[],fuelStations,ski,connected,index,ownedBoats,speedboat,prepareQuays,walkingObstacles:plan?plan.walkingObstacles:walkingObstacles,drawLighting,setDemo,tick,confirm,draw,traffic,shorelines:walls,ground:walls,shorePlan:plan?.shoreline,
+      get mooring(){return mooring;},
+      harbour:{allocate,release,events,entryBanks,slots,pontoons,
+        get target(){return waiting?waitingArea:goal;},
+        get waiting(){return waiting;}},
       available:v=>!lanes.some(l=>l.moving?.vessel===v),
       board(v){
+        release();mooring=null;
         for(const lane of lanes)lane.eligible=lane.eligible.filter(b=>b!==v);
         if(v.slot)v.slot.occupant=null;
         this.speedboat=speedboat=v.speedboat;
@@ -1058,10 +1160,15 @@ const Marinas=(()=>{
         const boat=inspectTraffic(traffic,x,y,padding);
         if(!boat)return null;
         const moving=lanes.some(l=>l.moving?.vessel===boat);
-        return {type:boat.type,status:moving?'Unterwegs':'Am Liegeplatz'};
+        return {type:boat.type,status:boat.fueling?'Tankt':moving?'Unterwegs':'Am Liegeplatz'};
       },
       get guests(){return carrying?2:0;},
-      get task(){if(ski)return ski.instruction();if(demo)return 'Demo · Liegeplatz '+goal.label+' · Münzen ab Übernahme';return goal.label+(sternOnly?' · Heck zum Kai':'')+' · '+(parking?'Einparken':carrying?'Gäste absetzen':'Gäste abholen')+' · Anlegen bestätigen';}};
+      get task(){
+        if(ski)return ski.instruction();
+        if(demo)return 'Demo · Liegeplatz '+goal.label+' · Münzen ab Übernahme';
+        if(waiting)return 'W1 · Auf Freigabe warten';
+        return goal.label+(sternOnly?' · Heck zum Kai':'')+' · '+(parking?'Einparken':carrying?'Gäste absetzen':'Gäste abholen')+' · Anlegen bestätigen';
+      }};
   }
   function firework(c,burst){
       c.save();c.globalCompositeOperation='lighter';
@@ -1147,5 +1254,5 @@ const Marinas=(()=>{
     return {yacht,name,category,color,meters,beam,detailed3D,length:size,width:size*beam/meters,crewScale:largeVesselScale(type),max:calibratedSpeed(type,3+knots*.16),turn,accel:turn*1.05};
   }
   function passengerCapacity(type){return Math.max(1,Number((detailedFacts(type).people??'').match(/\d+/)?.[0]??6));}
-  return {passengerCapacity,seaModel,largeVesselScale,calibratedSpeed,headlightQuality,markings,catalogDetails,catalogCard,catalogAction,buyCatalogBoat,islandPort,portCount:ports.length,localBoats,create,choose,orderedFleet,dataFor,detailedFacts,specPanel,showInertia,inertia,api,fleet,firework,boat,hullFor,unlocked,renderShop,inspectTraffic};
+  return {lightId,showExtras,passengerCapacity,seaModel,largeVesselScale,calibratedSpeed,headlightQuality,markings,catalogDetails,catalogCard,catalogAction,buyCatalogBoat,islandPort,portCount:ports.length,localBoats,create,choose,orderedFleet,dataFor,detailedFacts,specPanel,showInertia,inertia,api,fleet,firework,boat,hullFor,unlocked,renderShop,inspectTraffic};
 })();

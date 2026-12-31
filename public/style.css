@@ -637,6 +637,11 @@ body.fullscreen-fallback{overflow:hidden}
 #restart-dialog{width:min(360px,90vw);border:1px solid #75b9ad;border-radius:16px;background:#102e3a;color:#fff4d8;padding:22px}
 #restart-dialog::backdrop{background:#041a22ce}
 #restart-dialog h2{margin:0 0 16px;font:700 19px system-ui}
+#vhf label{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:10px 0;font:600 13px system-ui}
+#vhf input{accent-color:#69dcca;max-width:48%}
+#vhf select{background:#154355;color:white;border:1px solid #639391;border-radius:6px;padding:6px}
+#vhf-log{display:block;color:#a6f1dc;background:#061f2a;border-radius:6px;padding:9px;margin:8px 0;font:14px/1.4 system-ui}
+#vhf-log:empty{display:none}
 #restart-dialog button{display:block;width:100%;margin-top:8px;padding:12px;border:1px solid #75b9ad;border-radius:9px;background:#19505b;color:#fff4d8;font:700 14px system-ui;cursor:pointer}
 #restart-dialog button:focus-visible{outline:2px solid #ffca88}
 #restart-dialog button[data-icon]::before{content:attr(data-icon);display:inline-block;margin-right:8px;min-width:1em;font-size:1.15em;line-height:1;text-align:center;vertical-align:-1px}

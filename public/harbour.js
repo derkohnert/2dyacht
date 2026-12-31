@@ -1,0 +1,187 @@
+const Harbour=(()=>{
+  const panel=document.querySelector('#vhf');
+  const log=panel.querySelector('output');
+  const controls={};
+  for(const field of panel.querySelectorAll('input,select')){
+    const name=field.id.slice(4),key='harbor.'+field.id;
+    controls[name]=field;
+    const property=field.type==='checkbox'?'checked':'value';
+    try{
+      const saved=JSON.parse(localStorage.getItem(key));
+      if(saved!=null)field[property]=saved;
+    }catch{}
+    field.oninput=()=>{
+      try{localStorage.setItem(key,JSON.stringify(field[property]));}catch{}
+      if(name==='speech'&&!field.checked)window.speechSynthesis?.cancel();
+    };
+  }
+  controls.speech.disabled=!window.speechSynthesis;
+  let pending=null,chart=null,cooldown=0;
+  function reset(){
+    pending=chart=null;
+    log.textContent='';
+    cooldown=0;
+  }
+  function nearest(points,ship){
+    const distance=p=>Math.hypot(p.x-ship.x,p.y-ship.y);
+    return points.reduce((a,b)=>!a||distance(b)<distance(a)?b:a,null);
+  }
+  function station(map,ship){
+    return map.gates?nearest(map.gates,ship).name:map.name.replace('★ ','');
+  }
+  function menu(map,ship){
+    panel.hidden=!(map?.harbour||map?.gates)||!!map?.ski;
+    if(panel.hidden)return;
+    const name=station(map,ship);
+    panel.querySelector('strong').textContent=name+' · Hafenmeister';
+    panel.querySelector('[data-call="fuel"]').disabled=!map.fuelStations.length;
+  }
+  function call(map,ship,action){
+    const name=station(map,ship);
+    const port=map.harbour;
+    const busy=map.traffic.some(v=>!map.available(v)&&Math.hypot(v.x-ship.x,v.y-ship.y)<180);
+    let response;
+    if(action==='leave'){
+      pending=null;
+      port?.release();
+      for(const pump of map.fuelStations)pump.reservedFor=0;
+      map.radioTarget=null;
+      response=busy?'Bitte auslaufenden Verkehr passieren lassen. Dann gute Fahrt!':'Abmeldung bestätigt. Gute Fahrt!';
+    }else if(action==='arrival'){
+      response=busy?'Anmeldung bestätigt. Verkehr im Fahrwasser, bitte Abstand halten.':'Willkommen! Bitte mit langsamer Fahrt einlaufen.';
+    }else if(action==='fuel'){
+      const pump=nearest(map.fuelStations.filter(s=>!s.busy&&(!map.gates||s.name===name)),ship);
+      if(!pump)return name+' · Tanksteg belegt, bitte auf Abstand warten.';
+      for(const other of map.fuelStations)other.reservedFor=0;
+      pump.reservedFor=120;
+      map.radioTarget={x:pump.stopX,y:pump.stopY,label:'Tanksteg'};
+      response='Tankstopp vorgemerkt. Bitte am markierten Tanksteg aufstoppen.';
+    }else if(port){
+      map.radioTarget=null;
+      response=port.allocate(ship);
+    }else{
+      pending=name;
+      map.radioTarget={...map.gates.find(g=>g.name===name),label:name};
+      response='Anfrage für '+Marinas.dataFor(map.speedboat??map.type)[0]+' Meter aufgenommen. Platzzuweisung bei der Einfahrt.';
+    }
+    return name+' · '+response;
+  }
+  function transmit(text,other,audio){
+    const volume=other?Number(controls.volume.value)/100:1;
+    if(!volume)return;
+    log.textContent=text;
+    cooldown=16+Math.random()*22;
+    const level=audio(text,volume,controls.noise.checked);
+    if(controls.speech.checked&&window.speechSynthesis&&level>0){
+      if(other&&speechSynthesis.speaking)return;
+      speechSynthesis.cancel();
+      const line=new SpeechSynthesisUtterance(text);
+      line.lang='de-DE';line.volume=volume*level;line.rate=1.04;
+      speechSynthesis.speak(line);
+    }
+  }
+  function tick(map,ship,dt,audio){
+    if(chart!==map){
+      chart=map;
+      if(pending&&map.harbour){
+        if(pending===station(map,ship))transmit(call(map,ship,'berth'),false,audio);
+        pending=null;
+      }
+    }
+    if(map.radioTarget?.label==='Tanksteg'&&Math.hypot(ship.x-map.radioTarget.x,ship.y-map.radioTarget.y)<36)map.radioTarget=null;
+    cooldown-=dt;
+    const events=map.harbour?.events;
+    while(events?.length){
+      const {text,other}=events.shift();
+      if(!other||cooldown<=0)transmit(text,other,audio);
+    }
+    if(map.gates&&cooldown<=0&&Number(controls.density.value)){
+      cooldown=25;
+      const boat=nearest(map.traffic.filter(v=>v.route),ship);
+      if(boat)transmit(boat.type[1]+' an '+station(map,boat)+', passieren die Küste. — Verstanden, gute Weiterfahrt.',true,audio);
+    }
+  }
+  function demand(map,light){
+    return Number(controls.density.value)*(1-.62*light.dark)*(1-.56*(map.weather?.sea??0));
+  }
+  function target(map){return map.radioTarget??map.harbour?.target;}
+  function lights(map){
+    const points=[];
+    for(const gate of map.gates??[]){
+      for(const side of [-1,1]){
+        const c=Math.cos(gate.a),s=Math.sin(gate.a);
+        points.push([gate.x+23*c-side*60*s,gate.y+23*s+side*60*c,side===1?'#ff433a':'#28ff92',12]);
+      }
+    }
+    if(map.harbour){
+      const [north,south]=map.harbour.entryBanks;
+      points.push([54,north,'#ff433a',13],[54,south,'#28ff92',13]);
+      map.harbour.pontoons.forEach(([x,y,w,h],i)=>{
+        if(i%3===0)points.push([x+w/2,y<map.height/2?y+h:y,'#ffdb93',6]);
+      });
+      for(const s of map.harbour.slots)if(s.i%3===0)points.push([s.x,s.edge,'#ffda9a',15]);
+    }
+    for(const p of map.fuelStations??[])points.push([p.x,p.y,'#b4fcff',10]);
+    return points;
+  }
+  function fittings(v,length,beam,parked,slot,emit){
+    const c=Math.cos(v.a),s=Math.sin(v.a);
+    if(v.fueling){parked=true;slot=v.fueling;}
+    const point=(u,w)=>[v.x+u*c-w*s,v.y+u*s+w*c];
+    if(parked){
+      if(v.anchor){emit('light',...point(0,0),'#ffffff',length*.32);return;}
+      if(!slot)return;
+      for(const side of [-1,1]){
+        const stern=Math.cos(v.a-slot.a)>0?-1:1;
+        emit('rope',...point(stern*length*.39,side*beam*.32),'#ebd7aa',length*.08,
+          slot.x-side*s*Math.min(slot.gap*.45,beam*.91),slot.edge+side*c*Math.min(slot.gap*.45,beam*.91));
+        for(const u of [-.22,.19])emit('fender',...point(u*length,side*beam*.5),'#d7f0ff',length*.06);
+      }
+      return;
+    }
+    for(const side of [-1,1])emit('light',...point(length*.14,side*beam*.48),side<0?'#ff3535':'#19ff88',length*.16);
+    emit('light',...point(-length*.47,0),'#fff9de',length*.11);
+    if(length>=38)emit('light',...point(.04*length,0),'#fffce6',length*(v.type?.[0]==='sail'?1.13:.29));
+  }
+  function draw(ctx,map,ship,light,t,quality){
+    const strength=light.lamps,sea=map.weather?.sea??.12;
+    ctx.save();
+    function emit(kind,x,y,color,height,endX,endY){
+      if(kind==='rope'){
+        ctx.strokeStyle=color;ctx.lineWidth=1.3;
+        ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(endX,endY);ctx.stroke();return;
+      }
+      if(kind==='fender'){
+        ctx.fillStyle=color;ctx.beginPath();ctx.arc(x,y,2,0,Math.PI*2);ctx.fill();return;
+      }
+      if(strength<.1)return;
+      Daylight.lamp(ctx,x,y,kind==='shore'?12:5,strength,color);
+      ctx.fillStyle=color;
+      for(let j=1;j<=(quality>=2?2:5);j++){
+        const phase=t*3+x+y+j*2;
+        ctx.globalAlpha=strength*.32/j;
+        ctx.fillRect(x-2+Math.sin(phase)*(1+sea*4),y+j*(2+sea*2),4+Math.sin(phase)*2,1.3);
+      }
+      ctx.globalAlpha=1;
+    }
+    if(strength>.1){
+      map.portLights??=lights(map);
+      for(const [x,y,color] of map.portLights)if(Luxury.visible(x,y,24))emit('shore',x,y,color);
+    }
+    function equip(v,type,parked,slot){
+      if(!Luxury.visible(v.x,v.y,type[3])||(!parked&&!v.fueling&&strength<.1))return;
+      const beam=v===ship?2*Math.max(...map.hull().map(p=>Math.abs(p[1]))):v.portBeam;
+      if(!beam)return;
+      fittings(v,type[3],beam,parked,slot,emit);
+    }
+    for(const v of map.traffic)equip(v,v.drawType??v.type,map.available?.(v),v.slot);
+    equip(ship,map.type,!!(ship.anchor||map.mooring),map.mooring);
+    const mark=target(map);
+    if(map.radioTarget||map.harbour?.waiting){
+      ctx.strokeStyle='#ffdb68';ctx.lineWidth=3;ctx.beginPath();ctx.arc(mark.x,mark.y,24,0,Math.PI*2);ctx.stroke();
+      ctx.fillStyle='#ffed9f';ctx.font='bold 16px system-ui';ctx.textAlign='center';ctx.fillText(mark.label,mark.x,mark.y-32);
+    }
+    ctx.restore();
+  }
+  return {reset,menu,call,transmit,tick,demand,target,lights,fittings,draw};
+})();

@@ -11,7 +11,7 @@
     <link rel="manifest" href="./manifest.webmanifest" />
     <meta name="description" content="Fahre durch 60 Hafenlevel, zünde Turbo, ziele mit Kanone und Torpedo und weiche gegnerischem Feuer aus." />
     <title>Hafen-Taxi — Kleine Fahrten, großer Hafen</title>
-    <link rel="stylesheet" href="./style.css?v=1.3.74" />
+    <link rel="stylesheet" href="./style.css?v=1.3.75" />
   </head>
   <body>
     <main class="shell">
@@ -103,6 +103,21 @@
               <label class="render-option">Renderauflösung <select data-render-quality><option value="auto">Automatisch</option><option value="1">Flüssig (960 × 600)</option><option value="1.5">Ausgewogen (1440 × 900)</option><option value="2">Scharf (1920 × 1200)</option></select></label>
               <label class="inertia-option"><input type="checkbox" data-adaptive-performance checked> Automatische FPS-Optimierung (unter 25 FPS)</label>
             </fieldset>
+            <fieldset class="menu-group" id="vhf" hidden>
+              <legend>UKW · Hafenfunk</legend>
+              <strong id="vhf-port"></strong>
+              <output id="vhf-log" aria-live="polite"></output>
+              <div class="menu-button-grid">
+                <button type="button" data-call="arrival">Ankunft melden</button>
+                <button type="button" data-call="berth">Liegeplatz anfragen</button>
+                <button type="button" data-call="fuel">Tankstopp anmelden</button>
+                <button type="button" data-call="leave">Abfahrt melden</button>
+              </div>
+              <label>Verkehr <select id="vhf-density"><option value="0">Ruhe</option><option value="0.4">Wenig</option><option value="1" selected>Normal</option><option value="2">Viel</option></select></label>
+              <label>Sprachausgabe <input type="checkbox" id="vhf-speech"></label>
+              <label>Funkgeräusche <input type="checkbox" id="vhf-noise" checked></label>
+              <label>Andere Boote <input type="range" min="0" max="100" value="35" id="vhf-volume"></label>
+            </fieldset>
             <fieldset id="game-difficulty-options">
               <legend>Schwierigkeit</legend>
               <div><button type="button" data-game-difficulty="0" data-icon="●">Entspannt</button><button type="button" data-game-difficulty="1" data-icon="◆">Geübt</button><button type="button" data-game-difficulty="2" data-icon="★">Profi</button></div>
@@ -110,6 +125,7 @@
             </fieldset>
             <fieldset class="menu-group">
               <legend>Schiff und Verbrauch</legend>
+              <button type="button" id="menu-extras" data-icon="☀">Lichtpaket und Extras</button>
               <button type="button" id="menu-repair" data-icon="🔧">Reparaturspiel</button>
               <button type="button" id="ship-scale" data-icon="↔">Schiffsgröße 1,00×</button>
               <label class="inertia-option" hidden><input type="checkbox" data-inertia> Realistischere Trägheit · längerer Bremsweg</label>
@@ -393,18 +409,19 @@
     <script src="./water.js?v=1.5.0"></script>
     <script src="./village.js?v=1.3.14"></script>
     <script src="./coastlife.js?v=1.3.9"></script>
-    <script src="./daylight.js?v=10"></script>
+    <script src="./daylight.js?v=11"></script>
     <script src="./harbour-plans.js?v=10"></script>
     <script src="./luxury.js?v=30"></script>
     <script src="./crew.js?v=26"></script>
     <script src="./watersports.js?v=6"></script>
-    <script src="./marinas.js?v=40"></script>
+    <script src="./marinas.js?v=41"></script>
     <script src="./mallorca-weather.js?v=7"></script>
-    <script src="./mallorca.js?v=67"></script>
+    <script src="./mallorca.js?v=68"></script>
+    <script src="./harbour.js?v=1"></script>
     <script src="./mallorca-jobs.js?v=1"></script>
     <script src="./map-edges.js?v=1"></script>
     <script src="./speedboats.js?v=53"></script>
     <script src="./energy.js?v=3"></script>
-    <script src="./game.js?v=1.3.186"></script>
+    <script src="./game.js?v=1.3.187"></script>
   </body>
 </html>

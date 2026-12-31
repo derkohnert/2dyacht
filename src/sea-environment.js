@@ -156,6 +156,11 @@ export function createSeaEnvironment(scene){
   }
   const hulls=instances(new T.ExtrudeGeometry(shape,{depth:1,bevelEnabled:false}).rotateX(-Math.PI/2),96);
   const cabins=instances(new T.BoxGeometry(),288);
+  const signals=instances(new T.SphereGeometry(.5,6,4),512);
+  signals.material=new T.MeshBasicMaterial({transparent:true});
+  const glints=instances(new T.BoxGeometry(),1024);
+  glints.material=new T.MeshBasicMaterial({transparent:true,depthWrite:false,blending:T.AdditiveBlending});
+  const gear=instances(new T.BoxGeometry(),512);
   const sailShape=new T.Shape();sailShape.moveTo(-.5,0);sailShape.lineTo(.5,0);sailShape.lineTo(.42,1);sailShape.closePath();
   const sails=instances(new T.ShapeGeometry(sailShape),96);sails.material=new T.MeshLambertMaterial({side:T.DoubleSide});
   function place(mesh,x,y,z,angle,length,height,beam,color){
@@ -229,10 +234,52 @@ export function createSeaEnvironment(scene){
       hills.setAttribute('color',new T.Float32BufferAttribute(hillColors,3));hills.setAttribute('normal',new T.Float32BufferAttribute(hillNormals,3));terrainUVs(hills);world.add(new T.Mesh(hills,terrainMaterial));
     }
   }
-  function update(run,ship,scale,quality){
+  function update(run,ship,scale,quality,t){
     if(environment!==run.environment||coast!==run.water.coast)rebuild(run.environment,run.water.coast);
     world.scale.setScalar(scale);world.position.set(-ship.x*scale,0,-ship.y*scale);
     hulls.count=cabins.count=sails.count=0;boatLabels=[];
+    signals.count=glints.count=gear.count=0;
+    const port=environment?.port;
+    const strength=run.daylight?.lamps??0;
+    signals.material.opacity=strength;
+    glints.material.opacity=.32*strength;
+    const rough=port?.weather?.sea??.15;
+    function emit(kind,u,v,color,height,endX,endY){
+      const x=(u-ship.x)*scale,z=(v-ship.y)*scale;
+      if(Math.abs(x)>360||Math.abs(z)>360)return;
+      if(kind==='rope'){
+        const dx=(endX-u)*scale,dz=(endY-v)*scale;
+        place(gear,x+dx/2,height*scale,z+dz/2,Math.atan2(dz,dx),Math.hypot(dx,dz),.046,.046,color);
+        return;
+      }
+      if(kind==='fender'){
+        place(gear,x,height*scale,z,0,.17,.48,.17,color);
+        return;
+      }
+      if(strength<.08||signals.count>=512)return;
+      const y=run.water.height(u,v)*scale;
+      const size=kind==='shore'?.48:.23;
+      place(signals,x,y+height*scale,z,0,size,size,size,color);
+      if(quality>2||x*x+z*z>16000)return;
+      const angle=Math.atan2(-z,-x);
+      for(let i=1;i<=2;i++){
+        const phase=u+v+i*2+t*3;
+        const distance=i*(.7+rough*.5)+.22*Math.sin(phase);
+        const a=u+Math.cos(angle)*distance/scale,b=v+Math.sin(angle)*distance/scale;
+        place(glints,(a-ship.x)*scale,run.water.height(a,b)*scale+.045,(b-ship.y)*scale,
+          angle,.48+rough*.26,.035,.16+.08*Math.sin(phase),color);
+      }
+    }
+    if(port){
+      const mark=Harbour.target(port);
+      labels=mark?[{x:mark.x,y:mark.y,height:12,name:mark.label,target:true},...environment.labels]:environment.labels;
+      if(strength>.08){
+        port.portLights??=Harbour.lights(port);
+        for(const [x,y,color,h] of port.portLights)emit('shore',x,y,color,h);
+      }
+      const beam=2*Math.max(...port.hull().map(p=>Math.abs(p[1])));
+      Harbour.fittings(ship,port.type[3],beam,!!(ship.anchor||port.mooring),port.mooring,emit);
+    }
     for(const pool of detailed.values())for(const model of pool)model.visible=false;
     const traffic=run.environment?.traffic?.()??[];
     const limit=[72,54,36,24,16][quality]??36;
@@ -245,6 +292,7 @@ export function createSeaEnvironment(scene){
       const x=(v.x-ship.x)*scale,z=(v.y-ship.y)*scale,a=v.a??0;
       const y=run.water.height(v.x,v.y)*scale;
       const h=Math.max(.16,length*.10);
+      if(port)Harbour.fittings(v,length/scale,beam/scale,port.available?.(v),v.slot,emit);
       const cabinHeight=Math.max(.17,length*.105);
       const detail=quality<2&&d<44&&detailedCount<3&&(type||fast)&&type?.[0]!=='sail'?detailedBoat(type,fast,length,beam):null;
       if(detail){
@@ -262,21 +310,32 @@ export function createSeaEnvironment(scene){
       if(name&&d<80&&boatLabels.length<8)boatLabels.push({x:v.x,y:v.y,height:(y+h+cabinHeight*1.6)/scale,name,boat:true});
     }
     upload(hulls);upload(cabins);upload(sails);
+    upload(signals);upload(glints);upload(gear);
   }
   function drawLabels(ctx,camera,ship,scale){
     const occupied=[];
     ctx.save();ctx.textAlign='center';ctx.textBaseline='middle';
     for(const label of [...labels,...boatLabels]){
       const dx=(label.x-ship.x)*scale,dz=(label.y-ship.y)*scale;
-      if(Math.hypot(dx,dz)>(label.boat?80:360))continue;
+      if(!label.target&&Math.hypot(dx,dz)>(label.boat?80:360))continue;
       projected.set(dx,(label.height??14)*scale,dz).project(camera);
-      if(projected.z< -1||projected.z>1||Math.abs(projected.x)>.95||Math.abs(projected.y)>.91)continue;
+      if(label.target){
+        const behind=projected.z>1;
+        if(behind){projected.x*=-1;projected.y=-1;}
+        const edge=Math.max(1,Math.abs(projected.x)/.80,Math.abs(projected.y)/.68);
+        projected.x/=edge;projected.y/=edge;
+        if(edge>1){
+          ctx.save();ctx.translate((projected.x+1)*480,(1-projected.y)*300);
+          ctx.rotate(Math.atan2(-projected.y*300,projected.x*480));
+          ctx.fillStyle='#ffdc65';ctx.beginPath();ctx.moveTo(40,0);ctx.lineTo(27,-7);ctx.lineTo(27,7);ctx.fill();ctx.restore();
+        }
+      }else if(projected.z< -1||projected.z>1||Math.abs(projected.x)>.95||Math.abs(projected.y)>.91)continue;
       const x=(projected.x+1)*480,y=(1-projected.y)*300;
       ctx.font=label.boat?'600 11px system-ui':'700 15px system-ui';
       const width=ctx.measureText(label.name).width+14,h=label.boat?18:24;
       if(occupied.some(o=>Math.abs(o.x-x)<(o.width+width)/2+4&&Math.abs(o.y-y)<(o.h+h)/2+3))continue;
       occupied.push({x,y,width,h});
-      ctx.fillStyle=label.boat?'#0c293bbb':'#103d4be6';ctx.strokeStyle=label.boat?'#b8d5d870':'#a9d8b8';ctx.lineWidth=1;
+      ctx.fillStyle=label.boat?'#0c293bbb':'#103d4be6';ctx.strokeStyle=label.target?'#ffdc65':label.boat?'#b8d5d870':'#a9d8b8';ctx.lineWidth=label.target?2:1;
       ctx.beginPath();ctx.roundRect(x-width/2,y-h/2,width,h,5);ctx.fill();ctx.stroke();
       ctx.fillStyle=label.boat?'#e1f4ff':'#fff3c9';ctx.fillText(label.name,x,y);
     }
