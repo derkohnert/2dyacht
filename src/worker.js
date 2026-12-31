@@ -1,4 +1,5 @@
 import { giftResponse } from './gift.js';
+import '../public/progress.js';
 
 const rewards = {10:'ferry',12:'hawk55',15:'yacht',19:'pershing',20:'liner'};
 const premium = {ferry:[85,10],yacht:[125,15],liner:[170,20],ocean:[210,15],grande:[295,15],cruise:[425,20],
@@ -20,6 +21,7 @@ export class Fleet {
     this.db.exec('CREATE TABLE IF NOT EXISTS captain_extras (name TEXT NOT NULL, id TEXT NOT NULL, PRIMARY KEY(name,id))');
     this.db.exec('CREATE TABLE IF NOT EXISTS captain_purchases (name TEXT NOT NULL, id TEXT NOT NULL, PRIMARY KEY(name,id))');
     this.db.exec('CREATE TABLE IF NOT EXISTS captains (name TEXT PRIMARY KEY, points INTEGER NOT NULL, coins INTEGER NOT NULL)');
+    this.db.exec('CREATE TABLE IF NOT EXISTS captain_progress (name TEXT PRIMARY KEY, snapshot TEXT NOT NULL)');
     this.db.exec('CREATE TABLE IF NOT EXISTS captain_harbor_welcome (name TEXT PRIMARY KEY, remaining REAL NOT NULL)');
     this.db.exec('CREATE TABLE IF NOT EXISTS captain_events (name TEXT, id TEXT, PRIMARY KEY(name,id))');
     this.db.exec('CREATE TABLE IF NOT EXISTS captain_fuel (name TEXT NOT NULL, boat TEXT NOT NULL, fraction REAL NOT NULL, PRIMARY KEY(name,boat))');
@@ -102,8 +104,16 @@ export class Fleet {
         this.db.exec('INSERT INTO captain_harbor_welcome VALUES (?,?) ON CONFLICT(name) DO UPDATE SET remaining=MIN(remaining,excluded.remaining)',name,remaining);
       }
       const harborWelcomeRemaining=this.db.exec('SELECT remaining FROM captain_harbor_welcome WHERE name=?',name).toArray()[0]?.remaining??null;
+      const progress=this.storage.transactionSync(()=>{
+        const stored=this.db.exec('SELECT snapshot FROM captain_progress WHERE name=?',name).toArray()[0]?.snapshot;
+        const old=stored?JSON.parse(stored):null;
+        if(!data.progress||typeof data.progress!=='object')return old;
+        const snapshot=HarborProgress.merge(old,data.progress);
+        this.db.exec('INSERT INTO captain_progress VALUES (?,?) ON CONFLICT(name) DO UPDATE SET snapshot=excluded.snapshot',name,JSON.stringify(snapshot));
+        return snapshot;
+      });
       const extras=this.db.exec('SELECT id FROM captain_extras WHERE name=?',name).toArray().map(row=>row.id);
-      return json({...this.db.exec('SELECT points,coins FROM captains WHERE name=?',name).one(),extras,harborWelcomeRemaining});
+      return json({...this.db.exec('SELECT points,coins FROM captains WHERE name=?',name).one(),extras,harborWelcomeRemaining,progress});
     }
     const url=new URL(request.url);
     const data=request.method==='GET'?null:await request.json().catch(()=>null);

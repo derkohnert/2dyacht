@@ -405,7 +405,7 @@ export function createSea(){
     const visit=t%58,relaxed=speed<=.30&&visit>12&&visit<23;
     crew.group.visible=!model.userData.metric;
     for(let i=0;crew.group.visible&&i<crew.people.length;i++){
-      const {person,torso,arms,suit}=crew.people[i],waveHand=(()=>{const clock=t+i*11.37,cycle=Math.floor(clock/68),phase=clock-cycle*68;return (cycle+i*3)%5===0&&phase>=8&&phase<10;})();
+      const {person,torso,arms,suit}=crew.people[i],waveHand=BoatCrew.waveMotion(t,i+53);
       const target=1;
       person.userData.appear=(person.userData.appear??0)+(target-(person.userData.appear??0))*(1-Math.exp(-dt*2));
       const appear=person.userData.appear;
@@ -438,8 +438,8 @@ export function createSea(){
       torso.rotation.z+=(counterPitch-torso.rotation.z)*bodyResponse;
       torso.rotation.x+=(counterRoll-torso.rotation.x)*bodyResponse;
       arms[0].rotation.z=relaxed?-.55:-1.05;arms[0].rotation.x=-.35;
-      arms[1].rotation.z=waveHand?2.45+.35*Math.sin(t*12):-.85;
-      arms[1].rotation.x=waveHand?.22*Math.sin(t*8):.48;
+      arms[1].rotation.z=T.MathUtils.lerp(-.85,2.38+.32*waveHand.swing,waveHand.amount);
+      arms[1].rotation.x=T.MathUtils.lerp(.48,.22*waveHand.swing,waveHand.amount);
     }
     animateDeckCrew(model,t,model.rotation.x,pitch,bank,speed,dt);
     animateDrive(model,t,ship.thrust,dt);

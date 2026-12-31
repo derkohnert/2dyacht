@@ -1009,7 +1009,7 @@ const Marinas=(()=>{
         walker(c,t,i+3,-length*.3,-side,length*.21,-side);
         for(let j=0;j<(length>=130?4:2);j++){
           const x=-length*.32+j*length*.16;
-          BoatCrew.guest(c,x,(j%2?1:-1)*side*1.35,Math.PI/2,t,i+9+j,BoatCrew.activity(t,i+9+j,'deck'),3.6);
+          BoatCrew.guest(c,x,(j%2?1:-1)*side*1.35,Math.PI/2,t,i*23+9+j,BoatCrew.activity(t,i*23+9+j,'deck'),3.6);
         }
       }
       c.restore();

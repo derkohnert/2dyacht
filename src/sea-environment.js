@@ -161,6 +161,12 @@ export function createSeaEnvironment(scene){
   const glints=instances(new T.BoxGeometry(),1024);
   glints.material=new T.MeshBasicMaterial({transparent:true,depthWrite:false,blending:T.AdditiveBlending});
   const gear=instances(new T.BoxGeometry(),512);
+  // Real, downward-facing light pools for nearby working quays.
+  const quayLights=Array.from({length:3},()=>{
+    const light=new T.SpotLight(0xffead0,0,0,.65,.95,2);
+    const target=new T.Object3D();light.target=target;
+    scene.add(light,target);return {light,target};
+  });
   const deckFixtures=instances(new T.BoxGeometry(),640);
   deckFixtures.material=new T.MeshBasicMaterial();
   const sailShape=new T.Shape();sailShape.moveTo(-.5,0);sailShape.lineTo(.5,0);sailShape.lineTo(.42,1);sailShape.closePath();
@@ -244,6 +250,7 @@ export function createSeaEnvironment(scene){
     const port=environment?.port;
     const strength=run.daylight?.lamps??0;
     signals.material.opacity=strength;
+    for(const {light} of quayLights)light.intensity=0;
     glints.material.opacity=.32*strength;
     const rough=port?.weather?.sea??.15;
     function emit(kind,u,v,color,height,endX,endY){
@@ -261,7 +268,7 @@ export function createSeaEnvironment(scene){
       if(strength<.08||signals.count>=512)return;
       const y=run.water.height(u,v)*scale;
       const hullLight=kind==='hullLight'||kind==='sternLight';
-      const size=kind==='shore'?.48:hullLight?.095:.18;
+      const size=kind==='shore'||kind==='fuel'?.20:hullLight?.095:.14;
       place(signals,x,y+height*scale,z,0,size,size,size,color);
       if(quality>2||x*x+z*z>16000)return;
       const angle=hullLight?endX:Math.atan2(-z,-x);
@@ -279,7 +286,19 @@ export function createSeaEnvironment(scene){
       labels=mark?[{x:mark.x,y:mark.y,height:12,name:mark.label,target:true},...environment.labels]:environment.labels;
       if(strength>.08){
         port.portLights??=Harbour.lights(port);
-        for(const [x,y,color,h] of port.portLights)emit('shore',x,y,color,h);
+        for(const [x,y,color,h,kind='shore',endX,endY] of port.portLights)emit(kind,x,y,color,h,endX,endY);
+        const candidates=port.portLights.filter(([, ,color,h,kind])=>kind==='fuel'||(h>=10&&color!=='#ff433a'&&color!=='#28ff92'))
+          .map(point=>({point,d:Math.hypot(point[0]-ship.x,point[1]-ship.y)*scale})).filter(item=>item.d<75)
+          .sort((a,b)=>(a.d-(a.point[4]==='fuel'?12:0))-(b.d-(b.point[4]==='fuel'?12:0)));
+        for(let i=0;i<Math.min(quayLights.length,candidates.length);i++){
+          const [x,y,,height,kind,endX,endY]=candidates[i].point;
+          const {light,target}=quayLights[i],fuel=kind==='fuel';
+          light.position.set((x-ship.x)*scale,Math.max(8,height)*scale,(y-ship.y)*scale);
+          target.position.set(((fuel?(x+endX)*.5:x)-ship.x)*scale,4.55*scale,((fuel?(y+endY)*.5:y)-ship.y)*scale);
+          light.distance=(fuel?58:36)*scale;
+          light.angle=fuel?.85:.70;
+          light.intensity=strength*Math.pow(light.position.y-target.position.y,2)*(fuel?.95:.60);
+        }
       }
       const beam=2*Math.max(...port.hull().map(p=>Math.abs(p[1])));
       Harbour.fittings(ship,port.type[3],beam,!!(ship.deckMoored||ship.anchor||port.mooring),port.mooring,emit,port.hull());

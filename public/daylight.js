@@ -47,15 +47,20 @@ const Daylight=(()=>{
   const halos=new Map();
   function lamp(c,x,y,r,strength,color='#ffcf80'){
     if(strength<=.005)return;
-    if(!halos.has(color)){
+    const large=r>8,key=color+(large?'/area':'/point');
+    if(!halos.has(key)){
       const tile=document.createElement('canvas');tile.width=tile.height=64;
       const paint=tile.getContext('2d'),g=paint.createRadialGradient(32,32,1,32,32,32);
-      g.addColorStop(0,'#fff7dd');g.addColorStop(.13,color);g.addColorStop(.42,color+'55');g.addColorStop(1,color+'00');
-      paint.fillStyle=g;paint.fillRect(0,0,64,64);halos.set(color,tile);
+      if(large){
+        g.addColorStop(0,color+'70');g.addColorStop(.32,color+'55');g.addColorStop(.72,color+'1c');g.addColorStop(1,color+'00');
+      }else{
+        g.addColorStop(0,'#fff7dd');g.addColorStop(.13,color);g.addColorStop(.42,color+'55');g.addColorStop(1,color+'00');
+      }
+      paint.fillStyle=g;paint.fillRect(0,0,64,64);halos.set(key,tile);
     }
     c.save();c.globalAlpha*=Math.min(1,strength);
-    c.drawImage(halos.get(color),x-r,y-r,r*2,r*2);
-    c.fillStyle='#fff4c9';c.fillRect(x-.65,y-.65,1.3,1.3);c.restore();
+    c.drawImage(halos.get(key),x-r,y-r,r*2,r*2);
+    c.fillStyle=large?'#e8dbc1':'#fff4c9';const size=large?.48:.65;c.fillRect(x-size,y-size,size*2,size*2);c.restore();
   }
   let groundGlow;
   // Soft, asymmetric light pool. Screen blending keeps the stone and wood texture visible.
@@ -64,8 +69,8 @@ const Daylight=(()=>{
     if(!groundGlow){
       groundGlow=document.createElement('canvas');groundGlow.width=groundGlow.height=128;
       const paint=groundGlow.getContext('2d'),g=paint.createRadialGradient(64,64,0,64,64,64);
-      g.addColorStop(0,'rgba(255,235,194,.86)');g.addColorStop(.32,'rgba(255,225,172,.55)');
-      g.addColorStop(.7,'rgba(255,210,145,.18)');g.addColorStop(1,'rgba(255,210,145,0)');
+      g.addColorStop(0,'rgba(255,239,211,.48)');g.addColorStop(.32,'rgba(255,236,205,.42)');
+      g.addColorStop(.7,'rgba(255,231,190,.18)');g.addColorStop(1,'rgba(255,210,145,0)');
       paint.fillStyle=g;paint.fillRect(0,0,128,128);
     }
     c.save();c.translate(x,y);c.rotate(angle);c.globalCompositeOperation='screen';
@@ -83,7 +88,7 @@ const Daylight=(()=>{
     c.strokeStyle='#394443';c.lineWidth=1.6;c.beginPath();c.moveTo(0,0);c.lineTo(0,-8);c.quadraticCurveTo(0,-12,4,-12);c.stroke();
     c.fillStyle='#313a38';c.fillRect(2,-13,5,5);
     c.fillStyle='#e2d9be';c.fillRect(3,-12,3,3);
-    lamp(c,4,-10,11,strength);c.restore();
+    lamp(c,4,-10,9,strength*.72);c.restore();
   }
   function lighthouse(c,x,y,scale,t,light,offset=0,quality=0){
     c.save();c.translate(x,y);c.scale(scale,scale);

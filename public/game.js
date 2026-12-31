@@ -143,7 +143,7 @@
       fleetNews(Marinas.fleet.filter(t=>t[6]===number).map(t=>t[1]).join(' · ')+(result.added.length?' für '+run.name+' freigeschaltet!':' für '+run.name+' bereits verfügbar.'));
     }catch{fleetNews('Flottenserver nicht erreichbar · Freischaltung ausstehend');}
   }
-  group('Hafentour',[['','Ab Level 1 starten','20 Level · alternativ mit Levelcode']]);
+  group('Hafentour',[['','Hafentour fortsetzen','Nächstes offenes Level · alternativ mit Levelcode']]);
   group('Sonderfahrten',missions.map(([name,box,goods,guest],i)=>['m'+i,name,box+' → '+goods+' · '+guest]));
   ['Weitere erste Fahrten','Manöver und Gefechte','Fracht und Handel','Außenhafen'].forEach((name,i)=>{
     const start=i*5;
@@ -1133,8 +1133,21 @@
     }
   }
   function beginTransition(){const from=document.createElement('canvas');from.width=canvas.width;from.height=canvas.height;from.getContext('2d').drawImage(canvas,0,0);transition={image:from,elapsed:0,duration:1250};}
-  function start(){CaptainProfile.select();if(soundOn)enableAudio();const entry=$('#level-code-input').value.trim().toUpperCase();if(picker.value.startsWith('m'))levelIndex=missionStart+selectedDifficulty*missions.length+Number(picker.value.slice(1));else if(picker.value.startsWith('l'))levelIndex=selectedDifficulty*20+Number(picker.value.slice(1));else if(picker.value!=='')levelIndex=courseStart+selectedDifficulty*courses.length+Number(picker.value);else if(entry){const match=entry.match(/^HT-([EGP])-(\d{2})$/),d=match?['E','G','P'].indexOf(match[1]):-1,n=match?Number(match[2]):-1;if(d<0||n<1||n>20){$('#code-feedback').textContent='Code nicht erkannt. Beispiel: HT-E-04';$('#code-feedback').classList.add('error');$('#code-feedback').classList.add('visible');return;}selectedDifficulty=d;levelIndex=d*20+n-1;document.querySelectorAll('[data-difficulty]').forEach(b=>b.classList.toggle('selected',Number(b.dataset.difficulty)===d));}
-    else levelIndex=selectedDifficulty*20;
+  let resumePending=false;
+  async function start(){
+    CaptainProfile.select();if(soundOn)enableAudio();
+    const entry=$('#level-code-input').value.trim().toUpperCase();
+    if(!picker.value&&!entry&&!harborChoice&&!speedChoice){
+      if(resumePending)return;
+      resumePending=true;const captain=CaptainProfile.currentName();
+      try{await Promise.race([CaptainProfile.syncProgress(),new Promise(resolve=>setTimeout(resolve,2000))]);}finally{resumePending=false;}
+      if(captain!==CaptainProfile.currentName()||picker.value||harborChoice||speedChoice||mode!=='title')return;
+    }if(picker.value.startsWith('m'))levelIndex=missionStart+selectedDifficulty*missions.length+Number(picker.value.slice(1));else if(picker.value.startsWith('l'))levelIndex=selectedDifficulty*20+Number(picker.value.slice(1));else if(picker.value!=='')levelIndex=courseStart+selectedDifficulty*courses.length+Number(picker.value);else if(entry){const match=entry.match(/^HT-([EGP])-(\d{2})$/),d=match?['E','G','P'].indexOf(match[1]):-1,n=match?Number(match[2]):-1;if(d<0||n<1||n>20){$('#code-feedback').textContent='Code nicht erkannt. Beispiel: HT-E-04';$('#code-feedback').classList.add('error');$('#code-feedback').classList.add('visible');return;}selectedDifficulty=d;levelIndex=d*20+n-1;document.querySelectorAll('[data-difficulty]').forEach(b=>b.classList.toggle('selected',Number(b.dataset.difficulty)===d));}
+    else {
+      const completed=CaptainProfile.progress().levels;
+      const next=Array.from({length:20},(_,i)=>i).find(i=>!completed[selectedDifficulty+':'+i]);
+      levelIndex=selectedDifficulty*20+(next??0);
+    }
     if(firstDeparture){
       firstDeparture=false;
       if(!introPlayed){
@@ -1359,7 +1372,7 @@
         const progress=Math.min(1,(time-guest.start)/guest.duration);
         const x=guest.x+(guest.toX-guest.x)*progress,y=guest.y+(guest.toY-guest.y)*progress;
         const heading=progress<1?Math.atan2(guest.toY-guest.y,guest.toX-guest.x):Math.atan2(ship.y-y,ship.x-x);
-        if(Luxury.visible(x,y,12))BoatCrew.guest(ctx,x,y,heading,time,guest.id,progress<1?'walk':'wave');
+        if(Luxury.visible(x,y,12))BoatCrew.guest(ctx,x,y,heading,time,guest.id,progress<1?'walk':'wave',4,undefined,time-guest.start-guest.duration);
       }
     }
     for(const [i,guest] of (ship.socialGuests??[]).entries()){
@@ -1371,7 +1384,7 @@
       const f=first?p/.65:(p-.65)/.35;
       const from=first?guest:leg,to=first?leg:{x,y};
       const direction=p<1?Math.atan2(to.y-from.y,to.x-from.x):ship.a;
-      BoatCrew.guest(ctx,from.x+(to.x-from.x)*f,from.y+(to.y-from.y)*f,direction,time,guest.id,p<1?'walk':activity);
+      BoatCrew.guest(ctx,from.x+(to.x-from.x)*f,from.y+(to.y-from.y)*f,direction,age,guest.id,p<1?'walk':activity);
     }
   }
   function updateSocialGuests(){
@@ -1778,7 +1791,7 @@
     mallorcaJobAction.hidden=true;
     weatherDebrisMap=null;weatherDebris=[];weatherChangeAt=null;
     const harborStart=mode==='playing'&&harborChoice&&(harborChoice.mallorca||harborChoice.port!=null);
-    const prior=harborStart&&readProgress()[CaptainProfile.currentName()];
+    const prior=harborStart&&CaptainProfile.progress();
     const playedBefore=!!Object.keys(prior?.scenarios??{}).some(key=>key.startsWith('marina:'));
     const welcome=harborStart?CaptainProfile.harborWelcomeRemaining(playedBefore):0;
     mallorcaWeather=MallorcaWeather.create(weatherSetting,Math.random,allowedWeather,welcome);
@@ -5068,7 +5081,7 @@
     else if(marina?.gates&&islandView!=='2d')chooseIslandView('2d');
     $('#return-2d').blur();
   });
-  function loadGraphicsModule(){return import('./sea.bundle.js?v=36');}
+  function loadGraphicsModule(){return import('./sea.bundle.js?v=37');}
   function loadSea(){
     if(!seaLoading)seaLoading=loadGraphicsModule().then(module=>{
       seaRenderer=module.createSea();
@@ -5227,20 +5240,20 @@
       const tile=document.createElement('canvas');
       tile.width=tile.height=64;
       const c=tile.getContext('2d'),g=c.createRadialGradient(32,32,0,32,32,32);
-      g.addColorStop(0,'#fffce4');g.addColorStop(.09,color);
-      g.addColorStop(.28,color+'66');g.addColorStop(1,color+'00');
+      g.addColorStop(0,color+'90');g.addColorStop(.32,color+'55');
+      g.addColorStop(.7,color+'20');g.addColorStop(1,color+'00');
       c.fillStyle=g;c.fillRect(0,0,64,64);halos.set(color,tile);
     }
     const t=anim*.001;
     const strength=activeDaylight().lamps;
     ctx.globalAlpha=strength*(phase===null?1:.79+.21*Math.sin(t*(.8+.45*Math.cos(phase))+phase));
     ctx.drawImage(halos.get(color),x-radius,y-radius,radius*2,radius*2);
-    ctx.fillStyle='#fff9dc';ctx.fillRect(x-1,y-1,2,2);
+    ctx.fillStyle='#e8dbc1';ctx.fillRect(x-.6,y-.6,1.2,1.2);
     if(shimmer){
       ctx.fillStyle=color;
       for(let j=1;j<=9;j++){
         const wave=Math.sin(t*1.9+j*2.7+x);
-        ctx.globalAlpha=strength*.44*(1-j/10);
+        ctx.globalAlpha=strength*.25*(1-j/10);
         ctx.fillRect(x-2+wave*2,y+4+j*2.8,5+wave*2,1.3);
       }
     }
@@ -5254,7 +5267,7 @@
       Daylight.groundLight(ctx,x+14,y-43,Math.PI,85,54,strength*.55);
     }
     ctx.save();
-    ctx.globalCompositeOperation='lighter';
+    ctx.globalCompositeOperation='screen';
     for(const {x,y,damage=0} of houses){
       if(damage>=.7||l.bases.some(b=>b.x===x&&b.y===y&&!b.alive))continue;
       ctx.save();
@@ -6276,8 +6289,6 @@
   $('#own-boat-resume').onclick=()=>ownBoatDialog.close();
   ownBoatDialog.addEventListener('close',()=>{if(mode==='paused'){mode='playing';last=performance.now();lastHud='';updateHud();}});
 
-  const progressKey='harbor.progress.v1';
-  function readProgress(){try{return JSON.parse(localStorage.getItem(progressKey)||'{}')||{};}catch{return {};}}
   let scenarioSession=null;
   function recordScenario(elapsed){
     const current=level();
@@ -6291,14 +6302,12 @@
     scenarioSession.elapsed+=elapsed;
     const extensive=!!marina||!!(speedRun&&(speedRun.route.sea||speedRun.route.coinRun));
     if(extensive&&scenarioSession.elapsed<300)return;
-    const data=readProgress(),entry=data[scenarioSession.captain]||(data[scenarioSession.captain]={levels:{},log:[]});
-    entry.scenarios??={};
-    if(!Object.hasOwn(entry.scenarios,key))entry.scenarios[key]={name:title,date:new Date().toISOString()};
-    try{localStorage.setItem(progressKey,JSON.stringify(data));scenarioSession.saved=true;}catch{}
+    const entry=CaptainProfile.progress();
+    if(!Object.hasOwn(entry.scenarios,key))CaptainProfile.recordProgress({scenarios:{[key]:{name:title,date:new Date().toISOString()}}});
+    scenarioSession.saved=true;
   }
   function recordProgress(){
-    const data=readProgress(),name=CaptainProfile.currentName();
-    const entry=data[name]||(data[name]={levels:{},log:[]}),current=level();
+    const entry=CaptainProfile.progress(),current=level();
     entry.levels??={};entry.log??=[];
     const tour=!marina&&!speedRun && current.mission===undefined && current.course===undefined && current.n>=0 && current.n<20;
     if(tour)entry.levels[current.difficulty+':'+current.n]=true;
@@ -6308,13 +6317,19 @@
     entry.scenarios??={};
     const scenario=entry.scenarios[scenarioKey]??={name:scenarioName,date:new Date().toISOString()};
     scenario.bestDifficulty=Math.max(Number.isInteger(scenario.bestDifficulty)?scenario.bestDifficulty:-1,tour?current.difficulty:selectedDifficulty);
-    entry.log.unshift({date:new Date().toISOString(),name:marina?.name??speedRun?.route.name??current.name,boat:ownBoatModel().name??ownBoatModel()[1],difficulty:difficultyNames[selectedDifficulty],level:tour?current.n+1:undefined,code:tour?levelCode(current):undefined,seconds:Math.round(time),peak:logStats.peak,average:logStats.samples?logStats.sum/logStats.samples:0,fuel:{...logStats.fuel}});
+    entry.log.unshift({id:crypto.randomUUID(),date:new Date().toISOString(),name:marina?.name??speedRun?.route.name??current.name,boat:ownBoatModel().name??ownBoatModel()[1],difficulty:difficultyNames[selectedDifficulty],level:tour?current.n+1:undefined,code:tour?levelCode(current):undefined,seconds:Math.round(time),peak:logStats.peak,average:logStats.samples?logStats.sum/logStats.samples:0,fuel:{...logStats.fuel}});
     entry.log=entry.log.slice(0,100);
-    try{localStorage.setItem(progressKey,JSON.stringify(data));}catch{}
+    CaptainProfile.recordProgress(entry);
   }
-  $('#progress-open').addEventListener('click',()=>{
-    CaptainProfile.select();
-    const entry=readProgress()[CaptainProfile.currentName()]||{levels:{},log:[]},balance=CaptainProfile.balance();
+  function startProgressLevel(difficulty,index){
+    const label=difficultyNames[difficulty],code=levelCode({difficulty,n:index});
+    if(!window.confirm(label+' · Level '+(index+1)+' · '+code+'\nJetzt direkt starten?'))return;
+    $('#progress-dialog').close();
+    harborChoice=null;speedChoice=null;selectedDifficulty=difficulty;syncDifficulty();
+    picker.value='l'+index;picker.onchange();startScenario();
+  }
+  function renderProgress(){
+    const entry=CaptainProfile.progress(),balance=CaptainProfile.balance();
     const levels=entry.levels??{},events=Array.isArray(entry.log)?entry.log:[];
     const completed=Object.keys(levels).filter(key=>levels[key]&&/^[0-2]:(?:[0-9]|1[0-9])$/.test(key)).length;
     $('#progress-captain').textContent=CaptainProfile.currentName();
@@ -6333,23 +6348,19 @@
       const meter=document.createElement('meter');meter.min=0;meter.max=20;meter.value=count;meter.setAttribute('aria-label',label+' abgeschlossene Level');
       const grid=document.createElement('div');grid.className='progress-level-grid';
       for(let i=0;i<20;i++){
-        const done=!!levels[difficulty+':'+i],cell=document.createElement(done?'button':'span');
-        cell.className=done?'complete':'';cell.textContent=done?'✓ '+(i+1):String(i+1);cell.title=done?'Level-Code anzeigen':'Offen';cell.setAttribute('aria-label',label+' Level '+(i+1)+', '+cell.title);
+        const done=!!levels[difficulty+':'+i],cell=document.createElement('button');
+        cell.type='button';
+        cell.className=done?'complete':'';cell.textContent=done?'✓ '+(i+1):String(i+1);cell.title=done?'Abgeschlossen · Level öffnen':'Offen · Level öffnen';cell.setAttribute('aria-label',label+' Level '+(i+1)+', '+cell.title);
         if(done){
           const best=[2,1,0].find(d=>levels[d+':'+i]);
           cell.dataset.difficulty=best;
-          cell.title='Höchster Abschluss: '+difficultyNames[best]+' · Level-Code anzeigen';
+          cell.title='Höchster Abschluss: '+difficultyNames[best]+' · Level öffnen';
           cell.setAttribute('aria-label',label+' Level '+(i+1)+', '+cell.title);
-          cell.type='button';
-          cell.addEventListener('click',()=>{
-            const result=section.querySelector('.progress-level-code');
-            result.textContent=label+' · Level '+(i+1)+' · Code '+levelCode({difficulty,n:i});
-          });
         }
+        cell.addEventListener('click',()=>startProgressLevel(difficulty,i));
         grid.append(cell);
       }
-      const code=document.createElement('p');code.className='progress-level-code';code.setAttribute('aria-live','polite');
-      section.append(header,meter,grid,code);container.append(section);
+      section.append(header,meter,grid);container.append(section);
     });
     const scenarios=$('#progress-scenarios');scenarios.replaceChildren();
     const played=Object.values(entry.scenarios??{}).filter(item=>item&&typeof item.name==='string').map(item=>({...item}));
@@ -6386,14 +6397,22 @@
       for(const [kind,value] of Object.entries(event.fuel??{}))if(Number.isFinite(value))metrics.append(detailCard(kind==='electric'?'Strom':kind==='diesel'?'Diesel':'Benzin',displayNumber(value,2)+(kind==='electric'?' kWh':' l')));
       item.append(date,title);if(subtitle.textContent)item.append(subtitle);
       if(event.code){
-        const button=document.createElement('button');button.type='button';button.className='progress-code-button';button.textContent='✓ Level '+event.level+' · Code anzeigen';
-        button.addEventListener('click',()=>{button.textContent='✓ Level '+event.level+' · '+event.code;});
+        const button=document.createElement('button');button.type='button';button.className='progress-code-button';button.textContent='✓ Level '+event.level+' · Level öffnen';
+        button.addEventListener('click',()=>{const match=event.code.match(/^HT-([EGP])-(0[1-9]|1[0-9]|20)$/);if(match)startProgressLevel('EGP'.indexOf(match[1]),Number(match[2])-1);});
         item.append(button);
       }
       item.append(metrics);log.append(item);
     }
-    $('#progress-dialog').showModal();
+  }
+  $('#progress-open').addEventListener('click',()=>{
+    CaptainProfile.select();renderProgress();$('#progress-dialog').showModal();
+    const captain=CaptainProfile.currentName(),status=$('#progress-sync');
+    status.textContent='Spielstand wird abgeglichen …';
+    CaptainProfile.syncProgress().then(ok=>{
+      if(CaptainProfile.currentName()===captain&&$('#progress-dialog').open)status.textContent=ok?'Mit Kapitänskonto synchronisiert':'Lokal gespeichert · Synchronisierung folgt';
+    });
   });
+  window.addEventListener('captain-progress',()=>{if($('#progress-dialog').open)renderProgress();});
 
   function completeLevel(){
     if(mode!=='playing')return;

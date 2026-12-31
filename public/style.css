@@ -1145,6 +1145,9 @@ body.fullscreen-fallback{overflow:hidden}
 .progress-level-header span{color:#aed5cc;font-size:12px}
 .progress-level-grid{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:5px;margin-top:9px}
 .progress-level-grid :is(span,button){display:grid;place-items:center;aspect-ratio:1;border:1px solid #527b7e;border-radius:6px;color:#a1bbbf;background:#163b49;font-size:12px}
+.progress-level-grid button{cursor:pointer;padding:0}
+.progress-level-grid button:hover,.progress-level-grid button:focus-visible{outline:2px solid #d5f3d9;outline-offset:1px;color:#fff}
+#progress-sync{color:#a7d6c3;font-size:12px;margin:6px 0 0}
 .progress-level-grid button.complete{background:#4b9c7d;border-color:#86d3af;color:#f0fff2;font-weight:800;cursor:pointer;padding:0}
 .progress-level-grid button.complete[data-difficulty="1"]{background:#ad7929;border-color:#f1ca78;color:#fff9e8}
 .progress-level-grid button.complete[data-difficulty="2"]{background:#a04448;border-color:#f2a4a2;color:#fff5f1}

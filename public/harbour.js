@@ -121,7 +121,7 @@ const Harbour=(()=>{
       });
       for(const s of map.harbour.slots)if(s.i%3===0)points.push([s.x,s.edge,'#ffda9a',15]);
     }
-    for(const p of map.fuelStations??[])points.push([p.x,p.y,'#b4fcff',10]);
+    for(const p of map.fuelStations??[])points.push([p.x,p.y,'#f3e7d2',14,'fuel',p.stopX,p.stopY]);
     return points;
   }
   function fittings(v,length,beam,parked,slot,emit,hull){
@@ -167,7 +167,13 @@ const Harbour=(()=>{
         ctx.save();ctx.globalAlpha*=strength;ctx.fillStyle=color;
         ctx.beginPath();ctx.arc(x,y,.75,0,Math.PI*2);ctx.fill();ctx.restore();return;
       }
-      Daylight.lamp(ctx,x,y,12,strength,color);
+      if(kind==='fuel'){
+        const angle=Math.atan2(endY-y,endX-x),distance=Math.hypot(endX-x,endY-y);
+        Daylight.groundLight(ctx,x,y,angle,distance+54,56,strength*.90);
+        Daylight.groundLight(ctx,x,y,angle+Math.PI,54,46,strength*.64);
+        Daylight.lamp(ctx,x,y,10,strength*.65,color);return;
+      }
+      Daylight.lamp(ctx,x,y,12,strength*.8,color);
       ctx.fillStyle=color;
       for(let j=1;j<=(quality>=2?2:5);j++){
         const phase=t*3+x+y+j*2;
@@ -178,7 +184,7 @@ const Harbour=(()=>{
     }
     if(strength>.1){
       map.portLights??=lights(map);
-      for(const [x,y,color] of map.portLights)if(Luxury.visible(x,y,24))emit('shore',x,y,color);
+      for(const [x,y,color,h,kind='shore',endX,endY] of map.portLights)if(Luxury.visible(x,y,kind==='fuel'?100:24))emit(kind,x,y,color,h,endX,endY);
     }
     function equip(v,type,parked,slot){
       if(!Luxury.visible(v.x,v.y,type[3])||(!parked&&!v.fueling&&strength<.1))return;

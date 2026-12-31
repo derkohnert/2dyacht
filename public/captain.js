@@ -32,6 +32,28 @@
   let name=normal(field.value), profiles={};
   try { profiles=JSON.parse(localStorage.getItem('harbor.captains')||'{}'); } catch {}
   const busy=new Map();
+  const progressKey='harbor.progress.v1';
+  const uploadedProgress=new Map(),progressCache=new Map();
+  function localProgress(n){
+    let data={};
+    try{data=JSON.parse(localStorage.getItem(progressKey)||'{}')||{};}catch{}
+    return HarborProgress.merge(progressCache.get(n),...Object.entries(data).filter(([key])=>normal(key)===n).map(([,entry])=>entry));
+  }
+  function mergeProgress(n,incoming){
+    const previous=localProgress(n),next=HarborProgress.merge(previous,incoming);
+    progressCache.set(n,next);
+    try{
+      const data=JSON.parse(localStorage.getItem(progressKey)||'{}')||{};
+      Object.defineProperty(data,n,{value:next,enumerable:true,writable:true,configurable:true});
+      localStorage.setItem(progressKey,JSON.stringify(data));
+    }catch{}
+    if(n===name&&JSON.stringify(previous)!==JSON.stringify(next))window.dispatchEvent(new Event('captain-progress'));
+    return next;
+  }
+  function recordProgress(snapshot){
+    mergeProgress(name,snapshot);
+    sync(name);
+  }
   const fuelBusy=new Map(),fuelLoaded=new Set(),fuelTimers=new Map();
   const clampFuel=v=>Math.max(0,Math.min(1,v));
   function fuelState(n,boat){
@@ -101,16 +123,25 @@
     try{
       do{
         const event=p.pending[0];
-        const res=await fetch('/api/captain',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:n,seed:p.seed??0,harborWelcomeRemaining:p.harborWelcomeRemaining,...event}),keepalive:true});
+        const progress=localProgress(n),serialized=JSON.stringify(progress);
+        const body=JSON.stringify({name:n,seed:p.seed??0,harborWelcomeRemaining:p.harborWelcomeRemaining,
+          progress:uploadedProgress.get(n)===serialized?undefined:progress,...event});
+        const res=await fetch('/api/captain',{method:'POST',headers:{'Content-Type':'application/json'},body,keepalive:body.length<30000});
         if(!res.ok)throw Error('Spielstand offline');
         const b=await res.json();
         if(!Number.isSafeInteger(b.points)||!Number.isSafeInteger(b.coins))throw Error('Ungültiger Spielstand');
         p.points=b.points;p.coins=b.coins;if(Array.isArray(b.extras))p.extras=b.extras;delete p.seed;
         if(Number.isFinite(b.harborWelcomeRemaining))p.harborWelcomeRemaining=Math.min(p.harborWelcomeRemaining??300,b.harborWelcomeRemaining);
         if(event)p.pending.shift();
+        if(b.progress){
+          const merged=mergeProgress(n,b.progress);
+          uploadedProgress.set(n,JSON.stringify(HarborProgress.merge(b.progress)));
+          if(JSON.stringify(merged)===uploadedProgress.get(n))progressCache.set(n,merged);
+        }else uploadedProgress.set(n,serialized);
         save();if(n===name)notify();
-      }while(p.pending.length);
-    }catch{}
+      }while(p.pending.length||uploadedProgress.get(n)!==JSON.stringify(localProgress(n)));
+      return true;
+    }catch{return false;}
   }
   async function walletAction(path,data,n=name){
     await sync(n);
@@ -124,7 +155,7 @@
       return result;
     })();
     busy.set(n,task.catch(()=>{}));
-    try{return await task;}finally{busy.delete(n);if(p.pending.length)sync(n);}
+    try{return await task;}finally{busy.delete(n);if(p.pending.length||uploadedProgress.get(n)!==JSON.stringify(localProgress(n)))sync(n);}
   }
   const buyBoat=boat=>walletAction('/api/fleet',{action:'buy',boat});
   const buyExtra=extra=>walletAction('/api/fleet',{action:'buyExtra',extra});
@@ -156,9 +187,9 @@
     if(Math.ceil(previous/5)!==Math.ceil(remaining/5))save();
     if(remaining===0)sync(name);
   }
-  window.addEventListener('pagehide',()=>{save();if(Number.isFinite(profile(name).harborWelcomeRemaining))sync(name);});
+  window.addEventListener('pagehide',()=>{save();sync(name);});
   window.CaptainProfile={
-    harborWelcomeRemaining,updateHarborWelcome,
+    harborWelcomeRemaining,updateHarborWelcome,progress:()=>localProgress(name),recordProgress,syncProgress:()=>sync(name),
     balance,select,currentName:()=>name,buyBoat,buyExtra,hasExtra,finishRace,fuel,adjustFuel,
     add(points,coins){
       profile(name).pending.push({id:crypto.randomUUID(),points,coins});
