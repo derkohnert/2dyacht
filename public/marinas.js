@@ -1233,7 +1233,7 @@ const Marinas=(()=>{
       if(!sport&&!unlocked(fleet[selected],state)){buyCatalogBoat(dialog,fleet[selected],state,updateShop);return;}
       dialog.close();parent.close();
       const auto=port===demoPort&&window.confirm('Endlose Hafen-Demo starten? Münzen gibt es ab der Übernahme. OK = Demo · Abbrechen = selbst fahren');
-      onStart({port,auto,difficulty:dialog.querySelector('#port-density').selectedIndex,speedboat:sport,type:sport?['speed',sport.name,'Wassersport',sport.length,sport.turn,sport.color]:fleet[selected],parking:dialog.querySelector('select').value==='park'});
+      onStart({port,auto,difficulty:dialog.querySelector('#port-density').selectedIndex,speedboat:sport,type:sport?['speed',sport.name,'Wassersport',sport.length,sport.turn,sport.color]:fleet[selected],parking:dialog.querySelector('select').value==='park',fleetState:state});
     };
     const title=document.createElement('h3');title.textContent='Häfen';parent.append(title);
     ports.map((p,i)=>i).sort((a,b)=>Number(ports[b][0]==='Mallorca')-Number(ports[a][0]==='Mallorca')).forEach(i=>{

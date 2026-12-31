@@ -1823,7 +1823,7 @@
         .then(result=>({...result,name,track,difficulty})).catch(()=>null);
     }
     $('#game-frame').classList.toggle('in-speed',!!speedRun);
-    marina=harborChoice?.mallorca?Mallorca.create({...harborChoice,difficulty:selectedDifficulty,weather:mallorcaWeather}):harborChoice?.practice!=null?Mallorca.createPractice(harborChoice):harborChoice?Marinas.create(harborChoice.port,harborChoice.type,harborChoice.parking,selectedDifficulty,harborChoice.speedboat):null;
+    marina=harborChoice?.mallorca?Mallorca.create({...harborChoice,difficulty:selectedDifficulty,weather:mallorcaWeather}):harborChoice?.practice!=null?Mallorca.createPractice(harborChoice):harborChoice?Marinas.create(harborChoice.port,harborChoice.type,harborChoice.parking,selectedDifficulty,harborChoice.speedboat,voyage):null;
     if(marina?.connected||marina?.harbour)applyPortWeather(marina);
     energy=Energy.create();if(!speedRun?.collection)energy.place(marina,speedRun,contact);
     $('#game-frame').classList.toggle('in-port',!!marina);
@@ -5039,7 +5039,7 @@
     if(marina){
       marina.prepareQuays?.();
       const island=!!marina.gates;
-      const labels=island?marina.gates.map(g=>({...marina.portPosition(g.name)??g,height:24,name:g.name})):[{x:marina.width*.76,y:marina.height*.18,name:marina.name}];
+      const labels=island?marina.gates.map(g=>({...marina.portPosition(g.name)??g,height:24,name:g.name==='Porto Cristo'?Mallorca.homeHarborName():g.name})):[{x:marina.width*.76,y:marina.height*.18,name:marina.name}];
       return {
         buildings:marina.walkingObstacles??[],hills:marina.hills,labels,port:marina,traffic:()=>marina.traffic};
     }
@@ -5069,19 +5069,26 @@
       free3D=anchored3D=false;anchorRun=null;
       if(speedRun?.route.sea)seaCamera.selectedIndex=0;
     }else{
-      anchorRun=makeFreeSeaRun();
+      try{anchorRun=makeFreeSeaRun();}
+      catch(error){
+        console.error('3D-Ansicht',error);
+        message('3D konnte nicht gestartet werden. Die 2D-Ansicht bleibt aktiv.',5000);
+        return;
+      }
       free3D=true;seaZoom=3;freeView.angle=Math.PI;freeView.elevation=.32;
       loadSea();
       message('3D-Ansicht · Ziehe über die Karte, um die Kamera zu drehen.',5000);
     }
     updateZoomButton();
+    view3d.hidden=inSeaView()||!!pedestrian||!anchor3dButton.hidden||mode!=='playing';
+    requestAnimationFrame(positionViewPanel);
   }
   $('#return-2d').addEventListener('click',()=>{
     if(inSeaView())toggleFree3D();
     else if(marina?.gates&&islandView!=='2d')chooseIslandView('2d');
     $('#return-2d').blur();
   });
-  function loadGraphicsModule(){return import('./sea.bundle.js?v=37');}
+  function loadGraphicsModule(){return import('./sea.bundle.js?v=38');}
   function loadSea(){
     if(!seaLoading)seaLoading=loadGraphicsModule().then(module=>{
       seaRenderer=module.createSea();
@@ -5095,7 +5102,13 @@
     if(!ship.anchor||ship.anchor.hauling||!marina)return;
     anchored3D=!anchored3D;anchor3dButton.blur();
     if(anchored3D){
-      anchorRun=makeFreeSeaRun();
+      try{anchorRun=makeFreeSeaRun();}
+      catch(error){
+        console.error('3D-Ansicht',error);
+        anchored3D=false;anchorRun=null;
+        message('3D konnte nicht gestartet werden. Die 2D-Ansicht bleibt aktiv.',5000);
+        return;
+      }
       freeView.angle=Math.PI;freeView.elevation=.18;
       loadSea();
       message('3D-Ansicht · Ziehe über die Karte, um die Kamera zu drehen.',5000);
@@ -5313,6 +5326,7 @@
       anchorButton.setAttribute('aria-pressed',String(!!ship.anchor));
     }
     seaCamera.hidden=!speedRun?.route.sea||!!speedRun?.type.armed;
+    view3d.hidden=inSeaView()||!!pedestrian||!anchor3dButton.hidden||mode!=='playing';
     updateCameraWaveButton();
     seaLight.hidden=!inSeaView();
     $('#return-2d').hidden=!inSeaView()&&!(marina?.gates&&islandView!=='2d');
@@ -5333,14 +5347,21 @@
       ship.bowSoundPending=0;
     }
     if((anchored3D||free3D)&&anchorRun&&seaRenderer){
-      if(anchorRun.source!==(marina??speedRun??level())||anchorRun.sourceType!==(marina?.type??speedRun?.type??shipScale))anchorRun=makeFreeSeaRun();
-      anchorRun.water=waterField;
-      const light=lightCycle.dark>.45?2:lightCycle.dark>.12?1:0;
-      const phase=daylight.name==='Nacht'?2:daylight.name==='Abend'?1:0;
-      if(seaLight.selectedIndex!==phase)seaLight.selectedIndex=phase;
-      anchorRun.weatherQuality=weatherDetail;
-      anchorRun.daylight=lightCycle;
-      seaRenderer(ctx,anchorRun,ship,anim*.001,9,light,smoothZoom(seaScales[seaZoom]*autoZoomScale,anchorRun),undefined,freeView,bowSlap);
+      try{
+        if(anchorRun.source!==(marina??speedRun??level())||anchorRun.sourceType!==(marina?.type??speedRun?.type??shipScale))anchorRun=makeFreeSeaRun();
+        anchorRun.water=waterField;
+        const light=lightCycle.dark>.45?2:lightCycle.dark>.12?1:0;
+        const phase=daylight.name==='Nacht'?2:daylight.name==='Abend'?1:0;
+        if(seaLight.selectedIndex!==phase)seaLight.selectedIndex=phase;
+        anchorRun.weatherQuality=weatherDetail;
+        anchorRun.daylight=lightCycle;
+        seaRenderer(ctx,anchorRun,ship,anim*.001,9,light,smoothZoom(seaScales[seaZoom]*autoZoomScale,anchorRun),undefined,freeView,bowSlap);
+      }catch(error){
+        console.error('3D-Ansicht',error);
+        free3D=anchored3D=false;anchorRun=null;seaRenderer=null;seaLoading=null;
+        updateZoomButton();message('3D konnte nicht angezeigt werden. Die 2D-Ansicht ist wieder aktiv.',5000);
+        return;
+      }
       if(cloud){ctx.save();ctx.globalAlpha=cloud*.6;ctx.fillStyle='#314152';ctx.fillRect(0,0,W,H);ctx.restore();}
       const weatherBegin=performance.now();
       if(marina?.weather)MallorcaWeather.drawAtmosphere(ctx,marina.weather,W,H,weatherDetail,ship.a,1-activeDaylight().dark);
@@ -5368,7 +5389,14 @@
           fade={to:seaDaylightTransition.to,amount:p*p*(3-2*p)};
           if(p>=1){seaLight.selectedIndex=fade.to;seaDaylightTransition=null;fade=undefined;}
         }
-        seaRenderer(ctx,speedRun,ship,anim*.001,seaCamera.selectedIndex,seaLight.selectedIndex,smoothZoom(seaScales[seaZoom]*autoZoomScale,seaCamera),fade,freeView,bowSlap);
+        try{
+          seaRenderer(ctx,speedRun,ship,anim*.001,seaCamera.selectedIndex,seaLight.selectedIndex,smoothZoom(seaScales[seaZoom]*autoZoomScale,seaCamera),fade,freeView,bowSlap);
+        }catch(error){
+          console.error('3D-Ansicht',error);
+          seaRenderer=null;seaLoading=null;seaCamera.selectedIndex=0;
+          updateZoomButton();message('3D konnte nicht angezeigt werden. Die 2D-Ansicht ist wieder aktiv.',5000);
+          return;
+        }
         activeBoatHit=speedRun.hitBoat;
       }else speedRun.draw(ctx,ship,view,drawWake,mode==='victory'||mode==='won',drawArmament,mode==='sinking'?Math.min(1,sinkingElapsed/2600):mode==='sunk'?1:0,lightCycle,paintSurface);
       if(speedRun.collection&&mode==='playing'){
@@ -6967,7 +6995,9 @@
     requestAnimationFrame(loop);
   }
   window.addEventListener('keydown',e=>{
-    if(e.key==='Escape'&&$('#view-panel').matches(':popover-open'))return;
+    if(e.key==='Escape'&&$('#view-panel').matches(':popover-open')){
+      e.preventDefault();$('#view-panel').hidePopover();return;
+    }
     if(helm){
       if(e.key===' '||e.key==='Enter'){
         if(e.repeat)e.preventDefault();
@@ -7009,16 +7039,24 @@
   view3d.type='button';view3d.textContent='3D-Ansicht';
   views.prepend(view3d);
   view3d.onclick=toggleFree3D;
+  function positionViewPanel(){
+    if(!views.matches(':popover-open'))return;
+    const rect=$('#map-options').getBoundingClientRect();
+    const below=innerHeight-rect.bottom-12,above=rect.top-12;
+    const placeAbove=below<160&&above>below;
+    const available=Math.max(40,placeAbove?above:below);
+    views.style.maxHeight=Math.min(innerHeight*.64,available)+'px';
+    views.style.top=placeAbove?'auto':(rect.bottom+5)+'px';
+    views.style.bottom=placeAbove?(innerHeight-rect.top+5)+'px':'auto';
+    views.style.right=Math.max(6,Math.min(innerWidth-300,innerWidth-rect.right))+'px';
+  }
   views.addEventListener('beforetoggle',event=>{
     if(event.newState!=='open')return;
     view3d.hidden=inSeaView()||!!pedestrian||!anchor3dButton.hidden||mode!=='playing';
-    const rect=$('#map-options').getBoundingClientRect();
-    views.style.top=Math.min(rect.bottom+5,innerHeight*.48)+'px';
-    views.style.right=Math.max(6,Math.min(innerWidth-300,innerWidth-rect.right))+'px';
+    requestAnimationFrame(positionViewPanel);
   });
-  views.addEventListener('click',event=>{
-    if(event.target.closest('button'))views.hidePopover();
-  });
+  window.addEventListener('resize',positionViewPanel);
+  document.addEventListener('fullscreenchange',()=>requestAnimationFrame(positionViewPanel));
   let restartPreviousMode=null;
   function closeRestart(){
     restartDialog.close();

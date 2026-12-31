@@ -191,27 +191,16 @@ const Daylight=(()=>{
     const x=L*(.46-.148*rise);
     const fittings=fixtures(length,hull);
     if(deck>.005&&hull?.length){
-      const base=c.getTransform();
       c.save();Luxury.pitchHull(c,v,length/2);
       c.beginPath();hull.forEach(([u,z],i)=>i?c.lineTo(u,z):c.moveTo(u,z));c.closePath();c.clip();
-      // Restore existing surface detail only within the narrow lit walkways.
-      if(paintDeck){
-        c.save();c.beginPath();
-        for(const {x,y,side,span,reach} of fittings){
-          c.moveTo(x-span/2,y);c.lineTo(x+span/2,y);
-          c.lineTo(x+span*.85,y-side*reach);c.lineTo(x-span*.85,y-side*reach);c.closePath();
-        }
-        c.clip();
-        c.setTransform(base);c.rotate(-v.a);c.translate(-v.x,-v.y);
-        c.globalAlpha*=deck*.28;paintDeck();c.restore();
-      }
       for(const {x,y,side,span,reach} of fittings){
-        const inside=y-side*reach;
-        const g=c.createLinearGradient(0,y,0,inside);
-        g.addColorStop(0,'rgba(255,239,210,.08)');g.addColorStop(.18,'rgba(255,239,210,.34)');g.addColorStop(.55,'rgba(255,235,197,.21)');g.addColorStop(1,'rgba(255,235,197,0)');
-        c.globalAlpha=deck;c.fillStyle=g;c.beginPath();
-        c.moveTo(x-span/2,y);c.lineTo(x+span/2,y);c.lineTo(x+span*.85,inside);c.lineTo(x-span*.85,inside);c.closePath();c.fill();
-        c.globalAlpha=deck*.65;c.strokeStyle='#e7d9bd';c.lineWidth=Math.max(.45,Math.min(.85,length*.009));c.lineCap='round';
+        c.save();c.translate(x,y-side*reach*.34);c.scale(span*.85,reach*.66);
+        const glow=c.createRadialGradient(0,0,0,0,0,1);
+        glow.addColorStop(0,'rgba(255,239,210,.25)');
+        glow.addColorStop(.45,'rgba(255,235,197,.14)');
+        glow.addColorStop(1,'rgba(255,235,197,0)');
+        c.globalAlpha=deck;c.fillStyle=glow;c.beginPath();c.arc(0,0,1,0,Math.PI*2);c.fill();c.restore();
+        c.globalAlpha=deck*.42;c.strokeStyle='#e7d9bd';c.lineWidth=Math.max(.35,Math.min(.7,length*.008));c.lineCap='round';
         c.beginPath();c.moveTo(x-span*.5,y);c.lineTo(x+span*.5,y);c.stroke();
       }
       c.restore();

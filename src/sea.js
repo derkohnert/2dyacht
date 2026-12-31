@@ -272,6 +272,7 @@ export function createSea(){
   tackle.add(chain,hook);
   let previous,model,lastTime=0,orbit=0,droneHeading=null,lastView=-1;
   return (ctx,run,ship,t,view,light,zoom,fade,freeView,bowSlap)=>{
+    if(renderer.getContext().isContextLost())throw new Error('WebGL context lost');
     const {type,route,water}=run,sceneScale=type.sceneScale??1,scale=8*sceneScale/water.profile.length;
     const meters=type.meters??Marinas.dataFor(type)[0];
     const {x,y,a,lift=0}=ship,cs=Math.cos(a),sn=Math.sin(a);

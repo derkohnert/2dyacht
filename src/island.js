@@ -57,8 +57,9 @@ export function createIsland(){
       place(stone,(p[0]+r[0])/2,1,(p[1]+r[1])/2,Math.atan2(q[1]-p[1],q[0]-p[0]),
         Math.hypot(q[1]-p[1],q[0]-p[0]),2,Math.hypot(r[1]-q[1],r[0]-q[0]),0xba8350);
     }
-    for(const {x,y,a} of map.gates){
+    for(const {x,y,a,name} of map.gates){
       const u=Math.cos(a),v=Math.sin(a);
+      const home=name==='Porto Cristo';
       function block(d,s,h,l,b,w,tint){
         place(stone,x+d*u-s*v,h,y+d*v+s*u,a,l,b,w,tint);
       }
@@ -66,8 +67,8 @@ export function createIsland(){
         const s=62*side;
         block(-45,s,3,130,6,30,0xb79872);
         block(0,s,22,36,39,29,0xf2ce95);
-        block(0,s,41,40,4,32,0xc17b46);
-        block(0,s,45,33,5,26,0xf5dfb4);
+        block(0,s,41,40,4,32,home?0x168e80:0xc17b46);
+        block(0,s,45,33,5,26,home?0x73ddc6:0xf5dfb4);
         for(const d of [-13,13])block(d,s,49,5,5,24,0xcd8350);
         block(17,s,51,6,8,6,side>0?0xfa5349:0x42db9a);
       }
@@ -75,7 +76,7 @@ export function createIsland(){
       for(let i=-6;i<=6;i++){
         const s=i*7.4,h=42-14*(i/6)**2;
         block(0,s,h,19,7,7.5,i%2?0xf9dfaa:0xe9bd87);
-        block(0,s,h+4,21,2,7.5,0xb8683b);
+        block(0,s,h+4,21,2,7.5,home?0x25a999:0xb8683b);
       }
     }
     for(const mesh of [walls,roof,stone])upload(mesh);

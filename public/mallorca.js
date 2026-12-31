@@ -62,6 +62,10 @@ const Mallorca=(()=>{
     return {gate,name,x:cx,y:cy,point,quay:[point(-10,-7),point(42,-7),point(42,7),point(-10,7)]};
   });
   const gates=ports.map(p=>p.gate);
+  function homeHarborName(){
+    const name=(document.querySelector('#captain-name')?.value?.trim()||'Klaus').normalize('NFC');
+    return name+(/[sxzß]$/i.test(name)?'’':'’s')+' Hafen';
+  }
   const gatePiers=gates.flatMap(({x,y,a})=>[-1,1].map(side=>
     [[-110,49],[-24,47],[20,47],[20,78],[-110,78]].map(([d,w])=>
       [x+d*Math.cos(a)-side*w*Math.sin(a),y+d*Math.sin(a)+side*w*Math.cos(a)])));
@@ -143,11 +147,25 @@ const Mallorca=(()=>{
   }
   function drawGates(c,t,overview,light='Mittag',quality=0){
     const sprite=gateSprite(light==='Nacht'||light==='Abend');
-    for(const {x,y,a} of gates){
+    for(const {x,y,a,name} of gates){
       if(t>0&&!Luxury.visible(x,y,180))continue;
       c.save();c.translate(x,y);c.rotate(a);
       c.drawImage(sprite,-136,-110,220,220);
+      if(name==='Porto Cristo'){
+        c.strokeStyle='#37d7c1';c.lineWidth=7;
+        c.beginPath();c.ellipse(8,0,58,76,0,Math.PI/2,Math.PI*1.5);c.stroke();
+        c.fillStyle='#175a59';c.strokeStyle='#b9fff0';c.lineWidth=1.5;
+        c.beginPath();c.roundRect(-58,-12,27,24,4);c.fill();c.stroke();
+        c.fillStyle='#e2fff7';c.font='bold 17px system-ui';c.textAlign='center';c.textBaseline='middle';c.fillText('⚓',-44,0);
+      }
       c.restore();
+      if(name==='Porto Cristo'){
+        c.save();c.font='bold '+(overview?23:16)+'px system-ui';c.textAlign='center';c.textBaseline='middle';
+        const title=homeHarborName(),width=c.measureText(title).width+18;
+        c.fillStyle='#075a59ed';c.strokeStyle='#8deadd';c.lineWidth=2;
+        c.beginPath();c.roundRect(x-width/2,y-108,width,28,6);c.fill();c.stroke();
+        c.fillStyle='#effff9';c.fillText(title,x,y-94);c.restore();
+      }
       if(quality<2)for(const side of [-1,1]){
         const px=x+23*Math.cos(a)-side*60*Math.sin(a);
         const py=y+23*Math.sin(a)+side*60*Math.cos(a);
@@ -597,7 +615,7 @@ const Mallorca=(()=>{
           path(c,island);c.fillStyle='#98ad72';c.fill();
         }
         for(const port of ports){
-          c.fillStyle=visited.has(port)?'#75e9ab':'#ffe184';
+          c.fillStyle=port.name==='Porto Cristo'?'#36d9c2':visited.has(port)?'#75e9ab':'#ffe184';
           c.beginPath();c.arc(port.x,port.y,32,0,Math.PI*2);c.fill();
         }
         c.restore();drawReefs(c,true);
@@ -690,6 +708,7 @@ const Mallorca=(()=>{
           c.restore();
         }
         if(spatial){
+          drawGates(c,time,overview,'Mittag',quality);
           if(burst)Marinas.firework(c,burst);
           return;
         }
@@ -996,5 +1015,5 @@ const Mallorca=(()=>{
       dialog.close();parent.close();onStart({mallorca:practice===null,practice,size:Number(dialog.querySelector("#mallorca-size").value),light:select.value,model,speedboat,fleetState});
     };
   }
-  return {choose,create,createPractice,crossing};
+  return {choose,create,createPractice,crossing,homeHarborName};
 })();
