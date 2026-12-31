@@ -360,7 +360,7 @@ const Mallorca=(()=>{
     ports.forEach((p,i)=>{
       const point=(d,w)=>p.point(d,i===0?-w:w);
       const end=i===3?39:i===0?70:100;
-      for(const d of [8,20]){const [x,y]=point(d,0);const [sx,sy]=point(d,-28);fuelStations.push({x:x+offsetX,y:y+offsetY,stopX:sx+offsetX,stopY:sy+offsetY,name:p.name,attended:Math.random()>.3});}
+      {const [x,y]=point(14,0);const [sx,sy]=point(14,-28);fuelStations.push({x:x+offsetX,y:y+offsetY,stopX:sx+offsetX,stopY:sy+offsetY,name:p.name,attended:Math.random()>.3});}
       const pier=world([point(26,5),point(34,5),point(34,end),point(26,end)]);
       piers.push(pier);ground.push(pier);
       guestPaths.push(world([point(26,5),point(26,end)]).flat());

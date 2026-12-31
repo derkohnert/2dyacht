@@ -4975,20 +4975,49 @@
   }
   const anchor3dButton=$('#anchor-3d');
   const menu3d=$('#menu-3d');
+  function seaEnvironment(){
+    if(marina){
+      marina.prepareQuays?.();
+      const island=!!marina.gates,natural=island||!!marina.practice;
+      const ground=marina.ground??marina.shorelines??[];
+      const labels=island?marina.gates.map(g=>({...marina.portPosition(g.name)??g,height:24,name:g.name})):[{x:marina.width*.76,y:marina.height*.18,name:marina.name}];
+      return {land:island?ground.slice(0,2):ground,quays:island?ground.slice(2):[],natural,
+        buildings:marina.walkingObstacles??[],hills:marina.hills,labels,traffic:()=>marina.traffic};
+    }
+    if(speedRun){
+      const {route,shoreBank,leader}=speedRun,land=[];
+      if(shoreBank)for(const side of [-1,1]){
+        const edge=side<0?0:route.height;
+        for(let x=0;x<route.width;x+=48){
+          const end=Math.min(route.width,x+48);
+          land.push([[x,edge],[x,shoreBank(x,side)],[end,shoreBank(end,side)],[end,edge]]);
+        }
+      }
+      return {land,natural:true,labels:[{x:route.goal[0],y:route.goal[1],name:'Ziel'}],traffic:()=>leader?[{...leader,speedboat:{...Speedboats.boats[1],color:'#b8ee7b'}}]:[]};
+    }
+    const l=level();
+    return {land:l.strips??l.shores.map(({edge,points})=>[[0,edge],...points,[W,edge]]),natural:true,
+      buildings:l.houses.map(h=>[[h.x,h.y],[h.x+35,h.y],[h.x+35,h.y+22],[h.x,h.y+22]]),
+      buoys:l.buoys,labels:l.docks.map(([x,y],i)=>({x,y,name:i===0?'Abholen':i===l.docks.length-1?'Ziel':'Zwischenstopp'})),
+      traffic:()=>[...traffic.filter(v=>v.kind!=='swimmer'),...enemies.filter(v=>v.alive)]};
+  }
+  function makeFreeSeaRun(){
+    const model=speedRun?.type??marina?.speedboat,kind=marina?.type,shape=localHull();
+    const length=model?.length??kind?.[3]??boatSize().halfL*2;
+    const beam=model?.width??Math.max(8,Math.max(...shape.map(p=>Math.abs(p[1])))*2);
+    const type=model??(kind?.[6]?Marinas.seaModel(kind):{name:kind?.[1]??'Boot',length,width:beam,meters:kind?Marinas.dataFor(kind)[0]:12,max:normalTopSpeed(),color:kind?.[5]??'#e89d52'});
+    const sceneScale=kind?Marinas.largeVesselScale(model??kind):type.sceneScale??1;
+    const route=speedRun?.route??{width:marina?.width??W,height:marina?.height??H,obstacles:marina?[]:level().rocks??[],goal:[ship.x,ship.y]};
+    return {type:{...type,sceneScale},difficulty:selectedDifficulty,anchoredView:true,weather:marina?.weather,route,
+      environment:seaEnvironment(),source:marina??speedRun??level(),sourceType:kind??model??shipScale};
+  }
   function toggleFree3D(){
     if(pedestrian){message('Steige zuerst in ein Boot ein.');return;}
     if(free3D||anchored3D||(speedRun?.route.sea&&seaCamera.selectedIndex>0)){
       free3D=anchored3D=false;anchorRun=null;
       if(speedRun?.route.sea)seaCamera.selectedIndex=0;
     }else{
-      const model=speedRun?.type??marina?.speedboat,kind=marina?.type;
-      const shape=localHull();
-      const length=model?.length??kind?.[3]??boatSize().halfL*2;
-      const beam=model?.width??Math.max(8,Math.max(...shape.map(p=>Math.abs(p[1])))*2);
-      const type=model??(kind?.[6]?Marinas.seaModel(kind):{name:kind?.[1]??'Boot',length,width:beam,meters:kind?Marinas.dataFor(kind)[0]:12,max:normalTopSpeed(),color:kind?.[5]??'#e89d52'});
-      const sceneScale=kind?Marinas.largeVesselScale(model??kind):type.sceneScale??1;
-      const route=speedRun?.route??{width:marina?.width??W,height:marina?.height??H,obstacles:level().rocks??[],goal:[ship.x,ship.y]};
-      anchorRun={type:{...type,sceneScale},difficulty:selectedDifficulty,anchoredView:true,weather:marina?.weather,route};
+      anchorRun=makeFreeSeaRun();
       free3D=true;seaZoom=3;freeView.angle=Math.PI;freeView.elevation=.32;
       loadSea();
       message('3D-Ansicht · Ziehe über die Karte, um die Kamera zu drehen.',5000);
@@ -5000,7 +5029,7 @@
     else if(marina?.gates&&islandView!=='2d')chooseIslandView('2d');
     $('#return-2d').blur();
   });
-  function loadGraphicsModule(){return import('./sea.bundle.js?v=30');}
+  function loadGraphicsModule(){return import('./sea.bundle.js?v=31');}
   function loadSea(){
     if(!seaLoading)seaLoading=loadGraphicsModule().then(module=>{
       seaRenderer=module.createSea();
@@ -5014,12 +5043,7 @@
     if(!ship.anchor||ship.anchor.hauling||!marina)return;
     anchored3D=!anchored3D;anchor3dButton.blur();
     if(anchored3D){
-      const model=marina.speedboat,kind=marina.type;
-      const length=model?.length??kind[3];
-      const beam=model?.width??Math.max(8,Math.max(...Marinas.hullFor(kind).map(p=>Math.abs(p[1])))*2);
-      const type=model??(kind[6]?Marinas.seaModel(kind):{name:kind[1],length,width:beam,meters:Marinas.dataFor(kind)[0],max:normalTopSpeed(),color:kind[5]});
-      const sceneScale=Marinas.largeVesselScale(model??kind);
-      anchorRun={type:{...type,sceneScale},difficulty:selectedDifficulty,anchoredView:true,weather:marina.weather,route:{width:marina.width,height:marina.height,obstacles:[],goal:[ship.x,ship.y]}};
+      anchorRun=makeFreeSeaRun();
       freeView.angle=Math.PI;freeView.elevation=.18;
       loadSea();
       message('3D-Ansicht · Ziehe über die Karte, um die Kamera zu drehen.',5000);
@@ -5244,6 +5268,7 @@
       ship.bowSoundPending=0;
     }
     if((anchored3D||free3D)&&anchorRun&&seaRenderer){
+      if(anchorRun.source!==(marina??speedRun??level())||anchorRun.sourceType!==(marina?.type??speedRun?.type??shipScale))anchorRun=makeFreeSeaRun();
       anchorRun.water=waterField;
       const light=lightCycle.dark>.45?2:lightCycle.dark>.12?1:0;
       anchorRun.weatherQuality=weatherDetail;
@@ -5254,6 +5279,7 @@
       weatherFrameMs+=performance.now()-weatherBegin;
       activeBoatHit=anchorRun.hitBoat;
       drawOverview({x:ship.x-240,y:ship.y-150,width:480,height:300},marina?.width??speedRun?.route.width??W,marina?.height??speedRun?.route.height??H);
+      drawTransition();
       return;
     }
     if(speedRun){
@@ -7029,29 +7055,39 @@
   const throttleToggle=$('#throttle-toggle'),throttleLever=$('#throttle-lever'),throttleRange=$('#throttle-range');
   let throttleMode=false;
   function leverThrottle(x,y){
-    return y>.45&&Math.abs(x)<.22?-Math.min(1,y):Number(throttleRange.value)/100;
+    const setting=Number(throttleRange.value)/100;
+    if(setting===0)return Math.max(-1,Math.min(1,-y));
+    return y>.45&&Math.abs(x)<.22?-Math.min(1,y):setting;
   }
   function setThrottleMode(active){
     throttleMode=active;throttleLever.hidden=!active;throttleToggle.setAttribute('aria-pressed',String(active));
     throttleRange.value=0;
-    throttleLever.style.setProperty('--lever-position','50%');
+    showLever();
     stick.classList.toggle('lever-steering',active);
     if(active)resetLeftStick();
   }
   for(const name of ['pointerdown','pointermove','pointerup','pointercancel','click'])throttleLever.addEventListener(name,event=>event.stopPropagation());
-  let leverDrag=null;
-  function showLever(){throttleLever.style.setProperty('--lever-position',`${50-Number(throttleRange.value)*.36}%`);}
+  let leverDrag=null,lastLeverTap=0;
+  function showLever(){const value=Number(throttleRange.value);throttleLever.style.setProperty('--lever-position',`${50-value*.36}%`);$('#throttle-value').textContent=(value>0?'+':'')+value+' %';}
   throttleRange.addEventListener('input',showLever);
   throttleLever.addEventListener('pointerdown',event=>{
     if(event.button!==0)return;
-    event.preventDefault();leverDrag={id:event.pointerId,y:event.clientY,value:Number(throttleRange.value)};
+    event.preventDefault();leverDrag={id:event.pointerId,y:event.clientY,value:Number(throttleRange.value),time:event.timeStamp,moved:false};
     throttleLever.setPointerCapture(event.pointerId);
   });
   throttleLever.addEventListener('pointermove',event=>{
     if(!leverDrag||event.pointerId!==leverDrag.id)return;
-    event.preventDefault();throttleRange.value=Math.round(Math.max(-100,Math.min(100,leverDrag.value+(leverDrag.y-event.clientY)*1.25)));showLever();
+    event.preventDefault();if(Math.abs(leverDrag.y-event.clientY)>6)leverDrag.moved=true;throttleRange.value=Math.round(Math.max(-100,Math.min(100,leverDrag.value+(leverDrag.y-event.clientY)*1.25)));showLever();
   });
-  for(const name of ['pointerup','pointercancel','lostpointercapture'])throttleLever.addEventListener(name,event=>{if(leverDrag?.id===event.pointerId)leverDrag=null;});
+  throttleLever.addEventListener('pointerup',event=>{
+    if(leverDrag?.id!==event.pointerId)return;
+    if(!leverDrag.moved&&event.timeStamp-leverDrag.time<400){
+      if(lastLeverTap&&event.timeStamp-lastLeverTap<400){throttleRange.value=0;showLever();lastLeverTap=0;}
+      else lastLeverTap=event.timeStamp;
+    }else lastLeverTap=0;
+    leverDrag=null;
+  });
+  for(const name of ['pointercancel','lostpointercapture'])throttleLever.addEventListener(name,event=>{if(leverDrag?.id===event.pointerId)leverDrag=null;});
   throttleToggle.addEventListener('pointerdown',event=>event.stopPropagation());
   throttleToggle.addEventListener('click',event=>{
     event.stopPropagation();
@@ -7364,6 +7400,7 @@
     turboHeld=fireHeld=false;
     chargingAt=0;
     throttleRange.value=0;
+    showLever();
     stopHolds.forEach(stop=>stop());
   }
   $('#keys-button').addEventListener('click',()=>{

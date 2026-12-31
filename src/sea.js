@@ -1,5 +1,6 @@
 import * as T from 'three';
 import {boat,animateDeckCrew,animateDrive,scaleDeckPeople,hitsBoat} from './boat.js';
+import {createSeaEnvironment} from './sea-environment.js';
 
 const palettes=[
   ['#2265ad','#85cff3','#e9f4f3','#74949e','#688594','#466574','#09627b','#fffde8'],
@@ -32,24 +33,6 @@ function panorama(light){
     }
   }
 
-  for(let k=0;k<2;k++){
-    g.fillStyle=colors[3+k];g.beginPath();g.moveTo(0,h);
-    for(let x=0;x<=w;x+=4){
-      const a=x*2*Math.PI/w;
-      g.lineTo(x,899-(.5+.5*Math.cos(a*5))*(68+31*Math.sin(a*16+k)+15*Math.sin(a*43)+rand()*8)*(1-k*.42));
-    }
-    g.lineTo(w,h);g.fill();
-  }
-  for(const center of [420,1440,2330,3470]){
-    for(let x=center-205;x<center+205;){
-      const b=7+rand()*20,d=10+rand()**3*109*(1-Math.abs(center-x)/210);
-      g.fillStyle=colors[5];g.fillRect(x,902-d,b,d+10);
-      if(d>70)g.fillRect(x+b/2,881-d,2,24);
-      g.fillStyle=light===2?'#ffcd79':'#ffdead66';
-      for(let j=0;j<d-6;j+=6)for(let i=3;i<b-2;i+=5)if(rand()>.56)g.fillRect(x+i,905-d+j,3,3);
-      x+=b+rand()*3;
-    }
-  }
   const softened=document.createElement('canvas');
   softened.width=w;softened.height=h;
   const output=softened.getContext('2d');
@@ -229,6 +212,7 @@ export function createSea(){
   const ambient=new T.HemisphereLight(0xfffaff,0x829fbf,1.7),key=new T.DirectionalLight(0xffefcf,2);
   scene.add(key,ambient);
   const land=new T.Group();scene.add(land);
+  const environment=createSeaEnvironment(scene);
   const spray=new T.BufferGeometry(),drops=new Float32Array(3*2400);
   const seeds=Float32Array.from({length:2400*4},()=>Math.random());
   spray.setAttribute('position',new T.BufferAttribute(drops,3));
@@ -282,6 +266,7 @@ export function createSea(){
       previous=run;
       land.children.forEach(o=>{o.geometry.dispose();o.material.dispose();});land.clear();
       for(const [ix,iy,r] of route.obstacles){
+        if(!Number.isFinite(r)||r<=0)continue;
         // Keep the waterline on the collision circle. Vary only the inland relief.
         const radius=r*scale;
         const hill=new T.SphereGeometry(radius,72,24,0,Math.PI*2,0,Math.PI*.52);
@@ -333,6 +318,7 @@ export function createSea(){
       }
     }
     const weatherQuality=run.weatherQuality??0;
+    environment.update(run,ship,scale,weatherQuality);
     spindrift.visible=ship.weatherRough>.38&&weatherQuality<3;
     caps.setDrawRange(0,[12000,7800,4200,0,0][weatherQuality]);
     const subdivisions=[180,150,120,96,72][weatherQuality]??180;
@@ -447,6 +433,17 @@ export function createSea(){
     renderer.render(scene,camera);
     run.hitBoat=(x,y)=>hitsBoat(model,camera,x,y);
     ctx.drawImage(renderer.domElement,0,0,960,600);
+    environment.drawLabels(ctx,camera,ship,scale);
+    if(ship.anchor){
+      const marker=model.localToWorld(new T.Vector3(4.2,.9,0)).project(camera);
+      const x=Math.max(26,Math.min(934,(marker.x+1)*480)),y=Math.max(42,Math.min(565,(1-marker.y)*300-16));
+      const progress=T.MathUtils.clamp(ship.anchor.depth,0,1);
+      ctx.save();ctx.translate(x,y);
+      ctx.fillStyle='#0a2638e6';ctx.beginPath();ctx.arc(0,0,19,0,Math.PI*2);ctx.fill();
+      ctx.lineWidth=3.5;ctx.lineCap='round';ctx.strokeStyle='#547782';ctx.beginPath();ctx.arc(0,0,22,Math.PI,2*Math.PI);ctx.stroke();
+      ctx.strokeStyle=ship.anchor.hauling?'#ffbc62':'#8de6b5';ctx.beginPath();ctx.arc(0,0,22,Math.PI,Math.PI*(1+progress));ctx.stroke();
+      ctx.font='bold 20px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#fff5d5';ctx.fillText('⚓',0,1);ctx.restore();
+    }
     if(run.anchoredView)return;
     const bearing=Math.atan2(route.goal[1]-y,route.goal[0]-x)-a;
     const edge=Math.min(x,y,route.width-x,route.height-y);
