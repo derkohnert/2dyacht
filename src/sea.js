@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {boat,animateDeckCrew,scaleDeckPeople,hitsBoat} from './boat.js';
+import {boat,animateDeckCrew,animateDrive,scaleDeckPeople,hitsBoat} from './boat.js';
 
 const palettes=[
   ['#2265ad','#85cff3','#e9f4f3','#74949e','#688594','#466574','#09627b','#fffde8'],
@@ -238,6 +238,10 @@ export function createSea(){
   const lamps=new T.Group();
   const cabin=new T.PointLight(0xffdb9c,0,3.8,1.6);
   lamps.add(cabin);
+  const searchlight=new T.SpotLight(0xffe6b5,0,70,.36,.78,1.3);
+  searchlight.position.set(3.75,.7,0);
+  const searchTarget=new T.Object3D();searchTarget.position.set(40,0,0);
+  searchlight.target=searchTarget;lamps.add(searchlight,searchTarget);
   const front=new T.Mesh(new T.SphereGeometry(.075,10,8),new T.MeshBasicMaterial({color:0xffe6a8}));
   front.position.set(3.75,.65,0);lamps.add(front);
   for(const z of [-.72,.72]){const rear=new T.Mesh(new T.SphereGeometry(.065,10,8),new T.MeshBasicMaterial({color:0xff3020}));rear.position.set(-4,.52,z);lamps.add(rear);}
@@ -269,7 +273,7 @@ export function createSea(){
       const metric=model.userData.metric;
       front.position.y=metric?model.userData.deck+.21:.65;
       for(const rear of lamps.children){
-        if(rear===front||rear===cabin)continue;
+        if(rear===front||rear===cabin||rear===searchlight||rear===searchTarget)continue;
         rear.position.y=metric?model.userData.deck:.52;
         rear.position.z=Math.sign(rear.position.z)*(metric?metric.halfBeam*metric.scale*.65:.72);
       }
@@ -314,6 +318,11 @@ export function createSea(){
     const deep=new T.Color(palettes[light][6]).convertLinearToSRGB().lerp(new T.Color(palettes[next][6]).convertLinearToSRGB(),mix);
     const darkness=T.MathUtils.lerp([0,.26,.65][light],[0,.26,.65][next],mix);
     const boatLight=ship.anchor?0:T.MathUtils.clamp((darkness-.30)/.18,0,1);
+    const lampQuality=Marinas.headlightQuality(type);
+    searchlight.intensity=boatLight*(80+140*lampQuality);
+    searchlight.distance=25*lampQuality+18;
+    searchlight.position.copy(front.position);
+    searchTarget.position.set(3.75+searchlight.distance*.78,-1.2,0);
     lamps.visible=darkness>.08;
     front.visible=boatLight>.005;
     cabin.intensity=2.1*T.MathUtils.smoothstep(darkness,.08,.61);
@@ -334,7 +343,7 @@ export function createSea(){
       scale,beam:type.width*sceneScale*4/type.length,halfLength:sceneScale*4,daylight:1-darkness,meshStep:2/subdivisions,
       bands:water.spectrum,dispersion:water.dispersion,wakePath:water.track,pressure:water.pressure,vessel:water.vessel,chartRect:water.bounds,
       hullSize:new T.Vector4(water.profile.length,water.profile.beam,Ocean.tuning.breakSlope,ship.waterImpact??0),
-      boatLight,lightRange:25*type.length/70,sunHeight:T.MathUtils.lerp([.39,.097,.22][light],[.39,.097,.22][next],mix)};
+      boatLight,lightRange:25*type.length/70*lampQuality,sunHeight:T.MathUtils.lerp([.39,.097,.22][light],[.39,.097,.22][next],mix)};
     for(const name in settings)uniforms[name].value=settings[name];
     ambient.intensity=T.MathUtils.lerp([1.94,1.42,.84][light],[1.94,1.42,.84][next],mix);key.intensity=T.MathUtils.lerp([2.1,1.85,.76][light],[2.1,1.85,.76][next],mix);
     key.color.set([0xfffaf3,0xffc284,0x9dbcff][light]).lerp(new T.Color([0xfffaf3,0xffc284,0x9dbcff][next]),mix);key.position.set(6,5,-3);
@@ -350,7 +359,7 @@ export function createSea(){
     const plane=T.MathUtils.smoothstep(speed,.28,.82);
     const trim=speed*.035+rise*.14*(1-.42*plane)+(ship.launchRise??0)*.20;
     model.rotation.set(ship.weatherRoll+bank*.28,-a,pitch+trim,'YZX');
-    model.position.y=heave+lift*.98+rise*.20*(1-.5*plane)+plane*.11+(ship.hop||0)*.25;
+    model.position.y=heave+lift*.98+rise*.20*(1-.5*plane)+plane*.11+(ship.hop||0)*1.25;
     uniforms.pose.value=new T.Vector3(heave,Math.tan(pitch),Math.tan(ship.weatherRoll));
     model.updateMatrixWorld(true);
     const lightOrigin=front.getWorldPosition(new T.Vector3()),lightDirection=new T.Vector3(1,-.12,0).applyQuaternion(model.quaternion);
@@ -397,9 +406,10 @@ export function createSea(){
       arms[1].rotation.x=waveHand?.22*Math.sin(t*8):.48;
     }
     animateDeckCrew(model,t,model.rotation.x,pitch,bank,speed,dt);
+    animateDrive(model,t,ship.thrust,dt);
     const sprayCount=[2400,1600,800,400,0][weatherQuality]??2400;
     const sprayForce=Math.min(1,(speed+impact*.31)*Math.sqrt(ship.wakePower));
-    mist.rotation.y=-a;mist.visible=sprayForce>.035&&sprayCount>0;
+    mist.rotation.y=-a;mist.visible=type.special!=='hovercraft'&&sprayForce>.035&&sprayCount>0;
     mist.position.y=heave+Math.sin(pitch)*drive*sceneScale*2.65;
     if(mist.visible){
       for(let i=0;i<sprayCount;i++){

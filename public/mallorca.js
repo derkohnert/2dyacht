@@ -501,7 +501,7 @@ const Mallorca=(()=>{
     return {
       name:'Mallorca',endless:true,guestPaths,hornExits,fuelStations,simpleWaterWidth,hills:map.hills,
       weather,weatherBoost,weatherExposure,waveAt:(x,y)=>Math.min(1,weather.sea*weatherExposure(x,y)*weatherBoost),
-      visited,gates,traffic,shorelines:[...([coast,dragonera].map(points=>points.map(([x,y])=>[x+offsetX,y+offsetY]))),...reefWalls],originalLength:length,light,topSpeed,turboSpeed:topSpeed*4.8/3.3,type,speedboat,width,height,zoom:5,start:{x:948+offsetX,y:1160+offsetY},guests:0,
+      visited,gates,traffic,shorelines:[...([coast,dragonera].map(points=>points.map(([x,y])=>[x+offsetX,y+offsetY]))),...reefWalls],originalLength:length,light,topSpeed,turboSpeed:topSpeed*4.8/3.3,type,speedboat,width,height,zoom:5,start:{x:gates[5].x+Math.cos(gates[5].a)*180,y:gates[5].y+Math.sin(gates[5].a)*180,a:gates[5].a+Math.PI},guests:0,
       exterior:{water:'#26727b'},
       ground,zoomGround:[...ports.map(p=>world(p.quay)),...piers],walkingObstacles,
       walkingObstaclesAt:(x,y)=>buildingCells.get(Math.floor(x/cellSize)+','+Math.floor(y/cellSize))??[],
@@ -1004,7 +1004,7 @@ const Mallorca=(()=>{
     dialog.querySelector('#mallorca-start').onclick=()=>{
       if(options[picker.value].option.disabled){Marinas.buyCatalogBoat(dialog,options[picker.value].model,fleetState,updateShop);return;}
       const {model,speedboat}=options[picker.value];
-      dialog.close();parent.close();onStart({mallorca:practice===null,practice,size:Number(dialog.querySelector("#mallorca-size").value),light:select.value,model,speedboat});
+      dialog.close();parent.close();onStart({mallorca:practice===null,practice,size:Number(dialog.querySelector("#mallorca-size").value),light:select.value,model,speedboat,fleetState});
     };
   }
   return {choose,create,createPractice,crossing};

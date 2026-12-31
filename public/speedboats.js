@@ -68,7 +68,7 @@ const Speedboats=(()=>{
     Luxury.pitchShadow(c,ship,l,w);
     // The displaced shadow and widening gap make the raised hull readable from above.
     c.fillStyle='rgba(3,28,40,.34)';
-    const hop=type.offshore?(ship.hop??0):0;
+    const hop=ship.hop??0;
     c.beginPath();c.ellipse(-3+lift*6,7+lift*17+hop*5,l*.94,w*.83,0,0,Math.PI*2);c.fill();
     if(type.glider){
       // Two submerged propulsion pods and foil supports remain behind the lifted hull.
@@ -95,9 +95,6 @@ const Speedboats=(()=>{
       }
     }
     c.translate(0,-lift*16);
-    if(type.offshore){
-      c.translate(0,-hop*5);
-    }
     Luxury.pitchHull(c,ship,l);
     if(type.glider){
       c.strokeStyle='#9caeb1';c.lineWidth=3;
@@ -593,9 +590,9 @@ const Speedboats=(()=>{
         c.restore();
         if(view.heading){c.restore();MapEdges.boundary(c,view,route.width,route.height,24);}
         if(lighting){
-          Daylight.shade(c,view,lighting);
+          Daylight.shade(c,view,lighting,ship,type.length,Marinas.headlightQuality(type));
           if(leader&&leader.x<route.width)Daylight.boat(c,leader,rivalType.length,lighting,false,1,0,()=>drawBoat(c,leader,rivalType),hull(rivalType));
-          Daylight.boat(c,ship,type.length,lighting,!!ship.anchor,1,0,()=>drawBoat(c,ship,type,ship.lift??0),hull(type));
+          Daylight.boat(c,ship,type.length,lighting,!!ship.anchor,1,0,()=>drawBoat(c,ship,type,ship.lift??0),hull(type),0,Marinas.headlightQuality(type));
         }
         c.restore();
         const project=(x,y)=>[480+((x-cx)*cos-(y-cy)*sin)*scale,300+((x-cx)*sin+(y-cy)*cos)*scale];

@@ -94,19 +94,25 @@ export function boat(type){
     pzero:   [1.20,1.04,.59,.21,0,-1.38,1,.69,'#e13a37']
   };
   const id=type.yacht,profile=profiles[id];
-  if(type.special){
+  if(type.special||type.jet){
     const body=(x,y,l,h,w,c)=>box(x,y,0,l,h,w,c);
     if(type.special==='hovercraft'){
-      body(0,.15,8,.65,2.72,dark);body(0,.62,7.6,.38,2.6,paint);
+      const skirt=new T.SphereGeometry(1,48,20);skirt.scale(4,.48,1.42);add(skirt,dark,0,.24,0);
+      const deck=new T.SphereGeometry(1,48,20);deck.scale(3.75,.34,1.31);add(deck,paint,0,.58,0);
       for(let x=-3.3;x<3.6;x+=.55)for(const z of [-1.25,1.25])box(x,.25,z,.16,.48,.12,steel);
       body(.65,1.02,3.8,.40,1.9,white);body(1.05,1.36,.3,.38,1.7,glass);
       body(-.25,1.14,.65,.25,1.6,dark);
       const ring=new T.TorusGeometry(1.05,.10,10,32);
       add(ring,steel,-2.5,1.6,0,new T.Quaternion().setFromAxisAngle(new T.Vector3(0,1,0),Math.PI/2));
+      const rotor=new T.Group();rotor.name='airRotor';rotor.position.set(-2.5,1.6,0);
+      const bladeMaterial=new T.MeshPhongMaterial({color:0x303b40});
       for(let i=0;i<6;i++){
+        const blade=new T.Mesh(new T.BoxGeometry(.07,.88,.17),bladeMaterial);
         const a=i*Math.PI/3;
-        rod([-2.5,1.6,0],[-2.5,1.6+.91*Math.cos(a),.91*Math.sin(a)],.065,dark);
+        blade.position.set(0,.46*Math.cos(a),.46*Math.sin(a));
+        blade.rotation.x=a;rotor.add(blade);
       }
+      group.add(rotor);
       body(-2.8,1.6,.16,.24,.24,paint);
     }else if(type.special==='waterbike'){
       for(const z of [-1,1]){
@@ -118,7 +124,7 @@ export function boat(type){
       rod([1.5,.8,0],[1.8,1.8,0],.07,steel);rod([1.8,1.8,-.72],[1.8,1.8,.72],.07,dark);
     }else{
       body(0,.24,7.8,.55,2.55,dark);body(.25,.58,7.1,.35,2.4,paint);
-      if(type.special==='standup'){
+      if(type.special==='standup'||type.jet){
         body(-1.7,.86,3.4,.15,1.9,dark);body(1.8,1.05,2,.75,1.55,white);
         rod([1.8,1.1,0],[.1,2.1,0],.10,dark);rod([.1,2.1,-.8],[.1,2.1,.8],.07,steel);
       }else{
@@ -510,6 +516,16 @@ export function boat(type){
     }
   }
   finish(group);
+  const jet=type.jet||['standup','minijet'].includes(type.special);
+  const air=type.special==='hovercraft';
+  const outboard=!jet&&!air&&!type.special&&!type.glider&&!type.armed&&(!type.yacht||['shadow','wally','sport','rib','mini'].includes(type.yacht));
+  if(jet||air||outboard){
+    const points=new T.BufferGeometry();
+    points.setAttribute('position',new T.BufferAttribute(new Float32Array(180*3),3));
+    const plume=new T.Points(points,new T.PointsMaterial({color:0xe6fbff,size:air?.045:.073,transparent:true,opacity:.5,depthWrite:false}));
+    plume.name='drivePlume';plume.frustumCulled=false;plume.visible=false;
+    group.add(plume);group.userData.plumeKind=air?'air':jet?'jet':'outboard';
+  }
   if(!group.userData.metric)group.scale.z=type.width/type.length*8/2.72;
   if((type.meters??0)>=20){
     const visitors=new T.Group();visitors.name='deckVisitors';
@@ -562,6 +578,28 @@ export function animateDeckCrew(model,time,roll,pitch,turn,speed,dt){
     person.rotation.x+=(-roll*.65-person.rotation.x)*response;
     person.rotation.z+=(-pitch*.65-person.rotation.z)*response;
   });
+}
+export function animateDrive(model,time,load,dt){
+  load=Math.max(0,Math.min(1,load??0));
+  const rotor=model.getObjectByName('airRotor');
+  if(rotor)rotor.rotation.x+=dt*(18+load*110);
+  const plume=model.getObjectByName('drivePlume');
+  if(!plume)return;
+  const kind=model.userData.plumeKind,air=kind==='air',jet=kind==='jet';
+  const power=air?.18+.82*load:load;
+  plume.visible=power>.035;
+  if(!plume.visible)return;
+  const positions=plume.geometry.attributes.position;
+  for(let i=0;i<positions.count;i++){
+    const age=(time*(1.2+power*2)+(i*.618034)%1)%1;
+    const jitter=Math.sin(i*12.98),side=i%2?1:-1;
+    const x=(air?-2.8:-4)-age*(1.2+7*power);
+    const y=air?1.4+age*jitter*.32:jet?.12+Math.sin(age*Math.PI)*power*2.35:.22+Math.sin(age*Math.PI)*power*.75;
+    const z=air?side*(.35+age*1.3)*Math.abs(jitter):jitter*(.14+age*(jet?.48:1.6)*power);
+    positions.setXYZ(i,x,y,z);
+  }
+  positions.needsUpdate=true;
+  plume.material.opacity=(air?.18:.65)*Math.sqrt(power);
 }
 
 // Evaluate the projected boat bounds only when the player taps the screen.

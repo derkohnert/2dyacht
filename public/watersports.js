@@ -10,6 +10,25 @@ const WaterSports=(()=>{
         tow:true,skier:!!i,max:5.4,accel:2.3,color:'#ffba36'}))].map(type=>({...type,rental:true}));
   }
 
+  function drivePlume(c,b,type,length,t){
+    const jet=type?.jet||['standup','minijet'].includes(type?.special);
+    const air=type?.special==='hovercraft';
+    const outboard=type&&!type.armed&&!type.glider&&!type.special&&(!type.yacht||['shadow','wally','sport','rib','mini'].includes(type.yacht));
+    if(!jet&&!air&&!outboard)return;
+    const load=Math.max(0,Math.min(1,b.thrust??0)),power=air?.18+.82*load:load;
+    if(power<.04)return;
+    c.save();c.translate(b.x,b.y);c.rotate(b.a+(b.v<-.05?Math.PI:0));
+    for(let i=0;i<36;i++){
+      const age=(t*(1.2+power*2)+i*.618034)%1,jitter=Math.sin(i*12.98);
+      const x=-length*.48-age*length*(.22+power*1.6);
+      const y=jitter*length*(.025+age*(jet?.08:.23)*power);
+      const lift=jet?Math.sin(age*Math.PI)*length*.3*power:0;
+      c.globalAlpha=(1-age)*Math.sqrt(power)*(air?.22:.8);
+      c.fillStyle='#edffff';c.beginPath();
+      c.ellipse(x,y-lift,.7+age*2.5,.4+age*(air?1:1.8),0,0,Math.PI*2);c.fill();
+    }
+    c.restore();
+  }
   function special(c,b,type){
     c.save();c.translate(b.x,b.y);c.rotate(b.a);c.scale(type.length/36,type.width/24);
     Luxury.pitchHull(c,b,18);
@@ -145,5 +164,5 @@ const WaterSports=(()=>{
     }
     return {start,control,draw,instruction};
   }
-  return {choices,jet,special,session};
+  return {choices,jet,special,session,drivePlume};
 })();

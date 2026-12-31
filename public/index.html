@@ -11,7 +11,7 @@
     <link rel="manifest" href="./manifest.webmanifest" />
     <meta name="description" content="Fahre durch 60 Hafenlevel, zünde Turbo, ziele mit Kanone und Torpedo und weiche gegnerischem Feuer aus." />
     <title>Hafen-Taxi — Kleine Fahrten, großer Hafen</title>
-    <link rel="stylesheet" href="./style.css?v=1.3.69" />
+    <link rel="stylesheet" href="./style.css?v=1.3.70" />
   </head>
   <body>
     <main class="shell">
@@ -25,11 +25,11 @@
           <div id="sound-volume-wrap" class="settings-popup" hidden>
             <label>Ton <output>100 %</output><input id="sound-volume" aria-label="Tonlautstärke" type="range" min="0" max="100" value="100"></label>
             <label>Motorstart <output>100 %</output><input id="starter-volume" aria-label="Motorstart" type="range" min="0" max="100" value="100"></label>
-            <label>Leerlauf <output>75 %</output><input id="idle-volume" aria-label="Leerlauf" type="range" min="0" max="100" value="75"></label>
-            <label>Meeresrauschen <output>100 %</output><input id="sea-volume" aria-label="Meeresrauschen" type="range" min="0" max="100" value="100"></label>
+            <label>Leerlauf <output>80 %</output><input id="idle-volume" aria-label="Leerlauf" type="range" min="0" max="100" value="80"></label>
+            <label>Meeresrauschen <output>40 %</output><input id="sea-volume" aria-label="Meeresrauschen" type="range" min="0" max="100" value="40"></label>
           </div>
           <button id="music-toggle" class="sound-toggle" type="button" aria-label="Hintergrundmusik ein oder aus">♫ <span>MUSIK AN</span></button>
-          <button id="music-volume-button" class="sound-toggle" type="button" aria-expanded="false">Musik ⚙</button><div id="music-volume-wrap" class="settings-popup" hidden><label>Musik <output>22 %</output><input id="music-volume" aria-label="Musiklautstärke" type="range" min="0" max="100" value="22"></label></div>
+          <button id="music-volume-button" class="sound-toggle" type="button" aria-expanded="false">Musik ⚙</button><div id="music-volume-wrap" class="settings-popup" hidden><label>Musik <output>18 %</output><input id="music-volume" aria-label="Musiklautstärke" type="range" min="0" max="100" value="18"></label></div>
         </div>
       </header>
 
@@ -89,6 +89,7 @@
           </dialog>
           <dialog id="restart-dialog" aria-labelledby="restart-title">
             <h2 id="restart-title">Spielmenü</h2>
+            <button type="button" id="restart-cancel">Weiterfahren</button>
             <fieldset id="game-difficulty-options">
               <legend>Schwierigkeit</legend>
               <div><button type="button" data-game-difficulty="0">Entspannt</button><button type="button" data-game-difficulty="1">Geübt</button><button type="button" data-game-difficulty="2">Profi</button></div>
@@ -116,7 +117,6 @@
             <button type="button" id="reset-fuel-total">Verbrauchszähler nullen</button><button type="button" id="restart-level">Level neu starten</button>
             <button type="button" id="restart-game">Zur Startseite</button>
             <button type="button" id="restart-screen">Vollbild verlassen</button>
-            <button type="button" id="restart-cancel">Weiterfahren</button>
           </dialog>
           <dialog id="mallorca-dialog" aria-label="Mallorca">
             <form method="dialog"><h2>Mallorca</h2><button aria-label="Zurück">×</button></form>
@@ -179,6 +179,7 @@
             <button id="take-wheel" type="button" hidden>Autopilot aus · Selbst steuern</button>
             <div class="map-toolbar" role="group" aria-label="Kartenansicht">
               <button id="anchor-3d" type="button" aria-pressed="false" hidden>3D-Ansicht</button><button id="anchor-toggle" type="button" aria-pressed="false" hidden>⚓ Ankern</button>
+              <button id="return-2d" type="button" hidden>2D ↩</button>
               <select id="sea-camera" aria-label="Kamera" hidden>
                 <option>3D · Vogelperspektive</option><option>Heck</option><option>Front</option>
                 <option>Backbord</option><option>Steuerbord</option><option>Schräg vorn</option>
@@ -249,6 +250,8 @@
           <div class="touch-controls" aria-label="Touch-Steuerung">
             <div id="joystick" class="joystick" aria-label="Joystick: nach oben oder unten fahren, links oder rechts lenken">
               <button id="joystick-lock" type="button" aria-label="Joystick feststellen" aria-pressed="false" title="Joystick feststellen">●</button>
+              <button id="throttle-toggle" type="button" aria-label="Schubhebel einblenden" aria-pressed="false" title="Schubhebel">↕</button>
+              <label id="throttle-lever" hidden><span>VOR</span><input id="throttle-range" type="range" min="-100" max="100" step="1" value="0" aria-label="Schub vorwärts oder rückwärts"><span>RÜCK</span></label>
               <span class="joystick-axis axis-up">▲</span><span class="joystick-axis axis-down">▼</span>
               <span class="joystick-axis axis-left">◀</span><span class="joystick-axis axis-right">▶</span>
               <div id="joystick-knob" class="joystick-knob"></div>
@@ -377,18 +380,18 @@
     <script src="./water.js?v=1.4.0"></script>
     <script src="./village.js?v=1.3.14"></script>
     <script src="./coastlife.js?v=1.3.9"></script>
-    <script src="./daylight.js?v=8"></script>
+    <script src="./daylight.js?v=9"></script>
     <script src="./harbour-plans.js?v=6"></script>
-    <script src="./luxury.js?v=29"></script>
+    <script src="./luxury.js?v=30"></script>
     <script src="./crew.js?v=26"></script>
-    <script src="./watersports.js?v=5"></script>
-    <script src="./marinas.js?v=36"></script>
+    <script src="./watersports.js?v=6"></script>
+    <script src="./marinas.js?v=38"></script>
     <script src="./mallorca-weather.js?v=7"></script>
-    <script src="./mallorca.js?v=63"></script>
+    <script src="./mallorca.js?v=64"></script>
     <script src="./mallorca-jobs.js?v=1"></script>
     <script src="./map-edges.js?v=1"></script>
-    <script src="./speedboats.js?v=50"></script>
+    <script src="./speedboats.js?v=52"></script>
     <script src="./energy.js?v=2"></script>
-    <script src="./game.js?v=1.3.171"></script>
+    <script src="./game.js?v=1.3.175"></script>
   </body>
 </html>

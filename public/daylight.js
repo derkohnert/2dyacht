@@ -15,8 +15,29 @@ const Daylight=(()=>{
       dark:a.dark+(b.dark-a.dark)*f,lamps:a.lamps+(b.lamps-a.lamps)*f};
   }
   function next(name){return phases[(Math.max(0,phases.findIndex(p=>p.name===name))+1)%phases.length];}
-  function shade(c,view,light){
+  let shadeCanvas;
+  function shade(c,view,light,v,length=70,quality=1){
     if(light.warm<=0&&light.dark<=0)return;
+    if(v&&!v.anchor&&light.dark>.30&&Number.isFinite(v.x)){
+      shadeCanvas??=document.createElement('canvas');
+      if(shadeCanvas.width!==c.canvas.width||shadeCanvas.height!==c.canvas.height){
+        shadeCanvas.width=c.canvas.width;shadeCanvas.height=c.canvas.height;
+      }
+      const layer=shadeCanvas.getContext('2d');
+      layer.setTransform(1,0,0,1,0,0);layer.clearRect(0,0,shadeCanvas.width,shadeCanvas.height);
+      layer.fillStyle='#bc6846';layer.globalAlpha=light.warm;layer.fillRect(0,0,shadeCanvas.width,shadeCanvas.height);
+      layer.fillStyle='#071839';layer.globalAlpha=light.dark;layer.fillRect(0,0,shadeCanvas.width,shadeCanvas.height);
+      layer.setTransform(c.getTransform());layer.translate(v.x,v.y);layer.rotate(v.a);
+      const L=Math.max(20,Math.min(200,length)),range=(L*1.6+45)*quality;
+      const x=L*.46,beam=L*.31+12;
+      layer.globalCompositeOperation='destination-out';layer.globalAlpha=Math.min(.92,(light.dark-.30)/.18*.72);
+      const g=layer.createRadialGradient(x+range*.34,0,0,x+range*.34,0,range*.72);
+      g.addColorStop(0,'rgba(0,0,0,.92)');g.addColorStop(.55,'rgba(0,0,0,.50)');g.addColorStop(1,'rgba(0,0,0,0)');
+      layer.fillStyle=g;layer.beginPath();layer.moveTo(x,0);layer.lineTo(x+range,-beam*quality);layer.quadraticCurveTo(x+range*1.1,0,x+range,beam*quality);layer.closePath();layer.fill();
+      layer.globalCompositeOperation='source-over';layer.globalAlpha=1;
+      c.save();c.setTransform(1,0,0,1,0,0);c.drawImage(shadeCanvas,0,0);c.restore();
+      return;
+    }
     c.save();
     const r=Math.hypot(view.width,view.height),x=view.x+view.width/2-r,y=view.y+view.height/2-r;
     c.globalAlpha=light.warm;c.fillStyle='#bc6846';c.fillRect(x,y,r*2,r*2);
@@ -102,14 +123,14 @@ const Daylight=(()=>{
     }
     c.restore();
   }
-  function boat(c,v,length,light,parked=false,headlight=1,mooredLight=0,paintDeck,hull,quality=0){
+  function boat(c,v,length,light,parked=false,headlight=1,mooredLight=0,paintDeck,hull,quality=0,headlightQuality=1){
     if(!v||!Number.isFinite(v.x)||!Number.isFinite(v.y)||!Number.isFinite(v.a))return;
     const strength=Math.max(0,Math.min(1,(light.dark-.30)/.18));
     const tail=Math.max(0,Math.min(1,(light.dark-.08)/.12));
     const illumination=Math.min(1,Math.max(0,(light.lamps-.12)/.78));
     const deck=illumination*(v.anchor?.62:parked?mooredLight:length>=55?.86:.52);
     if(tail<=.005&&strength<=.005&&deck<=.005)return;
-    const L=Math.max(20,Math.min(200,length)),range=L*1.6+45,beam=L*.31+12;
+    const L=Math.max(20,Math.min(200,length)),range=(L*1.6+45)*headlightQuality,beam=(L*.31+12)*Math.sqrt(headlightQuality);
     c.save();c.translate(v.x,v.y);c.rotate(v.a);
     const rise=v.pitchRise??0;
     const x=L*(.46-.148*rise);

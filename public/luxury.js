@@ -646,6 +646,7 @@ const Luxury=(()=>{
     c.restore();
   }
   function pitchHull(c,boat,halfL){
+    if(boat.hop>0)c.translate(0,-boat.hop*halfL*.16);
     const rise=boat.pitchRise??0;
     const roll=boat.weatherRoll??0,pitch=boat.weatherPitch??0;
     const heave=boat.heaveRatio??0;
