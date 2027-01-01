@@ -1829,6 +1829,36 @@
     }else if(marina.connected&&ship.x<from.x&&Math.min(...boatHull().map(p=>p[0]))<=24)beginPassage();
   }
   var logStats={peak:0,sum:0,samples:0,fuel:{}};
+  let departure=null;
+  function awaitDeparture(){
+    departure={x:ship.x,y:ship.y,map:marina??speedRun,until:Infinity};
+  }
+  function departureTip(){
+    if(!departure||mode!=='playing'||transition||boarding||pedestrian||ship.anchor||ship.passengerTransfer)return;
+    if(departure.map!==(marina??speedRun)||time>departure.until){departure=null;return;}
+    if(marina?.mooring||marina?.isDocked?.()||Math.abs(ship.v)<.18)return;
+    if(Math.hypot(ship.x-departure.x,ship.y-departure.y)<Math.max(18,boatSize().halfL*.76))return;
+    if(!Number.isFinite(departure.until))departure.until=time+9;
+    if($('#toast').classList.contains('show')||$('#fleet-news').hidden===false)return;
+    const tips=[
+      'Nimm vor dem Ziel früh Gas weg. Dein Boot gleitet noch weiter.',
+      'Mit einem kurzen Schub rückwärts bremst du schneller ab.',
+      'Zoome heraus, um die nächste Kurve früher zu sehen.',
+      'Unter „Ansicht“ kannst du die Fahrt in 3D verfolgen.'
+    ];
+    if(!speedRun&&!level().training&&!marina)tips.unshift('Lege parallel zum Steg an und lass das Ruder kurz los.');
+    if(marina)tips.push('Halte beim Anlegen etwas Abstand zum Nachbarboot, damit dein Heck ausschwenken kann.');
+    const weather=!!((marina?.weather||marina?.connected)&&allowedWeather.length);
+    if(weather)tips.unshift('Fahre rückwärts an die Wetterkiste heran. Dann kannst du das Wetter für drei Minuten wählen.');
+    const key='harbor.departureTip.'+(weather?'weather':marina?'port':speedRun?'speed':'tour');
+    let index=0;
+    try{
+      index=Math.abs(parseInt(localStorage.getItem(key),10)||0)%tips.length;
+      localStorage.setItem(key,String((index+1)%tips.length));
+    }catch{}
+    departure=null;
+    message('Tipp · '+tips[index],5200);
+  }
   function resetLevel(continueDaylight=false){
     dockedActions=null;
     free3D=anchored3D=false;anchorRun=null;
@@ -1919,6 +1949,7 @@
     }
     if(mode==='playing'&&!marina&&!speedRun){const target=savedLevelZoom??(window.matchMedia('(max-width: 700px)').matches?2:0);zoomMode=0;autoZoomScale=1;zoomPreview={remaining:2000,target};updateZoomButton();}
     else zoomPreview=null;
+    awaitDeparture();
     placeEnemies();placeCharges();resetTraffic();weaponAngle=ship.a;projectiles=[];effects=[];wakeTrail=[];aimVisibleUntil=time*1000+2100;updateHud();}
   function distance(a,b){return Math.hypot(a[0]-ship.x,a[1]-ship.y);}
   function personPosition(d,i){return [d[0]+(i%4)*12-18,d[1]-43-Math.floor(i/4)*10];}
@@ -2578,6 +2609,28 @@
     for(const p of wakeTrail)p.age+=dt;wakeTrail=wakeTrail.filter(p=>p.age<1700);if(Math.abs(ship.v)<.12&&!ship.turboing&&Math.abs(ship.sideJet)<.06&&Math.abs(ship.bowJet)<.06&&Math.abs(ship.sternJet)<.06)return;const {halfL,halfB}=boatSize(),c=Math.cos(ship.a),s=Math.sin(ship.a),stern=halfL*.88,side=halfB*.53,age=0,common={age,turn:ship.turn??0,speed:Math.abs(ship.v)};if(Math.abs(ship.v)>.12||ship.turboing)wakeTrail.push({x:ship.x-c*stern,y:ship.y-s*stern,kind:'main',...common});if(level().n>=3){for(const sign of [-1,1])if(Math.abs(ship.v)>.12||Math.abs(ship.sideJet)>.06)wakeTrail.push({x:ship.x-c*stern-s*side*sign,y:ship.y-s*stern+c*side*sign,kind:sign<0?'port':'starboard',...common});if(Math.abs(ship.bowJet)>.06)wakeTrail.push({x:ship.x+c*halfL*.74,y:ship.y+s*halfL*.74,kind:'bow',...common});if(Math.abs(ship.sternJet)>.06)wakeTrail.push({x:ship.x-c*halfL*.76,y:ship.y-s*halfL*.76,kind:'stern',...common});}if(wakeTrail.length>300)wakeTrail.splice(0,wakeTrail.length-300);}
   let weatherDebris=[],weatherDebrisMap=null,weatherDebrisNext=0,weatherChangeAt=null;
   const weatherCrateDialog=$('#weather-crate-dialog');
+  // Paint once for the 2D lid and the faces of the floating 3D crate.
+  function weatherLid(){
+    const lid=document.createElement('canvas');lid.width=lid.height=192;
+    const c=lid.getContext('2d');c.translate(96,96);c.scale(6,6);
+    c.fillStyle='#774526';c.fillRect(-16,-16,32,32);
+    c.fillStyle='#db9c54';c.fillRect(-15,-15,30,30);
+    c.fillStyle='#163748';c.beginPath();c.roundRect(-13.5,-13.5,27,27,4);c.fill();
+    c.lineCap='round';c.lineWidth=1.65;c.strokeStyle='#ffcb48';
+    for(let i=0;i<10;i++){
+      const a=i*Math.PI/5;
+      c.beginPath();c.moveTo(-3.8+6.6*Math.cos(a),-3+6.6*Math.sin(a));
+      c.lineTo(-3.8+8.1*Math.cos(a),-3+8.1*Math.sin(a));c.stroke();
+    }
+    c.fillStyle='#ffdb51';c.beginPath();c.arc(-3.8,-3,5.25,0,Math.PI*2);c.fill();
+    c.beginPath();c.moveTo(-2,4);c.bezierCurveTo(-8,4,-7,-3,-2,-3);
+    c.bezierCurveTo(0,-10,8,-8,8,-2);c.bezierCurveTo(13,-2,13,4,8,4);c.closePath();
+    c.strokeStyle='#163748';c.stroke();c.fillStyle='#eef8ff';c.fill();
+    c.strokeStyle='#62d9ff';c.lineWidth=2.1;
+    for(const x of [-2,3,8]){c.beginPath();c.moveTo(x,6.6);c.lineTo(x-1.6,10);c.stroke();}
+    return lid;
+  }
+  const crateLid=weatherLid();
   function openWeatherCrate(){
     const options=$('#weather-crate-options');options.replaceChildren();
     for(const id of allowedWeather){
@@ -2627,7 +2680,7 @@
       tone(880,.2,'triangle',.05,1200);
       if(ship.v<-.05&&allowedWeather.length){weatherChangeAt=null;openWeatherCrate();return;}
       weatherChangeAt=time+2+Math.random()*3;
-      message('☀ Wetterkiste eingesammelt · Wetterwechsel folgt');
+      message('🌦 Wetterkiste eingesammelt · Wetterwechsel folgt');
     }
   }
   function drawWeatherDebris(){
@@ -2635,11 +2688,11 @@
     for(const box of weatherDebris){
       if(!Luxury.visible(box.x,box.y,40))continue;
       ctx.save();ctx.translate(box.x,box.y);ctx.rotate(.1*Math.sin(time*1.5+box.x));
-      ctx.fillStyle='#63452d';ctx.fillRect(-18,-16,36,34);ctx.fillStyle='#bc8a50';ctx.fillRect(-16,-19,32,32);
-      ctx.strokeStyle='#77512f';ctx.lineWidth=2;ctx.strokeRect(-15,-18,30,30);
-      ctx.fillStyle='#fff0a1';ctx.font='bold 22px system-ui';ctx.textAlign='center';ctx.fillText('☀',0,5);ctx.restore();
+      ctx.fillStyle='#63452d';ctx.fillRect(-18,-16,36,34);
+      ctx.drawImage(crateLid,-16,-19,32,32);ctx.restore();
     }
   }
+  function openSea(){return !!(marina?.gates||marina?.practice||speedRun&&!speedRun.route.chase);}
   function drawWake(simple=false){
     if(simple===true){energy.draw(ctx,time);drawWeatherDebris();return;}
     if(marina&&headingView){
@@ -2652,7 +2705,7 @@
     }
     if(mode==='playing'&&activeDaylight().dark<.52&&!speedRun?.route.chase){
       const view=headingView??{x:0,y:0,width:W,height:H};
-      Wildlife.water(ctx,view,time,!!(marina?.gates||marina?.practice||speedRun),waterField,ship,performanceLevel,marina||speedRun?null:clearWater);
+      Wildlife.water(ctx,view,time,openSea(),waterField,ship,performanceLevel,marina||speedRun?null:clearWater);
     }
     if(!largeMap())Luxury.bowWave(ctx,ship,boatSize().halfL*2,anim*.001);
     if(largeMap()){
@@ -3270,7 +3323,7 @@
         changeScore(10);
         tone(740,.12);
       });
-      if(/^(Angelegt|Eingeparkt|Gäste an Bord|Gäste ausgestiegen|Alle Häfen)/.test(result))dockedActions={map:marina,x:ship.x,y:ship.y};
+      if(/^(Angelegt|Eingeparkt|Gäste an Bord|Gäste ausgestiegen|Alle Häfen)/.test(result)){dockedActions={map:marina,x:ship.x,y:ship.y};awaitDeparture();}
       message(result);
       passengerCount=marina.guests;
       lastHud='';updateHud();return;
@@ -3714,15 +3767,6 @@
     ctx.drawImage(cache.layer,0,0,W,H);
   }
   function drawWaterDetails(){
-    // Schools of fish below the wake, clipped by the land drawn afterwards.
-    ctx.save();
-    ctx.fillStyle='#103b484d';
-    for(let i=0;i<(performanceLevel?0:7);i++){
-      const x=(time*24+i*17)%1100-90,y=360+48*Math.sin(time*.6+i*.24)+i%3*12;
-      ctx.beginPath();ctx.ellipse(x,y,6,2.1,Math.sin(time*5+i)*.3,0,Math.PI*2);ctx.fill();
-      ctx.beginPath();ctx.moveTo(x-4,y);ctx.lineTo(x-9,y-3);ctx.lineTo(x-9,y+3);ctx.fill();
-    }
-    ctx.restore();
     drawCurrent();drawWake();
     drawBowWave();
     cachedCoast();
@@ -5199,7 +5243,7 @@
     else if(marina?.gates&&islandView!=='2d')chooseIslandView('2d');
     $('#return-2d').blur();
   });
-  function loadGraphicsModule(){return import('./sea.bundle.js?v=43');}
+  function loadGraphicsModule(){return import('./sea.bundle.js?v=44');}
   function loadSea(){
     if(!seaLoading)seaLoading=loadGraphicsModule().then(module=>{
       seaRenderer=module.createSea();
@@ -5475,6 +5519,10 @@
       try{
         if(anchorRun.source!==(marina??speedRun??level())||anchorRun.sourceType!==(marina?.type??speedRun?.type??shipScale))anchorRun=makeFreeSeaRun();
         anchorRun.water=waterField;
+        anchorRun.faunaTime=time;
+        anchorRun.openSea=openSea();
+        anchorRun.crateLid=crateLid;
+        anchorRun.weatherCrates=weatherDebrisMap===marina?weatherDebris:[];
         const light=lightCycle.dark>.45?2:lightCycle.dark>.12?1:0;
         const phase=daylight.name==='Nacht'?2:daylight.name==='Abend'?1:0;
         if(seaLight.selectedIndex!==phase)seaLight.selectedIndex=phase;
@@ -5507,6 +5555,7 @@
       Luxury.setView(view,deckDetailLevel());
       if(inSeaView()&&seaRenderer&&mode==='playing'){
         speedRun.water=waterField;
+        speedRun.faunaTime=time;speedRun.openSea=openSea();
         speedRun.weatherQuality=performanceLevel;
         let fade;
         if(seaDaylightTransition){
@@ -6616,7 +6665,7 @@
   }
   function finishBoarding(){
     const b=boarding,kind=b.kind;
-    boarding=null;
+    boarding=null;awaitDeparture();
     if(kind==='freight'){
       b.unload.forEach((item,i)=>{const [x,y]=freightShorePosition(level().docks[b.dockIndex],freightWaiting(b.dockIndex).length+i);landed.push({x,y,item,index:item.id,at:anim});item.status='delivered';});
       for(const item of b.load)item.status='aboard';
@@ -7102,6 +7151,7 @@
         update(elapsed/steps);
         updateOcean();
       }
+      departureTip();
       const showTurbo=ship.turboing&&rightStick.y<-.55&&Math.abs(rightStick.x)<.22;
       if(showTurbo){
         const radius=stick.getBoundingClientRect().width*.34;

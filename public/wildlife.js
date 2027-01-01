@@ -33,20 +33,9 @@ const Wildlife=(()=>{
       for(const s of [-1,1])oval(c,i*2.34,s*2.42,1.1,.89,'#697c55');
     }
   }
-  function dolphin(c,t){
-    const rise=Math.sin(t*2.45),tail=Math.cos(t*4.9);
-    c.globalAlpha*=.48+.38*rise;
-    for(const s of [-1,1]){
-      oval(c,-11+tail,s*2.3,3.6,.89,'#315566',-s*.89);
-      oval(c,2,s*4,4.45,1.08,'#2c5366',s*.72);
-    }
-    oval(c,-6,0,6.1,1.58,'#477484');oval(c,1,0,9.3,3.32,'#739ead');
-    oval(c,10,0,2.95,.87,'#658d9d');oval(c,2,-1.7,6,.72,'#b3d6d5');
-    oval(c,-1,0,3.24,.79,'#193d4e',-.25);
-    if(rise>.22)ripple(c,0,13,(rise-.22)*.72);
-  }
   // World-anchored swimming routes, independent of camera or framerate.
   function water(c,view,t,sea,field,ship,quality,clear){
+    SeaLife.draw(c,view,t,sea,field,ship,quality,clear);
     if(quality>1||view.width>2200)return;
     const cx=view.x+view.width/2,cy=view.y+view.height/2;
     const span=420,rad=Math.hypot(view.width,view.height)*.5+160;
@@ -54,11 +43,11 @@ const Wildlife=(()=>{
     for(let i=Math.floor((cx-rad)/span);i<=(cx+rad)/span;i++)
     for(let j=Math.floor((cy-rad)/span);j<=(cy+rad)/span;j++){
       const n=Math.abs(i*47+j*31),phase=t*.085+n*1.9;
-      const pod=sea&&n%3!==0;
+      if(sea&&n%3!==0)continue;
       const x=span*(i+.54)+122*Math.sin(phase),y=span*(j+.53)+76*Math.sin(phase*2);
       if(Math.hypot(x-cx,y-cy)>rad-90)continue;
       const a=Math.atan2(152*Math.cos(2*phase),122*Math.cos(phase));
-      const count=quality?1:pod?2:sea?1:4;
+      const count=quality||sea?1:4;
       for(let k=0;k<count;k++){
         const u=x-k*14*Math.cos(a)-Math.sin(a)*k*4,v=y-k*14*Math.sin(a)+Math.cos(a)*k*4;
         if(clear&&!clear(u,v,8))continue;
@@ -72,8 +61,7 @@ const Wildlife=(()=>{
         const alpha=smooth((wet-9)/18)*smooth((distance-30)/42);
         if(!alpha)continue;
         c.save();c.translate(u,v);c.rotate(a+Math.sin(phase*4+k)*.07);c.globalAlpha*=alpha;
-        if(pod)dolphin(c,t+k*.61);
-        else if(sea){c.globalAlpha*=.76+.18*Math.cos(phase);turtle(c,t);}
+        if(sea){c.globalAlpha*=.76+.18*Math.cos(phase);turtle(c,t);}
         else{if(k)c.scale(.54,.54);duck(c,t+k,!!k);}
         c.restore();
       }

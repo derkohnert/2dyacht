@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {marineScene} from './marine-scene.js';
 import {seabirds} from './seabirds.js';
 import {insignia} from './insignia.js';
 import {boat,cabinLights,animateDeckCrew,animateDrive,scaleDeckPeople,hitsBoat} from './boat.js';
@@ -55,7 +56,8 @@ const common=`
   }
 `;
 const surface=`
-  uniform vec3 deep;
+  uniform vec3 deep,lifeOrigin;
+  uniform sampler2D lifeMap;
   uniform float beam,boatLight,lightRange,lightWidth,scale,halfLength,daylight;
   uniform vec2 lampOrigin,lampDir;
   varying vec4 sea;
@@ -84,6 +86,12 @@ const surface=`
     if(optical<1.){
       vec2 bed=chart+ray.xz*(2.+depth*12.);
       transmission=seabedColor(deep/daylight,bed,depth,optical,noise(bed*.44),noise(bed*.087))*daylight;
+    }
+    if(lifeOrigin.z>0.){
+      vec2 uv=(chart-lifeOrigin.xy+normal.xz*1.7)*lifeOrigin.z;
+      float fade=1.-smoothstep(.39,.5,max(abs(uv.x),abs(uv.y)));
+      vec4 life=texture2D(lifeMap,uv+.5);
+      transmission=mix(transmission,life.rgb*life.rgb*daylight,life.a*fade*.91);
     }
     transmission*=clamp(.92+normal.x*.84+.14*n+.09*pos.y,.45,1.42);
     vec3 color=mix(transmission,horizon(vec3(r.x,abs(r.y),r.z)),fresnel);
@@ -157,6 +165,7 @@ export function createSea(){
   coastMap.magFilter=coastMap.minFilter=T.LinearFilter;
   let lastField,tileVersion;
   const uniforms={};
+  const marine=marineScene(scene,uniforms);
   for(const name of ['t','offset','bow','sky','sunHeight','deep','beam','sky2','skyMix','boatLight','lightRange','lightWidth','lampOrigin','lampDir',
     'bathymetry','bands','dispersion','wakePath','pressure','vessel','chartRect','hullSize','scale','halfLength','pose','daylight','meshStep','wind'])uniforms[name]={value:null};
   uniforms.bathymetry.value=bathymetry;
@@ -373,6 +382,7 @@ export function createSea(){
     const weatherQuality=Math.max(mobile?1:0,run.weatherQuality??0);
     environment.update(run,ship,scale,weatherQuality,t);
     birds(t,ship,scale,darkness,weatherQuality);
+    marine(run,ship,scale,weatherQuality,darkness);
     spindrift.visible=ship.weatherRough>.38&&weatherQuality<3;
     caps.setDrawRange(0,[12000,7800,4200,0,0][weatherQuality]);
     const subdivisions=[180,150,120,96,72][weatherQuality]??180;
