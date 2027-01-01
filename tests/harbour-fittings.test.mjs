@@ -93,3 +93,33 @@ test('fenders keep their finish through berth motion and lift in staggered order
   assert.ok(new Set(lifting.map(d=>d.f)).size>1);
   assert.ok(lifting.every(d=>d.f>0&&d.f<1));
 });
+
+test('disembarking without a reserved berth animates the lines to the actual shore',()=>{
+  const boat={x:100,y:55,a:0,v:0,shoreMooring:{
+    x:100,edge:20,a:0,side:-1,lines:[
+      {along:-24,across:-10,x:76,y:20},{along:24,across:-10,x:124,y:20}
+    ]
+  }};
+  Harbour.beginMooring(boat,0);
+  function lines(t){
+    const items=[];
+    Harbour.fittings(boat,70,20,false,null,(...args)=>{if(args[0]==='rope')items.push(args);},undefined,undefined,t);
+    return items;
+  }
+  assert.equal(lines(0).length,0);
+  lines(.18);
+  lines(.36);
+  const mid=lines(.55);
+  assert.ok(mid.some(item=>item[7].progress<1));
+  let attached;
+  for(let i=1;i<=12;i++)attached=lines(.55+i*.16);
+  assert.equal(attached.length,2);
+  assert.ok(attached.every(item=>item[7].progress===1));
+  assert.deepEqual(attached.map(item=>item.slice(5,7)),[[76,20],[124,20]]);
+  delete boat.shoreMooring;
+  lines(2.6);
+  const leaving=lines(2.8);
+  assert.ok(leaving.every(item=>item[7].progress<1));
+  boat.x+=300;boat.v=.5;
+  assert.equal(lines(3).length,0);
+});

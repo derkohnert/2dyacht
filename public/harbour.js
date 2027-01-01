@@ -137,8 +137,10 @@ const Harbour=(()=>{
       a:v.a+.012*Math.sin(phase*.8),crewOwner:v};
   }
   const lineStates=new WeakMap();
+  function beginMooring(v,t){lineStates.set(v,{amount:0,t,slot:v.shoreMooring});}
   function fittings(v,length,beam,parked,slot,emit,hull,drawTransform,t){
     const c=Math.cos(v.a),s=Math.sin(v.a);
+    if(v.shoreMooring){parked=true;slot=v.shoreMooring;}
     if(v.fueling){parked=true;slot=v.fueling;}
     const point=drawTransform
       ?(u,w)=>[drawTransform.a*u+drawTransform.c*w+drawTransform.e,drawTransform.b*u+drawTransform.d*w+drawTransform.f]
@@ -165,9 +167,15 @@ const Harbour=(()=>{
         const anchorDistance=Math.min((slot.gap??beam*2)*.45,beam*.91);
         const dockX=slot.x-side*Math.sin(slot.a)*anchorDistance;
         const dockY=slot.edge+side*Math.cos(slot.a)*anchorDistance;
-        const [ropeX,ropeY]=point(stern*length*.39,side*beam*.32);
-        const lineProgress=Math.max(0,Math.min(1,(eased-.13)/.87));
-        if(lineProgress>.005)emit('rope',ropeX,ropeY,'#aa9474',length*.08,ropeX+(dockX-ropeX)*lineProgress,ropeY+(dockY-ropeY)*lineProgress);
+        const line=slot.lines?.[side<0?0:1];
+        const [ropeX,ropeY]=point(line?.along??stern*length*.39,line?.across??side*beam*.32);
+        const delay=side<0?.08:.28;
+        const lineProgress=Math.max(0,Math.min(1,(eased-delay)/(1-delay)));
+        const far=Math.hypot((line?.x??dockX)-ropeX,(line?.y??dockY)-ropeY);
+        if(lineProgress>.005&&(parked||far<length*1.25+25))emit('rope',ropeX,ropeY,side<0?'#766957':'#515d60',length*.08,
+          ropeX+((line?.x??dockX)-ropeX)*lineProgress,ropeY+((line?.y??dockY)-ropeY)*lineProgress,
+          {progress:lineProgress,shore:!!line});
+        if(slot.lines&&slot.side&&slot.side!==side)continue;
         for(const u of [-.22,.19]){
           const along=u*length,edge=Daylight.hullEdge(hull,along,beam*.5);
           const seed=Math.abs(Math.sin(slot.x*.317+slot.edge*.097+side*7+u*13));
@@ -195,15 +203,33 @@ const Harbour=(()=>{
     function emit(kind,x,y,color,height,endX,endY,detail){
       if(kind==='rope'){
         const dx=endX-x,dy=endY-y,distance=Math.hypot(dx,dy);
-        const sag=Math.min(3.2,distance*.10),nx=distance?-dy/distance:0,ny=distance?dx/distance:0;
+        const slack=1-(detail?.progress??1),sag=Math.min(4.3,distance*(.045+slack*.19));
+        const nx=distance?-dy/distance:0,ny=distance?dx/distance:0;
         const cx=(x+endX)*.5+nx*sag,cy=(y+endY)*.5+ny*sag;
         const gauge=Math.max(.24,Math.min(.62,height*.06));
         ctx.save();ctx.lineCap='round';
-        const line=()=>{ctx.beginPath();ctx.moveTo(x,y);ctx.quadraticCurveTo(cx,cy,endX,endY);ctx.stroke();};
-        ctx.strokeStyle='#514738';ctx.lineWidth=2.8*gauge;line();
-        ctx.strokeStyle='#ac9778';ctx.lineWidth=1.85*gauge;line();
-        ctx.setLineDash([1.5*gauge,2.1*gauge]);ctx.lineDashOffset=-.5;
-        ctx.strokeStyle='#e1d0ae';ctx.lineWidth=.65*gauge;line();
+        const line=(ox=0,oy=0)=>{ctx.beginPath();ctx.moveTo(x+ox,y+oy);ctx.quadraticCurveTo(cx+ox,cy+oy,endX+ox,endY+oy);ctx.stroke();};
+        ctx.strokeStyle='#071d285c';ctx.lineWidth=3.3*gauge;line(.65,1.3);
+        ctx.strokeStyle='#242b2a';ctx.lineWidth=2.8*gauge;line();
+        ctx.strokeStyle=color;ctx.lineWidth=2.12*gauge;line();
+        ctx.strokeStyle='#bbc0ae75';ctx.lineWidth=.47*gauge;line(-.38*gauge,-.52*gauge);
+        const matrix=ctx.getTransform(),projectedGauge=gauge*Math.hypot(matrix.a,matrix.b);
+        if(quality<2&&projectedGauge>.45){
+          const count=Math.min(100,Math.floor(distance/(1.35*gauge)));
+          ctx.lineWidth=.43*gauge;
+          for(let i=0;i<count;i++){
+            const t=(i+.5)/count,p=1-t;
+            const X=p*p*x+2*p*t*cx+t*t*endX,Y=p*p*y+2*p*t*cy+t*t*endY;
+            const a=Math.atan2(2*(p*(cy-y)+t*(endY-cy)),2*(p*(cx-x)+t*(endX-cx)));
+            ctx.save();ctx.translate(X,Y);ctx.rotate(a);
+            ctx.strokeStyle=i%3===0?'#d8cbb187':'#242924ac';
+            ctx.beginPath();ctx.moveTo(-.64*gauge,-.84*gauge);ctx.lineTo(.64*gauge,.84*gauge);ctx.stroke();ctx.restore();
+          }
+        }
+        if(detail?.shore&&detail.progress>.97){
+          ctx.fillStyle='#263338';ctx.beginPath();ctx.arc(endX,endY,1.35*gauge,0,Math.PI*2);ctx.fill();
+          ctx.strokeStyle='#a1a39a';ctx.lineWidth=.5*gauge;ctx.stroke();
+        }
         ctx.restore();return;
       }
       if(kind==='fender'){
@@ -216,7 +242,7 @@ const Harbour=(()=>{
         ctx.lineCap='round';
         ctx.beginPath();ctx.moveTo(-.55,-.84);ctx.quadraticCurveTo(cx-.72,-.26,cx-.76,cy);
         ctx.lineWidth=.25;ctx.strokeStyle='#263843';ctx.stroke();
-        ctx.lineWidth=.13;ctx.strokeStyle='#dfceb3';ctx.stroke();
+        ctx.lineWidth=.14;ctx.strokeStyle='#8c8a78';ctx.stroke();
         ctx.translate(cx,cy);ctx.rotate((1-f)*1.12+swing*.67);
         ctx.fillStyle='#102b3c70';ctx.beginPath();ctx.roundRect(-1.22,.04,2.77,1.48,.71);ctx.fill();
         const g=ctx.createLinearGradient(0,-.8,0,.8);
@@ -291,5 +317,5 @@ const Harbour=(()=>{
     }
     ctx.restore();
   }
-  return {reset,menu,call,transmit,tick,demand,target,lights,fittings,draw,mooredPose};
+  return {reset,menu,call,transmit,tick,demand,target,lights,fittings,draw,mooredPose,beginMooring};
 })();

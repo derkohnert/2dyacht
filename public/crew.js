@@ -317,5 +317,41 @@ const BoatCrew=(()=>{
     c.save();c.translate(x,y);c.rotate(a);
     figure(c,size,looks[Math.abs(Math.trunc(id)||0)%looks.length],activity,t,wind,id,waveElapsed);c.restore();
   }
-  return {passengers,activity,smoke,atAnchor,draw,drawLocal,leisure,visit,guest,waveBriefly,waveMotion};
+  // Swimmers sit low in the water. Submerged legs and the jacket are
+  // refracted and faded independently from the head and signalling arms.
+  function swimmer(c,x,y,a,t,p,nearby){
+    const phase=t+p.phase,stroke=Math.sin(phase*5.7),bob=Math.sin(phase*2.7)*.4;
+    const wave=nearby&&Math.sin(phase*.91)>.34;
+    c.save();c.translate(x,y+bob);c.rotate(a);
+    const oval=(x,y,rx,ry,col)=>{c.fillStyle=col;c.beginPath();c.ellipse(x,y,rx,ry,0,0,Math.PI*2);c.fill();};
+    const arm=(s,raised)=>{
+      const handX=raised?4.8+1.6*stroke:.9+2.6*Math.cos(phase*4+s);
+      const handY=s*(raised?5.9+1.3*Math.sin(phase*7):4.3);
+      c.lineCap='round';c.lineJoin='round';
+      c.strokeStyle=raised?p.skin:'#91b5aa';c.lineWidth=1.35;
+      c.beginPath();c.moveTo(.3,s*1.65);c.lineTo(-.25,s*3.1);c.lineTo(handX,handY);c.stroke();
+      oval(handX,handY,.78,.62,p.skin);
+      if(raised){c.strokeStyle='#edffffb0';c.lineWidth=.38;c.beginPath();c.moveTo(handX-.5,handY+.7);c.lineTo(handX-1,handY+1.2);c.stroke();}
+    };
+    c.save();c.globalAlpha*=.26;c.strokeStyle='#102f49';c.lineWidth=2; c.lineCap='round';
+    for(const s of [-1,1]){c.beginPath();c.moveTo(-2,s*.8);c.quadraticCurveTo(-4,s*1.8-stroke,-7,s*1.5+stroke);c.stroke();}
+    c.restore();
+    oval(-.6,.6,3.8,2.4,'#102d4070');
+    oval(-.65,0,2.9,1.9,p.vest?'#cc682b':p.shirt);
+    const cloth=c.createLinearGradient(0,-2,0,2);cloth.addColorStop(0,'#f8eaca77');cloth.addColorStop(.4,'#ffffff00');cloth.addColorStop(1,'#0e293d9e');
+    oval(-.65,0,2.9,1.9,cloth);
+    if(p.vest){for(const s of [-1,1]){oval(-.1,s*1.15,1.7,.32,'#f5deaa');oval(-.9,s*1.28,.35,.17,'#243848');}}
+    for(const s of [-1,1])arm(s,wave&&s===(p.id%2?1:-1));
+    oval(2.15,0,1.55,1.42,p.skin);
+    oval(1.72,-.16,1.19,1.36,'#40352f');
+    oval(2.84,-.43,.2,.18,'#2d3539');oval(2.84,.43,.2,.18,'#2d3539');
+    oval(3.12,0,.24,.20,wave?'#503a38':p.skin);
+    for(let i=0;i<3;i++){
+      const radius=4.5+((phase*.63+i/3)%1)*4;
+      c.strokeStyle='rgba(190,239,239,'+(.34-i*.07)+')';c.lineWidth=.56;
+      c.beginPath();c.ellipse(-1,.4,radius,radius*.48,0,.2+i*1.3,1.65+i*1.3);c.stroke();
+    }
+    c.restore();
+  }
+  return {passengers,activity,smoke,atAnchor,draw,drawLocal,leisure,visit,guest,waveBriefly,waveMotion,swimmer};
 })();

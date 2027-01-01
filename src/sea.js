@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {swimmers,washLadder} from './deck-services.js';
 import {marineScene} from './marine-scene.js';
 import {seabirds} from './seabirds.js';
 import {insignia} from './insignia.js';
@@ -165,7 +166,7 @@ export function createSea(){
   coastMap.magFilter=coastMap.minFilter=T.LinearFilter;
   let lastField,tileVersion;
   const uniforms={};
-  const marine=marineScene(scene,uniforms);
+  const marine=marineScene(scene,uniforms),rescueSwimmers=swimmers(scene),washing=washLadder();
   for(const name of ['t','offset','bow','sky','sunHeight','deep','beam','sky2','skyMix','boatLight','lightRange','lightWidth','lampOrigin','lampDir',
     'bathymetry','bands','dispersion','wakePath','pressure','vessel','chartRect','hullSize','scale','halfLength','pose','daylight','meshStep','wind'])uniforms[name]={value:null};
   uniforms.bathymetry.value=bathymetry;
@@ -381,8 +382,9 @@ export function createSea(){
     cabinLights(model,ship.deckOccupied===false?0:lightState.lamps);
     const weatherQuality=Math.max(mobile?1:0,run.weatherQuality??0);
     environment.update(run,ship,scale,weatherQuality,t);
-    birds(t,ship,scale,darkness,weatherQuality);
+    birds(run.faunaTime??t,ship,scale,darkness,weatherQuality);
     marine(run,ship,scale,weatherQuality,darkness);
+    rescueSwimmers(run,ship,scale);washing(model,run);
     spindrift.visible=ship.weatherRough>.38&&weatherQuality<3;
     caps.setDrawRange(0,[12000,7800,4200,0,0][weatherQuality]);
     const subdivisions=[180,150,120,96,72][weatherQuality]??180;

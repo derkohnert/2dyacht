@@ -100,25 +100,51 @@ const SeaLife=(()=>{
     for(const side of [-1,1]){
       c.save();c.scale(1,side);
       const f=s.fin;
-      path(c,`M 15 4 Q 10 ${f*.82} ${13-f} ${f} Q ${17-f} ${f*.72} 4 5Z`,kind==='humpback'?'#d3dcdb':s.back);
+      const shade=c.createLinearGradient(0,0,-12,f);
+      shade.addColorStop(0,'#1a3849');shade.addColorStop(.28,s.back);
+      shade.addColorStop(.65,kind==='humpback'?'#9baaad':s.flank);shade.addColorStop(1,s.back);
+      path(c,`M 15 4 Q 10 ${f*.82} ${13-f} ${f} Q ${17-f} ${f*.72} 4 5Z`,shade);
       if(s.tail){
         const w=s.tail;
-        path(c,`M-39 0 Q-38 ${w*.65} -48 ${w} Q-44 ${w*.65} -49 1 L-47 0Z`,s.back);
+        path(c,`M-39 0 Q-38 ${w*.65} -48 ${w} Q-44 ${w*.65} -49 1 L-47 0Z`,shade);
       }
       c.restore();
     }
     const g=c.createLinearGradient(0,-11,0,11);
-    for(const [v,col] of [[0,s.flank],[.25,s.back],[.39,s.flank],[.56,s.back],[.91,'#152e42'],[1,s.flank]])g.addColorStop(v,col);
+    for(const [v,col] of [[0,'#142d3d'],[.18,s.back],[.35,s.flank],[.48,s.back],[.67,s.back],[.9,'#172e40'],[1,'#213d4a']])g.addColorStop(v,col);
     c.beginPath();
     for(const side of [-1,1]){
       for(let j=0;j<=16;j++){
         const i=side===1?j:16-j;
-        c.lineTo(i*6.25-50,side*s.widths[i]);
+        const x=i*6.25-50,y=side*s.widths[i],next=side===1?i+1:i-1;
+        if(!j)c.lineTo(x,y);
+        else if(j===16)c.quadraticCurveTo(x,y,x,y);
+        else c.quadraticCurveTo(x,y,(x+next*6.25-50)*.5,(y+side*s.widths[next])*.5);
       }
     }
     c.closePath();c.fillStyle=g;c.fill();
     c.save();c.clip();
+    // Fine, irregular skin grain and specular highlights. Precomputed once.
+    for(let i=0;i<1200;i++){
+      const X=hash(i+881)*100-50,Y=hash(i+219)*22-11;
+      const size=whale?.25+hash(i+7)*.55:.13+hash(i+7)*.26;
+      oval(c,X,Y,size,size*.51,i%4===0?'#d2e8de20':'#081e2f26');
+    }
+    const sheen=c.createRadialGradient(9,-3,1,3,-2,32);
+    sheen.addColorStop(0,'#c7e9ef48');sheen.addColorStop(.3,'#9cc7d52b');sheen.addColorStop(1,'#729ca000');
+    c.fillStyle=sheen;c.fillRect(-50,-11,100,22);
+    if(!whale&&!s.tail){
+      c.strokeStyle='#d5e8e62b';c.lineWidth=.22;
+      for(let i=0;i<12;i++)for(const d of [-1,1]){
+        const X=-26+i*4,Y=d*(3+1.6*Math.sin(i*.24));c.beginPath();
+        c.moveTo(X-.4,Y-.8);c.quadraticCurveTo(X+1,Y,X-.4,Y+.8);c.stroke();
+      }
+    }
     if(whale){
+      for(const d of [-1,1])for(let i=0;i<5;i++){
+        c.strokeStyle='#a1b7b63c';c.lineWidth=.31;
+        c.beginPath();c.moveTo(-2+i*4,d*3.1);c.quadraticCurveTo(13+i*3,d*(5+i*.3),27+i*1.7,d*5.9);c.stroke();
+      }
       for(let i=0;i<180;i++)oval(c,hash(i)*100-50,hash(i+81)*20-10,.28+hash(i+11)*.4,.24,'#c7e4dc36');
       oval(c,27,0,1.7,.88,'#0d202c');
       if(kind==='humpback')for(let i=0;i<10;i++)for(const side of [-1,1])
@@ -133,7 +159,7 @@ const SeaLife=(()=>{
     path(c,'M 6 0 Q 1 -2 -8 -2.6 Q -5 -1 -6 1 Q 1 1.8 6 0','#112d40');
     path(c,'M 5 0 Q 0 -1 -7 -2.4 L -3 -.5Z','#93acb7');
     const soft=document.createElement('canvas');soft.width=112;soft.height=72;
-    const blur=soft.getContext('2d');blur.filter='blur(2.4px)';
+    const blur=soft.getContext('2d');blur.filter='blur(1.7px)';
     blur.drawImage(canvas,0,0,112,72);
     const result={canvas,soft};sprites.set(kind,result);return result;
   }

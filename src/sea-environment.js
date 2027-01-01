@@ -19,6 +19,21 @@ function fenderTexture(){
   return map;
 }
 
+function ropeTexture(){
+  const data=new Uint8Array(64*64*4);
+  for(let y=0;y<64;y++)for(let x=0;x<64;x++){
+    const braid=.5+.5*Math.cos((x*.25+y*.125)*Math.PI*2);
+    const counter=.5+.5*Math.cos((x*.25-y*.125)*Math.PI*2);
+    const grain=(Math.sin(x*81.8+y*37)*.5+.5)*16;
+    const value=95+Math.max(braid,counter*.72)*92+grain;
+    data.set([value,value*.97,value*.91,255],4*(x+y*64));
+  }
+  const map=new T.DataTexture(data,64,64);
+  map.generateMipmaps=true;map.minFilter=T.LinearMipMapLinearFilter;map.magFilter=T.LinearFilter;
+  map.wrapS=map.wrapT=T.RepeatWrapping;map.needsUpdate=true;
+  return map;
+}
+
 const LAND_COLOR=0x8eaa76,QUAY_COLOR=0xd4c4a4,ROOF_COLOR=0xb96b47;
 
 // A single mipmapped texture adds sand grains and strata without per-fragment noise.
@@ -178,7 +193,9 @@ export function createSeaEnvironment(scene){
   signals.material=new T.MeshBasicMaterial({transparent:true});
   const glints=instances(new T.BoxGeometry(),1024);
   glints.material=new T.MeshBasicMaterial({transparent:true,depthWrite:false,blending:T.AdditiveBlending});
-  const ropes=instances(new T.CylinderGeometry(.5,.5,1,7).rotateZ(-Math.PI/2),1024);
+  const ropes=instances(new T.CylinderGeometry(.5,.5,1,10).rotateZ(-Math.PI/2),1024);
+  const braid=ropeTexture();
+  ropes.material=new T.MeshPhongMaterial({map:braid,bumpMap:braid,bumpScale:.018,shininess:14,specular:0x282e2d});
   const profile=[[.01,-1.62],[.35,-1.6],[.51,-1.35],[.52,-1.13],[.73,-1],[.8,-.81],[.8,.81],[.73,1],[.52,1.13],[.51,1.35],[.35,1.6],[.01,1.62]];
   const rubber=new T.LatheGeometry(profile.map(([r,y])=>new T.Vector2(r,y)),16);
   const tones=[],pos=rubber.attributes.position;
@@ -290,8 +307,9 @@ export function createSeaEnvironment(scene){
       if(Math.abs(x)>360||Math.abs(z)>360)return;
       if(kind==='rope'){
         const dx=(endX-u)*scale,dz=(endY-v)*scale;
-        const startY=(run.water.height(u,v)+height)*scale,endHeight=4.55*scale;
-        const distance=Math.hypot(dx,dz),sag=Math.min(distance*.085,1.3*scale);
+        const startY=(run.water.height(u,v)+height)*scale,progress=detail?.progress??1;
+        const endHeight=T.MathUtils.lerp(startY,4.55*scale,progress);
+        const distance=Math.hypot(dx,dz),sag=Math.min(distance*(.085+(1-progress)*.15),2.1*scale);
         let lastX=x,lastY=startY,lastZ=z;
         for(let i=1;i<=8&&ropes.count<1024;i++){
           const fraction=i/8,nextX=x+dx*fraction,nextZ=z+dz*fraction;
@@ -302,7 +320,7 @@ export function createSeaEnvironment(scene){
           const gauge=Math.min(.09,height*scale*.072);
           transform.scale.set(ropeDirection.length(),gauge,gauge);transform.updateMatrix();
           ropes.setMatrixAt(ropes.count,transform.matrix);
-          ropes.setColorAt(ropes.count++,tint.set(i%2?'#b8a484':'#85765f'));
+          ropes.setColorAt(ropes.count++,tint.set(color));
           lastX=nextX;lastY=nextY;lastZ=nextZ;
         }
         return;
@@ -330,7 +348,7 @@ export function createSeaEnvironment(scene){
           transform.scale.set(ropeDirection.length(),radius*.15,radius*.15);
           transform.quaternion.setFromUnitVectors(ropeAxis,ropeDirection.normalize());
           transform.updateMatrix();ropes.setMatrixAt(ropes.count,transform.matrix);
-          ropes.setColorAt(ropes.count++,tint.set('#e5d6b3'));
+          ropes.setColorAt(ropes.count++,tint.set('#767468'));
         }
         return;
       }
@@ -370,7 +388,7 @@ export function createSeaEnvironment(scene){
         }
       }
       const beam=2*Math.max(...port.hull().map(p=>Math.abs(p[1])));
-      Harbour.fittings(ship,port.type[3],beam,!!(ship.deckMoored||ship.anchor||port.mooring),port.mooring,emit,port.hull(),undefined,t);
+      Harbour.fittings(ship,port.type[3],beam,!!(ship.deckMoored||ship.anchor||port.mooring),port.mooring,emit,port.hull(),undefined,run.faunaTime??t);
     }
     for(const pool of detailed.values())for(const model of pool)model.visible=false;
     const traffic=run.environment?.traffic?.()??[];
@@ -387,7 +405,7 @@ export function createSeaEnvironment(scene){
       const x=(pose.x-ship.x)*scale,z=(pose.y-ship.y)*scale,a=pose.a??0;
       const y=run.water.height(pose.x,pose.y)*scale;
       const h=Math.max(.16,length*.10);
-      if(port)Harbour.fittings(pose,length/scale,beam/scale,parked,v.slot,emit,outline,undefined,t);
+      if(port)Harbour.fittings(pose,length/scale,beam/scale,parked,v.slot,emit,outline,undefined,run.faunaTime??t);
       const occupied=!parked||!!v.fueling||!!v.visit?.aboard;
       const lighting=Daylight.boatLights(v,run.daylight??{dark:0,lamps:0},parked,occupied);
       if(outline&&(lighting.deck>.005||lighting.stand>.005)&&d<130){

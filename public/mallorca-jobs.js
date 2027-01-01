@@ -9,14 +9,32 @@ const MallorcaJobs=(()=>{
     {port:'Cala d’Or',title:'Versorgung der Marina',item:'Proviantkiste',destination:'Colònia de Sant Jordi',reward:55,kind:'delivery'},
     {port:'Colònia de Sant Jordi',title:'Kurierfahrt nach Palma',item:'Versiegelte Dokumente',destination:'Palma',reward:100,kind:'delivery'}
   ];
-  function offerAt(port){return offers.find(offer=>offer.port===port);}
-  function findTarget(origin,width,height,clear,random=Math.random){
+  function offerAt(port,position,random=Math.random){
+    const original=offers.find(offer=>offer.port===port);
+    if(!original?.destination||!position||random()>=.65)return original;
+    const origin=position(port);
+    if(!origin)return original;
+    const nearby=position(original.destination);
+    const usualDistance=nearby?Math.hypot(nearby.x-origin.x,nearby.y-origin.y):0;
+    const far=offers.filter(o=>o.port!==port).map(o=>{
+      const p=position(o.port);
+      return p?{name:o.port,d:Math.hypot(p.x-origin.x,p.y-origin.y)}:null;
+    }).filter(Boolean).filter(p=>p.d>usualDistance*1.35&&p.d>1100).sort((a,b)=>b.d-a.d).slice(0,3);
+    if(!far.length)return original;
+    const destination=far[Math.floor(random()*far.length)].name;
+    return {...original,destination,title:original.title.replace(original.destination,destination),
+      reward:original.reward+35};
+  }
+  function findTarget(origin,width,height,clear,random=Math.random,options={}){
+    const far=options.distant&&random()<.7;
+    const min=far?Math.min(1600,Math.min(width,height)*.28):420;
+    const max=far?Math.min(4200,Math.max(width,height)*.65):1200;
     function valid(x,y){
       const distance=Math.hypot(x-origin.x,y-origin.y);
-      return x>180&&x<width-180&&y>180&&y<height-180&&distance>=420&&distance<=1200&&clear(x,y);
+      return x>180&&x<width-180&&y>180&&y<height-180&&distance>=min&&distance<=max&&clear(x,y);
     }
     for(let i=0;i<600;i++){
-      const angle=random()*Math.PI*2,distance=420+random()*780;
+      const angle=random()*Math.PI*2,distance=min+random()*(max-min);
       const x=origin.x+Math.cos(angle)*distance,y=origin.y+Math.sin(angle)*distance;
       if(valid(x,y))return {x,y};
     }
@@ -24,7 +42,7 @@ const MallorcaJobs=(()=>{
     for(let y=200;y<height-180;y+=80){
       for(let x=200;x<width-180;x+=80){if(valid(x,y))return {x,y};}
     }
-    return null;
+    return far?findTarget(origin,width,height,clear,random):null;
   }
   function start(offer,origin,destination,target,travelSpeed,now,random=Math.random){
     const first=target??destination;

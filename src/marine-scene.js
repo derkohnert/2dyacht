@@ -3,10 +3,10 @@ import * as T from 'three';
 // Loft the back and belly along the same stations as the overhead illustration.
 // One morph target bends the tail, laterally in fish and vertically in cetaceans.
 function animalGeometry(kind){
-  const s=SeaLife.species[kind],vertices=[],colors=[],faces=[];
+  const s=SeaLife.species[kind],vertices=[],colors=[],faces=[],uv=[];
   const sides=24,back=new T.Color(s.back),flank=new T.Color(s.flank),belly=new T.Color('#d5e0dc');
   function vertex(x,y,z,color){
-    vertices.push(x,y,z);colors.push(color.r,color.g,color.b);return vertices.length/3-1;
+    vertices.push(x,y,z);colors.push(color.r,color.g,color.b);uv.push((x+50)/100,.5+Math.atan2(y,z)/(2*Math.PI));return vertices.length/3-1;
   }
   const whale=s.length>70,hump=kind==='humpback';
   const radius=x=>{
@@ -19,6 +19,8 @@ function animalGeometry(kind){
     for(let j=0;j<sides;j++){
       const angle=Math.PI*2*j/sides,k=Math.sin(angle);
       const color=flank.clone().lerp(k<0?belly:back,Math.min(1,Math.abs(k)*1.6));
+      const mottling=.87+.1*Math.sin(x*.29+j*1.3)+.04*Math.sin(x*.84-j*2.6);
+      color.multiplyScalar(mottling);
       if(whale&&x>2&&k<-.1)color.lerp(belly,.48);
       if(whale&&x>17&&Math.abs(k)<.15)color.lerp(back,.84);
       const a=vertex(x,r*k*(s.tail?.98:1.32),r*Math.cos(angle),color);
@@ -88,9 +90,24 @@ function animalGeometry(kind){
   const g=new T.BufferGeometry();
   g.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
   g.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+  g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
   g.morphAttributes.position=[new T.Float32BufferAttribute(flex,3)];
   g.setIndex(faces);g.computeVertexNormals();
   return g;
+}
+
+function skinTexture(){
+  const pixels=new Uint8Array(128*128*4);
+  for(let y=0;y<128;y++)for(let x=0;x<128;x++){
+    const noise=Math.sin(x*92.74+y*19.2)*.5+.5;
+    const ripple=.5+.5*Math.sin(x*.32+Math.cos(y*.25)*1.5);
+    const grain=198+noise*31+ripple*24;
+    pixels.set([grain,grain,grain,255],4*(x+y*128));
+  }
+  const map=new T.DataTexture(pixels,128,128);
+  map.minFilter=T.LinearMipMapLinearFilter;map.magFilter=T.LinearFilter;
+  map.generateMipmaps=true;map.wrapT=T.RepeatWrapping;map.needsUpdate=true;
+  return map;
 }
 
 export function marineScene(scene,uniforms){
@@ -100,7 +117,7 @@ export function marineScene(scene,uniforms){
   uniforms.lifeMap={value:texture};
   const origin=new T.Vector3();
   uniforms.lifeOrigin={value:origin};
-  const animals=[],shapes=new Map(),boxes=[];
+  const animals=[],shapes=new Map(),boxes=[],skin=skinTexture();
   const splash=new T.BufferGeometry(),drops=new T.BufferAttribute(new Float32Array(512*3),3);
   splash.setAttribute('position',drops);
   const spray=new T.Points(splash,new T.PointsMaterial({color:0xe6fcff,size:.065,transparent:true,opacity:.75,depthWrite:false}));
@@ -141,7 +158,7 @@ export function marineScene(scene,uniforms){
       if(distance>92)return;
       if(!shapes.has(kind))shapes.set(kind,animalGeometry(kind));
       if(!animals[used]){
-        const mat=new T.MeshPhongMaterial({side:T.DoubleSide,vertexColors:true,transparent:true,shininess:65,specular:0x466772});
+        const mat=new T.MeshPhongMaterial({side:T.DoubleSide,vertexColors:true,map:skin,bumpMap:skin,bumpScale:.043,transparent:true,shininess:38,specular:0x405e6b});
         const mesh=new T.Mesh(shapes.get(kind),mat);animals.push(mesh);scene.add(mesh);
       }
       const mesh=animals[used++];

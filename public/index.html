@@ -11,7 +11,7 @@
     <link rel="manifest" href="./manifest.webmanifest" />
     <meta name="description" content="Fahre durch 60 Hafenlevel, zünde Turbo, ziele mit Kanone und Torpedo und weiche gegnerischem Feuer aus." />
     <title>Hafen-Taxi — Kleine Fahrten, großer Hafen</title>
-    <link rel="stylesheet" href="./style.css?v=1.3.86" />
+    <link rel="stylesheet" href="./style.css?v=1.3.87" />
   </head>
   <body>
     <main class="shell">
@@ -59,6 +59,11 @@
             <button type="button" id="dual" aria-pressed="false" title="Zwischen Manövertasten und rechtem Joystick wechseln">2 Sticks</button>
             <button type="button" id="keys-button" aria-label="Tastenbelegung" title="Tastenbelegung" aria-haspopup="dialog">?</button>
             <button type="button" id="map-options" popovertarget="view-panel">Ansicht ▾</button>
+            <div class="zoom-steps" role="group" aria-label="Zoom">
+              <button type="button" id="zoom-minus" aria-label="Herauszoomen">−</button>
+              <output id="zoom-amount" aria-live="polite">100 %</output>
+              <button type="button" id="zoom-plus" aria-label="Hineinzoomen">+</button>
+            </div>
             <button type="button" id="game-difficulty" hidden aria-haspopup="dialog">Entspannt</button>
             <div class="tempo-tools">
               <div class="tempo" role="group" aria-label="Spielgeschwindigkeit"><button id="tempo-down" type="button" aria-label="Langsamer">−</button><span id="tempo-value" aria-live="polite">1,0×</span><button id="tempo-up" type="button" aria-label="Schneller">+</button></div>
@@ -236,6 +241,7 @@
             <output id="fps" hidden></output>
             <div class="map-notices">
               <output id="mallorca-job-status" hidden></output>
+              <div id="rescue-hold" hidden><label for="rescue-hold-bar">Person aufnehmen · Boot ruhig halten</label><progress id="rescue-hold-bar" max="1" value="0"></progress></div>
               <output id="fleet-news" hidden aria-live="polite"></output>
               <div id="toast" class="toast" aria-live="polite"></div>
               <div id="curve-warning" hidden></div>
@@ -280,7 +286,7 @@
                 </div>
                 <button id="replay-level" type="button" hidden>↻ Level erneut spielen</button>
                 <section id="race-result-ranking" hidden><strong>Bestzeiten aller Kapitäne</strong><ol id="race-result-list"></ol><button id="race-save-retry" type="button" hidden>Speicherung erneut versuchen</button></section>
-                <button type="button" id="back-menu">Zur Streckenauswahl</button><p class="overlay-foot">gemacht mit ❤️ aus Nidderau <span>· v1.3.202</span></p>
+                <button type="button" id="back-menu">Zur Streckenauswahl</button><p class="overlay-foot">gemacht mit ❤️ aus Nidderau <span>· v1.3.203</span></p>
               </div>
             </div>
           </div>
@@ -325,7 +331,7 @@
             <span id="status-message">Fahr langsam in den markierten Anleger.</span>
             <div id="screen-audio"></div>
             <button type="button" id="restart-button">↻ Neustart</button>
-            <small class="version">v1.3.202</small>
+            <small class="version">v1.3.203</small>
           </div>
           <dialog id="load-dialog" class="ship-details-dialog" aria-labelledby="load-dialog-title"><h2 id="load-dialog-title">An Bord</h2><ul id="load-dialog-list"></ul><form method="dialog"><button class="detail-resume">Schließen</button></form></dialog>
           <dialog id="cargo-dialog" aria-labelledby="cargo-title">
@@ -423,20 +429,20 @@
     <script src="./harbour-plans.js?v=10"></script>
     <script src="./hull-data.js?v=1"></script>
     <script src="./marine.js?v=1"></script>
-    <script src="./sea-life.js?v=1"></script>
-    <script src="./wildlife.js?v=2"></script>
+    <script src="./sea-life.js?v=2"></script>
+    <script src="./wildlife.js?v=3"></script>
     <script src="./hulls.js?v=2"></script>
     <script src="./luxury.js?v=30"></script>
-    <script src="./crew.js?v=29"></script>
+    <script src="./crew.js?v=30"></script>
     <script src="./watersports.js?v=8"></script>
     <script src="./marinas.js?v=47"></script>
     <script src="./mallorca-weather.js?v=9"></script>
     <script src="./mallorca.js?v=71"></script>
-    <script src="./harbour.js?v=6"></script>
-    <script src="./mallorca-jobs.js?v=1"></script>
+    <script src="./harbour.js?v=7"></script>
+    <script src="./mallorca-jobs.js?v=2"></script>
     <script src="./map-edges.js?v=1"></script>
     <script src="./speedboats.js?v=55"></script>
     <script src="./energy.js?v=3"></script>
-    <script src="./game.js?v=1.3.202"></script>
+    <script src="./game.js?v=1.3.203"></script>
   </body>
 </html>
