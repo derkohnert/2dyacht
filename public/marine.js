@@ -9,6 +9,9 @@ const Marine=(()=>{
   select.add(new Option('Ohne Flagge','off'));
   for(const [name,code] of options)select.add(new Option(name,code));
   let chosen='de',serial=0;
+  const captainFlag=document.querySelector('#captain-flag');
+  const captainFlagContext=captainFlag.querySelector('canvas').getContext('2d');
+  captainFlag.onclick=()=>document.querySelector('#progress-open').click();
   function refresh(){
     const code=CaptainProfile.progress().ensign?.code;
     chosen=codes.includes(code)||code==='off'?code:'de';
@@ -22,6 +25,14 @@ const Marine=(()=>{
       c.fillStyle=fold;c.fillRect(4,2,120,80);
     }
     c.canvas.hidden=chosen==='off';
+    captainFlag.hidden=chosen==='off'||!flags.naturalWidth;
+    captainFlagContext.clearRect(0,0,128,84);
+    if(!captainFlag.hidden){
+      captainFlagContext.drawImage(c.canvas,0,0);
+      const country=names?.of(chosen.toUpperCase())??chosen.toUpperCase();
+      captainFlag.title='Flagge '+country+' · Dein Spielstand';
+      captainFlag.setAttribute('aria-label','Flagge '+country+' · Dein Spielstand öffnen');
+    }
   }
   select.onchange=()=>{
     CaptainProfile.recordProgress({ensign:{code:select.value,at:Math.max(Date.now(),(CaptainProfile.progress().ensign?.at??0)+1)}});
