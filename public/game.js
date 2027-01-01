@@ -1979,6 +1979,31 @@
     }
     if(marina){
       Object.assign(ship,marina.start,{a:marina.start.a??0,lift:0,waveRoll:0,waveTime:0});
+      if(harborChoice?.mallorca){
+        const {x,y,a}=ship;
+        const clear=()=>{
+          const position={x:ship.x,y:ship.y};
+          let safe=true;
+          for(const d of [0,12,24,36]){
+            ship.x=position.x+Math.cos(a)*d;
+            ship.y=position.y+Math.sin(a)*d;
+            if(collisionInfo()){safe=false;break;}
+          }
+          Object.assign(ship,position);
+          return safe;
+        };
+        if(!clear()){
+          // Large yachts need a clear departure corridor as well as a clear berth.
+          search:for(let radius=12;radius<=360;radius+=12){
+            for(let i=0;i<24;i++){
+              const angle=a+i*Math.PI/12;
+              ship.x=x+Math.cos(angle)*radius;
+              ship.y=y+Math.sin(angle)*radius;
+              if(clear())break search;
+            }
+          }
+        }
+      }
       if(harborChoice){
         const id=harborChoice.model?.[0]??harborChoice.type?.[0]??harborChoice.speedboat?.yacht;
         if(id&&Marinas.fleet.some(type=>type[0]===id))ship.fuelOwnedId=id;
