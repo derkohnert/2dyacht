@@ -11,7 +11,7 @@
     <link rel="manifest" href="./manifest.webmanifest" />
     <meta name="description" content="Fahre durch 60 Hafenlevel, zünde Turbo, ziele mit Kanone und Torpedo und weiche gegnerischem Feuer aus." />
     <title>Hafen-Taxi — Kleine Fahrten, großer Hafen</title>
-    <link rel="stylesheet" href="./style.css?v=1.3.88" />
+    <link rel="stylesheet" href="./style.css?v=1.3.89" />
   </head>
   <body>
     <main class="shell">
@@ -262,6 +262,11 @@
                 <p id="overlay-copy">Dein Boot wartet schon. Nimm deine Fahrgäste am markierten Steg auf und bring sie sicher ans andere Ufer.</p>
                 <div id="difficulty-picker" class="difficulty-picker"><span class="picker-label">SCHWIERIGKEIT WÄHLEN</span><div><button type="button" data-difficulty="0" class="selected">Entspannt</button><button type="button" data-difficulty="1">Geübt</button><button type="button" data-difficulty="2">Profi</button></div><select id="course" aria-label="Kampagne oder Hindernisparcours"><option value="">Hafentour · 20 Level</option></select></div>
                 <details class="start-settings"><summary>Einstellungen</summary>
+                <fieldset class="hull-style">
+                  <legend>2D-Bootsmodelle</legend>
+                  <label><img src="./assets/harbor/riva.webp?v=1" alt="" loading="lazy"><span><input type="radio" name="hull-style" value="harbor" checked> Hafen-Taxi-Stil</span></label>
+                  <label><img src="./assets/hulls/riva.webp?v=1" alt="" loading="lazy"><span><input type="radio" name="hull-style" value="hulls"> Bisherige Modelle</span></label>
+                </fieldset>
                 <div class="graphics-options">
                   <label>Grafik <select id="graphics"><option value="classic">Klassisch · 2D</option><option value="gpu">Wasser · WebGL 2</option></select></label>
                   <label>Mallorca <select data-island-view><option value="2d">2D · Karte</option><option value="3d">3D · Schräg von oben</option><option value="3d-top">3D · Von oben</option></select></label>
@@ -289,7 +294,7 @@
                 </div>
                 <button id="replay-level" type="button" hidden>↻ Level erneut spielen</button>
                 <section id="race-result-ranking" hidden><strong>Bestzeiten aller Kapitäne</strong><ol id="race-result-list"></ol><button id="race-save-retry" type="button" hidden>Speicherung erneut versuchen</button></section>
-                <button type="button" id="back-menu">Zur Streckenauswahl</button><p class="overlay-foot">gemacht mit ❤️ aus Nidderau <span>· v1.3.204</span></p>
+                <button type="button" id="back-menu">Zur Streckenauswahl</button><p class="overlay-foot">gemacht mit ❤️ aus Nidderau <span>· v1.3.205</span></p>
               </div>
             </div>
           </div>
@@ -334,7 +339,7 @@
             <span id="status-message">Fahr langsam in den markierten Anleger.</span>
             <div id="screen-audio"></div>
             <button type="button" id="restart-button">↻ Neustart</button>
-            <small class="version">v1.3.204</small>
+            <small class="version">v1.3.205</small>
           </div>
           <dialog id="load-dialog" class="ship-details-dialog" aria-labelledby="load-dialog-title"><h2 id="load-dialog-title">An Bord</h2><ul id="load-dialog-list"></ul><form method="dialog"><button class="detail-resume">Schließen</button></form></dialog>
           <dialog id="cargo-dialog" aria-labelledby="cargo-title">
@@ -431,14 +436,15 @@
     <script src="./daylight.js?v=15"></script>
     <script src="./harbour-plans.js?v=10"></script>
     <script src="./hull-data.js?v=1"></script>
-    <script src="./marine.js?v=2"></script>
+    <script src="./harbor-data.js?v=1"></script>
+    <script src="./marine.js?v=3"></script>
     <script src="./sea-life.js?v=2"></script>
     <script src="./wildlife.js?v=3"></script>
-    <script src="./hulls.js?v=2"></script>
+    <script src="./hulls.js?v=3"></script>
     <script src="./luxury.js?v=30"></script>
     <script src="./crew.js?v=30"></script>
     <script src="./watersports.js?v=8"></script>
-    <script src="./marinas.js?v=47"></script>
+    <script src="./marinas.js?v=48"></script>
     <script src="./mallorca-weather.js?v=9"></script>
     <script src="./mallorca.js?v=71"></script>
     <script src="./harbour.js?v=7"></script>
@@ -446,6 +452,6 @@
     <script src="./map-edges.js?v=1"></script>
     <script src="./speedboats.js?v=55"></script>
     <script src="./energy.js?v=3"></script>
-    <script src="./game.js?v=1.3.204"></script>
+    <script src="./game.js?v=1.3.205"></script>
   </body>
 </html>

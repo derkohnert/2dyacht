@@ -1,15 +1,39 @@
 // The atlas contains 32, 64 and 192 px waterlines plus emissive glazing.
 // A bounded set of 1024 px orthographic renders handles the close views.
 const Hulls=(()=>{
-  const atlas=new Image(),large=new Map(),paths=new Map();
+  const large=new Map(),paths=new Map(),previews=new WeakMap();
   const shade=document.createElement('canvas'),lit=[];
-  atlas.onload=()=>{
-    shade.width=atlas.width;shade.height=atlas.height;
-    const c=shade.getContext('2d');
-    c.drawImage(atlas,0,0);c.globalCompositeOperation='source-in';
-    c.fillStyle='#021e33';c.fillRect(0,0,shade.width,shade.height);
-  };
-  atlas.src='./assets/hulls/fleet.webp?v=1';
+  const choices=document.querySelectorAll('input[name="hull-style"]');
+  let atlas,active,pending;
+  function choose(style){
+    for(const input of choices)input.checked=input.value===style;
+    pending=null;
+    if(active===style)return;
+    const next=pending=new Image();
+    next.onload=()=>{
+      if(pending!==next)return;
+      active=style;atlas=next;pending=null;
+      large.clear();paths.clear();lit.length=0;
+      shade.width=atlas.width;shade.height=atlas.height;
+      const c=shade.getContext('2d');
+      c.drawImage(atlas,0,0);c.globalCompositeOperation='source-in';
+      c.fillStyle='#021e33';c.fillRect(0,0,shade.width,shade.height);
+      for(const canvas of document.querySelectorAll('.catalog-card canvas'))previews.get(canvas)?.();
+    };
+    next.onerror=()=>{
+      if(pending!==next)return;
+      pending=null;
+      if(active||style==='harbor')choose(active||'hulls');
+    };
+    next.src='./assets/'+style+'/fleet.webp?v=1';
+  }
+  let initial='harbor';
+  try{if(localStorage.getItem('harbor.hullStyle')==='hulls')initial='hulls';}catch{}
+  for(const input of choices)input.addEventListener('change',()=>{
+    choose(input.value);
+    try{localStorage.setItem('harbor.hullStyle',input.value);}catch{}
+  });
+  choose(initial);
   let screen,player,css=1,quality=0,light={},clock=0,now=0;
   const smooth=(x,a,b)=>{
     const t=Math.max(0,Math.min(1,(x-a)/(b-a)));
@@ -42,7 +66,8 @@ const Hulls=(()=>{
         paint.drawImage(image,0,0,448,168);
         item.mid=mid;item.ready=performance.now();
       };
-      image.src='./assets/hulls/'+id+'.webp?v=1';
+      const folder=active==='harbor'&&HarborProfiles[id]?'harbor':'hulls';
+      image.src='./assets/'+folder+'/'+id+'.webp?v=1';
     }
     item.used=now;large.delete(id);large.set(id,item);
     return item;
@@ -63,8 +88,9 @@ const Hulls=(()=>{
   }
   function draw(c,b,id,length,width,angle=b.a,submerged=false){
     const data=HullData[id];
-    if(!data||!atlas.naturalWidth)return false;
-    const [x,y,widths]=data,m=c.getTransform(),world=c.canvas===screen;
+    if(!data||!atlas)return false;
+    const [x,y,original]=data,m=c.getTransform(),world=c.canvas===screen;
+    const widths=active==='harbor'?(HarborProfiles[id]??original):original;
     const projected=length*Math.hypot(m.a,m.b),px=projected*(world?css:1);
     const radius=.68*(projected+width*Math.hypot(m.c,m.d));
     if(m.e+radius<0||m.f+radius<0||m.e-radius>c.canvas.width||m.f-radius>c.canvas.height)return true;
@@ -136,7 +162,7 @@ const Hulls=(()=>{
       }
     }
     c.globalAlpha=alpha;
-    if(world&&!submerged&&px>27)Marine.decorate(c,b,id,w,px,clock,quality,(b.crewOwner??b)===player);
+    if(world&&!submerged&&px>27)Marine.decorate(c,b,id,w,px,clock,quality,(b.crewOwner??b)===player,widths);
     if(world&&lamps>.02&&b.deckOccupied!==false&&!submerged&&px>24){
       lit.push({m,x,y,length,width,alpha:alpha*lamps,fine,nav:!b.deckMoored&&id!=='canoe',edge:widths[11]*.0045});
     }
@@ -162,5 +188,9 @@ const Hulls=(()=>{
     }
     lit.length=0;c.restore();
   }
-  return {draw,frame,illuminate};
+  function preview(canvas,paint){
+    previews.set(canvas,paint);
+    paint();
+  }
+  return {draw,frame,illuminate,preview};
 })();

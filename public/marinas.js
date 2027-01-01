@@ -140,9 +140,10 @@ const Marinas=(()=>{
   function catalogCard(type,selected,locked,action){
     const button=document.createElement('button');button.type='button';button.className='catalog-card';button.setAttribute('aria-pressed',String(selected));
     const preview=document.createElement('canvas');preview.width=192;preview.height=84;
-    const c=preview.getContext('2d'),length=Array.isArray(type)?type[3]:type.length,ratio=Math.min(2.6,168/length);
+    const c=preview.getContext('2d'),length=Array.isArray(type)?type[3]:type.length;
+    const ratio=Math.min(166/length,72/(type.width??length*.34));
     const paint=()=>{c.clearRect(0,0,192,84);c.save();c.translate(96,42);c.scale(ratio,ratio);if(Array.isArray(type))boat(c,{x:0,y:0,a:0},type);else Speedboats.drawBoat(c,{x:0,y:0,a:0},type);c.restore();};
-    paint();
+    Hulls.preview(preview,paint);
     if(Array.isArray(type)||type.yacht)Luxury.whenReady(Array.isArray(type)?type:[type.yacht],paint);
     const name=document.createElement('strong');name.textContent=type.name??type[1];
     const meta=document.createElement('small');meta.textContent=(type.category??type[2]??'Wassersport')+' · '+dataFor(type)[0]+' m';
