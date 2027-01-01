@@ -5,7 +5,7 @@
   "id": "/alfred",
   "start_url": "/alfred",
   "scope": "/",
-  "display": "standalone",
+  "display": "fullscreen",
   "background_color": "#102e3a",
   "theme_color": "#102e3a",
   "icons": [
