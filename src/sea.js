@@ -421,9 +421,11 @@ export function createSea(){
     uniforms.lightRange.value*=1+rise*.45;
     const visit=t%58,relaxed=speed<=.30&&visit>12&&visit<23;
     crew.group.visible=!model.userData.metric;
+    const helmCrew=model.getObjectByName('crew');
+    if(helmCrew?.children[0])helmCrew.children[0].visible=ship.driverPresent!==false;
     for(let i=0;crew.group.visible&&i<crew.people.length;i++){
       const {person,torso,head,arms,forearms,suit}=crew.people[i],waveHand=BoatCrew.waveMotion(t,i+53);
-      const target=1;
+      const target=i===0&&ship.driverPresent===false?0:1;
       person.userData.appear=(person.userData.appear??0)+(target-(person.userData.appear??0))*(1-Math.exp(-dt*2));
       const appear=person.userData.appear;
       person.visible=appear>.025;
@@ -433,8 +435,8 @@ export function createSea(){
       const widthScale=(model.scale.z||1)/sceneScale;
       person.scale.set(bodyScale,bodyScale,bodyScale/widthScale);
       person.rotation.z=0;
-      person.position.set(-.35+(relaxed?-2.45:-.9)*appear,.84, (i?-.49:.49)*appear);
-      person.rotation.y=relaxed?(i?1:-1)*Math.PI/2:0;
+      person.position.set(-.35+(i&&relaxed?-2.45:-.9)*appear,.84, (i?-.49:.49)*appear);
+      person.rotation.y=i&&relaxed?-Math.PI/2:0;
       if(type.yacht){
         const [aft,height]=model.userData.aftCrew??[-2.66,(model.userData.deck??.73)+.21];
         person.position.set(aft,height,i?-.48:.48);

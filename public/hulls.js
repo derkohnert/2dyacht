@@ -34,6 +34,39 @@ const Hulls=(()=>{
     try{localStorage.setItem('harbor.hullStyle',input.value);}catch{}
   });
   choose(initial);
+  // Coordinates from the illustrated decks, measured from stern to bow and
+  // from port to starboard. Closed wheelhouses have a door but conceal the driver.
+  const seats={
+    taxi:[.35,.49,true],pilot:[.52,.46,true],torpedo:[.42,.48,true],
+    rib:[.49,.60],launch:[.52,.59],tug:[.49,.54,true],sail:[.16,.43],
+    ferry:[.48,.46,true],yacht:[.29,.50,true],liner:[.50,.46,true],
+    riva:[.49,.59],ocean:[.57,.29,true],grande:[.56,.29,true],cruise:[.62,.35,true],
+    sun100:[.58,.59],pred65:[.45,.53,true],hawk55:[.43,.57],pershing:[.42,.50,true],
+    princess:[.54,.50,true],wally:[.50,.54,true],marauder:[.47,.60],shadow:[.49,.54,true],
+    liberty:[.52,.59],pzero:[.50,.59],l63:[.56,.50,true],aurora:[.56,.47,true],
+    patrol:[.33,.50,true],assault:[.33,.50,true],mini:[.46,.43],skiff:[.39,.50,true],
+    classic:[.50,.59],sport:[.43,.59],offshore:[.43,.58],glider:[.42,.57],
+    jet:[.34,.40],hovercraft:[.50,.46,true],standup:[.38,.42],minijet:[.55,.59],
+    waterbike:[.34,.46],tow:[.46,.59],ski:[.40,.59]
+  };
+  function seat(id){
+    const p=seats[id]??[.43,.48,true];
+    if(active==='hulls'&&HarborProfiles[id]){
+      if(['sport','tow','offshore','glider','ski','rib','launch','riva','classic','liberty','marauder','pzero'].includes(id))return [-.12,.15,false];
+      if(['jet','standup','waterbike','minijet'].includes(id))return [-.14,0,false];
+      if(id==='mini'||id==='sail')return [-.25,0,false];
+    }
+    return [p[0]-.5,p[1]-.5,!!p[2]];
+  }
+  function driverModel(type,sport){
+    const id=sport?.special??sport?.yacht??sport?.armed??(sport?(sport.jet?'jet':sport.glider?'glider':sport.offshore?'offshore':sport.tow?'tow':'sport'):type[0]);
+    const model=sport?.yacht?Marinas.fleet.find(m=>m[0]===id):type;
+    const length=type[3];
+    const width=sport&&!sport.yacht?length*sport.width/sport.length:
+      length*2*(model[7]?.beam??(id==='cruise'?10:['yacht','grande','ocean','aurora'].includes(id)?13:17))/100;
+    const [x,y,hidden]=seat(id);
+    return {x:x*length,y:y*width,hidden};
+  }
   let screen,player,css=1,quality=0,light={},clock=0,now=0;
   const smooth=(x,a,b)=>{
     const t=Math.max(0,Math.min(1,(x-a)/(b-a)));
@@ -162,6 +195,10 @@ const Hulls=(()=>{
       }
     }
     c.globalAlpha=alpha;
+    if(world&&(b.crewOwner??b)===player&&player.driverPresent&&!submerged){
+      const [x,y,hidden]=seat(id);
+      if(!hidden)BoatCrew.guest(c,x*100,y*w*2,0,clock,3,'helm',Math.min(11,410/length));
+    }
     if(world&&!submerged&&px>27)Marine.decorate(c,b,id,w,px,clock,quality,(b.crewOwner??b)===player,widths);
     if(world&&lamps>.02&&b.deckOccupied!==false&&!submerged&&px>24){
       lit.push({m,x,y,length,width,alpha:alpha*lamps,fine,nav:!b.deckMoored&&id!=='canoe',edge:widths[11]*.0045});
@@ -192,5 +229,5 @@ const Hulls=(()=>{
     previews.set(canvas,paint);
     paint();
   }
-  return {draw,frame,illuminate,preview};
+  return {draw,frame,illuminate,preview,driverModel};
 })();

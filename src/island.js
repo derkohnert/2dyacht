@@ -110,6 +110,8 @@ export function createIsland(){
     const type=map.speedboat,stamp=performance.now()/1000;
     insignia(player,type?.yacht??type?.special??(type?.jet?'jet':map.type[0]),ship,true,stamp,Math.min(1,Math.abs(ship.v||0)/5));
     cabinLights(player,ship.deckOccupied===false?0:light.lamps||0);
+    const helmCrew=player.getObjectByName('crew');
+    if(helmCrew?.children[0])helmCrew.children[0].visible=ship.driverPresent!==false;
     const far=view.width>=1600;
     const ratio=(far||quality>=2)?.75:1;
     const w=Math.round(ctx.canvas.width*ratio),h=Math.round(ctx.canvas.height*ratio);

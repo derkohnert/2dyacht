@@ -62,7 +62,7 @@ const WaterSports=(()=>{
       for(const x of [-9,7])line(x,-8,x,8,'#b9d1d1',2);
       line(-8,0,11,0,'#e4f2e7',2);panel(-6,-3,6,6,2,'#253944');line(8,-5,8,5,'#263644',2);oval(2,0,2,2,'#d7e7e8');
     }
-    if(!b.empty){const x=type.special==='hovercraft'?0:type.special==='minijet'?-4:-3;BoatCrew.guest(c,x,0,0,t,3,'ride',4.4);}
+    if(!b.empty&&!(b.crewOwner??b).driverManaged){const x=type.special==='hovercraft'?0:type.special==='minijet'?-4:-3;BoatCrew.guest(c,x,0,0,t,3,'ride',4.4);}
     c.restore();
   }
 
@@ -77,7 +77,7 @@ const WaterSports=(()=>{
     oval(-3,0,9,3.8,'#172a39');oval(8,0,4,3,'#ffdd61');
     c.fillStyle='#132838';c.fillRect(4,-5,1.5,10);
     }
-    if(b.empty){c.restore();return;}
+    if(b.empty||(b.crewOwner??b).driverManaged){c.restore();return;}
     BoatCrew.guest(c,-1,0,0,b.waveTime??0,4,'ride',4.5);
     c.restore();
   }

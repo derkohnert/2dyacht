@@ -43,6 +43,7 @@ const BoatCrew=(()=>{
     c.restore();
   }
   function drawLocal(c,length,width,speed,t,waves=0,boat,figureLength=length){
+    if(boat?.driverManaged)return false;
     const target=Math.max(0,Math.min(1,(speed-.30)/.24));
     const state=boat?(fastStates.get(boat)??{t,amount:0}):null;
     if(state){const dt=Math.max(0,Math.min(.2,t-state.t));state.amount+=(target-state.amount)*(1-Math.exp(-dt*2));state.t=t;fastStates.set(boat,state);}
@@ -118,6 +119,7 @@ const BoatCrew=(()=>{
       if(activity==='drink'&&s===1){const sip=.5-.5*Math.cos(t*2.45);hx=.14+.46*sip;hy=.49-.25*sip;}
       if(worker){hx=.6+.19*Math.sin(t*11+s);hy=.32;}
       if(vest){hx=.64;hy=.41;}
+      if(activity==='helm'){hx=.65+.035*Math.sin(t*1.6);hy=.24;}
       if(activity==='swim'){hx=.28+.5*Math.sin(t*4+s);hy=.76+.13*Math.cos(t*4+s);}
       if(activity==='signal'&&s===1){hx=.24+.36*Math.sin(t*10);hy=.98;}
       const ex=(hx+.12)*.44,ey=s*(.49+.15*Math.max(0,hy-.5));

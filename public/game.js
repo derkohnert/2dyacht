@@ -1557,9 +1557,22 @@
     if(!finished){
       pendingSalvo=null;
       if(!pedestrian&&!marina.mooring){ship.shoreMooring=shoreMooring(target);Harbour.beginMooring(ship,time);}
-      const from=pedestrian?{x:pedestrian.x,y:pedestrian.y}:{x:ship.x,y:ship.y};
-      const to={x:target.x,y:target.y};
-      transportAnimation={from,to,target,elapsed:0,duration:Math.min(2.4,1.35+Math.hypot(to.x-from.x,to.y-from.y)/55),disembark:!pedestrian};
+      const disembark=!pedestrian,boat=disembark?ship:target;
+      const type=boat===ship?marina.type:boat.drawType??boat.type;
+      const sport=boat===ship?marina.speedboat:boat.speedboat;
+      const seat=Hulls.driverModel(type,sport);
+      const ca=Math.cos(boat.a),sa=Math.sin(boat.a);
+      const world=(x,y)=>({x:boat.x+x*ca-y*sa,y:boat.y+x*sa+y*ca});
+      const land=disembark?target:pedestrian;
+      const along=(land.x-boat.x)*ca+(land.y-boat.y)*sa;
+      const across=(land.y-boat.y)*ca-(land.x-boat.x)*sa;
+      const outline=boat===ship?marina.hull():sport?Speedboats.hull(sport):Marinas.hullFor(type);
+      const edgeX=Math.max(-type[3]*.43,Math.min(type[3]*.38,along));
+      const edgeY=Daylight.hullEdge(outline,edgeX,type[3]*.14)*(Math.sign(across)||1);
+      const path=[world(seat.x,seat.y),world(seat.x,edgeY*.68),world(edgeX,edgeY),{x:land.x,y:land.y}];
+      if(!disembark)path.reverse();
+      const distance=path.slice(1).reduce((sum,p,i)=>sum+Math.hypot(p.x-path[i].x,p.y-path[i].y),0);
+      transportAnimation={path,seat,target,elapsed:0,duration:Math.min(4.5,1.7+distance/45),disembark};
       releaseControls();ship.v=ship.sway=ship.thrust=0;
       return;
     }
@@ -5338,7 +5351,7 @@
     else if(marina?.gates&&islandView!=='2d')chooseIslandView('2d');
     $('#return-2d').blur();
   });
-  function loadGraphicsModule(){return import('./sea.bundle.js?v=45');}
+  function loadGraphicsModule(){return import('./sea.bundle.js?v=46');}
   function loadSea(){
     if(!seaLoading)seaLoading=loadGraphicsModule().then(module=>{
       seaRenderer=module.createSea();
@@ -5605,6 +5618,8 @@
     perspectiveButton.hidden=!!speedRun?.route.sea;
     const vessel=marina?.speedboat??marina?.type??speedRun?.type;
     ship.deckOccupied=!pedestrian||!!(ship.deckPassengers||ship.socialGuests?.length);
+    ship.driverManaged=true;
+    ship.driverPresent=!pedestrian&&!transportAnimation&&mode!=='sinking'&&mode!=='sunk';
     ship.deckMoored=!!(pedestrian||ship.shoreMooring||ship.anchor||marina?.mooring);
     ship.lightPackage=!!vessel&&CaptainProfile.hasExtra(Marinas.lightId(vessel));
     const daylight=activeDaylight(),cloud=marina?.weather?.cloud??0;
@@ -5782,8 +5797,14 @@
       Harbour.draw(ctx,marina,ship,lightCycle,time,performanceLevel);
       drawSocialGuests();
       if(transportAnimation){
-        const {from,to,elapsed,duration,disembark}=transportAnimation,f=Math.max(0,Math.min(1,disembark?(elapsed-.95)/(duration-.95):elapsed/duration));
-        BoatCrew.guest(ctx,from.x+(to.x-from.x)*f,from.y+(to.y-from.y)*f,Math.atan2(to.y-from.y,to.x-from.x),time,3,disembark&&elapsed<.95?'repair':'walk',4.4);
+        const {path,seat,elapsed,duration,disembark}=transportAnimation;
+        const progress=Math.max(0,Math.min(1,(elapsed-(disembark?.65:0))/(duration-(disembark?.65:0))));
+        const step=Math.min(2,Math.floor(progress*3)),f=progress*3-step;
+        const from=path[step],to=path[step+1];
+        ctx.save();
+        if(seat.hidden)ctx.globalAlpha*=Math.min(1,(disembark?progress:1-progress)*5);
+        BoatCrew.guest(ctx,from.x+(to.x-from.x)*f,from.y+(to.y-from.y)*f,Math.atan2(to.y-from.y,to.x-from.x),time,3,progress===0&&disembark?'helm':'walk',4.4);
+        ctx.restore();
       }else if(pedestrian)drawWalker();
       BoatCrew.passengers(ctx,ship,marina.type[3],time);
       if(ship.rescuedGuests&&!pedestrian)ship.rescuedGuests.slice(-3).forEach((p,i)=>{
