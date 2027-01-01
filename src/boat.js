@@ -1,10 +1,32 @@
 import * as T from 'three';
+import {coastalBoat} from './coastal-boats.js';
 import {buildDetailedBoat,buildCrew} from './detail-boats.js';
 import {RoundedBoxGeometry} from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 // Shared material textures retain the original paint colours.
 const textures=new Map();
+let horizon;
+// A shared low resolution sky/sea reflection. The world-space reflection
+// vector keeps the bright horizon moving across curved windows and railings.
+function reflectionMap(){
+  if(horizon)return horizon;
+  const faces=[],size=64;
+  for(let face=0;face<6;face++){
+    const data=new Uint8Array(size*size*4);
+    for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+      const u=2*(x+.5)/size-1,v=2*(y+.5)/size-1;
+      const h=(face===2?1:face===3?-1:-v)/Math.hypot(u,v,1);
+      const rim=Math.exp(-Math.abs(h)*7);
+      const sky=h<0?[9,33,45]:[42,105,154];
+      for(let j=0;j<3;j++)data[(y*size+x)*4+j]=sky[j]+(237-sky[j])*rim;
+      data[(y*size+x)*4+3]=255;
+    }
+    faces.push(new T.DataTexture(data,size,size));
+  }
+  horizon=new T.CubeTexture(faces);horizon.needsUpdate=true;
+  return horizon;
+}
 function surfaceTexture(kind){
   if(textures.has(kind))return textures.get(kind);
   const size=256,data=new Uint8Array(size*size*4);
@@ -93,7 +115,7 @@ export function boat(type){
     marauder:[1.09,.86,.54,.11,0,-1.9,.31,.83,'#fff7ef'],
     pzero:   [1.20,1.04,.59,.21,0,-1.38,1,.69,'#e13a37']
   };
-  const id=type.yacht,profile=profiles[id];
+  const id=type.yacht??type.armed,profile=profiles[id];
   if(type.special||type.jet){
     const body=(x,y,l,h,w,c)=>box(x,y,0,l,h,w,c);
     if(type.special==='hovercraft'){
@@ -123,7 +145,12 @@ export function boat(type){
       body(0,.84,4.7,.18,.28,paint);body(-1.3,1.1,1,.23,.55,dark);
       rod([1.5,.8,0],[1.8,1.8,0],.07,steel);rod([1.8,1.8,-.72],[1.8,1.8,.72],.07,dark);
     }else{
-      body(0,.24,7.8,.55,2.55,dark);body(.25,.58,7.1,.35,2.4,paint);
+      const ribs=[[-3.9,.95],[-3.5,1.22],[-1,1.34],[1,1.31],[2.5,1.06],[3.5,.51],[4,.04]];
+      for(const s of [-1,1]){
+        loft(ribs.map(([x,w])=>[[x,-.12,0],[x,.38,s*w],[x,.48,s*w]]),dark);
+        loft(ribs.map(([x,w])=>[[x,.48,s*w],[x,.72,s*w*.86],[x,.76,0]]),paint);
+        rod([-3.4,.74,s*.96],[.44,.74,s*1.04],.048,dark);
+      }
       if(type.special==='standup'||type.jet){
         body(-1.7,.86,3.4,.15,1.9,dark);body(1.8,1.05,2,.75,1.55,white);
         rod([1.8,1.1,0],[.1,2.1,0],.10,dark);rod([.1,2.1,-.8],[.1,2.1,.8],.07,steel);
@@ -132,6 +159,8 @@ export function boat(type){
         body(1.5,1.16,.22,.46,2,glass);body(-3.7,.4,.7,.25,.65,steel);
       }
     }
+  }else if(coastalBoat(id,paint,group,{add,box,rod,loft})){
+    // The coastal fleet uses the same tessellation for sprites and live views.
   }else if(buildDetailedBoat(type,group,{add,box,rod,loft})){
     finish(group);
     batches.clear();
@@ -193,14 +222,17 @@ export function boat(type){
     const step=liner?.19:levels>2?.32:levels===2?.44:.66;
     for(let i=0;i<levels;i++){
       const left=aft+i*(liner?.08:.36),right=bow-i*(liner?.04:.28),base=h+i*step;
+      const slope=Math.min(rake,(right-left)*.45);
       const width=1.09-i*.048,top=base+step;
       for(const s of [-1,1]){
-        loft([[left,.04],[right,rake]].map(([x,d])=>[[x,base,s*width],[x-d,top,s*width*.89]]),glass);
-        for(let x=left;x<right-rake;x+=liner?.33:.66)rod([x,base,s*width],[x-.06,top,s*width*.89],.017,steel);
+        loft([[left,.04],[right,slope]].map(([x,d])=>[[x,base,s*width],[x-d,top,s*width*.89]]),glass);
+        for(let x=left;x<right-slope;x+=liner?.33:.66)rod([x,base,s*width],[x-.06,top,s*width*.89],.017,steel);
       }
-      for(const [x,d] of [[left,.04],[right,rake]])
+      for(const [x,d] of [[left,.04],[right,slope]])
         loft([-1,1].map(s=>[[x,base,s*width],[x-d,top,s*width*.89]]),glass);
-      box((left+right-rake)/2,top,0,right-left-rake+.35,.078,width*2.08,id==='l63'?paint:white);
+      for(const z of [-.89,-.45,0,.45,.89])rod([right,base,z*width],[right-slope,top,z*width*.89],.014,steel);
+      const end=i+1<levels?right-.03:right-slope+.17;
+      box((left-.17+end)/2,top,0,end-left+.17,.078,width*2.08,white);
     }
     const roof=h+step*levels;
     // Dedicated deck fittings inspired by the models' photographic galleries.
@@ -508,11 +540,18 @@ export function boat(type){
         color===steel||color==='#c5d2d7'?'metal':
         tint.r<.08&&tint.g<.10&&tint.b<.12?'carbon':'paint';
       const map=surfaceTexture(kind);
-      parent.add(new T.Mesh(geometry,new T.MeshPhongMaterial({
+      const material=new T.MeshPhongMaterial({
       map:color===glass?null:map,bumpMap:color===glass?null:map,bumpScale:kind==='wood'?.012:.004,
       color,side:T.DoubleSide,shininess:color===glass?140:kind==='fabric'?8:kind==='wood'?26:kind==='metal'?100:65,
-      specular:color===glass||color===steel?0xffffff:0x555555
-      })));
+      specular:color===glass||kind==='metal'?0xd4edff:kind==='fabric'||kind==='carbon'?0x191c1e:kind==='wood'?0x342820:0x626568
+      });
+      material.name=color===glass?'glass':kind;
+      if(color===glass||kind==='metal'){
+        material.envMap=reflectionMap();
+        material.combine=T.MixOperation;
+        material.reflectivity=color===glass?.32:.21;
+      }
+      parent.add(new T.Mesh(geometry,material));
     }
   }
   finish(group);
@@ -535,12 +574,21 @@ export function boat(type){
     const meters=type.meters,personScale=8/meters,deck=group.userData.deck??.75;
     const aft=group.userData.aftCrew?.[0]??-2.85;
     const beam=group.userData.metric?group.userData.metric.halfBeam*group.userData.metric.scale:.95;
+    const hair=new T.SphereGeometry(.122,10,7,0,Math.PI*2,0,1.53);
+    const arm=new T.CylinderGeometry(.059,.046,.53,7).translate(0,-.25,0);
+    const shoe=new T.SphereGeometry(.092,8,5).scale(1.34,.66,.82);
     const count=meters>=35?6:4;
     for(let i=0;i<count;i++){
       const person=new T.Group(),side=i%2?1:-1;
-      const addPart=(geometry,material,x,y,z)=>{const mesh=new T.Mesh(geometry,material);mesh.position.set(x,y,z);person.add(mesh);};
+      const addPart=(geometry,material,x,y,z)=>{const mesh=new T.Mesh(geometry,material);mesh.position.set(x,y,z);person.add(mesh);return mesh;};
       addPart(head,skin,0,1.63,0);addPart(body,shirts[i%shirts.length],0,1.12,0);
       addPart(legs,pants,0,.4,-.085);addPart(legs,pants,0,.4,.085);
+      addPart(hair,i%2?pants:shirts[0],0,1.67,0);
+      for(const s of [-1,1]){
+        addPart(shoe,shirts[0],.04,.04,s*.09);
+        const limb=addPart(arm,skin,0,1.4,s*.16);
+        limb.name=s>0?'rightArm':'leftArm';limb.rotation.x=-s*.12;
+      }
       person.position.set(aft+Math.floor(i/2)*.48,deck+.04,side*beam*.74);
       person.scale.set(personScale,personScale,personScale/(group.scale.z||1));
       person.rotation.y=side*Math.PI/2;visitors.add(person);
@@ -548,6 +596,15 @@ export function boat(type){
     group.add(visitors);
   }
   return group;
+}
+
+export function cabinLights(model,intensity){
+  for(const mesh of model.children){
+    if(mesh.material?.name!=='glass')continue;
+    mesh.material.emissive.setHex(0xffb66a);
+    mesh.material.emissiveIntensity=.44*intensity;
+    mesh.material.reflectivity=.32-.23*intensity;
+  }
 }
 
 export function scaleDeckPeople(model,factor){
@@ -568,6 +625,7 @@ export function animateDeckCrew(model,time,roll,pitch,turn,speed,dt){
   crew?.children.forEach((person,i)=>{
     const x=-roll*.72+turn*speed*.105+Math.sin(time*2.7+i)*.012;
     const z=-pitch*.65+Math.sin(time*2.1+i*.7)*.016;
+    person.rotation.y=Math.sin(time*.7+i)*.075+.27*Math.sin(time*.28+i)**8;
     person.rotation.x+=(x-person.rotation.x)*response;
     person.rotation.z+=(z-person.rotation.z)*response;
   });
@@ -575,6 +633,10 @@ export function animateDeckCrew(model,time,roll,pitch,turn,speed,dt){
   visitors?.children.forEach((person,i)=>{
     const phase=(time+i*4.7)%54;
     person.visible=speed<.8?phase<45:phase<22&&i<2;
+    const greet=T.MathUtils.smoothstep(phase,7,8)*(1-T.MathUtils.smoothstep(phase,11,12));
+    person.rotation.y=(i%2?1:-1)*Math.PI/2+.24*Math.sin(time*.72+i);
+    person.getObjectByName('rightArm').rotation.z=.15+greet*(2.45+.32*Math.sin(time*8+i));
+    person.getObjectByName('leftArm').rotation.z=.21+.23*Math.sin(time*2.7+i);
     person.rotation.x+=(-roll*.65-person.rotation.x)*response;
     person.rotation.z+=(-pitch*.65-person.rotation.z)*response;
   });

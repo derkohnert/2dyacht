@@ -1,5 +1,6 @@
 import * as T from 'three';
-import {boat,animateDeckCrew,animateDrive,scaleDeckPeople,hitsBoat} from './boat.js';
+import {insignia} from './insignia.js';
+import {boat,cabinLights,animateDeckCrew,animateDrive,scaleDeckPeople,hitsBoat} from './boat.js';
 
 // X/Z are chart coordinates. Project the sea plane exactly onto the existing
 // chart so picking, collisions, labels and wakes all share the same transform.
@@ -100,10 +101,15 @@ export function createIsland(){
     scene.add(player);
     selection=key;lastOpacity=1;
   }
-  return function render(ctx,map,ship,view,quality,opacity,viewMode){
+  return function render(ctx,map,ship,view,quality,opacity,viewMode,light={}){
     if(gl.getContext().isContextLost())throw Error('WebGL context lost');
     if(map.hills!==terrain)landscape(map);
     if(selection!==map.type)setPlayer(map.speedboat??Marinas.seaModel(map.type),map.type[3],map.type);
+    sun.color.set(0xfff6ec).lerp(new T.Color(0xffb473),Math.min(1,(light.warm||0)*4));
+    sun.intensity=2.1-1.6*(light.dark||0);
+    const type=map.speedboat,stamp=performance.now()/1000;
+    insignia(player,type?.yacht??type?.special??(type?.jet?'jet':map.type[0]),ship,true,stamp,Math.min(1,Math.abs(ship.v||0)/5));
+    cabinLights(player,ship.deckOccupied===false?0:light.lamps||0);
     const far=view.width>=1600;
     const ratio=(far||quality>=2)?.75:1;
     const w=Math.round(ctx.canvas.width*ratio),h=Math.round(ctx.canvas.height*ratio);
@@ -137,6 +143,8 @@ export function createIsland(){
         let model=trafficModels.get(v.drawType[0]);
         if(!model){model=boat(Marinas.seaModel(v.drawType));trafficModels.set(v.drawType[0],model);scene.add(model);}
         if(!model.visible){
+          insignia(model,v.drawType[0],v,false,stamp,Math.min(1,(v.speed||0)/68));
+          cabinLights(model,light.lamps||0);
           model.visible=true;model.position.set(pose.x,v.weatherHeave??0,pose.y);
           model.rotation.set(v.weatherRoll??0,-pose.a,(v.pitchRise??0)*.05+(v.weatherPitch??0),'YXZ');
           model.scale.setScalar(l/8);

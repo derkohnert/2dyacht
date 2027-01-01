@@ -105,6 +105,8 @@ const Speedboats=(()=>{
         c.beginPath();c.ellipse(-l*.54,side*w*.82,l*.37,4.5,0,0,Math.PI*2);c.fill();
       }
     }
+    const modelId=type.armed??(type.glider?'glider':type.offshore?'offshore':type.tow?'tow':'sport');
+    if(!Hulls.draw(c,ship,modelId,type.length,type.width)){
     const poly=hull(type);
     c.beginPath();poly.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.closePath();
     const shell=c.createLinearGradient(0,-w,0,w);
@@ -181,6 +183,7 @@ const Speedboats=(()=>{
       c.fillText('08',l*.43,0);
     }
     c.restore();
+    }
     BoatCrew.drawLocal(c,type.length,type.width,Math.abs(ship.v??0)/type.max,ship.waveTime??0,ship.waveRoll??0,ship.crewOwner??ship,type.length/((type.crewScale??1)*(type.sceneScale??1)));
     if(type.glider&&lift>.1){
       c.strokeStyle='rgba(219,255,255,.82)';c.lineWidth=2;
@@ -617,7 +620,9 @@ const Speedboats=(()=>{
         c.restore();
         if(view.heading){c.restore();MapEdges.boundary(c,view,route.width,route.height,24);}
         if(lighting){
+          if(lighting.dark<.5)Wildlife.birds(c,view,ship.waveTime??0,0);
           Daylight.shade(c,view,lighting,ship,type.length,Marinas.headlightQuality(type));
+          Hulls.illuminate(c);
           if(leader&&leader.x<route.width)Daylight.boat(c,leader,rivalType.length,lighting,false,1,0,()=>drawBoat(c,leader,rivalType),hull(rivalType));
           Daylight.boat(c,ship,type.length,lighting,!!ship.anchor,1,0,()=>drawBoat(c,ship,type,ship.lift??0),hull(type),0,Marinas.headlightQuality(type));
         }

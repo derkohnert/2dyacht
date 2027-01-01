@@ -71,3 +71,25 @@ test('mooring equipment deploys and retracts progressively',()=>{
   for(let i=12;i<=20;i++)equipment(false,i*.2);
   assert.equal(equipment(false,4.2).filter(i=>i[0]==='fender'||i[0]==='rope').length,0);
 });
+
+test('fenders keep their finish through berth motion and lift in staggered order',()=>{
+  const slot={x:100,edge:20,a:Math.PI/2,gap:36};
+  const owner={x:100,y:55,a:slot.a,v:0,slot};
+  function draw(t,moored){
+    const details=[];
+    const pose={...owner,x:owner.x+.2*Math.sin(t),crewOwner:owner};
+    Harbour.fittings(pose,100,24,moored,moored?slot:null,(kind,...args)=>{
+      if(kind==='fender')details.push(args.at(-1));
+    },undefined,undefined,t);
+    return details;
+  }
+  const fixed=draw(0,true);
+  assert.equal(fixed.length,4);
+  assert.ok(fixed.every(d=>d.f===1));
+  assert.ok(new Set(fixed.map(d=>d.variant)).size>1);
+  draw(.2,false);
+  const lifting=draw(.4,false);
+  assert.deepEqual(lifting.map(d=>[d.variant,d.radius]),fixed.map(d=>[d.variant,d.radius]));
+  assert.ok(new Set(lifting.map(d=>d.f)).size>1);
+  assert.ok(lifting.every(d=>d.f>0&&d.f<1));
+});

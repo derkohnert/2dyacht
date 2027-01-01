@@ -4,6 +4,14 @@ import '../public/progress.js';
 
 const {merge}=globalThis.HarborProgress;
 
+test('flag choice follows the latest captain edit, including removal and offline merges',()=>{
+  const first={ensign:{code:'es',at:10}},later={ensign:{code:'off',at:15}};
+  assert.deepEqual(merge(later,first).ensign,later.ensign);
+  assert.deepEqual(merge(first,later,{}).ensign,later.ensign);
+  assert.deepEqual(merge(first,{ensign:{code:'../',at:20}}).ensign,first.ensign);
+  assert.deepEqual(merge(first,{ensign:{code:'fr',at:10}}),merge({ensign:{code:'fr',at:10}},first));
+});
+
 test('completed levels and log entries survive stale and disjoint snapshots',()=>{
   const first={levels:{'0:0':true,'0:1':true},log:[
     {date:'2026-12-30T12:00:00Z',name:'Weite Bucht',code:'HT-E-02'}

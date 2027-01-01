@@ -5,7 +5,12 @@ globalThis.HarborProgress=(()=>{
   const object=value=>value&&typeof value==='object'&&!Array.isArray(value)?value:{};
   function merge(...snapshots){
     const levels={},scenarios=Object.create(null),events=new Map();
+    let ensign;
     for(const snapshot of snapshots){
+      const flag=snapshot?.ensign;
+      if(typeof flag?.code==='string'&&/^(?:[a-z]{2}|off)$/.test(flag.code)&&
+        Number.isSafeInteger(flag.at)&&flag.at>0&&(!ensign||flag.at>ensign.at||
+          (flag.at===ensign.at&&flag.code>ensign.code)))ensign={code:flag.code,at:flag.at};
       for(const [key,done] of Object.entries(object(snapshot?.levels))){
         if(done===true&&levelPattern.test(key))levels[key]=true;
       }
@@ -36,7 +41,7 @@ globalThis.HarborProgress=(()=>{
     }
     const log=[...events.entries()].sort(([a,x],[b,y])=>y.date.localeCompare(x.date)||a.localeCompare(b)).slice(0,100).map(([,event])=>event);
     function ordered(value){return Object.fromEntries(Object.entries(value).sort(([a],[b])=>a.localeCompare(b)));}
-    return {levels:ordered(levels),scenarios:ordered(scenarios),log};
+    return {levels:ordered(levels),scenarios:ordered(scenarios),log,...(ensign?{ensign}:{})};
   }
   return {merge};
 })();

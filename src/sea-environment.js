@@ -1,5 +1,23 @@
 import * as T from 'three';
-import {boat} from './boat.js';
+import {insignia} from './insignia.js';
+import {boat,cabinLights,animateDeckCrew} from './boat.js';
+
+// One rubber grain map for all instances. Rolling each fender around its
+// suspension axis exposes a different part of the worn surface.
+function fenderTexture(){
+  const data=new Uint8Array(128*128*4);
+  let seed=814;
+  for(let y=0;y<128;y++)for(let x=0;x<128;x++){
+    seed=seed*16807%2147483647;
+    const scuff=x>25&&x<43&&Math.abs(y-61-.26*(x-26))<.8;
+    const grain=(scuff?156:240)+seed%16;
+    data.set([grain,grain,grain,255],4*(128*y+x));
+  }
+  const map=new T.DataTexture(data,128,128);
+  map.generateMipmaps=true;map.minFilter=T.LinearMipMapLinearFilter;
+  map.magFilter=T.LinearFilter;map.needsUpdate=true;
+  return map;
+}
 
 const LAND_COLOR=0x8eaa76,QUAY_COLOR=0xd4c4a4,ROOF_COLOR=0xb96b47;
 
@@ -161,7 +179,17 @@ export function createSeaEnvironment(scene){
   const glints=instances(new T.BoxGeometry(),1024);
   glints.material=new T.MeshBasicMaterial({transparent:true,depthWrite:false,blending:T.AdditiveBlending});
   const ropes=instances(new T.CylinderGeometry(.5,.5,1,7).rotateZ(-Math.PI/2),1024);
-  const fenders=instances(new T.SphereGeometry(.5,10,8),512);
+  const profile=[[.01,-1.62],[.35,-1.6],[.51,-1.35],[.52,-1.13],[.73,-1],[.8,-.81],[.8,.81],[.73,1],[.52,1.13],[.51,1.35],[.35,1.6],[.01,1.62]];
+  const rubber=new T.LatheGeometry(profile.map(([r,y])=>new T.Vector2(r,y)),16);
+  const tones=[],pos=rubber.attributes.position;
+  for(let i=0;i<pos.count;i++){
+    const cap=Math.abs(pos.getY(i))>1.1;
+    const rib=Math.floor(i/profile.length)%2?.94:1;
+    tones.push(...(cap?[.035,.093,.17]:[rib,rib,rib]));
+  }
+  rubber.setAttribute('color',new T.Float32BufferAttribute(tones,3));
+  const fenders=instances(rubber,512);
+  fenders.material=new T.MeshPhongMaterial({map:fenderTexture(),vertexColors:true,shininess:22,specular:0x343e45});
   const ropeDirection=new T.Vector3(),ropeAxis=new T.Vector3(1,0,0);
   // Real, downward-facing light pools for nearby working quays.
   const quayLights=Array.from({length:3},()=>{
@@ -193,7 +221,9 @@ export function createSeaEnvironment(scene){
     let model=pool.find(m=>!m.visible);
     if(!model){
       if(pool.length>=2)return null;
-      model=pool[0].clone(true);pool.push(model);scene.add(model);
+      model=pool[0].clone(true);
+      const badges=model.getObjectByName('insignia');if(badges)model.remove(badges);
+      pool.push(model);scene.add(model);
     }
     model.visible=true;
     model.scale.set(length/8,length/8,model.userData.metric?length/8:beam/2.72);
@@ -269,7 +299,8 @@ export function createSeaEnvironment(scene){
           ropeDirection.set(nextX-lastX,nextY-lastY,nextZ-lastZ);
           transform.position.set((lastX+nextX)/2,(lastY+nextY)/2,(lastZ+nextZ)/2);
           transform.quaternion.setFromUnitVectors(ropeAxis,ropeDirection.clone().normalize());
-          transform.scale.set(ropeDirection.length(),.13,.13);transform.updateMatrix();
+          const gauge=Math.min(.09,height*scale*.072);
+          transform.scale.set(ropeDirection.length(),gauge,gauge);transform.updateMatrix();
           ropes.setMatrixAt(ropes.count,transform.matrix);
           ropes.setColorAt(ropes.count++,tint.set(i%2?'#b8a484':'#85765f'));
           lastX=nextX;lastY=nextY;lastZ=nextZ;
@@ -278,11 +309,29 @@ export function createSeaEnvironment(scene){
       }
       if(kind==='fender'){
         if(fenders.count>=512)return;
-        const radius=Math.max(1.25,Math.min(2.6,detail.length*.027))*scale*Math.max(.05,detail.amount??1);
-        const normalX=-Math.sin(endX)*endY,normalZ=Math.cos(endX)*endY;
-        const y=(run.water.height(u,v)+height*.42)*scale;
-        place(fenders,x+normalX*radius*.48,y,z+normalZ*radius*.48,endX,
-          radius*1.6,radius*2.7,radius*.96,color);
+        const {f,swing}=detail;
+        if(f<.025)return;
+        const radius=detail.radius*scale*Math.min(1,f*5);
+        const nx=-Math.sin(endX)*endY,nz=Math.cos(endX)*endY;
+        const offset=radius*(-1+2.12*f+Math.sin(Math.PI*f));
+        const top=(run.water.height(u,v)+height)*scale;
+        const y=top+radius*(.86-2.28*f+.8*Math.sin(f*Math.PI));
+        const tilt=1.48*(1-f)+swing;
+        const px=x+nx*offset,pz=z+nz*offset;
+        transform.position.set(px,y,pz);transform.rotation.set(0,-endX,tilt,'YXZ');
+        transform.rotateY(detail.variant*1.63+swing);
+        transform.scale.setScalar(radius);transform.updateMatrix();
+        fenders.setMatrixAt(fenders.count,transform.matrix);
+        fenders.setColorAt(fenders.count++,tint.set(color));
+        if(ropes.count<1024){
+          const dx=px-Math.sin(tilt)*Math.cos(endX)*radius*1.32,dy=y+Math.cos(tilt)*radius*1.32,dz=pz-Math.sin(tilt)*Math.sin(endX)*radius*1.32;
+          ropeDirection.set(dx-x,dy-top,dz-z);
+          transform.position.set((x+dx)/2,(top+dy)/2,(z+dz)/2);
+          transform.scale.set(ropeDirection.length(),radius*.15,radius*.15);
+          transform.quaternion.setFromUnitVectors(ropeAxis,ropeDirection.normalize());
+          transform.updateMatrix();ropes.setMatrixAt(ropes.count,transform.matrix);
+          ropes.setColorAt(ropes.count++,tint.set('#e5d6b3'));
+        }
         return;
       }
       if(strength<.08||signals.count>=512)return;
@@ -357,6 +406,9 @@ export function createSeaEnvironment(scene){
       const cabinHeight=Math.max(.17,length*.105);
       const detail=quality<2&&d<44&&detailedCount<3&&(type||fast)&&type?.[0]!=='sail'?detailedBoat(type,fast,length,beam):null;
       if(detail){
+        insignia(detail,fast?.yacht??type?.[0]??fast?.special,v,false,t,Math.min(1,(v.speed||0)/68));
+        animateDeckCrew(detail,t,v.weatherRoll??0,v.weatherPitch??0,0,Math.min(1,(v.speed||0)/68),.016);
+        cabinLights(detail,strength);
         detailedCount++;detail.position.set(x,y,z);detail.rotation.set(v.weatherRoll??0,-a,v.weatherPitch??0,'YXZ');
       }else{
         place(hulls,x,y-h*.42,z,a,length,h,beam,type?.[5]??fast?.color??0xf3d7a4);

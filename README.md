@@ -13,6 +13,16 @@ npm run dev
 
 Wrangler zeigt die lokale URL an (normalerweise `http://localhost:8787`).
 
+## Bootsgrafiken erzeugen
+
+Nach Änderungen an den Bootsmodellen erzeugt `npm run build:boats` die Draufsichten in `public/assets/hulls/` und die zugehörigen Konturen in `public/hull-data.js`. `npm run build:sea` aktualisiert das 3D-Modul für die See- und Inselansichten. Beide Ausgaben gehören zu den statischen Spieldateien.
+
+Die Draufsichten stammen aus den Three.js-Modellen und den vorhandenen hochauflösenden Bootsbildern. Die Konturen dienen der Beleuchtung und den Wasserreflexen. Das Spiel berechnet Kollisionen weiterhin mit seinen eigenen Rumpfpolygonen.
+
+Unter **Dein Spielstand → Flagge am Heck** kann jeder Kapitän ein Land oder „Ohne Flagge“ wählen. Die Auswahl wird im Spielstand gespeichert. `public/marine.js` liefert Flaggen und Modellbeschriftungen für beide Ansichten. Die [Quellen der Grafiken](public/assets/marine/SOURCES.md) sind bei den Dateien dokumentiert.
+
+[Zoomstufen und Nachtbeleuchtung](Flaggen-2D.png) · [3D-Modelle](Flaggen-3D.png) · [Fender, Besatzung und Tierwelt](Bordleben.png)
+
 ## Steuerung
 
 - **W / ↑:** vorwärts

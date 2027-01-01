@@ -334,15 +334,13 @@ const Marinas=(()=>{
   }
   const liveries=new WeakMap();
   const hullColors=['#cd6d54','#407c99','#304f78','#287d72','#b69553','#8e759e','#e7e0ca','#465d63','#c4d2d3','#a74448'];
-  const flags=[['#c51e32','#ffc843','#c51e32'],['#252525','#c82732','#ffc43d'],['#bc2537','#faf5e8','#24549a'],['#197a50','#faf5e8','#bf303b'],['#264b86','#fff9ed','#c52f46'],['#e3eff4','#326eaa','#d9edf3'],['#266d95','#f3d54b','#266d95']];
   function markings(c,v,outline,light){
     if(!outline?.length)return;
     if(!liveries.has(v)){
       const color=hullColors[Math.floor(Math.random()*hullColors.length)];
-      const flag=Math.random()<.78?Math.floor(Math.random()*flags.length):-1;
-      liveries.set(v,{color,style:Math.floor(Math.random()*4),flag,accent:Math.random()<.5?'#f2ede1':'#203d56'});
+      liveries.set(v,{color,style:Math.floor(Math.random()*4),accent:Math.random()<.5?'#f2ede1':'#203d56'});
     }
-    const {color,style,flag,accent}=liveries.get(v);
+    const {color,style,accent}=liveries.get(v);
     const length=Math.max(...outline.map(([x])=>Math.abs(x)))*2;
     const beam=Math.max(...outline.map(([,y])=>Math.abs(y)));
     if(length<12||beam<2)return;
@@ -350,24 +348,19 @@ const Marinas=(()=>{
     c.globalAlpha=1-light.dark*.62;
     c.beginPath();outline.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.closePath();c.clip();
     c.strokeStyle=color;c.lineCap='round';
+    const branded=!!Marine.brands[v.speedboat?.yacht??(v.drawType??v.type)?.[0]];
     const trace=(side,inset,width,paint,short=false)=>{
       c.strokeStyle=paint;c.lineWidth=width;c.beginPath();
-      const points=outline.filter(([x,y])=>side*y>0).sort((a,b)=>a[0]-b[0]);
+      const points=outline.filter(([x,y])=>side*y>0&&(!branded||x<length*.16)).sort((a,b)=>a[0]-b[0]);
       if(!points.length)return;
       points.forEach(([x,y],i)=>{const X=short?x*.72:x*.96,Y=y*inset;i?c.lineTo(X,Y):c.moveTo(X,Y);});c.stroke();
     };
     for(const side of [-1,1]){
-      trace(side,.88,Math.max(1.3,beam*.22),color,style===3);
+      trace(side,.91,Math.max(.5,beam*.095),color,style===3);
       if(style===1||style===2)trace(side,.69,Math.max(.7,beam*.08),accent,style===2);
     }
     if(style===2){c.fillStyle=color;c.fillRect(-length*.43,-beam*.42,length*.045,beam*.84);}
-    if(style===3){c.fillStyle=color;c.fillRect(length*.21,-beam*.18,length*.17,beam*.36);}
-    if(flag>=0){
-      const stripes=flags[flag],w=Math.max(2.4,Math.min(7,length*.09)),h=w*.62,x=-length*.4,y=beam*.17;
-      c.fillStyle='#192e43';c.fillRect(x-.4,y-.4,w+.8,h+.8);
-      stripes.forEach((stripe,i)=>{c.fillStyle=stripe;if(flag===3||flag===4)c.fillRect(x+w*i/3,y,w/3,h);else c.fillRect(x,y+h*i/3,w,h/3);});
-      if(flag===5||flag===6){c.fillStyle=stripes[1];c.fillRect(x+w*.29,y,w*.18,h);}
-    }
+    if(style===3&&!branded){c.fillStyle=color;c.fillRect(length*.21,-beam*.18,length*.17,beam*.36);}
     c.restore();
   }
   function boat(c,b,type){
@@ -376,6 +369,14 @@ const Marinas=(()=>{
     c.save();c.translate(b.x,b.y);c.rotate(b.a);
     c.scale(length/100,length/100);
     Luxury.pitchShadow(c,b,50,liner?10:yacht?13:17);Luxury.pitchHull(c,b,50);
+    const beam=type[7]?.beam??(liner?10:yacht?13:17);
+    if(Hulls.draw(c,b,id,100,2*beam)){
+      if((id==='patrol'||id==='assault')&&b.v===undefined){
+        c.fillStyle='#384a4e';c.beginPath();c.arc(16,0,4,0,7);c.fill();
+        c.fillStyle='#a4b4ac';c.fillRect(16,-1,13,2);
+      }
+      c.restore();return;
+    }
     if(type[7]){
       Luxury.draw(c,type);
       Luxury.deckDetails(c,type,type[7].beam);
@@ -1069,7 +1070,7 @@ const Marinas=(()=>{
         const pose=Harbour.mooredPose(v,t,!moving);
         if(v.speedboat){
           if(v.skier&&moving&&v.x>260&&Math.abs(v.y-height/2)<150)v.skier.draw(c,{...pose,v:2},t);
-          Speedboats.drawBoat(c,(v.speedboat.jet||v.speedboat.special)&&!v.visit?.aboard?{...pose,empty:true}:pose,v.speedboat);
+          Speedboats.drawBoat(c,(v.speedboat.jet||v.speedboat.special)&&!v.visit?.aboard?{...pose,empty:true,crewOwner:v}:pose,v.speedboat);
         }else {boat(c,pose,v.type);if(moving&&!v.visit){const visiting=BoatCrew.leisure(c,v,v.type[3],v.type[3]*(v.type[7]?.beam?2*v.type[7].beam/100:.26),54,t,[ship,...traffic]);if(!visiting)crew(c,v,v.type,t,i);}}
         c.restore();
       });

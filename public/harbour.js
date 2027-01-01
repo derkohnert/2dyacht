@@ -170,7 +170,13 @@ const Harbour=(()=>{
         if(lineProgress>.005)emit('rope',ropeX,ropeY,'#aa9474',length*.08,ropeX+(dockX-ropeX)*lineProgress,ropeY+(dockY-ropeY)*lineProgress);
         for(const u of [-.22,.19]){
           const along=u*length,edge=Daylight.hullEdge(hull,along,beam*.5);
-          emit('fender',...point(along,side*edge),'#9da9a7',length*.06,angle,side,{length,amount:eased});
+          const seed=Math.abs(Math.sin(slot.x*.317+slot.edge*.097+side*7+u*13));
+          const variant=Math.floor(seed*11)%4;
+          const radius=Math.max(.56,Math.min(2.35,length*.019))*(.94+.10*seed);
+          const f=Math.max(0,Math.min(1,(eased-seed*.13)/.87));
+          const swing=Math.sin((t||0)*2.1+seed*19)*.12*f;
+          emit('fender',...point(along,side*edge),['#e1e4dc','#c7d7de','#e9dfc5','#a5b8c8'][variant],
+            length*.085,angle,side,{length,amount:eased,f,radius,variant,swing});
         }
       }
       if(parked)return;
@@ -191,23 +197,44 @@ const Harbour=(()=>{
         const dx=endX-x,dy=endY-y,distance=Math.hypot(dx,dy);
         const sag=Math.min(3.2,distance*.10),nx=distance?-dy/distance:0,ny=distance?dx/distance:0;
         const cx=(x+endX)*.5+nx*sag,cy=(y+endY)*.5+ny*sag;
+        const gauge=Math.max(.24,Math.min(.62,height*.06));
         ctx.save();ctx.lineCap='round';
         const line=()=>{ctx.beginPath();ctx.moveTo(x,y);ctx.quadraticCurveTo(cx,cy,endX,endY);ctx.stroke();};
-        ctx.strokeStyle='#514738';ctx.lineWidth=2.8;line();
-        ctx.strokeStyle='#ac9778';ctx.lineWidth=1.85;line();
-        ctx.setLineDash([1.5,2.1]);ctx.lineDashOffset=-.5;
-        ctx.strokeStyle='#e1d0ae';ctx.lineWidth=.65;line();
+        ctx.strokeStyle='#514738';ctx.lineWidth=2.8*gauge;line();
+        ctx.strokeStyle='#ac9778';ctx.lineWidth=1.85*gauge;line();
+        ctx.setLineDash([1.5*gauge,2.1*gauge]);ctx.lineDashOffset=-.5;
+        ctx.strokeStyle='#e1d0ae';ctx.lineWidth=.65*gauge;line();
         ctx.restore();return;
       }
       if(kind==='fender'){
-        const radius=Math.max(1.25,Math.min(2.6,detail.length*.027))*Math.max(.05,detail.amount??1);
+        const {radius,f,variant,swing}=detail;
+        if(f<=.001)return;
         ctx.save();ctx.translate(x,y);ctx.rotate(endX);
-        // The hull edge is the cut line, with the entire bumper outside it.
-        ctx.scale(1,endY);ctx.beginPath();ctx.rect(-radius*2,0,radius*4,radius*2);ctx.clip();
-        const gradient=ctx.createLinearGradient(0,0,0,radius*1.6);
-        gradient.addColorStop(0,'#788684');gradient.addColorStop(.4,color);gradient.addColorStop(1,'#697977');
-        ctx.fillStyle=gradient;ctx.strokeStyle='#586866';ctx.lineWidth=.5;
-        ctx.beginPath();ctx.ellipse(0,0,radius*.92,radius*1.38,0,0,Math.PI*2);ctx.fill();ctx.stroke();
+        ctx.scale(radius,endY*radius);
+        ctx.globalAlpha*=Math.min(1,f*4);
+        const lift=Math.sin(f*Math.PI),cx=.78*(1-f)+swing,cy=-1.42+2.55*f+.82*lift;
+        ctx.lineCap='round';
+        ctx.beginPath();ctx.moveTo(-.55,-.84);ctx.quadraticCurveTo(cx-.72,-.26,cx-.76,cy);
+        ctx.lineWidth=.25;ctx.strokeStyle='#263843';ctx.stroke();
+        ctx.lineWidth=.13;ctx.strokeStyle='#dfceb3';ctx.stroke();
+        ctx.translate(cx,cy);ctx.rotate((1-f)*1.12+swing*.67);
+        ctx.fillStyle='#102b3c70';ctx.beginPath();ctx.roundRect(-1.22,.04,2.77,1.48,.71);ctx.fill();
+        const g=ctx.createLinearGradient(0,-.8,0,.8);
+        for(const [a,tint] of [[0,'#506270'],[.18,color],[.37,'#fafbf3'],[.62,color],[1,'#607582']])g.addColorStop(a,tint);
+        ctx.fillStyle=g;ctx.beginPath();ctx.roundRect(-1.52,-.8,3.04,1.6,.72);ctx.fill();
+        for(const s of [-1,1]){
+          ctx.fillStyle='#1f4058';ctx.beginPath();ctx.roundRect(s*1.35-.34,-.53,.68,1.06,.31);ctx.fill();
+          ctx.fillStyle='#96aabb';ctx.beginPath();ctx.arc(s*1.45,-.08,.16,0,7);ctx.fill();
+          ctx.fillStyle='#102636';ctx.beginPath();ctx.arc(s*1.45,-.08,.09,0,7);ctx.fill();
+        }
+        if(quality<2){
+          ctx.strokeStyle='#62788332';ctx.lineWidth=.055;
+          for(let j=-2;j<=2;j++){ctx.beginPath();ctx.moveTo(-.95,j*.24);ctx.lineTo(.95,j*.24);ctx.stroke();}
+          if(variant!==0){
+            ctx.translate((variant-2)*.35,.04);ctx.rotate(variant*.76);
+            ctx.strokeStyle='#43556575';ctx.lineWidth=.067;ctx.beginPath();ctx.moveTo(-.27,-.11);ctx.lineTo(.2,.06);ctx.lineTo(.32,.02);ctx.stroke();
+          }
+        }
         ctx.restore();return;
       }
       if(strength<.1)return;

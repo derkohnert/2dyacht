@@ -520,23 +520,7 @@ const Mallorca=(()=>{
       }
       c.drawImage(fullChart.layer,0,0,width,height);
     }
-    const trafficSprites=new WeakMap();
-    function paintTrafficBoat(c,boat,quality){
-      const type=boat.drawType;
-      if(!quality){Marinas.boat(c,boat,type);return;}
-      let sprite=trafficSprites.get(type);
-      if(!sprite){
-        const length=type[3],extent=Math.ceil(length*.7+8);
-        const image=document.createElement('canvas');image.width=image.height=extent*4;
-        const paint=image.getContext('2d');paint.translate(extent*2,extent*2);paint.scale(2,2);
-        Marinas.boat(paint,{x:0,y:0,a:0},type);
-        sprite={image,extent};trafficSprites.set(type,sprite);
-        Luxury.whenReady(type,()=>trafficSprites.delete(type));
-      }
-      const {image,extent}=sprite;
-      c.save();c.translate(boat.x,boat.y);c.rotate(boat.a);Luxury.pitchHull(c,boat,type[3]/2);
-      c.drawImage(image,-extent,-extent,extent*2,extent*2);c.restore();
-    }
+    function paintTrafficBoat(c,boat){Marinas.boat(c,boat,boat.drawType);}
     const distance=(s,p)=>Math.hypot(s.x-offsetX-p.x,s.y-offsetY-p.y);
     let activeType=type;
     const find=s=>ports.find(p=>distance(s,p)<=Math.max(34,activeType[3]*.56));
@@ -706,7 +690,7 @@ const Mallorca=(()=>{
         }
         function drawFast(c,ship){
           c.save();c.translate(ship.x,ship.y);c.scale(scale,scale);
-          Speedboats.drawBoat(c,{...ship,x:0,y:0,crewOwner:ship},ship.speedboat??activeSpeedboat,ship.lift??0);
+          Speedboats.drawBoat(c,{...ship,x:0,y:0,crewOwner:ship.crewOwner??ship},ship.speedboat??activeSpeedboat,ship.lift??0);
           c.restore();
         }
         if(spatial){
@@ -925,7 +909,7 @@ const Mallorca=(()=>{
         practiceFlag(c,map,time,overview);
         if(speedboat){
           c.save();c.translate(ship.x,ship.y);c.scale(size,size);
-          Speedboats.drawBoat(c,{...ship,x:0,y:0},speedboat,ship.lift??0);c.restore();
+          Speedboats.drawBoat(c,{...ship,x:0,y:0,crewOwner:ship},speedboat,ship.lift??0);c.restore();
         }else Marinas.boat(c,ship,type);
       }
     };

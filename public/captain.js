@@ -11,7 +11,8 @@
       if(candidate.length<=24&&/^[\p{L}\p{M}][\p{L}\p{M} '\u2019-]*$/u.test(candidate))pathName=candidate;
     }
   } catch {}
-  field.value=pathName||savedName;
+  const display = value => value ? value[0].toLocaleUpperCase('de')+value.slice(1) : 'Klaus';
+  field.value=display(pathName||savedName);
 
   function showCaptain() {
     const name=normal(field.value), klaus=name==='klaus', alfred=name==='alfred', christian=name==='christian', erhard=name==='erhard';
@@ -162,6 +163,7 @@
   const hasExtra=extra=>(profile(name).extras??[]).includes(extra);
   const finishRace=(data,n)=>walletAction('/api/canyon-race',{action:'finish',...data},n);
   function select(){
+    field.value=display(field.value.trim());
     const next=normal(field.value);
     if(next!==name){name=next;notify();}
     try{localStorage.setItem(key,field.value.trim()||'Klaus');}catch{}
@@ -190,7 +192,7 @@
   window.addEventListener('pagehide',()=>{save();sync(name);});
   window.CaptainProfile={
     harborWelcomeRemaining,updateHarborWelcome,progress:()=>localProgress(name),recordProgress,syncProgress:()=>sync(name),
-    balance,select,currentName:()=>name,buyBoat,buyExtra,hasExtra,finishRace,fuel,adjustFuel,
+    balance,select,currentName:()=>display(name),buyBoat,buyExtra,hasExtra,finishRace,fuel,adjustFuel,
     add(points,coins){
       profile(name).pending.push({id:crypto.randomUUID(),points,coins});
       save();notify();sync(name);
