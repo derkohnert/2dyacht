@@ -20,6 +20,7 @@ export class Fleet {
     this.db.exec('CREATE TABLE IF NOT EXISTS captain_runs (ticket TEXT PRIMARY KEY, name TEXT NOT NULL, level INTEGER NOT NULL, started INTEGER NOT NULL)');
     this.db.exec('CREATE TABLE IF NOT EXISTS captain_extras (name TEXT NOT NULL, id TEXT NOT NULL, PRIMARY KEY(name,id))');
     this.db.exec('CREATE TABLE IF NOT EXISTS captain_purchases (name TEXT NOT NULL, id TEXT NOT NULL, PRIMARY KEY(name,id))');
+    this.db.exec('CREATE TABLE IF NOT EXISTS captain_offers (name TEXT NOT NULL, id TEXT NOT NULL, price INTEGER NOT NULL, PRIMARY KEY(name,id))');
     this.db.exec('CREATE TABLE IF NOT EXISTS captains (name TEXT PRIMARY KEY, points INTEGER NOT NULL, coins INTEGER NOT NULL)');
     this.db.exec('CREATE TABLE IF NOT EXISTS captain_progress (name TEXT PRIMARY KEY, snapshot TEXT NOT NULL)');
     this.db.exec('CREATE TABLE IF NOT EXISTS captain_harbor_welcome (name TEXT PRIMARY KEY, remaining REAL NOT NULL)');
@@ -142,16 +143,32 @@ export class Fleet {
         return json({...fleet(),...wallet(),added:[id]});
       });
     }
+    if(data.action==='offer'){
+      const id=data.boat,answers=data.answers;
+      if(typeof id!=='string'||!Object.hasOwn(premium,id)||!Array.isArray(answers)||answers.length!==3||!answers.every(a=>Number.isInteger(a)&&a>=-1&&a<=3))return json({error:'Ungültige Verhandlung.'},400);
+      return this.storage.transactionSync(()=>{
+        const existing=this.db.exec('SELECT price FROM captain_offers WHERE name=? AND id=?',name,id).toArray()[0];
+        if(existing)return json({price:existing.price});
+        const score=answers.reduce((sum,a,i)=>sum+(a===-1?0:[[2,0,1,0],[0,2,0,1],[1,0,2,0]][i][a]),0);
+        const discount=Math.min(.18,score*(.018+Math.random()*.012)+(score?Math.random()*.025:0));
+        const price=Math.max(1,Math.round(premium[id][0]*(1-discount)));
+        this.db.exec('INSERT INTO captain_offers VALUES (?,?,?)',name,id,price);
+        return json({price});
+      });
+    }
     if(data.action==='buy'){
       const id=data.boat;
       if(typeof id!=='string'||!Object.hasOwn(premium,id))return json({error:'Dieses Boot kann nicht gekauft werden.'},400);
-      const [price,level]=premium[id];
+      const [basePrice,level]=premium[id];
       return this.storage.transactionSync(()=>{
         const wallet=()=>this.db.exec('SELECT points,coins FROM captains WHERE name=?',name).toArray()[0]||{points:0,coins:0};
         if(list().includes(rewards[level])||purchased().includes(id))return json({...fleet(),...wallet(),added:[]});
+        const offer=this.db.exec('SELECT price FROM captain_offers WHERE name=? AND id=?',name,id).toArray()[0];
+        const price=offer?.price??basePrice;
         if(wallet().coins<price)return json({error:'Nicht genug Goldmünzen.'},409);
         this.db.exec('UPDATE captains SET coins=coins-? WHERE name=?',price,name);
         this.db.exec('INSERT INTO captain_purchases VALUES (?,?)',name,id);
+        this.db.exec('DELETE FROM captain_offers WHERE name=? AND id=?',name,id);
         return json({...fleet(),...wallet(),added:[id]});
       });
     }

@@ -302,43 +302,17 @@ const Marinas=(()=>{
     button.disabled=locked&&(!price||CaptainProfile.balance().coins<price)||button.closest('dialog').querySelector('.premium-shop').dataset.busy==='true';
     button.title=locked&&price&&CaptainProfile.balance().coins<price?'Zu wenig Goldmünzen': '';
   }
-  async function buyCatalogBoat(dialog,type,state,onPurchase){
-    const model=Array.isArray(type)?type:type?.purchase,price=model&&state.prices?.[model[0]];
-    const shop=dialog.querySelector('.premium-shop'),status=shop.querySelector('.premium-status');
-    if(!price||unlocked(model,state)||shop.dataset.busy==='true'||CaptainProfile.balance().coins<price)return;
-    const name=CaptainProfile.currentName(),before=CaptainProfile.balance().coins;
-    shop.dataset.busy='true';onPurchase(null);
-    const button=dialog.querySelector('#sail,#mallorca-start,#speed-start');
-    button.disabled=true;button.textContent='Kauf wird geprüft …';
-    try{
-      const result=await CaptainProfile.buyBoat(model[0]);
-      if(name===CaptainProfile.currentName()&&dialog.open){
-        status.textContent=model[1]+' freigeschaltet!';
-        animatePurchase(catalogWallets.get(button),before,result.coins);onPurchase(result,model);
-      }
-    }catch(error){
-      if(name===CaptainProfile.currentName()&&dialog.open){status.textContent=error.message;window.alert(error.message);}
-    }finally{
-      shop.dataset.busy='false';
-      if(name===CaptainProfile.currentName()&&dialog.open)onPurchase(null);
-    }
-  }
-  function renderShop(dialog,state,onPurchase,available=orderedFleet()){
-    const shop=dialog.querySelector('.premium-shop'),items=shop.querySelector('.premium-items'),status=shop.querySelector('.premium-status');
+  function renderShop(dialog,state){
+    const shop=dialog.querySelector('.premium-shop'),items=shop.querySelector('.premium-items');
     items.replaceChildren();
     const wallet=document.createElement('p');
     wallet.textContent='Verfügbar · '+CaptainProfile.balance().coins.toLocaleString('de-DE')+' Goldmünzen';
     items.append(wallet);
-    for(const type of available.filter(type=>type[6])){
-      const price=state.prices?.[type[0]];
-      if(!price||unlocked(type,state))continue;
-      const b=document.createElement('button');
-      b.type='button';b.textContent=type[1]+' · '+price+' Münzen kaufen';
-      b.disabled=shop.dataset.busy==='true'||CaptainProfile.balance().coins<price;
-      b.onclick=()=>buyCatalogBoat(dialog,type,state,onPurchase);
-      items.append(b);
-    }
-    if(items.children.length===1){const note=document.createElement('p');note.textContent=state.prices?'Alle Premium-Boote freigeschaltet.':'Preise werden geladen …';items.append(note);}
+    const remaining=orderedFleet().filter(type=>type[6]&&!unlocked(type,state)).length;
+    shop.querySelector('summary').textContent=remaining+' weitere Boote in Andratx';
+    const note=document.createElement('p');
+    note.textContent=remaining?remaining+' weitere Boote beim Händler am Nordkai in Port d’Andratx.':'Alle Boote verfügbar.';
+    items.append(note);shop.open=true;
   }
   const liveries=new WeakMap();
   const hullColors=['#cd6d54','#407c99','#304f78','#287d72','#b69553','#8e759e','#e7e0ca','#465d63','#c4d2d3','#a74448'];
@@ -534,8 +508,11 @@ const Marinas=(()=>{
   function create(index,type,parking,difficulty=0,speedboat,voyage){
     const [region,name,landmark,style,top,bottom]=ports[index];
     const ownedBoats=style==='cristo'&&!!voyage;
+    const pendingDelivery=ownedBoats?YachtDealer.pending():[];
+    const deliveryOrder=ownedBoats?YachtDealer.deliveries():[];
+    const deliveryRank=id=>deliveryOrder.includes(id)?deliveryOrder.indexOf(id):Infinity;
     const ownedFleet=ownedBoats?fleet.filter(model=>unlocked(model,voyage.fleetState))
-      .sort((a,b)=>dataFor(a)[0]-dataFor(b)[0]):[];
+      .sort((a,b)=>Number(pendingDelivery.includes(b[0]))-Number(pendingDelivery.includes(a[0]))||deliveryRank(a[0])-deliveryRank(b[0])||dataFor(a)[0]-dataFor(b)[0]):[];
     let ownedIndex=0;
     const connected=region==='Mallorca';
     const custom=connected||['west','fork'].includes(style);
@@ -546,6 +523,7 @@ const Marinas=(()=>{
     const wall=(...args)=>walls.push(rect(...args));
     const shore=(...args)=>wall(...args.map(v=>v*scale));
     const plan=custom?HarbourPlans.build(style,walls,type[3],landmark):null;
+    const dealer=style==='andratx'?{x:1240,y:116,doorX:1240,doorY:153}:null;
     if(!plan)shore(880,0,80,600);
     if(['med','palace','glass'].includes(style)){
       shore(75,0,37,top[0]+38);
@@ -1042,11 +1020,24 @@ const Marinas=(()=>{
       quayLayer=document.createElement('canvas');
       quayLayer.width=width;quayLayer.height=height;
       drawQuays(quayLayer.getContext('2d'));
+      if(dealer)plan.walkingObstacles.push(rect(dealer.x-65,dealer.y-32,130,60));
     }
     function draw(c,ship,t,overview,wake,view,quality,opacity=1,drawModels,waterField){
       prepareQuays();
       c.save();
       c.drawImage(quayLayer,0,0);
+      if(dealer){
+        c.save();c.translate(dealer.x,dealer.y);
+        c.fillStyle='#483c31';c.fillRect(-66,-30,136,68);
+        c.fillStyle='#d9c7a6';c.fillRect(-64,-34,128,60);
+        c.fillStyle='#244e59';c.fillRect(-58,-26,116,35);
+        c.fillStyle='#9dcfcb';for(const x of [-53,-25,3,31])c.fillRect(x,-21,23,24);
+        c.fillStyle='#253d45';c.fillRect(-11,9,22,18);
+        c.fillStyle='#e2bc72';c.fillRect(-66,26,132,7);
+        c.fillStyle='#fff4d8';c.font='bold 15px system-ui';c.textAlign='center';c.fillText('ANDRATX YACHTS',0,-39);
+        c.fillStyle='#ffdd8e';c.beginPath();c.arc(0,37,5,0,7);c.fill();
+        c.restore();
+      }
       const transform=c.getTransform();
       const textScale=1/Math.max(1,Math.hypot(transform.a,transform.b)/(c.canvas.width/960));
       c.save();c.textAlign='center';c.fillStyle='#153341';
@@ -1151,7 +1142,7 @@ const Marinas=(()=>{
       Daylight.lighthouse(c,54,entryBanks[0]-18,1.05,t,light,index*.7);
       if(connected)Daylight.lighthouse(c,67,entryBanks[1]+24,.73,t,light,index*.7+2);
     }
-    return {guestPaths,hornExits:plan?.hornExits??[],fuelStations,ski,connected,index,ownedBoats,speedboat,prepareQuays,walkingObstacles:plan?plan.walkingObstacles:walkingObstacles,drawLighting,setDemo,tick,confirm,draw,traffic,shorelines:walls,ground:walls,shorePlan:plan?.shoreline,
+    return {dealer,guestPaths,hornExits:plan?.hornExits??[],fuelStations,ski,connected,index,ownedBoats,speedboat,prepareQuays,walkingObstacles:plan?plan.walkingObstacles:walkingObstacles,drawLighting,setDemo,tick,confirm,draw,traffic,shorelines:walls,ground:walls,shorePlan:plan?.shoreline,
       get mooring(){return mooring;},
       harbour:{allocate,release,events,entryBanks,slots,pontoons,
         get target(){return guided()?(waiting?waitingArea:goal):null;},
@@ -1210,9 +1201,10 @@ const Marinas=(()=>{
     const sports=WaterSports.choices();
     function updateShop(result,type){
       if(result){state=result;if(type){selected=fleet.indexOf(type);sport=null;}}
-      populate();renderShop(dialog,state,updateShop);
+      populate();renderShop(dialog,state);
     }
     function populate(){
+      if(!sport&&!unlocked(fleet[selected],state))selected=fleet.findIndex(type=>unlocked(type,state));
       dialog.querySelector('label').hidden=!!sport?.tow;
       dialog.querySelector('p').textContent=sport?.tow
         ?'Bei einem Sturz Gas loslassen. Nach zwei Sekunden im Stand gibt der Fahrer das Startsignal.'
@@ -1226,6 +1218,7 @@ const Marinas=(()=>{
         grid.append(catalogCard(entry,sport===entry,false,()=>{sport=entry;populate();}));
       }
       for(const type of orderedFleet()){
+        if(!unlocked(type,state))continue;
         const i=fleet.indexOf(type);
         grid.append(catalogCard(type,!sport&&i===selected,!unlocked(type,state),()=>{sport=null;selected=i;populate();}));
       }
@@ -1240,7 +1233,7 @@ const Marinas=(()=>{
       }catch(e){status.textContent=e instanceof SyntaxError?'Flottenserver offline':e.message;}
     }
     dialog.querySelector('#sail').onclick=()=>{
-      if(!sport&&!unlocked(fleet[selected],state)){buyCatalogBoat(dialog,fleet[selected],state,updateShop);return;}
+      if(!sport&&!unlocked(fleet[selected],state))return;
       dialog.close();parent.close();
       const auto=port===demoPort&&window.confirm('Endlose Hafen-Demo starten? Münzen gibt es ab der Übernahme. OK = Demo · Abbrechen = selbst fahren');
       onStart({port,auto,difficulty:dialog.querySelector('#port-density').selectedIndex,speedboat:sport,type:sport?['speed',sport.name,'Wassersport',sport.length,sport.turn,sport.color]:fleet[selected],parking:dialog.querySelector('select').value==='park',fleetState:state});
@@ -1253,6 +1246,7 @@ const Marinas=(()=>{
       if(ports[i][3]==='palma')b.append(' · Wassersport');
       if(i===demoPort)b.insertAdjacentHTML('beforeend',' <span class="auto-badge">Demo</span>');
       small.textContent=region+(region==='Mallorca'?' · Ausfahrt links zur Insel':'')+(['crane','brick'].includes(ports[i][3])?' · eng · Heck zum Kai':'')+(['west','fork'].includes(ports[i][3])?' · enge Gabelung':'');b.append(small);
+      if(ports[i][3]==='andratx')small.textContent+=' · Yachthändler am Nordkai';
       b.onclick=()=>{
         sport=null;selected=0;port=i;state={boats:[]};dialog.querySelector('#port-density').selectedIndex=getDifficulty();dialog.querySelector('h2').textContent=name;
         dialog.querySelector('.premium-status').textContent='';updateShop(null);
@@ -1269,5 +1263,5 @@ const Marinas=(()=>{
     return {yacht,name,category,color,meters,beam,detailed3D,length:size,width:size*beam/meters,crewScale:largeVesselScale(type),max:calibratedSpeed(type,3+knots*.16),turn,accel:turn*1.05};
   }
   function passengerCapacity(type){return Math.max(1,Number((detailedFacts(type).people??'').match(/\d+/)?.[0]??6));}
-  return {modelLength,scaledSport,lightId,showExtras,passengerCapacity,seaModel,largeVesselScale,calibratedSpeed,headlightQuality,markings,catalogDetails,catalogCard,catalogAction,buyCatalogBoat,islandPort,portCount:ports.length,localBoats,create,choose,orderedFleet,dataFor,detailedFacts,specPanel,showInertia,inertia,api,fleet,firework,boat,hullFor,unlocked,renderShop,inspectTraffic};
+  return {modelLength,scaledSport,lightId,showExtras,passengerCapacity,seaModel,largeVesselScale,calibratedSpeed,headlightQuality,markings,catalogDetails,catalogCard,catalogAction,islandPort,portCount:ports.length,localBoats,create,choose,orderedFleet,dataFor,detailedFacts,specPanel,showInertia,inertia,api,fleet,firework,boat,hullFor,unlocked,renderShop,inspectTraffic};
 })();

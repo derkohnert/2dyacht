@@ -144,25 +144,25 @@ const Hulls=(()=>{
   // Use the sprite alpha as the light mask, including gaps between floats.
   const reflection=document.createElement('canvas');
   reflection.width=384;reflection.height=144;
-  function deckLights(c,x,y,w,alpha){
+  function deckLights(c,x,y,w,alpha,owner){
     const paint=reflection.getContext('2d');
     paint.clearRect(0,0,384,144);
     paint.save();
-    if(player.polish){
+    if(owner.polish){
       const u=(clock*.22%1)*580-100;
       const shine=paint.createLinearGradient(u-48,30,u+34,75);
       shine.addColorStop(0,'#defaff00');shine.addColorStop(.4,'#defaff35');
       shine.addColorStop(.51,'#ffffff97');shine.addColorStop(.62,'#efffff3b');shine.addColorStop(1,'#ffffff00');
-      paint.globalAlpha=player.polish;paint.fillStyle=shine;paint.fillRect(0,0,384,144);
+      paint.globalAlpha=owner.polish;paint.fillStyle=shine;paint.fillRect(0,0,384,144);
       for(let i=0;i<8;i++){
         const px=38+i*42,py=i%2?34:108;
-        paint.globalAlpha=player.polish*Math.max(0,1-Math.abs(u-px)/46);
+        paint.globalAlpha=owner.polish*Math.max(0,1-Math.abs(u-px)/46);
         const glint=paint.createRadialGradient(px,py,0,px,py,10);
         glint.addColorStop(0,'white');glint.addColorStop(1,'#ceffff00');
         paint.fillStyle=glint;paint.fillRect(px-10,py-10,20,20);
       }
     }
-    if(player.disco){
+    if(owner.disco){
       paint.globalAlpha=.65;
       for(let i=0;i<4;i++){
         const phase=clock*1.35+i*Math.PI*.5;
@@ -261,8 +261,9 @@ const Hulls=(()=>{
       }
     }
     c.globalAlpha=alpha;
-    if(world&&!submerged&&(b.crewOwner??b)===player&&px>30&&(player.polish||player.disco)){
-      deckLights(c,x,y,w,alpha);
+    const owner=b.crewOwner??b;
+    if(world&&!submerged&&px>30&&(owner.polish||owner===player&&owner.disco)){
+      deckLights(c,x,y,w,alpha,owner);
     }
     if(world&&(b.crewOwner??b)===player&&player.driverPresent&&!submerged){
       const [x,y,hidden]=seat(id);

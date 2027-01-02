@@ -720,7 +720,7 @@ const Speedboats=(()=>{
       let state={boats:[]};
       const start=dialog.querySelector('#speed-start');
       const shop=dialog.querySelector('.premium-shop');
-      shop.hidden=!routes[index].sea;
+      shop.hidden=false;
       shop.open=false;
       shop.querySelector('.premium-status').textContent='';
       const locked=type=>!!type.purchase&&!Marinas.unlocked(type.purchase,state);
@@ -728,34 +728,30 @@ const Speedboats=(()=>{
         const beginner=collection&&difficulty.selectedIndex===0;
         const timeTrial=chase&&mode.value==='time';
         if(beginner||timeTrial&&selected>=3)selected=0;
+        if(locked(boats[selected]))selected=0;
         grid.hidden=beginner;
         const isLocked=locked(boats[selected]);
         Marinas.catalogDetails(dialog.querySelector('.catalog-selection'),boats[selected],isLocked,state);
         Marinas.catalogAction(start,boats[selected],state,isLocked,'Fahrt starten');
         grid.replaceChildren();
         if(!beginner)boats.forEach((type,i)=>{
-          if(timeTrial&&i>=3||!routes[index].sea&&type.yacht&&type.yacht!=='taxi'||collection&&(type.armed||type.yacht))return;
+          if(locked(type)||timeTrial&&i>=3||!routes[index].sea&&type.yacht&&type.yacht!=='taxi'||collection&&(type.armed||type.yacht))return;
           grid.append(Marinas.catalogCard(type,i===selected,locked(type),()=>{selected=i;populate();}));
         });
-        if(routes[index].sea)Marinas.renderShop(dialog,state,updateShop,boats.filter(b=>b.purchase).map(b=>b.purchase));
-      }
-      function updateShop(result,model){
-        if(!dialog.open||start.onclick!==session)return;
-        if(result){state=result;const purchased=boats.findIndex(b=>b.yacht===model[0]);if(purchased>=0)selected=purchased;}
-        populate();
+      Marinas.renderShop(dialog,state,updateShop);
       }
       populate();
       start.onclick=()=>{
-        if(locked(boats[selected])){Marinas.buyCatalogBoat(dialog,boats[selected],state,updateShop);return;}
+        if(locked(boats[selected]))return;
         dialog.close();if(parent.open)parent.close();callback({index,auto:index===0&&window.confirm('Mit Autopilot starten? OK = Autopilot · Abbrechen = selbst fahren'),type:boats[selected],difficulty:chase||collection?difficulty.selectedIndex:undefined,timeTrial:chase&&mode.value==='time'});
       };
       const session=start.onclick;
       dialog.showModal();dialog.scrollTop=0;refreshRanking();
-      if(routes[index].sea){
+      {
         const name=CaptainProfile.currentName();
         Marinas.api(undefined,name).then(result=>{
           if(dialog.open&&start.onclick===session&&name===CaptainProfile.currentName()){state=result;populate();}
-        }).catch(()=>{if(start.onclick===session)dialog.querySelector('#speed-description').textContent='Flotte offline · Kaufboote derzeit gesperrt.';});
+        }).catch(()=>{if(start.onclick===session&&dialog.open)shop.querySelector('.premium-status').textContent='Flottenstand offline.';});
       }
     }
     const heading=document.createElement('h3');heading.textContent='Speedboot';parent.append(heading);

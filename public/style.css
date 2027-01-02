@@ -1261,3 +1261,17 @@ body.fullscreen-fallback{overflow:hidden}
   #game-frame .arsenal #screen-button{grid-column:1/-1;width:100%;min-width:0;min-height:36px;font-size:12px}
   #game-frame .hud-stats #pause-button{width:100%;min-width:32px;height:32px;font-size:18px}
 }
+#dealer-dialog{width:min(580px,94vw);max-height:90dvh;overflow:auto;background:#103440;color:#fff4dc;border:1px solid #78b7ae;border-radius:16px;padding:18px}
+#dealer-dialog::backdrop{background:#031c28c9}
+.dealer-heading{display:flex;align-items:center;gap:16px;border-bottom:1px solid #547e82;padding-bottom:12px}
+.dealer-heading canvas{width:90px;height:90px;border-radius:12px;flex:none}
+.dealer-heading h2{color:#f5d399;margin:0 0 6px}
+.dealer-heading p{margin:0;color:#aed1d1}
+.dealer-body{display:flex;flex-direction:column;gap:9px;font:15px/1.45 system-ui}
+.dealer-body>button,.dealer-body .catalog-card{border:1px solid #6d9d9b;background:#20525d;color:#fff4dc;border-radius:8px;padding:10px;text-align:left;cursor:pointer}
+.dealer-body button:disabled{opacity:.5;cursor:default}
+.dealer-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:8px}
+.dealer-body .catalog-card{display:flex;flex-direction:column;gap:4px;min-width:0}
+.dealer-body .catalog-card canvas{width:100%;height:auto;max-height:90px;background:radial-gradient(ellipse,#326f77,#173e4a);object-fit:contain}
+.dealer-body .catalog-card-price{color:#ffdc94;font-weight:bold}
+#game-frame .harbor-actions #dealer-action:not([hidden]){position:static;margin:0;padding:8px 12px;border-radius:20px;box-shadow:0 3px 12px #00253666;font:700 clamp(11px,1.8vw,15px)/1.2 system-ui;cursor:pointer;touch-action:manipulation;pointer-events:auto;background:#ffe0a2;color:#16363c;border:2px solid #fff3cb}

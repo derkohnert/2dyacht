@@ -1414,6 +1414,56 @@
   let pedestrian=null,transportAnimation=null,boardingHintShown=false;
   try{boardingHintShown=localStorage.getItem('harbor.boardingHint')==='1';}catch{}
   const shoreButton=$('#shore-action'),inviteButton=$('#invite-action');
+  const dealerAction=$('#dealer-action'),dealerDialog=$('#dealer-dialog');
+  function nearDealer(){
+    const shop=marina?.dealer;
+    if(!shop||mode!=='playing'||transition||transportAnimation||Math.hypot(ship.v||0,ship.sway||0)>.5)return false;
+    const p=pedestrian??ship;
+    return Math.hypot(p.x-shop.doorX,p.y-shop.doorY)<(pedestrian?72:Math.max(180,marina.type[3]+90));
+  }
+  function dealerHandover(model,direct){
+    if(!direct){
+      preparedPassage=null;passagePreparation=null;
+      message(model[1]+' wird nach '+Mallorca.homeHarborName()+' (Porto Cristo) geliefert.',7000);
+      return;
+    }
+    const oldMap=marina;
+    harborChoice={...harborChoice,port:oldMap.index,type:model,speedboat:null,parking:false,fleetState:voyage.fleetState};
+    marina=Marinas.create(oldMap.index,model,false,selectedDifficulty,null,voyage);
+    applyPortWeather(marina);
+    pedestrian=null;transportAnimation=null;
+    $('#game-frame').classList.remove('walking');
+    $('#game-frame').classList.toggle('armed-port',armedPort());
+    ship={x:marina.start.x,y:marina.start.y,a:0,v:0,sway:0,thrust:0,engineDir:1,
+      sideJet:0,bowJet:0,sternJet:0,steerPower:0,turboWait:0,energy:2,turbo:100,refillAt:0,
+      cannon:6,torpedo:2,lift:0,waveRoll:0,waveTime:0,fuelOwnedId:model[0]};
+    const start={x:ship.x,y:ship.y};
+    let found=false;
+    search:for(const y of [450,530,610,690]){
+      for(const x of [1240,1170,1320,1090,1400]){
+        ship.x=x;ship.y=y;
+        if(!collisionInfo()){found=true;break search;}
+      }
+    }
+    if(!found)Object.assign(ship,start);
+    YachtDealer.celebrate(ship,model[0],time);
+    free3D=anchored3D=false;anchorRun=null;
+    zoomMode=zoomStageFor(marina.width/Math.max(230,model[3]*2.4));
+    cameraX=ship.x;cameraY=ship.y;overviewPaint=null;preparedPassage=null;passagePreparation=null;
+    energy.place(marina,null,contact);wakeTrail=[];effects=[];projectiles=[];dockedActions=null;
+    ignitionPending=soundOn&&!!enableAudio();awaitDeparture();updateZoomButton();updateHud();
+    message('Deine neue '+model[1]+' ist bereit zur Abfahrt!',6500);
+  }
+  dealerAction.addEventListener('click',()=>{
+    if(!nearDealer())return;
+    releaseControls();mode='paused';
+    YachtDealer.open(voyage.fleetState,state=>{
+      voyage.fleetState=state;
+      harborChoice.fleetState=state;
+      preparedPassage=null;passagePreparation=null;
+    },dealerHandover);
+  });
+  dealerDialog.addEventListener('close',()=>{if(mode==='paused'){mode='playing';last=performance.now();}});
   let dockedActions=null;
   const guestNames=['Mara','Sofia','Lina','Nora','Elena','Lea'];
   let invitedCandidate=null;
@@ -1932,6 +1982,7 @@
     if(marina){
       tips.push('Halte beim Anlegen etwas Abstand zum Nachbarboot, damit dein Heck ausschwenken kann.');
       if(marina.ground)tips.push('Halte am Ufer an und wähle Aussteigen, um das Boot festzumachen und an Land zu gehen.');
+      if(marina.connected||marina.gates)tips.push('Neue Boote gibt es bei Andratx Yachts am Nordkai in Port d’Andratx. Halte vor dem Geschäft an oder gehe zur Eingangstür.');
       if(marina.fuelStations?.length)tips.push('An bedienten Tankstellen kannst du das Boot mit dem Premium-Paket waschen lassen.');
       if(marina.gates)tips.push('Bei einem SOS zeigt die Übersicht das Suchgebiet. Halte neben jeder Person ruhig an.',
         'Prüfe vor längeren Hafenaufträgen den Tank und behalte die Restzeit im Blick.');
@@ -5714,6 +5765,7 @@
     ship.driverManaged=true;
     ship.driverPresent=!pedestrian&&!transportAnimation&&mode!=='sinking'&&mode!=='sunk';
     ship.deckLayout=marina?Hulls.driverModel(marina.type,marina.speedboat):null;
+    if(marina)YachtDealer.celebrate(ship,ship.fuelOwnedId,time);
     ship.deckOccupied=!pedestrian||!!(ship.deckPassengers||ship.socialGuests?.length)||BoatCrew.hasCompanions(ship.deckLayout);
     ship.disco=deckParty&&ship.deckOccupied;
     ship.polish=Math.min(1,Math.max(0,((ship.cleanUntil??0)-time)/8));
@@ -5863,6 +5915,11 @@
       for(const boat of marina.traffic){
         const length=boat.drawType?.[3]??boat.type?.[3]??boat.speedboat?.length??45;
         if(!Luxury.visible(boat.x,boat.y,length)){boat.visit?.draw(ctx,time);continue;}
+        if(boat.ownedId){
+          YachtDealer.celebrate(boat,boat.ownedId,time);
+          boat.polish=Math.min(1,Math.max(0,((boat.cleanUntil??0)-time)/8));
+          YachtDealer.highlight(ctx,boat,length,time);
+        }
         const parked=!!boat.fueling||!!marina.available?.(boat);
         boat.deckOccupied=!parked||!!boat.fueling||!!boat.visit?.aboard;
         const activity=parked&&boat.visit?boat.visit.light*Math.max(0,Math.min(1,(lightCycle.lamps-.3)/.35)):0;
@@ -5888,6 +5945,7 @@
       };
       ctx.save();ctx.globalAlpha*=opacity;
       Daylight.boat(ctx,ship,marina.type[3],lightCycle,ship.deckMoored,pedestrian?Math.max(0,Math.min(1,1-(performance.now()-pedestrian.leftAt-3000)/700)):1,0,spatial?undefined:paintShip,marina.hull(),performanceLevel,Marinas.headlightQuality(marina.speedboat??marina.type));
+      YachtDealer.highlight(ctx,ship,marina.type[3],time);
       if(ship.polish&&!spatial&&Hulls.style!=='enthusiast')drawCleanHull();
       BoatCrew.atAnchor(ctx,ship,marina.type[3]);
       ctx.restore();
@@ -7390,6 +7448,7 @@
       const tank=$("#tank-indicator");tank.hidden=!marina;
       if(marina){const value=tankFraction();$("#tank-value").textContent=Math.round(value*100)+" %";$("#tank-needle").style.transform='rotate('+(-78+166*value+Math.max(0,value-.95)*100)+'deg)';tank.dataset.fuelLevel=value<.15?'red':value<.4?'yellow':'green';tank.classList.toggle("low",value<.15);}
       const action=shoreAction();
+      dealerAction.hidden=!nearDealer();
       shoreButton.hidden=!action;
       shoreButton.disabled=!action;
       invitedCandidate=action&&!pedestrian&&(ship.socialGuests?.length??0)+(ship.deckPassengers??0)<Math.max(0,Marinas.passengerCapacity(marina.speedboat??marina.type)-1)?harborGuests().find(g=>Math.hypot(g.x-action.x,g.y-action.y)<65):null;

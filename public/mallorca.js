@@ -942,6 +942,7 @@ const Mallorca=(()=>{
     group('Hafenflotte',Marinas.orderedFleet().map(model=>({model})));
     group('Speedboote',Speedboats.boats.filter(speedboat=>!speedboat.armed&&!speedboat.yacht).map(speedboat=>({speedboat})));
     function boatPreview(){
+      if(options[picker.value]?.option.disabled)picker.value=options.find(entry=>!entry.option.disabled).option.value;
       const {model,speedboat}=options[picker.value];
       Marinas.showInertia(dialog,speedboat?0:model[3]);
       const selected=options[picker.value];
@@ -949,6 +950,8 @@ const Mallorca=(()=>{
       Marinas.catalogAction(dialog.querySelector('#mallorca-start'),speedboat??model,fleetState,selected.option.disabled,'Ablegen');
       const grid=dialog.querySelector('.catalog-grid');grid.replaceChildren();
       for(const entry of options){
+        entry.option.hidden=entry.option.disabled;
+        if(entry.option.disabled)continue;
         grid.append(Marinas.catalogCard(entry.speedboat??entry.model,entry===selected,entry.option.disabled,()=>{picker.value=entry.option.value;boatPreview();}));
       }
     }
@@ -969,7 +972,7 @@ const Mallorca=(()=>{
           if(chosen===model)picker.value=option.value;
         }
       }
-      boatPreview();Marinas.renderShop(dialog,fleetState,updateShop);
+      boatPreview();Marinas.renderShop(dialog,fleetState);
     }
     window.addEventListener('captain-balance',()=>{if(dialog.open)updateShop(null);});
     select.onchange=preview;
@@ -983,12 +986,13 @@ const Mallorca=(()=>{
       dialog.querySelector(':scope > p').textContent=index===null?'Folge den türkisen Pfeilen zwischen den Lichtern in den Detailhafen. Links geht es wieder aufs Meer. Zum Anlegen im gelben Ring abbremsen und „Anlegen“ drücken.':'Freie Fahrt auf einer großen, einfachen Karte. Übe das Steuern und Manövrieren oder probiere ein neues Boot aus.';
       for(const row of dialog.querySelectorAll('.mallorca-weather-setting'))row.hidden=index!==null;
 
-      dialog.showModal();dialog.scrollTop=0;boatPreview();preview();
-      fleetState={boats:[]};dialog.querySelector('.premium-status').textContent='';updateShop(null);
+      dialog.showModal();dialog.scrollTop=0;preview();
+      fleetState={boats:[]};dialog.querySelector('.premium-status').textContent='';
       for(const {model,option} of options){
         if(model?.[6]){option.disabled=true;option.textContent=model[1]+' · 🔒 '+(model[6]==='Premium'?model[6]:'Level '+model[6]);}
       }
-      if(picker.selectedOptions[0]?.disabled){picker.value='0';boatPreview();}
+      if(picker.selectedOptions[0]?.disabled)picker.value='0';
+      updateShop(null);
       try{
         const name=CaptainProfile.currentName(),result=await Marinas.api(undefined,name);
         if(name!==CaptainProfile.currentName()||!dialog.open)return;
@@ -996,7 +1000,7 @@ const Mallorca=(()=>{
       }catch{/* The standard fleet and speedboats also work offline. */}
     }
     dialog.querySelector('#mallorca-start').onclick=()=>{
-      if(options[picker.value].option.disabled){Marinas.buyCatalogBoat(dialog,options[picker.value].model,fleetState,updateShop);return;}
+      if(options[picker.value].option.disabled)return;
       const {model,speedboat}=options[picker.value];
       dialog.close();parent.close();onStart({mallorca:practice===null,practice,size:Number(dialog.querySelector("#mallorca-size").value),light:select.value,model,speedboat,fleetState});
     };
