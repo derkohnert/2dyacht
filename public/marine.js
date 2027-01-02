@@ -106,18 +106,19 @@ const Marine=(()=>{
     c.beginPath();c.roundRect(0,0,528,h,Math.min(14,h*.2));c.fill();
     painted.set(key,canvas);return canvas;
   }
-  function decorate(c,b,id,w,px,t,quality,own,widths){
+  function decorate(c,b,id,w,px,t,quality,own,widths,enthusiast){
     const brand=brands[id];
     if(brand&&px>130){
       const logo=badge(id,false),plate=badge(id,true);
       if(logo&&plate){
         c.save();c.globalAlpha*=Math.min(1,(px-130)/90);
-        const [,,x,y,l]=brand,h=l*logo.height/logo.width;
+        const [,,x,y,size]=brand,l=enthusiast?size*.54:size,h=l*logo.height/logo.width;
         c.drawImage(logo,x-l/2,y*w-h/2,l,h);
         for(const s of [-1,1]){
           const a=widths[14]*w*.01,d=widths[16]*w*.01;
-          c.save();c.translate(25,s*((a+d)/2-2.85));
+          c.save();c.translate(25,s*((a+d)/2-(enthusiast?1.65:2.85)));
           c.rotate(Math.atan2(s*(d-a),10)+(s<0?Math.PI:0));
+          if(enthusiast)c.scale(.55,.55);
           c.drawImage(plate,-8,-1.2,16,2.4);c.restore();
         }
         c.restore();

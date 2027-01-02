@@ -43,10 +43,7 @@ const Speedboats=(()=>{
     const [meters]=Marinas.dataFor(type);
     type.meters=meters;
     type.max=Marinas.calibratedSpeed(type,type.max);
-    if(!type.purchase){
-      const factor=Marinas.largeVesselScale(type);
-      type.length*=factor;type.width*=factor;type.crewScale=factor;
-    }
+    Object.assign(type,Marinas.scaledSport(type));
   }
   const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
   const angleDiff=(a,b)=>Math.atan2(Math.sin(a-b),Math.cos(a-b));
@@ -62,7 +59,7 @@ const Speedboats=(()=>{
       Marinas.boat(c,ship,[...model.slice(0,3),type.length,...model.slice(4)]);
       return;
     }
-    if(type.jet)return WaterSports.jet(c,ship);
+    if(type.jet)return WaterSports.jet(c,ship,type);
     c.save();c.translate(ship.x,ship.y);c.rotate(ship.a);
     const l=type.length/2,w=type.width/2;
     Luxury.pitchShadow(c,ship,l,w);
@@ -96,7 +93,7 @@ const Speedboats=(()=>{
     }
     c.translate(0,-lift*16);
     Luxury.pitchHull(c,ship,l);
-    if(type.glider){
+    if(type.glider&&Hulls.style!=='enthusiast'){
       c.strokeStyle='#9caeb1';c.lineWidth=3;
       c.beginPath();c.moveTo(-l*.58,-w*.5);c.lineTo(-l*.64,-w-5);
       c.moveTo(-l*.58,w*.5);c.lineTo(-l*.64,w+5);c.stroke();
@@ -516,13 +513,16 @@ const Speedboats=(()=>{
   }
   function create(index,type,difficulty=0,timeTrial=false,previous=null){
     const route=routes[index];
-    if(route.sea){const factor=1.5;type={...type,sceneScale:factor,length:type.length*factor,width:type.width*factor};}
+    // Race courses have their own map scale, applied to rivals as well.
+    const factor=route.sea?1.5:2;
+    const courseModel=m=>({...m,sceneScale:factor,length:m.length*factor,width:m.width*factor});
+    type=courseModel(type);
     const zones=waveZones(route);
     const collection=route.coinRun?coinChannel(route,type,difficulty,previous):null;
     const course=route.chase||collection?canyon(route,difficulty,type.glider?52:type.offshore?48:32,collection):null,obstacles=route.obstacles.map(Coast.island);
     const shores=obstacles.map((points,i)=>points.map((a,j)=>[a,points[(j+1)%points.length],route.obstacles[i].slice(0,2)]));
     const start={x:route.start[0],y:route.start[1],a:Math.atan2(route.goal[1]-route.start[1],route.goal[0]-route.start[0])};
-    const rivalType={...boats[1],color:'#b8ee7b'};
+    const rivalType={...courseModel(boats[1]),color:'#b8ee7b'};
     const leader=course&&!collection&&!timeTrial?{x:start.x+[300,380,460][difficulty],y:0,a:0,v:0,thrust:1}:null;
     const limit=[520,350,240][difficulty];
     if(course){

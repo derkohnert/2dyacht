@@ -177,6 +177,24 @@ const Daylight=(()=>{
     }
     return result;
   }
+  // Soft, widening beams from submerged transom/side fixtures. The radial
+  // falloff leaves the water texture visible and avoids a hard cone edge.
+  function underwaterLamp(c,x,y,side,reach,strength){
+    if(strength<=.005)return;
+    c.save();c.translate(x,y);c.rotate(side*Math.PI/2);
+    c.scale(reach,reach*.48);
+    c.globalAlpha*=strength;
+    c.beginPath();c.moveTo(0,-.055);
+    c.bezierCurveTo(.26,-.59,.78,-1.02,1.18,0);
+    c.bezierCurveTo(.78,1.02,.26,.59,0,.055);c.closePath();c.clip();
+    const glow=c.createRadialGradient(.035,0,0,.25,0,.95);
+    glow.addColorStop(0,'rgba(169,240,230,.38)');
+    glow.addColorStop(.24,'rgba(92,214,209,.23)');
+    glow.addColorStop(.62,'rgba(46,156,169,.09)');
+    glow.addColorStop(1,'rgba(46,156,169,0)');
+    c.fillStyle=glow;c.fillRect(0,-1,1.2,2);
+    c.restore();
+  }
   function boat(c,v,length,light,parked=false,headlight=1,mooredLight=0,paintDeck,hull,quality=0,headlightQuality=1){
     if(!v||!Number.isFinite(v.x)||!Number.isFinite(v.y)||!Number.isFinite(v.a))return;
     const tail=Math.max(0,Math.min(1,(light.dark-.08)/.12));
@@ -190,18 +208,27 @@ const Daylight=(()=>{
     const rise=v.pitchRise??0;
     const x=L*(.46-.148*rise);
     const fittings=fixtures(length,hull);
-    if(deck>.005&&hull?.length){
+    if(length>=25&&hull?.length&&deck>.005){
+      c.save();Luxury.pitchHull(c,v,length/2);
+      const count=length>=85?2:1,reach=Math.max(9,Math.min(39,length*.38));
+      for(let i=0;i<count;i++){
+        const u=length*(-.34+i*.29),edge=hullEdge(hull,u,length*.15);
+        for(const side of [-1,1])underwaterLamp(c,u,side*edge,side,reach,deck);
+      }
+      c.restore();
+    }
+    if(length>=35&&deck>.005&&hull?.length){
       c.save();Luxury.pitchHull(c,v,length/2);
       c.beginPath();hull.forEach(([u,z],i)=>i?c.lineTo(u,z):c.moveTo(u,z));c.closePath();c.clip();
       for(const {x,y,side,span,reach} of fittings){
-        c.save();c.translate(x,y-side*reach*.34);c.scale(span*.85,reach*.66);
+        c.save();c.translate(x,y-side*reach*.38);c.scale(span*.53,reach*.96);
         const glow=c.createRadialGradient(0,0,0,0,0,1);
-        glow.addColorStop(0,'rgba(255,239,210,.25)');
-        glow.addColorStop(.45,'rgba(255,235,197,.14)');
+        glow.addColorStop(0,'rgba(255,239,210,.38)');
+        glow.addColorStop(.45,'rgba(255,235,197,.18)');
         glow.addColorStop(1,'rgba(255,235,197,0)');
         c.globalAlpha=deck;c.fillStyle=glow;c.beginPath();c.arc(0,0,1,0,Math.PI*2);c.fill();c.restore();
-        c.globalAlpha=deck*.42;c.strokeStyle='#e7d9bd';c.lineWidth=Math.max(.35,Math.min(.7,length*.008));c.lineCap='round';
-        c.beginPath();c.moveTo(x-span*.5,y);c.lineTo(x+span*.5,y);c.stroke();
+        c.globalAlpha=deck*.87;c.fillStyle='#fff0c8';
+        c.beginPath();c.arc(x,y,Math.max(.32,Math.min(.75,length*.009)),0,Math.PI*2);c.fill();
       }
       c.restore();
     }

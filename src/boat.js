@@ -438,7 +438,20 @@ export function boat(type){
     box(-3.7,.5,0,.04,.22,1.44,trim);
     box(-2.05,1.07,0,.06,.64,1.8,glass);
     for(let i=-2;i<=2;i++)box(-2.09,1.06,i*.4,.025,.61,.025,steel);
-    box(-1.33,sport?1.86:2.02,0,.24,.09,1.44,trim);
+    if(id==='pred65'){
+      // Open sportbridge on the Predator. The paired seats face the console.
+      box(-1.52,1.62,0,1.22,.065,1.42,teak);
+      for(const side of [-1,1]){
+        box(-1.64,1.79,side*.33,.3,.1,.32,'#eddbbd');
+        box(-1.8,1.9,side*.33,.075,.29,.32,'#eddbbd');
+        rod([-1.64,1.65,side*.33],[-1.64,1.76,side*.33],.035);
+      }
+      box(-1.23,1.82,0,.21,.38,1.24,trim);
+      box(-1.34,1.95,0,.025,.11,.44,glass);
+      const wheel=new T.TorusGeometry(.081,.012,8,24);
+      wheel.rotateY(Math.PI/2);add(wheel,steel,-1.4,1.98,.33);
+      group.userData.bow=.98;
+    }else box(-1.33,sport?1.86:2.02,0,.24,.09,1.44,trim);
     loft([-1,1].map(s=>[[1.5,.82,s*1.04],[.35,sport?1.39:1.55,s*.88]]),glass);
   }else{
     const stations=[[-4,1.22,0],[-3,1.32,0],[-1,1.36,0],[.5,1.31,.04],[1.6,1.12,.1],[2.7,.73,.19],[3.6,.28,.32],[4,0,.43]];
@@ -619,7 +632,7 @@ export function scaleDeckPeople(model,factor){
 }
 
 // Feet remain on deck; balance and inertia move the upper body over the stance.
-export function animateDeckCrew(model,time,roll,pitch,turn,speed,dt){
+export function animateDeckCrew(model,time,roll,pitch,turn,speed,dt,party=false){
   const crew=model.getObjectByName('crew');
   const response=1-Math.exp(-Math.max(0,dt)*5);
   crew?.children.forEach((person,i)=>{
@@ -632,12 +645,13 @@ export function animateDeckCrew(model,time,roll,pitch,turn,speed,dt){
   const visitors=model.getObjectByName('deckVisitors');
   visitors?.children.forEach((person,i)=>{
     const phase=(time+i*4.7)%54;
-    person.visible=speed<.8?phase<45:phase<22&&i<2;
+    const dance=party&&speed<.2,beat=time*5+i*1.7;
+    person.visible=dance||(speed<.8?phase<45:phase<22&&i<2);
     const greet=T.MathUtils.smoothstep(phase,7,8)*(1-T.MathUtils.smoothstep(phase,11,12));
     person.rotation.y=(i%2?1:-1)*Math.PI/2+.24*Math.sin(time*.72+i);
-    person.getObjectByName('rightArm').rotation.z=.15+greet*(2.45+.32*Math.sin(time*8+i));
-    person.getObjectByName('leftArm').rotation.z=.21+.23*Math.sin(time*2.7+i);
-    person.rotation.x+=(-roll*.65-person.rotation.x)*response;
+    person.getObjectByName('rightArm').rotation.z=dance?2.16+.63*Math.sin(beat):.15+greet*(2.45+.32*Math.sin(time*8+i));
+    person.getObjectByName('leftArm').rotation.z=dance?1.78+.73*Math.cos(beat):.21+.23*Math.sin(time*2.7+i);
+    person.rotation.x+=(-roll*.65+(dance?.22*Math.cos(beat):0)-person.rotation.x)*response;
     person.rotation.z+=(-pitch*.65-person.rotation.z)*response;
   });
 }

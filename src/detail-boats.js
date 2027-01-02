@@ -91,7 +91,7 @@ export function buildDetailedBoat(type,group,{add,box,loft,rod}){
   for(const x of [aft,front])box(x,(deck+floor)/2,0,.05,deck-floor,2*well,trim);
   for(let z=-well+.1;z<well;z+=.12)box((aft+front)/2,floor+.002,z,front-aft,.004,.008,black);
   box(helm,floor+.55,0,.26,1.1,well*1.76,trim);
-  const wheelX=crewX+.36;
+  const wheelX=crewX+.10;
   const wheel=new T.TorusGeometry(.17,.019,8,24);
   wheel.rotateY(Math.PI/2);add(wheel,black,wheelX,floor+1.02,seat);
   rod([wheelX,floor+1.02,seat],[helm,floor+.96,seat],.04);
@@ -177,11 +177,12 @@ export function buildDetailedBoat(type,group,{add,box,loft,rod}){
 
 // Standing posture with both feet on the cockpit sole. All dimensions in metres.
 export function buildCrew({crewX,floor,seat},{add,rod},finishPerson){
-  for(const side of [-1,1]){
+  for(const side of [1,-1]){
     const skipper=side===1, height=skipper?1.8:1.68, k=height/1.8;
     const shirt=skipper?'#ecf1f3':'#ef7359',skin=skipper?'#ac7154':'#e5af85';
     const pants='#1a3248',hair=skipper?'#302622':'#87472d';
-    const point=(x,y,z)=>[x*k,y*k,z*k];
+    // Both hips rest on the same bolster regardless of the passenger's height.
+    const point=(x,y,z)=>[x*k,.65+(y-.92)*k,z*k];
     function oval(x,y,z,rx,ry,rz,color){
       const shape=new T.SphereGeometry(1,20,14);
       shape.scale(rx*k,ry*k,rz*k);
@@ -196,12 +197,14 @@ export function buildCrew({crewX,floor,seat},{add,rod},finishPerson){
     if(!skipper)oval(-.087,1.594,0,.068,.15,.083,hair);
     for(const s of [-1,1]){
       oval(.137,1.681,s*.046,.022,.027,.049,'#172634');
-      const ankle=point(-.04,.086,s*.15),knee=point(.045,.5,s*.123);
+      const ankle=[.47*k,.086,s*.15*k],knee=point(.405,.838,s*.123);
       rod(ankle,knee,.062*k,pants);
       rod(knee,point(0,.91,s*.094),.084*k,pants);
-      oval(.018,.054,s*.15,.133,.054,.062,'#eae4d7');
-      const shoulder=point(.009,1.381,s*.187),elbow=point(.088,1.09,s*.235);
-      const hand=skipper?point(.36,1.07,s*.153):point(.13,.828,s*.18);
+      const shoe=new T.SphereGeometry(1,16,10);
+      shoe.scale(.133*k,.054*k,.062*k);
+      add(shoe,'#eae4d7',.535*k,.054*k,s*.15*k);
+      const shoulder=point(.009,1.381,s*.187),elbow=point(.18,1.135,s*.235);
+      const hand=skipper?point(.49,1.33,s*.16):point(.345,.97,s*.13);
       rod(shoulder,elbow,.061*k,skin);
       rod(shoulder,point(.055,1.22,s*.213),.078*k,shirt);
       oval(.01,1.38,s*.18,.082,.086,.084,shirt);
@@ -213,6 +216,6 @@ export function buildCrew({crewX,floor,seat},{add,rod},finishPerson){
     rod(point(.1,1.44,.065),point(.126,1.38,0),.012*k,shirt);
     for(const s of [-1,1])oval(.026,1.66,s*.096,.027,.039,.023,skin);
     oval(.044,.985,0,.136,.026,.172,'#2b2826');
-    finishPerson(crewX,floor,seat*side);
+    finishPerson(crewX-.39,floor,seat*side);
   }
 }

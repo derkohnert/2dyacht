@@ -442,13 +442,15 @@
     const [idle,full,response,family]=motor.profile;
     const electric=family==='electric',heavy=family==='heavy';
     const flutter=(electric?.002:.011)*(Math.sin(now*13.7)+.4*Math.sin(now*31.1));
-    const frequency=(idle+(full-idle)*rpm)*(1+flutter);
+    const base=SportMotors.profiles[motor.id]?.hz??idle;
+    const frequency=(base+(full-base)*rpm)*(1+flutter);
     motor.primary.frequency.setTargetAtTime(frequency,now,response);
     const ratio=electric?2.02:family==='turbine'?1.994:heavy?.504:1.012;
     motor.secondary.frequency.setTargetAtTime(frequency*ratio,now,response*1.14);
     motor.resonance.frequency.setTargetAtTime((heavy?270:470)+(heavy?550:1650)*load,now,.14);
-    motor.filter.frequency.setTargetAtTime(360+rpm*1350+(reverse?430:0),now,.18);
-    motor.wash.gain.setTargetAtTime((electric?.6:.26)+load*1.15,now,.12);
+    const intake=SportMotors.profiles[motor.id]?.air??0;
+    motor.filter.frequency.setTargetAtTime(360+rpm*(1350+intake*850)+(reverse?430:0),now,.18);
+    motor.wash.gain.setTargetAtTime((electric?.6:.26)+load*(1.15+intake),now,.12);
   }
   const motionSamples=new WeakMap();
   function trafficSpeed(boat){
@@ -647,8 +649,18 @@
     shadow:.68,offshore:.77,marauder:1,l63:1,pershing:.96,pred65:.86,hawk55:.77,
     riva:.55,princess:.69,wally:.81,pzero:.62,patrol:.74,yacht:.68,ocean:.88,
     grande:.94,sun100:.92,tug:.82,ferry:.86,liner:.95,cruise:1,aurora:1};
+  function sportTake(id,kind,output){
+    const {data,ready}=SportMotors.render(id,kind);
+    const clip=audio.createBuffer(1,data.length,SportMotors.rate);
+    clip.getChannelData(0).set(data);
+    const source=audio.createBufferSource();
+    source.buffer=clip;source.loop=kind==='idle';
+    source.connect(output);source.start();
+    return {source,ready};
+  }
   function igniteMotor(state){
     const {starter,motor,size}=state;
+    if(SportMotors.profiles[motor.id])return sportTake(motor.id,'start',starter).ready;
     const [idle,,,family]=motor.profile;
     if(family==='electric'||family==='turbine'){
       voice(125,.58,'sine',.032,idle*3,0,starter);
@@ -682,6 +694,7 @@
   }
 
   function exhaustLoop(motor,size,output){
+    if(SportMotors.profiles[motor.id])return sportTake(motor.id,'idle',output).source;
     const [idle,,,family]=motor.profile;
     if(family==='electric'||family==='turbine')return null;
     const sport=family==='sport'||['wally','shadow'].includes(motor.id);
@@ -727,15 +740,33 @@
     const settle=Math.min(1,Math.max(0,(now-state.readyAt)*4));
     const idleMix=(1-power)*settle*motorVolume.idle;
     const volume=(.009+.031*load+.012*speed+surge*.045+(ship.turboing?.012:0))*(family==='electric'?.48:1);
-    state.gain.gain.setTargetAtTime(volume*(power+idleMix),now,.065);
+    const profile=SportMotors.profiles[state.motor.id];
+    state.gain.gain.setTargetAtTime(profile&&now<state.readyAt?0:volume*(power+idleMix),now,.065);
     state.starter.gain.setTargetAtTime(motorVolume.starter,now,.025);
     if(state.exhaust){
+      if(profile){
+        const resting=power<.08&&now>state.readyAt;
+        if(!resting)state.nextPop=null;
+        else if(profile.pop){
+          state.nextPop??=now+4+Math.random()*12/profile.pop;
+          if(now>=state.nextPop){
+            sportTake(state.motor.id,'pop',state.idle);
+            state.nextPop=null;state.dip=now;
+          }
+        }
+        const dip=state.dip===undefined?0:Math.exp(-(now-state.dip)*6);
+        const drift=.013*Math.sin(now*2.7)+.008*Math.sin(now*4.11);
+        state.idle.gain.setTargetAtTime(idleMix*(.67+.27*state.size)*(1-.24*dip),now,.06);
+        state.exhaust.playbackRate.setTargetAtTime(1+.26*power+drift-.078*dip,now,.085);
+        return;
+      }
       const sport=family==='sport'||['shadow','wally'].includes(state.motor.id);
       state.idle.gain.setTargetAtTime(idleMix*(sport?.061:.027)*(.68+state.size),now,.075);
       state.exhaust.playbackRate.setTargetAtTime(1+.2*power+.018*Math.sin(now*3.2),now,.12);
     }
   }
   function fadeEngine(state,now){
+    state.nextPop=null;
     for(const node of [state.gain,state.effects,state.idle,state.starter])node.gain.setTargetAtTime(0,now,.025);
   }
   function updateEngineSound(){
@@ -752,6 +783,19 @@
     }
     const type=speedRun?.type??marina?.speedboat??marina?.type;
     const id=type?motorId(type):ship.sport?'sport':level().n>=7?'patrol':level().n>=3?'ferry':'taxi';
+    const stopped=transportAnimation?.disembark||!engineHasFuel();
+    if(stopped){
+      if(engine&&!engine.stopped){
+        fadeEngine(engine,now);
+        engine.stopped=true;
+        if(engine.owner===ship&&motorVolume.starter&&SportMotors.profiles[id]){
+          const tail=audio.createGain();tail.gain.value=motorVolume.starter;tail.connect(soundBus);
+          sportTake(id,'stop',tail).source.onended=()=>tail.disconnect();
+        }
+      }
+      return;
+    }
+    if(engine?.stopped&&engine.owner===ship)ignitionPending=true;
     if(ignitionPending||engine?.motor.id!==id||engine.owner!==ship){
       const previous=engine;
       if(previous){
@@ -767,7 +811,10 @@
       const gain=channel(0),idle=channel(0),motor=createMotor(id,gain),size=motorSize[id]??.46;
       engine={owner:ship,gain,idle,motor,size,effects:channel(1),starter:channel(motorVolume.starter),
         exhaust:exhaustLoop(motor,size,idle),engaged:false,shifted:-10,readyAt:now};
-      if(ignitionPending&&motorVolume.starter>0)engine.readyAt+=igniteMotor(engine);
+      if(ignitionPending&&motorVolume.starter>0){
+        const delay=igniteMotor(engine);
+        engine.readyAt=audio.currentTime+delay;
+      }
       ignitionPending=false;
     }
     const speed=Math.min(1.5,Math.abs(ship.v)/normalTopSpeed());
@@ -1418,14 +1465,12 @@
     }
     for(const [i,guest] of (ship.socialGuests??[]).entries()){
       const age=Math.max(0,time-guest.joined),p=Math.min(1,age/3);
-      const along=-marina.type[3]*(.30-i*.12),side=(i%2?1:-1)*marina.type[3]*.055;
-      const x=ship.x+along*Math.cos(ship.a)-side*Math.sin(ship.a),y=ship.y+along*Math.sin(ship.a)+side*Math.cos(ship.a);
-      const activity=age>3?BoatCrew.activity(age,guest.id,'deck'):'look';
+      const {x,y,a,action,size}=BoatCrew.deckPosition(ship,i,time,guest.id);
       const leg=guest.land??guest,first=p<.65;
       const f=first?p/.65:(p-.65)/.35;
       const from=first?guest:leg,to=first?leg:{x,y};
-      const direction=p<1?Math.atan2(to.y-from.y,to.x-from.x):ship.a;
-      BoatCrew.guest(ctx,from.x+(to.x-from.x)*f,from.y+(to.y-from.y)*f,direction,age,guest.id,p<1?'walk':activity);
+      const direction=p<1?Math.atan2(to.y-from.y,to.x-from.x):a;
+      BoatCrew.guest(ctx,from.x+(to.x-from.x)*f,from.y+(to.y-from.y)*f,direction,time,guest.id,p<1?'walk':action,size);
     }
   }
   function updateSocialGuests(){
@@ -1567,12 +1612,15 @@
       const along=(land.x-boat.x)*ca+(land.y-boat.y)*sa;
       const across=(land.y-boat.y)*ca-(land.x-boat.x)*sa;
       const outline=boat===ship?marina.hull():sport?Speedboats.hull(sport):Marinas.hullFor(type);
-      const edgeX=Math.max(-type[3]*.43,Math.min(type[3]*.38,along));
-      const edgeY=Daylight.hullEdge(outline,edgeX,type[3]*.14)*(Math.sign(across)||1);
-      const path=[world(seat.x,seat.y),world(seat.x,edgeY*.68),world(edgeX,edgeY),{x:land.x,y:land.y}];
-      if(!disembark)path.reverse();
-      const distance=path.slice(1).reduce((sum,p,i)=>sum+Math.hypot(p.x-path[i].x,p.y-path[i].y),0);
-      transportAnimation={path,seat,target,elapsed:0,duration:Math.min(4.5,1.7+distance/45),disembark};
+      const stern=along<-.45*type[3]&&Math.abs(across)<seat.width*.5;
+      const edgeX=stern?-.47*type[3]:Math.max(-type[3]*.43,Math.min(type[3]*.38,along));
+      const side=Math.sign(across)||Math.sign(seat.y)||1;
+      const edgeY=stern?0:Daylight.hullEdge(outline,edgeX,type[3]*.14)*side*.9;
+      const aisle=side*seat.width*.31;
+      const path=[world(seat.x,seat.y),world(seat.x,aisle),world(edgeX*.85,aisle),
+        world(edgeX,edgeY),{x:land.x,y:land.y}];
+      transportAnimation=BoatCrew.transferRoute(path,seat,boat.a,disembark,target);
+      if(free3D){free3D=false;anchorRun=null;}
       releaseControls();ship.v=ship.sway=ship.thrust=0;
       return;
     }
@@ -1665,7 +1713,7 @@
     const p=pedestrian;
     ctx.save();ctx.translate(p.x,p.y-(p.jump?Math.sin(Math.PI*p.jump.elapsed/.55)*15:0));ctx.rotate(p.a);
     ctx.beginPath();ctx.arc(0,0,7,0,Math.PI*2);ctx.strokeStyle='#fff0c480';ctx.lineWidth=.55;ctx.stroke();
-    BoatCrew.guest(ctx,0,0,0,p.step/9,3,'walk',4.4);ctx.restore();
+    BoatCrew.guest(ctx,0,0,0,p.step/9,3,'walk',3);ctx.restore();
   }
   let voyage,energy=Energy.create(),daylightElapsed=0,daylightStart='Mittag';
   let weatherSetting='auto',startWeather='normal';
@@ -4712,22 +4760,23 @@
     if(eligible&&marina?.ground&&now-autoZoomSample>180){
       autoZoomSample=now;
       const ground=nearestGround(ship.x,ship.y,marina.zoomGround??marina.ground);
-      const approach=(ground.x-ship.x)*Math.cos(ship.a)+(ground.y-ship.y)*Math.sin(ship.a);
       const berth=marina.mooring??(!marina.harbour?.waiting?marina.harbour?.target:null);
-      const berthDistance=berth?Math.hypot(ship.x-berth.x,ship.y-berth.y):Infinity;
-      const range=300,limit=.42;
-      if(!autoZoomNear)autoZoomNear=(berthDistance<160||ground.distance<range&&(approach*ship.v>0||speed<.04))&&speed<limit;
-      else autoZoomNear=(berthDistance<210||ground.distance<range+60)&&speed<limit+.12&&!(approach*ship.v<-.2&&speed>.07);
+      const berthDistance=berth?Math.hypot(ship.x-berth.x,ship.y-(berth.y??berth.edge)):Infinity;
+      const range=Math.max(42,marina.type[3]*.63);
+      const distance=Math.min(ground.distance,berthDistance);
+      autoZoomNear=autoZoomNear?distance<range+28&&speed<.4:distance<range&&speed<.28;
+    }else if(eligible&&!marina&&!speedRun&&!zoomPreview){
+      const range=boatSize().halfL+(autoZoomNear?54:32);
+      autoZoomNear=speed<(autoZoomNear?.4:.28)&&level().docks.some(d=>distance(d)<range);
     }else if(!eligible||!marina)autoZoomNear=false;
     let target=1;
     if(eligible){
       const {min,max}=zoomLimits();
-      const start=autoZoomNear?max:Math.max(min,Math.min(max,1));
+      const start=Math.max(min,Math.min(max,1));
       const throttle=Math.max(0,ship.thrust??0,ship.propellerDrive??0);
       const motion=Math.min(1,Math.max(speed*1.35,Math.abs(ship.thrust??0)*.62,throttle*.62));
-      target=start+(min-start)*Math.pow(motion,autoZoomNear?1.8:.85);
-      if(autoZoomNear&&motion<.2)target=max;
-      if(motion>.25&&motion>=autoZoomMotion-.002)target=Math.min(target,autoZoomScale);
+      target=autoZoomNear?max:start+(min-start)*Math.pow(motion,.85);
+      if(!autoZoomNear&&motion>.25&&motion>=autoZoomMotion-.002)target=Math.min(target,autoZoomScale);
       autoZoomMotion=motion;
     }else autoZoomMotion=0;
     autoZoomScale+=(target-autoZoomScale)*(1-Math.exp(-dt*(target<autoZoomScale?3.2+autoZoomDynamics*.12:1.2+autoZoomDynamics*.086)));
@@ -4828,13 +4877,22 @@
     return Math.min(maxZoomStage(),Math.max(0,Math.round(Math.log(factor)/Math.log(zoomStep))));
   }
   function referenceZoom(){return zoomStep**Math.min(zoomMode,maxZoomStage());}
-  function localZoomFactor(){return smoothZoom(Math.max(1,referenceZoom()*autoZoomScale),level());}
+  function localZoomFactor(){
+    const close=autoZoomNear?1+Math.min(1,(autoZoomMax-100)/36)*1.25:1;
+    return smoothZoom(Math.max(close,referenceZoom()*autoZoomScale),level());
+  }
   function speedMapFactor(){
     const minimum=speedMapMinimum();
     return smoothZoom(minimum*Math.max(1,referenceZoom()*autoZoomScale),speedRun);
   }
   function marinaMagnification(){
-    const target=pedestrian?Math.max(1,marina.width/walkingZoomWidths[walkingZoom]):Math.max(1,referenceZoom()*autoZoomScale);
+    let target=pedestrian?Math.max(1,marina.width/walkingZoomWidths[walkingZoom]):Math.max(1,referenceZoom()*autoZoomScale);
+    // Keep the entire vessel and neighbouring fingers in frame when manoeuvring.
+    if(autoZoomNear&&!pedestrian&&autoZoomMax>100&&!(marina.gates&&zoomMode===0)){
+      const close=marina.width/Math.max(185,marina.type[3]*2.65);
+      const blend=Math.min(1,(autoZoomMax-100)/36);
+      target=Math.max(referenceZoom(),Math.min(close,Math.max(target,referenceZoom()+(close-referenceZoom())*blend)));
+    }
     return smoothZoom(target,marina);
   }
   const overviewButton=$('#overview-button'),overviewMap=$('#overview-map');
@@ -5376,7 +5434,7 @@
     else if(marina?.gates&&islandView!=='2d')chooseIslandView('2d');
     $('#return-2d').blur();
   });
-  function loadGraphicsModule(){return import('./sea.bundle.js?v=46');}
+  function loadGraphicsModule(){return import('./sea.bundle.js?v=48');}
   function loadSea(){
     if(!seaLoading)seaLoading=loadGraphicsModule().then(module=>{
       seaRenderer=module.createSea();
@@ -5614,6 +5672,17 @@
     ctx.restore();
   }
 
+  const partyOptions=document.querySelectorAll('[data-deck-party]');
+  let deckParty=false;
+  try{deckParty=localStorage.getItem('harbor.deckParty')==='1';}catch{}
+  for(const control of partyOptions){
+    control.checked=deckParty;
+    control.addEventListener('change',()=>{
+      deckParty=control.checked;
+      for(const other of partyOptions)other.checked=deckParty;
+      try{localStorage.setItem('harbor.deckParty',deckParty?'1':'0');}catch{}
+    });
+  }
   function draw(){
     activeBoatHit=null;
     weatherFrameMs=0;
@@ -5642,9 +5711,12 @@
     seaZoomControl.hidden=!inSeaView();
     perspectiveButton.hidden=!!speedRun?.route.sea;
     const vessel=marina?.speedboat??marina?.type??speedRun?.type;
-    ship.deckOccupied=!pedestrian||!!(ship.deckPassengers||ship.socialGuests?.length);
     ship.driverManaged=true;
     ship.driverPresent=!pedestrian&&!transportAnimation&&mode!=='sinking'&&mode!=='sunk';
+    ship.deckLayout=marina?Hulls.driverModel(marina.type,marina.speedboat):null;
+    ship.deckOccupied=!pedestrian||!!(ship.deckPassengers||ship.socialGuests?.length)||BoatCrew.hasCompanions(ship.deckLayout);
+    ship.disco=deckParty&&ship.deckOccupied;
+    ship.polish=Math.min(1,Math.max(0,((ship.cleanUntil??0)-time)/8));
     ship.deckMoored=!!(pedestrian||ship.shoreMooring||ship.anchor||marina?.mooring);
     ship.lightPackage=!!vessel&&CaptainProfile.hasExtra(Marinas.lightId(vessel));
     const daylight=activeDaylight(),cloud=marina?.weather?.cloud??0;
@@ -5816,22 +5888,15 @@
       };
       ctx.save();ctx.globalAlpha*=opacity;
       Daylight.boat(ctx,ship,marina.type[3],lightCycle,ship.deckMoored,pedestrian?Math.max(0,Math.min(1,1-(performance.now()-pedestrian.leftAt-3000)/700)):1,0,spatial?undefined:paintShip,marina.hull(),performanceLevel,Marinas.headlightQuality(marina.speedboat??marina.type));
-      if(ship.cleanUntil>time)drawCleanHull();
+      if(ship.polish&&!spatial&&Hulls.style!=='enthusiast')drawCleanHull();
       BoatCrew.atAnchor(ctx,ship,marina.type[3]);
       ctx.restore();
       Harbour.draw(ctx,marina,ship,lightCycle,time,performanceLevel);
       drawSocialGuests();
       if(transportAnimation){
-        const {path,seat,elapsed,duration,disembark}=transportAnimation;
-        const progress=Math.max(0,Math.min(1,(elapsed-(disembark?.65:0))/(duration-(disembark?.65:0))));
-        const step=Math.min(2,Math.floor(progress*3)),f=progress*3-step;
-        const from=path[step],to=path[step+1];
-        ctx.save();
-        if(seat.hidden)ctx.globalAlpha*=Math.min(1,(disembark?progress:1-progress)*5);
-        BoatCrew.guest(ctx,from.x+(to.x-from.x)*f,from.y+(to.y-from.y)*f,Math.atan2(to.y-from.y,to.x-from.x),time,3,progress===0&&disembark?'helm':'walk',4.4);
-        ctx.restore();
+        BoatCrew.drawTransfer(ctx,transportAnimation,time);
       }else if(pedestrian)drawWalker();
-      BoatCrew.passengers(ctx,ship,marina.type[3],time);
+      if(!spatial||ship.deckPassengers||ship.passengerTransfer)BoatCrew.passengers(ctx,ship,marina.type[3],time);
       if(ship.rescuedGuests&&!pedestrian)ship.rescuedGuests.slice(-3).forEach((p,i)=>{
         const u=-marina.type[3]*(.28-i*.1);
         BoatCrew.guest(ctx,ship.x+u*Math.cos(ship.a),ship.y+u*Math.sin(ship.a),ship.a,time,p.id+44,'look',3.3);
@@ -6909,7 +6974,7 @@
       const lateral=oldV*Math.sin(angle)+oldSway*Math.cos(angle);
       ship.sway=lateral+(sideInput*1.5-lateral)*(1-Math.exp(-seconds*3));
     }else{
-    const lever=throttleMode&&!pedestrian;
+    const lever=throttleMode&&!pedestrian&&Number(throttleRange.value)!==0;
     const magnitude=Math.hypot(x,y),direct=kidsMode&&!lever&&magnitude>.08;
     const directReverse=direct&&!type.tow&&Math.abs(Speedboats.angleDiff(inputBearing(y,x),ship.a))>Math.PI*.78;
     let throttle=kidsMode?(direct?Math.min(1,(Math.hypot(kx,ky)>0?magnitude:magnitude/1.5)**2):0):Speedboats.clamp(-y,-1,1);
@@ -7138,7 +7203,7 @@
     const axis=(positive,negative)=>Number(positive.some(k=>keys.has(k)))-Number(negative.some(k=>keys.has(k)));
     const x=axis(['ArrowRight','d'],['ArrowLeft','a'])+joystick.x;
     const y=axis(['ArrowDown','s'],['ArrowUp','w'])+joystick.y;
-    const lever=throttleMode&&!pedestrian;
+    const lever=throttleMode&&!pedestrian&&Number(throttleRange.value)!==0;
     const magnitude=Math.hypot(x,y),direct=kidsMode&&!lever&&magnitude>.08;
     const turn=kidsMode&&!lever?0:Math.max(-1,Math.min(1,x));
     const directReverse=!!marina&&direct&&Math.abs(Speedboats.angleDiff(inputBearing(y,x),ship.a))>Math.PI*.78;
@@ -7595,12 +7660,18 @@
     throttleMode=active;throttleLever.hidden=!active;throttleToggle.setAttribute('aria-pressed',String(active));
     throttleRange.value=0;
     showLever();
-    stick.classList.toggle('lever-steering',active);
     if(active)resetLeftStick();
   }
   for(const name of ['pointerdown','pointermove','pointerup','pointercancel','click'])throttleLever.addEventListener(name,event=>event.stopPropagation());
-  let leverDrag=null,lastLeverTap=0;
-  function showLever(){const value=Number(throttleRange.value);throttleLever.style.setProperty('--lever-position',`${50-value*.36}%`);$('#throttle-value').textContent=(value>0?'+':'')+value+' %';}
+  let leverDrag=null,lastLeverTap=0,previousLeverValue=0;
+  function showLever(){
+    const value=Number(throttleRange.value);
+    throttleLever.style.setProperty('--lever-position',`${50-value*.36}%`);
+    $('#throttle-value').textContent=(value>0?'+':'')+value+' %';
+    stick.classList.toggle('lever-steering',throttleMode&&value!==0);
+    if(throttleMode&&value===0&&previousLeverValue!==0&&stickLocked)resetLeftStick();
+    previousLeverValue=value;
+  }
   throttleRange.addEventListener('input',showLever);
   throttleLever.addEventListener('pointerdown',event=>{
     if(event.button!==0)return;
@@ -7740,7 +7811,7 @@
       const travel=Math.hypot(dx,dy),visual=radius/Math.max(radius,travel);
       const scale=state===joystick&&kidsMode?Math.max(radius,travel/1.5):Math.max(radius,travel);
       state.x=dx/scale;state.y=dy/scale;
-      if(state===joystick&&throttleMode&&!pedestrian){
+      if(state===joystick&&throttleMode&&!pedestrian&&Number(throttleRange.value)!==0){
         if(!(state.y>.45&&Math.abs(state.x)<.22))state.y=0;
         else state.x=0;
         showPilotStick();
@@ -7778,7 +7849,7 @@
     for(const name of ['pointerup','pointercancel','lostpointercapture']){
       element.addEventListener(name,e=>{
         if(state.pointerId!==e.pointerId)return;
-        if(state===joystick&&stickLocked&&name==='pointerup'){
+        if(state===joystick&&stickLocked&&name==='pointerup'&&!(throttleMode&&!pedestrian&&Number(throttleRange.value)===0)){
           state.pointerId=null;press=null;lastTap=-Infinity;
           if(element.hasPointerCapture(e.pointerId))element.releasePointerCapture(e.pointerId);
           return;

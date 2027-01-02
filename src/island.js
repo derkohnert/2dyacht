@@ -1,5 +1,6 @@
 import * as T from 'three';
 import {insignia} from './insignia.js';
+import {makeCrew,animateOnboard} from './onboard.js';
 import {boat,cabinLights,animateDeckCrew,animateDrive,scaleDeckPeople,hitsBoat} from './boat.js';
 
 // X/Z are chart coordinates. Project the sea plane exactly onto the existing
@@ -10,7 +11,8 @@ export function createIsland(){
   const sun=new T.DirectionalLight(0xffefd7,2.1);
   sun.position.set(-4,8,-5);
   scene.add(sun,new T.HemisphereLight(0xfffaff,0x82a1af,1.8));
-  let terrain,player,selection,lastOpacity;
+  let terrain,player,selection,lastOpacity,playerType;
+  const crew=makeCrew();
   const transform=new T.Object3D(),color=new T.Color();
   function batch(geometry,count){
     const mesh=new T.InstancedMesh(geometry,new T.MeshLambertMaterial(),count);
@@ -92,10 +94,13 @@ export function createIsland(){
   const trafficModels=new Map();
   function setPlayer(type,length,key){
     if(player){
+      player.remove(crew.group);
       scene.remove(player);
       player.traverse(m=>{if(m.isMesh){m.geometry.dispose();m.material.dispose();}});
     }
+    playerType=type;
     player=boat(type);
+    player.add(crew.group);
     player.scale.multiplyScalar(length/8);
     scaleDeckPeople(player,type.crewScale??1);
     scene.add(player);
@@ -110,8 +115,6 @@ export function createIsland(){
     const type=map.speedboat,stamp=performance.now()/1000;
     insignia(player,type?.yacht??type?.special??(type?.jet?'jet':map.type[0]),ship,true,stamp,Math.min(1,Math.abs(ship.v||0)/5));
     cabinLights(player,ship.deckOccupied===false?0:light.lamps||0);
-    const helmCrew=player.getObjectByName('crew');
-    if(helmCrew?.children[0])helmCrew.children[0].visible=ship.driverPresent!==false;
     const far=view.width>=1600;
     const ratio=(far||quality>=2)?.75:1;
     const w=Math.round(ctx.canvas.width*ratio),h=Math.round(ctx.canvas.height*ratio);
@@ -127,7 +130,8 @@ export function createIsland(){
     const roll=(ship.weatherRoll??(ship.waveRoll||0)*.10)+(ship.turnLean||0)*.28;
     const pitch=(ship.pitchRise||0)*.05+(ship.weatherPitch??0);
     player.rotation.set(roll,-ship.a,pitch,'YXZ');
-    animateDeckCrew(player,performance.now()/1000,roll,pitch,ship.turn||0,Math.min(1,Math.abs(ship.v)/5),.016);
+    animateOnboard(crew,player,playerType,ship,stamp,.016,Math.min(1,Math.abs(ship.v)/5),ship.turnLean||0,pitch,1);
+    animateDeckCrew(player,stamp,roll,pitch,ship.turn||0,Math.min(1,Math.abs(ship.v)/5),.016,ship.disco);
     animateDrive(player,performance.now()/1000,ship.thrust,.016);
     if(opacity!==lastOpacity)player.traverse(m=>{
       if(!m.isMesh)return;

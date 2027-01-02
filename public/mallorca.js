@@ -343,8 +343,8 @@ const Mallorca=(()=>{
       island.forEach(([x,y],i)=>i?waterPath.lineTo(x+offsetX,y+offsetY):waterPath.moveTo(x+offsetX,y+offsetY));
       waterPath.closePath();
     }
-    // Keep the largest hulls within the island chart's harbour rings.
-    const length=speedboat?.length??model[3],scale=size*(length>56?(56+(length-56)*.65)/length:1);
+    // The fleet already accounts for the turning space of the largest ships.
+    const length=speedboat?.length??model[3],scale=size;
     const type=speedboat?['speed',speedboat.name,speedboat.category,length,speedboat.turn,speedboat.color]:[...model];
     type[3]*=scale;
     const outline=(speedboat?Speedboats.hull(speedboat):Marinas.hullFor(model)).map(([x,y])=>[x*scale,y*scale]);
@@ -436,7 +436,7 @@ const Mallorca=(()=>{
       return Luxury.roundedRoute([...shifted,shifted[0]],90).slice(0,-1);
     }
     function vessel(model,route,index,fraction,speed,reverse){
-      const drawType=[...model.slice(0,3),Math.min(56,model[3])+.65*Math.max(0,model[3]-56),...model.slice(4)];
+      const drawType=model;
       const radius=drawType[3]*.27+12;
       const outerRoute=route===routes[0];
       // Offset the traffic corridor away from the coastal obstacles first.

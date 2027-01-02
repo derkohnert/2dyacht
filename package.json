@@ -4,7 +4,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build:boats": "node src/bake-boats.mjs && node src/bake-harbor.mjs",
+    "build:boats": "node src/bake-boats.mjs && node src/bake-harbor.mjs && node src/bake-enthusiast.mjs",
+    "build:enthusiast": "node src/bake-enthusiast.mjs",
     "build:harbor": "node src/bake-harbor.mjs",
     "dev": "wrangler dev",
     "deploy": "wrangler deploy",

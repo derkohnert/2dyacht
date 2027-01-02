@@ -7,7 +7,7 @@ const WaterSports=(()=>{
       {name:'Mini Jetboot',special:'minijet',length:33,width:18,max:7.6,accel:3.1,turn:2.5,color:'#ef6256',specs:[3.1,'Wasserstrahl',36,.42,false],facts:{beam:1.7,fuel:30,people:'2 Personen'}},
       {name:'Elektro-Wasserbike',special:'waterbike',length:27,width:15,max:3.8,accel:1.6,turn:2.1,color:'#49c9da',specs:[2.8,'Elektroantrieb',14,.12,false],facts:{beam:1.5,people:'1 Person'}},
       ...['Zugboot','Skifahrer'].map((role,i)=>({...Speedboats.boats[0],name:'Wasserski · '+role,
-        tow:true,skier:!!i,max:5.4,accel:2.3,color:'#ffba36'}))].map(type=>({...type,rental:true}));
+        tow:true,skier:!!i,max:5.4,accel:2.3,color:'#ffba36'}))].map(type=>Marinas.scaledSport({...type,rental:true}));
   }
 
   function drivePlume(c,b,type,length,t){
@@ -36,7 +36,7 @@ const WaterSports=(()=>{
     function oval(x,y,rx,ry,fill){c.fillStyle=fill;c.beginPath();c.ellipse(x,y,rx,ry,0,0,Math.PI*2);c.fill();}
     function panel(x,y,w,h,r,fill){c.fillStyle=fill;c.beginPath();c.roundRect(x,y,w,h,r);c.fill();}
     function line(x,y,X,Y,stroke,width=1){c.strokeStyle=stroke;c.lineWidth=width;c.beginPath();c.moveTo(x,y);c.lineTo(X,Y);c.stroke();}
-    const painted=Hulls.draw(c,b,type.special,36,24);
+    const painted=Hulls.draw(c,b,type.special,36,24,b.a,false,type.length);
     if(type.special==='hovercraft'){
       if(!painted){
       oval(-1,2,18,11,'#102d3770');panel(-18,-11,36,22,10,'#202b30');
@@ -62,22 +62,22 @@ const WaterSports=(()=>{
       for(const x of [-9,7])line(x,-8,x,8,'#b9d1d1',2);
       line(-8,0,11,0,'#e4f2e7',2);panel(-6,-3,6,6,2,'#253944');line(8,-5,8,5,'#263644',2);oval(2,0,2,2,'#d7e7e8');
     }
-    if(!b.empty&&!(b.crewOwner??b).driverManaged){const x=type.special==='hovercraft'?0:type.special==='minijet'?-4:-3;BoatCrew.guest(c,x,0,0,t,3,'ride',4.4);}
+    if(!b.empty&&!b.visit&&!(b.crewOwner??b).driverManaged){const x=type.special==='hovercraft'?0:type.special==='minijet'?-4:-3;BoatCrew.guest(c,x,0,0,t,3,'ride',4.4);}
     c.restore();
   }
 
-  function jet(c,b){
-    c.save();c.translate(b.x,b.y);c.rotate(b.a);
+  function jet(c,b,type){
+    c.save();c.translate(b.x,b.y);c.rotate(b.a);c.scale(type.length/30,type.width/13);
     Luxury.pitchHull(c,b,15);
     function oval(x,y,w,h,color){
       c.fillStyle=color;c.beginPath();c.ellipse(x,y,w,h,0,0,7);c.fill();
     }
-    if(!Hulls.draw(c,b,'jet',30,13)){
+    if(!Hulls.draw(c,b,'jet',30,13,b.a,false,type.length)){
     oval(0,0,15,6.5,'#132f41');oval(1,0,13,5.7,'#ff632b');
     oval(-3,0,9,3.8,'#172a39');oval(8,0,4,3,'#ffdd61');
     c.fillStyle='#132838';c.fillRect(4,-5,1.5,10);
     }
-    if(b.empty||(b.crewOwner??b).driverManaged){c.restore();return;}
+    if(b.empty||b.visit||(b.crewOwner??b).driverManaged){c.restore();return;}
     BoatCrew.guest(c,-1,0,0,b.waveTime??0,4,'ride',4.5);
     c.restore();
   }

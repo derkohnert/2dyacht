@@ -43,7 +43,7 @@ const BoatCrew=(()=>{
     c.restore();
   }
   function drawLocal(c,length,width,speed,t,waves=0,boat,figureLength=length){
-    if(boat?.driverManaged)return false;
+    if(boat?.driverManaged||boat?.visit)return false;
     const target=Math.max(0,Math.min(1,(speed-.30)/.24));
     const state=boat?(fastStates.get(boat)??{t,amount:0}):null;
     if(state){const dt=Math.max(0,Math.min(.2,t-state.t));state.amount+=(target-state.amount)*(1-Math.exp(-dt*2));state.t=t;fastStates.set(boat,state);}
@@ -72,7 +72,7 @@ const BoatCrew=(()=>{
     ['#f0c4a4','#983e27','#74b1bd',1.10],['#d39b78','#544032','#f1cb73',.88],
     ['#a66c50','#211c22','#e5a5bf',1.04],['#e3ad8b','#73563d','#536c9a',1]
   ];
-  function figure(c,size,look,activity,t,wind,id=0,waveElapsed){
+  function figure(c,size,look,activity,t,wind,id=0,waveElapsed,seated=activity==='helm'||activity==='sit'?1:0){
     const [skin,hair,shirt,shape]=look;
     const reclined=activity==='rest',kiss=activity==='kiss',walk=activity==='walk';
     const worker=activity==='repair',vest=activity==='ride'||activity==='signal'||activity==='swim';
@@ -82,18 +82,21 @@ const BoatCrew=(()=>{
     const phase=(t+id*11.37)%68;
     const reach=smooth((phase-8)/.65)*smooth((12-phase)/.65);
     const glance=Math.sin(t*.68+id)*.14+Math.sin(t*1.76+id)*.05;
+    const dance=activity==='dance',beat=Math.sin(t*5.2+id);
     c.save();c.scale(size,size);
+    if(dance){c.translate(.08*beat,.14*Math.cos(t*2.6+id));c.rotate(.27*beat);}
     const oval=(x,y,rx,ry,color)=>{c.fillStyle=color;c.beginPath();c.ellipse(x,y,rx,ry,0,0,Math.PI*2);c.fill();};
     const limb=(points,color,width)=>{c.strokeStyle=color;c.lineWidth=width;c.lineCap='round';c.lineJoin='round';c.beginPath();points.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.stroke();};
-    oval(-.17,.13,.92,.51,'#0e233755');
+    oval(-.17+.15*seated,.1,.9-.28*seated,.48,'#0e23374b');
     if(px<2.4){
       oval(-.06,0,.54,.42,vest?'#f87028':shirt);oval(.43,0,.3,.28,skin);oval(.36,0,.21,.23,hair);c.restore();return;
     }
     for(const s of [-1,1]){
-      const foot=-(reclined?1.24:.84)+s*stride;
-      limb([[-.3,s*.15],[-.61+stride*s*.54,s*.19],[foot,s*.2]],reclined?skin:'#33495b',.205);
-      oval(foot,s*.2,.154,.103,'#f3eee1');
-      if(close)oval(foot-.05,s*.2,.069,.086,'#7d8f93');
+      const foot=-(reclined?1.24:.84)+s*stride*(1-seated)+1.28*seated;
+      limb([[-.3,s*.15],[-.61+stride*s*.54+seated*.91,s*(.19+.09*seated)],[foot,s*.2]],reclined?skin:'#33495b',.205);
+      oval(foot,s*.2,.154,.103,reclined?skin:'#f3eee1');
+      if(close&&!reclined)oval(foot-.05,s*.2,.069,.086,'#7d8f93');
+      if(reclined)limb([[-.25,s*.15],[-.69,s*.18]],'#33495b',.235);
     }
     c.rotate(stride*.22+breath*.017);
     const top=worker?'#235667':vest?'#ff741f':shirt;
@@ -119,7 +122,8 @@ const BoatCrew=(()=>{
       if(activity==='drink'&&s===1){const sip=.5-.5*Math.cos(t*2.45);hx=.14+.46*sip;hy=.49-.25*sip;}
       if(worker){hx=.6+.19*Math.sin(t*11+s);hy=.32;}
       if(vest){hx=.64;hy=.41;}
-      if(activity==='helm'){hx=.65+.035*Math.sin(t*1.6);hy=.24;}
+      if(seated){hx+=((activity==='sit'?.27:.65)+.035*Math.sin(t*1.6)-hx)*seated;hy+=(.24-hy)*seated;}
+      if(dance){hx=.4+.36*Math.sin(t*5.2+id+s);hy=.72+.18*s*beat;}
       if(activity==='swim'){hx=.28+.5*Math.sin(t*4+s);hy=.76+.13*Math.cos(t*4+s);}
       if(activity==='signal'&&s===1){hx=.24+.36*Math.sin(t*10);hy=.98;}
       const ex=(hx+.12)*.44,ey=s*(.49+.15*Math.max(0,hy-.5));
@@ -130,7 +134,7 @@ const BoatCrew=(()=>{
       if(activity==='drink'&&s===1){oval(hx,hy,.123,.116,'#f4eedc');oval(hx,hy,.078,.073,'#6e442c');}
       if(activity==='phone'&&s===1){oval(hx,hy,.102,.159,'#142d40');oval(hx,hy,.068,.105,'#86ddf7');}
     }
-    c.save();c.translate(.42+.015*breath,0);c.rotate(glance+(activity==='point'?.28*reach:0));
+    c.save();c.translate(.42+.015*breath-.29*seated,0);c.rotate(glance+(activity==='point'?.28*reach:0));
     oval(-.03,.024,.314,.273,'#11233665');
     oval(.07,0,.24,.221,skin);
     if(close){
@@ -158,6 +162,51 @@ const BoatCrew=(()=>{
     if(kiss&&Math.sin(t*4)>0){oval(.94,.1,.07,.07,'#e996a0');oval(1.12,.18,.045,.045,'#efaeb5');}
     c.restore();
   }
+  // The route always runs from helm to shore. Reverse its clock on boarding
+  // so both directions share the same steps, gangway and cabin doorway.
+  function transferRoute(path,seat,heading,disembark,target){
+    const distances=[0];
+    for(let i=1;i<path.length;i++){
+      distances.push(distances[i-1]+Math.hypot(path[i].x-path[i-1].x,path[i].y-path[i-1].y));
+    }
+    const duration=.62+Math.max(1.05,distances.at(-1)/16);
+    return {path,distances,seat,heading,disembark,target,elapsed:0,duration};
+  }
+  function transferPose(route){
+    const {path,distances,seat,heading,elapsed,duration,disembark}=route;
+    const age=disembark?elapsed:duration-elapsed,total=distances.at(-1);
+    const p=Math.max(0,Math.min(1,(age-.62)/(duration-.62)));
+    const d=total*p,stand=smooth(age/.62);
+    function point(at){
+      let i=1;
+      while(i<path.length-1&&distances[i]<at)i++;
+      const from=path[i-1],to=path[i],f=(at-distances[i-1])/Math.max(.0001,distances[i]-distances[i-1]);
+      return {x:from.x+(to.x-from.x)*f,y:from.y+(to.y-from.y)*f};
+    }
+    const before=point(Math.max(0,d-1.6)),after=point(Math.min(total,d+1.6));
+    const angle=Math.atan2(after.y-before.y,after.x-before.x)+(disembark?0:Math.PI)-heading;
+    const cross=smooth((d-distances.at(-2))/Math.max(.01,total-distances.at(-2)));
+    return {...point(d),a:heading+Math.atan2(Math.sin(angle),Math.cos(angle))*stand,
+      size:seat.size+(3-seat.size)*cross,seated:1-stand,step:Math.sin(Math.PI*cross),
+      alpha:seat.hidden?smooth(d/Math.max(1,distances[1])):1};
+  }
+  function drawTransfer(c,route,t){
+    const pose=transferPose(route),edge=route.path.at(-2),land=route.path.at(-1);
+    c.save();
+    const span=Math.hypot(edge.x-land.x,edge.y-land.y);
+    if(span>5){
+      c.save();c.translate(edge.x,edge.y);c.rotate(Math.atan2(land.y-edge.y,land.x-edge.x));
+      c.fillStyle='#192e35a6';c.fillRect(0,-1.7,span,5);
+      c.fillStyle='#c6925e';c.fillRect(0,-2.5,span,5);
+      c.fillStyle='#674933';for(let i=1;i<span;i+=2)c.fillRect(i,-2.4,.22,4.8);
+      c.fillStyle='#d9e3de';for(const s of [-1,1])c.fillRect(0,s*2.4-.2,span,.4);
+      c.restore();
+    }
+    c.globalAlpha*=pose.alpha;
+    c.translate(pose.x,pose.y);c.rotate(pose.a);
+    figure(c,pose.size*(1+.07*pose.step),looks[3],pose.seated?'helm':'walk',t,undefined,3,undefined,pose.seated);
+    c.restore();
+  }
   function atAnchor(c,b,length){
     if(!b.anchor)return;
     const {elapsed,depth}=b.anchor;
@@ -167,7 +216,7 @@ const BoatCrew=(()=>{
     c.beginPath();c.moveTo(x,edge);c.lineTo(x,reach);c.stroke();
     c.globalAlpha=1-depth*.48;c.font='12px system-ui';c.textAlign='center';
     c.fillText('⚓',x,reach+4);c.globalAlpha=1;
-    if(length>=32){
+    if(length>=32&&!b.deckLayout){
       const size=Math.min(5,length*.062);
       const kiss=elapsed%94>50&&elapsed%94<55;
       c.translate(length*.24,0);
@@ -181,6 +230,7 @@ const BoatCrew=(()=>{
     c.restore();
   }
   function leisure(c,v,length,width,max,t,neighbors=[],large=length>=70){
+    if(v.driverManaged&&v.deckLayout)return true;
     if(v.anchor)return true;
     if(!Number.isFinite(t)||length<27||!Number.isFinite(v.a))return;
     const speed=Math.hypot(v.v??v.speed??0,v.sway??0)/max;
@@ -235,9 +285,21 @@ const BoatCrew=(()=>{
     const distance=path.slice(1).map((p,i)=>Math.hypot(p[0]-path[i][0],p[1]-path[i][1]));
     const total=distance.reduce((a,b)=>a+b,0);
     const walkTime=Math.max(2,total/17);
+    let transfer;
+    function crossing(disembark){
+      const seat=Hulls.driverModel(v.drawType??v.type,v.speedboat);
+      const cos=Math.cos(v.a),sin=Math.sin(v.a);
+      const world=(x,y)=>({x:v.x+x*cos-y*sin,y:v.y+x*sin+y*cos});
+      const [x,y]=path.at(-1);
+      const side=Math.sign((y-v.y)*cos-(x-v.x)*sin)||1;
+      return transferRoute([world(seat.x,seat.y),world(seat.x,side*seat.width*.29),{x,y}],seat,v.a,disembark,v);
+    }
     const id=Math.floor(Math.random()*looks.length),waveId=nextIdentity++*17+id;
     let nextDeparture=departure;
-    function enter(next){stage=next;elapsed=0;}
+    function enter(next){
+      stage=next;elapsed=0;
+      if(stage==='board'||stage==='disembark')transfer=crossing(stage==='disembark');
+    }
     return {
       get ready(){return stage==='ready';},
       get aboard(){return ['prepare','ready','stay','sailing','arrived','dark'].includes(stage);},
@@ -253,12 +315,12 @@ const BoatCrew=(()=>{
         else if(stage==='approach'){
           position=Math.min(1,elapsed/walkTime);
           if(position>=1)enter('board');
-        }else if(stage==='board'&&elapsed>=.9)enter('prepare');
+        }else if(stage==='board'&&elapsed>=transfer.duration)enter('prepare');
         else if(stage==='prepare'&&elapsed>=5)enter(nextDeparture?'ready':'stay');
         else if(stage==='stay'&&elapsed>=18+id*4)enter('dark');
         else if(stage==='arrived'&&elapsed>=5)enter('dark');
         else if(stage==='dark'&&elapsed>=2)enter('disembark');
-        else if(stage==='disembark'&&elapsed>=.9)enter('leave');
+        else if(stage==='disembark'&&elapsed>=transfer.duration)enter('leave');
         else if(stage==='leave'){
           position=Math.max(0,1-elapsed/walkTime);
           if(position<=0){nextDeparture=departure&&Math.random()<.7;enter('away');}
@@ -267,11 +329,13 @@ const BoatCrew=(()=>{
       draw(c,t){
         if(stage==='away')return;
         const onBoard=this.aboard;
-        if(onBoard&&v.speedboat?.jet)return;
-        let x,y,a;
+        let x,y,a,size=3,seated=0,alpha=1;
         if(onBoard){
-          const step=-v.type[3]*.18;
-          x=v.x+Math.cos(v.a)*step;y=v.y+Math.sin(v.a)*step;a=v.a;
+          const seat=Hulls.driverModel(v.drawType??v.type,v.speedboat);
+          if(seat.hidden)return;
+          x=v.x+Math.cos(v.a)*seat.x-Math.sin(v.a)*seat.y;
+          y=v.y+Math.sin(v.a)*seat.x+Math.cos(v.a)*seat.y;
+          a=v.a;size=seat.size;seated=1;
         }else{
           let remaining=position*total,i=0;
           while(i<distance.length-1&&remaining>distance[i]){remaining-=distance[i];i++;}
@@ -279,14 +343,14 @@ const BoatCrew=(()=>{
           x=sx+(ex-sx)*f;y=sy+(ey-sy)*f;a=Math.atan2(ey-sy,ex-sx)+(stage==='leave'?Math.PI:0);
         }
         if(stage==='board'||stage==='disembark'){
-          const [sx,sy]=path.at(-1),bx=v.x-Math.cos(v.a)*v.type[3]*.18,by=v.y-Math.sin(v.a)*v.type[3]*.18;
-          const p=Math.min(1,elapsed/.9),f=stage==='board'?p:1-p;
-          x=sx+(bx-sx)*f;y=sy+(by-sy)*f;a=Math.atan2(by-sy,bx-sx)+(stage==='board'?0:Math.PI);
+          transfer.elapsed=elapsed;
+          ({x,y,a,seated,alpha,size}=transferPose(transfer));
         }
         if(!Luxury.visible(x,y,12))return;
         c.save();c.translate(x,y);c.rotate(a);
         const flow=onBoard?Math.max(-4,Math.min(4,(v.v??v.speed??0)*.6)):0;
-        figure(c,3.8,looks[id],onBoard?activity(t,waveId,'deck'):'walk',t,{x:-flow*Math.cos(v.a-a),y:-flow*Math.sin(v.a-a)},waveId);
+        c.globalAlpha*=alpha;
+        figure(c,size,looks[id],seated?'helm':'walk',t,{x:-flow*Math.cos(v.a-a),y:-flow*Math.sin(v.a-a)},waveId,undefined,seated);
         if(v.skier&&stage!=='sailing'){
           c.translate(-9,2);figure(c,3.5,looks[(id+2)%looks.length],'look',t+.7);
         }
@@ -294,25 +358,51 @@ const BoatCrew=(()=>{
       }
     };
   }
+  // Centres of the upholstered pads, as fractions from the transom.
+  const pads={pred65:.8,hawk55:.76,pershing:.81,princess:.79,yacht:.77,ocean:.83,
+    grande:.78,sun100:.82,wally:.77,shadow:.76,pzero:.74,l63:.77,riva:.17};
+  function deckPosition(b,index,t,id){
+    const {length,width,id:model}=b.deckLayout;
+    const side=index%2?1:-1,station=Math.floor(index/2);
+    const pad=pads[model],forward=pad>.5;
+    const size=Math.min(2.85,width*.21,length*.08);
+    const moving=Math.abs(b.v||0)>.7,party=b.disco&&!moving;
+    const sunbed=pad&&station===0&&length>=34;
+    const phase=(t+id*3.1)%48;
+    let action=activity(t,id,'deck');
+    let along=-.3+station*.13,across=side*.19,angle=side*(1.12+.32*Math.sin(t*.47+id));
+    if(sunbed){
+      along=pad-.5;across=side*.115;
+      if(!moving&&!party&&action!=='wave'&&(b.anchor||phase<24)){
+        action='rest';angle=forward?Math.PI:0;
+        if(b.anchor?.elapsed%94>50&&b.anchor.elapsed%94<55){
+          action='kiss';angle=-side*Math.PI/2;across=side*size*.74/width;
+        }
+      }
+    }else if(action==='rest')action='look';
+    if(party){action='dance';angle=-side*.44;}
+    if(moving){action='sit';angle=0;}
+    return {x:b.x+Math.cos(b.a)*along*length-Math.sin(b.a)*across*width,
+      y:b.y+Math.sin(b.a)*along*length+Math.cos(b.a)*across*width,a:b.a+angle,action,size};
+  }
+  function hasCompanions(layout){
+    return !!layout&&(layout.length>=70||!!pads[layout.id]&&layout.length>=34);
+  }
   function passengers(c,b,length,t){
-    const transfer=b.passengerTransfer,count=transfer?.count??b.deckPassengers??0;
-    const party=length>=70&&!transfer&&count>0&&(Math.floor(t/48)%5===2);
-    if(party){
-      c.save();c.translate(b.x,b.y);c.rotate(b.a);c.globalCompositeOperation='lighter';
-      for(let i=0;i<3;i++){c.globalAlpha=.22;c.fillStyle=['#ff578d','#55dfff','#d9ff63'][(i+Math.floor(t*4))%3];c.beginPath();c.arc(-length*.12+i*length*.12,Math.sin(t*3+i)*length*.07,length*.08,0,Math.PI*2);c.fill();}
-      for(let i=0;i<48;i++){const x=-length*.4+(i%12)*length*.065,y=((Math.floor(i/12)-1.5)*length*.045);c.globalAlpha=.45+.45*Math.sin(t*5+i*2)**2;c.fillStyle=['#ff648b','#6fe9ff','#ffe66c','#bc8cff'][i%4];c.beginPath();c.arc(x,y,Math.max(.7,length*.009),0,Math.PI*2);c.fill();}c.restore();
-    }
+    const transfer=b.passengerTransfer,booked=transfer?.count??b.deckPassengers??0;
+    const friends=b.socialGuests?.length??0;
+    const companions=!booked&&!friends&&b.deckOccupied&&hasCompanions(b.deckLayout)?2:0;
+    const count=booked+companions;
     if(!identities.has(b))identities.set(b,nextIdentity++);
     const identity=identities.get(b)*37;
     for(let i=0;i<count;i++){
-      const along=-length*.16+i*length*.14;
-      const x=b.x+Math.cos(b.a)*along,y=b.y+Math.sin(b.a)*along;
+      const {x,y,a,action,size}=deckPosition(b,i+friends,t,identity+i);
       if(transfer){
         const phase=Math.max(0,Math.min(1,(transfer.elapsed-i*.32)/(transfer.duration-.32)));
         const f=transfer.loading?phase:1-phase;
         const sx=transfer.x+i*5,sy=transfer.y;
-        guest(c,sx+(x-sx)*f,sy+(y-sy)*f,Math.atan2(y-sy,x-sx)+(transfer.loading?0:Math.PI),t,i,'walk',3.6);
-      }else if(length>=45)guest(c,x,y,b.a+(party?Math.sin(t*5+i)*.45:0),t,identity+i,activity(t,identity+i,'deck'),3.6,{x:-Math.max(-4,Math.min(4,(b.v??b.speed??0)*.6)),y:0});
+        guest(c,sx+(x-sx)*f,sy+(y-sy)*f,Math.atan2(y-sy,x-sx)+(transfer.loading?0:Math.PI),t,identity+i,'walk',size);
+      }else guest(c,x,y,a,t,identity+i,action,size,{x:-Math.max(-4,Math.min(4,(b.v??b.speed??0)*.6)),y:0});
     }
   }
   function guest(c,x,y,a,t,id,activity='look',size=4,wind,waveElapsed){
@@ -355,5 +445,5 @@ const BoatCrew=(()=>{
     }
     c.restore();
   }
-  return {passengers,activity,smoke,atAnchor,draw,drawLocal,leisure,visit,guest,waveBriefly,waveMotion,swimmer};
+  return {transferRoute,transferPose,drawTransfer,deckPosition,hasCompanions,passengers,activity,smoke,atAnchor,draw,drawLocal,leisure,visit,guest,waveBriefly,waveMotion,swimmer};
 })();

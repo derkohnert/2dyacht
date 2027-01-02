@@ -66,9 +66,16 @@ const Marinas=(()=>{
   };
   function dataFor(type){if(type.specs)return type.specs;if(type.jet)return [3.3,'Wasserstrahl',40,.35,false];return specs[Array.isArray(type)?type[0]:type.yacht??type.armed??(type.glider?'glider':type.offshore?'offshore':'sport')]??specs.sport;}
   const largeVesselScale=type=>dataFor(type)[0]>=20?1.30:1;
-  for(let i=0;i<fleet.length;i++){
-    const model=fleet[i],factor=largeVesselScale(model);
-    if(factor>1){fleet[i]=[...model];fleet[i][3]=Math.round(model[3]*factor);}
+  // Use one scale for marinas, rentals and traffic. Taper the longest ships
+  // to fit the turning basins and keep small personal watercraft controllable.
+  function modelLength(type){
+    const meters=dataFor(type)[0];
+    return Math.max(12,Math.round(3.65*Math.min(meters,35)+78*(1-Math.exp(-Math.max(0,meters-35)/49))));
+  }
+  for(const model of [...fleet,...localBoats])model[3]=modelLength(model);
+  function scaledSport(type){
+    const length=modelLength(type);
+    return {...type,length,width:length*type.width/type.length};
   }
   const catalogPrices={marauder:1300000,shadow:540000,liberty:110000,pzero:495000,l63:3700000,taxi:420000,rib:85000,launch:125000,tug:1800000,sail:580000,ferry:2500000,yacht:3100000,liner:24000000,riva:650000,ocean:8500000,grande:16000000,cruise:1850000000,sun100:11000000,pred65:2800000,hawk55:1550000,pershing:6400000,princess:1300000,wally:1250000,aurora:78000000,patrol:6500000,assault:12000000,mini:16000,skiff:65000,classic:38000,sport:115000,offshore:290000,glider:380000,jet:18000,tow:145000};
   // Match travel speeds to listed knots while retaining the existing pace of
@@ -371,7 +378,7 @@ const Marinas=(()=>{
     c.scale(length/100,length/100);
     Luxury.pitchShadow(c,b,50,liner?10:yacht?13:17);Luxury.pitchHull(c,b,50);
     const beam=type[7]?.beam??(liner?10:yacht?13:17);
-    if(Hulls.draw(c,b,id,100,2*beam)){
+    if(Hulls.draw(c,b,id,100,2*beam,b.a,false,length)){
       if((id==='patrol'||id==='assault')&&b.v===undefined){
         c.fillStyle='#384a4e';c.beginPath();c.arc(16,0,4,0,7);c.fill();
         c.fillStyle='#a4b4ac';c.fillRect(16,-1,13,2);
@@ -591,7 +598,7 @@ const Marinas=(()=>{
           model=ownedFleet[ownedIndex++]??null;
         }
         if(rental)model=['speed',rental.name,'Wassersport',rental.length,rental.turn,rental.color];
-        const length=reserved||!model?type[3]:ownedBoats?Math.min(56,model[3])+.65*Math.max(0,model[3]-56):model[3];
+        const length=reserved||!model?type[3]:model[3];
         const reach=Math.max(54,length+9);
         const slot={x,edge:y,y:y+sign*(length/2+(reserved?8:5)),a:sign*Math.PI/2,row,i,model,label:(row?'B':'A')+(i+1)};
         const gap=reserved?Math.min(berthWidth,sportsPitch-7):sportsPitch-7;
@@ -1256,12 +1263,11 @@ const Marinas=(()=>{
     window.addEventListener('captain-balance',()=>{if(dialog.open)updateShop(null);});
   }
   function seaModel(type){
-    const [yacht,name,category,length,turn,color]=type;
+    const [yacht,name,category,size,turn,color]=type;
     const [meters,,knots]=dataFor(type),beam=detailedFacts(type).beam;
-    const size=Math.max(42,length*1.3);
     const detailed3D=['liberty','shadow','l63'].includes(yacht);
     return {yacht,name,category,color,meters,beam,detailed3D,length:size,width:size*beam/meters,crewScale:largeVesselScale(type),max:calibratedSpeed(type,3+knots*.16),turn,accel:turn*1.05};
   }
   function passengerCapacity(type){return Math.max(1,Number((detailedFacts(type).people??'').match(/\d+/)?.[0]??6));}
-  return {lightId,showExtras,passengerCapacity,seaModel,largeVesselScale,calibratedSpeed,headlightQuality,markings,catalogDetails,catalogCard,catalogAction,buyCatalogBoat,islandPort,portCount:ports.length,localBoats,create,choose,orderedFleet,dataFor,detailedFacts,specPanel,showInertia,inertia,api,fleet,firework,boat,hullFor,unlocked,renderShop,inspectTraffic};
+  return {modelLength,scaledSport,lightId,showExtras,passengerCapacity,seaModel,largeVesselScale,calibratedSpeed,headlightQuality,markings,catalogDetails,catalogCard,catalogAction,buyCatalogBoat,islandPort,portCount:ports.length,localBoats,create,choose,orderedFleet,dataFor,detailedFacts,specPanel,showInertia,inertia,api,fleet,firework,boat,hullFor,unlocked,renderShop,inspectTraffic};
 })();
